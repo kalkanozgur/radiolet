@@ -10,8 +10,9 @@ English: [README.md](README.md)
 | Başlangıç | 2026-12-23 |
 
 ## Kullanım
-- Tepsi simgesine sol tık: son istasyonu çal veya durdur.
-- Sağ tık: istasyonlar, ses, arama, listeyi düzenle, çıkış.
+- Tepsi simgesine sol tık: paneli açar (istasyonlar, şarkı, ses, arama, çıkış).
+- Sağ tık: son istasyonu çalar veya durdurur.
+- Simge: gri durdu, yeşil çalıyor, yeşil-turuncu yanıp sönme bağlanıyor.
 - Arama [radio-browser.info](https://www.radio-browser.info) kullanır. Sonuca çift tıklayınca istasyon eklenir ve çalar.
 - İstasyonlar `%APPDATA%\radiolet\stations.txt` dosyasında, her satırda bir `İsim | adres`.
 

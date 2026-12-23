@@ -1,14 +1,19 @@
 ﻿# End-to-end check of the real app: playback, stop, search, add, reconnect, memory.
-# Plays at 1 % volume with its own data folder. Needs network, node and a free single-instance slot.
+# Plays at 1 % volume with its own data folder. Needs network and node.
 # Usage: pwsh -File e2e.ps1 -Exe <radiolet.exe> -Out <empty folder>
 param([Parameter(Mandatory)][string]$Exe, [Parameter(Mandatory)][string]$Out)
 Add-Type @'
 using System; using System.Text; using System.Runtime.InteropServices;
 public static class U {
- [DllImport("user32",CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c,string t);
+ [DllImport("user32",CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr p,IntPtr a,string c,string t);
+ [DllImport("user32")] static extern int GetWindowThreadProcessId(IntPtr h,out int p);
+ // By process, so a Radiolet the user has open is never touched.
+ public static IntPtr Find(int pid,string c){ IntPtr h=IntPtr.Zero; int p; while((h=FindWindowEx(IntPtr.Zero,h,c,null))!=IntPtr.Zero){ GetWindowThreadProcessId(h,out p); if(p==pid) return h; } return IntPtr.Zero; }
+ [DllImport("user32")] public static extern bool IsWindowVisible(IntPtr h);
+ [DllImport("user32",CharSet=CharSet.Unicode,EntryPoint="SendMessageW")] public static extern IntPtr SendMessageB(IntPtr h,uint m,IntPtr w,StringBuilder l);
+ public static string Text(IntPtr h){ var b=new StringBuilder(300); SendMessageB(h,0xD,(IntPtr)300,b); return b.ToString(); }
  [DllImport("user32")] public static extern bool PostMessage(IntPtr h,uint m,IntPtr w,IntPtr l);
  [DllImport("user32",CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h,uint m,IntPtr w,string l);
- [DllImport("user32",CharSet=CharSet.Unicode,EntryPoint="SendMessageW")] public static extern IntPtr SendMessageB(IntPtr h,uint m,IntPtr w,StringBuilder l);
  [DllImport("user32")] public static extern bool SetProcessDPIAware();
  [DllImport("user32")] public static extern IntPtr GetDlgItem(IntPtr h,int id);
  [DllImport("user32")] public static extern bool GetWindowRect(IntPtr h,out R r);
@@ -33,16 +38,23 @@ $script:failed = 0
 function Check($name, $ok, $info) { if (-not $ok) { $script:failed++ }; "$(if ($ok) {'PASS'} else {'FAIL'})  $name  $info" }
 function Command($window, $id) { [void][U]::PostMessage($window, 0x111, [IntPtr]$id, [IntPtr]0) }
 function Peak([double]$sec) { [double]$m = 0; $end = (Get-Date).AddSeconds($sec); while ((Get-Date) -lt $end) { $m = [math]::Max($m, [double][A]::Peak($app.Id)); Start-Sleep -Milliseconds 100 }; $m }
+Add-Type -AssemblyName System.Drawing
+function Screenshot($window, $name) {
+  $r = New-Object U+R; [void][U]::GetWindowRect($window, [ref]$r)
+  $bmp = New-Object Drawing.Bitmap ($r.Rt - $r.L), ($r.B - $r.T); $g = [Drawing.Graphics]::FromImage($bmp); $dc = $g.GetHdc()
+  [void][U]::PrintWindow($window, $dc, 2); $g.ReleaseHdc($dc); $bmp.Save("$Out\$name.png")
+}
+function Tray($event) { [void][U]::PostMessage($main, 0x8000, [IntPtr]1, [IntPtr]$event); Start-Sleep -Milliseconds 600 }
+function Status { [U]::Text([U]::GetDlgItem($panel, 31)) }
 function Memory { $app.Refresh(); "$([math]::Round($app.PrivateMemorySize64/1MB,1)) MB private, $([math]::Round($app.WorkingSet64/1MB,1)) MB working set" }
 
-if (Get-Process radiolet -ErrorAction SilentlyContinue) { throw 'Radiolet is already running; quit it first.' }
 $clip = "$Out\clip.mp3"
 curl.exe -s -m 5 -o $clip http://29103.live.streamtheworld.com/VIRGIN_RADIO_SC
 $server = Start-Process node -ArgumentList "`"$PSScriptRoot\drop-server.js`"", "`"$clip`"", "`"$log`"" -PassThru -WindowStyle Hidden
 $app = Start-Process $Exe -PassThru
 try {
   Start-Sleep 1
-  $main = [U]::FindWindow('Radiolet', [NullString]::Value); $search = [U]::FindWindow('RadioletSearch', [NullString]::Value)
+  $main = [U]::Find($app.Id, 'Radiolet'); $search = [U]::Find($app.Id, 'RadioletSearch')
   Check 'windows created' ($main -ne 0 -and $search -ne 0)
   Check 'default list written' (Test-Path $list)
   "info  idle: $(Memory)"
@@ -57,17 +69,14 @@ try {
   [void][U]::SendMessage($found, 0x186, [IntPtr]0, [NullString]::Value); Command $search 22
   Check 'added station plays' ((Peak 5) -gt 0)
   Check 'added station saved' ((Get-Content $list | Where-Object { $_ -match '^[^#].*\|' }).Count -eq 6)
-  Add-Type -AssemblyName System.Drawing
-  $r = New-Object U+R; [void][U]::GetWindowRect($search, [ref]$r)
-  $bmp = New-Object Drawing.Bitmap ($r.Rt - $r.L), ($r.B - $r.T); $g = [Drawing.Graphics]::FromImage($bmp); $dc = $g.GetHdc()
-  [void][U]::PrintWindow($search, $dc, 2); $g.ReleaseHdc($dc); $bmp.Save("$Out\search.png")
+  Screenshot $search search
   Command $search 2
   $cpu = $app.TotalProcessorTime; Start-Sleep 8; $app.Refresh()
   "info  playing: CPU $([math]::Round(($app.TotalProcessorTime - $cpu).TotalSeconds / 8 * 100, 2)) % of one core, $(Memory)"
   Command $main 13; Check 'quits cleanly' ($app.WaitForExit(4000) -and $app.ExitCode -eq 0)
 
-  Set-Content $list "Drop | http://127.0.0.1:18099/drop`nLive | http://127.0.0.1:18099/live"
-  $app = Start-Process $Exe -PassThru; Start-Sleep 1; $main = [U]::FindWindow('Radiolet', [NullString]::Value)
+  Set-Content $list ("Drop | http://127.0.0.1:18099/drop`nLive | http://127.0.0.1:18099/live`nDead | http://127.0.0.1:1/x`n" + (1..12 | ForEach-Object { "Uzun listede çok uzun adlı istasyon $_ | http://127.0.0.1:1/$_`n" }))
+  $app = Start-Process $Exe -PassThru; Start-Sleep 1; $main = [U]::Find($app.Id, 'Radiolet')
   Command $main 1000; Start-Sleep 20
   Command $main 1001; $peak = Peak 5; Command $main 10; Start-Sleep 3
   $lines = Get-Content $log; $lines | ForEach-Object { "info  server $_" }
@@ -75,6 +84,23 @@ try {
   Check 'live plays' ($peak -gt 0)
   Check 'stop closes the stream' (@($lines -match 'open /live').Count -eq @($lines -match 'close /live').Count)
   Check 'silent after stop' ((Peak 1) -eq 0)
+  $panel = [U]::Find($app.Id, 'RadioletPanel'); $rows = [U]::GetDlgItem($panel, 30)
+  Tray 0x202; Check 'left click opens the panel' ([U]::IsWindowVisible($panel)) "status: $(Status)"
+  Check 'panel lists stations' ([int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value) -eq 15)
+  Tray 0x205; Start-Sleep 2; Check 'right click plays the last station' ((Status) -eq 'Çalıyor: Live') (Status); Screenshot $panel panel-playing
+  [void][U]::PostMessage($rows, 0x100, [IntPtr]0x28, [IntPtr]0); Start-Sleep 1; Check 'arrow key only selects' ((Status) -eq 'Çalıyor: Live')
+  $at = [IntPtr]((20 -shl 16) -bor 60); [void][U]::PostMessage($rows, 0x201, [IntPtr]1, $at); [void][U]::PostMessage($rows, 0x202, [IntPtr]0, $at); Start-Sleep -Milliseconds 800
+  Check 'clicking a row plays it' ((Status) -match 'Drop') (Status)
+  Command $main 1002; Start-Sleep 2; Check 'dead station shows connecting' ((Status) -eq 'Bağlanıyor: Dead') (Status)
+$seen = foreach ($i in 1..10) {
+    Screenshot $panel panel-connecting; $shot = [Drawing.Image]::FromFile("$Out\panel-connecting.png")
+    # Logo area, top left: count clearly orange and clearly green pixels.
+    $orange = 0; $green = 0
+    foreach ($x in 0..[int]($shot.Width / 9)) { foreach ($y in 0..[int]($shot.Height / 14)) { $c = $shot.GetPixel($x, $y); if ($c.R -gt 150 -and $c.B -lt 90) { $orange++ }; if ($c.G -gt 110 -and $c.R -lt 90) { $green++ } } }
+    $shot.Dispose(); if ($orange -gt $green) { 'orange' } else { 'green' }; Start-Sleep -Milliseconds 130
+  }
+  Check 'connecting blinks green and orange' ($seen -contains 'orange' -and $seen -contains 'green') ($seen -join ' ')
+  Tray 0x205; Check 'right click stops' ((Status) -eq 'Durdu') (Status)
   Command $main 13; Check 'quits cleanly again' ($app.WaitForExit(4000))
 } finally {
   foreach ($p in $app, $server) { if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id } }
