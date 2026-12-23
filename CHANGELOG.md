@@ -13,4 +13,5 @@ Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 - Bağlanırken simge yeşil-turuncu yanıp söner
 
 ### Değişti
+- İstasyon arama tepsi paneliyle aynı yerde ve aynı görünümde açılır
 - Sol tık paneli açar, sağ tık son istasyonu çalar veya durdurur
