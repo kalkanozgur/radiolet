@@ -31,6 +31,7 @@ Windows sürümü çalışıyor (prototip): çalma, arama, şarkı adı, yeniden
 - `docs/requirements.md` — gereksinimler ve sınırlar
 
 ## Doğrulama
+- CI (`.github/workflows/ci.yml`) biçim, clippy, birim testi ve derlemeyi dener; ağ testleri ve e2e yalnız yerelde
 - `software/` içinde: `cargo clippy --all-targets -- -D warnings`, `cargo test -- --include-ignored`; ayrıca `software/tests/e2e.ps1` (sürerken test kopyasının tepsi simgesine tıklama; açık olan asıl Radiolet etkilenmez)
 
 ## Kısıtlar / kararlar
