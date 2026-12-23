@@ -1,6 +1,10 @@
 //! Settings and about page, drawn like the panel: every row is a setting, a click changes it.
 use crate::{APP, CMD_PANEL, CMD_TOGGLE, app, command, control, lock, panel, stations, stream};
-use std::{cell::Cell, fs, sync::atomic::Ordering::SeqCst};
+use std::{
+    cell::{Cell, RefCell},
+    fs,
+    sync::atomic::Ordering::SeqCst,
+};
 use windows::{
     Foundation::Uri,
     Win32::{
@@ -193,19 +197,55 @@ fn open_web(url: &str) {
     }
 }
 
-/// Looks the current song up on the chosen service.
+/// The song without what keeps a search from finding it: "(Official Video)", "[HD]", the dash.
+fn search_words(song: &str) -> String {
+    let mut depth = 0;
+    let kept: String = song
+        .chars()
+        .filter(|c| {
+            depth += matches!(c, '(' | '[') as i32;
+            let keep = depth == 0;
+            depth = (depth - matches!(c, ')' | ']') as i32).max(0);
+            keep
+        })
+        .collect();
+    let words = |text: &str| {
+        let words = text
+            .split_whitespace()
+            .filter(|w| !["-", "\u{2013}"].contains(w));
+        words.collect::<Vec<_>>().join(" ")
+    };
+    Some(words(&kept))
+        .filter(|w| !w.is_empty())
+        .unwrap_or_else(|| words(song))
+}
+
+/// The service for the nth search of the same song. The last entry of the table means "off".
+fn service_for(chosen: usize, tries: usize) -> usize {
+    (chosen + tries) % (SERVICES.len() - 1)
+}
+
+/// Looks the current song up on the chosen service, and on the next one each time it is asked
+/// again: most services do not tell a program whether they found anything.
 pub fn search_song() {
-    let (song, service) = (lock(&crate::SONG).clone(), app(|a| a.settings.service));
-    let base = SERVICES[service].1;
-    if let Ok(query) = Uri::EscapeComponent(&HSTRING::from(&song))
-        && !song.is_empty()
-        && !base.is_empty()
-    {
-        open_web(&format!("{base}{}", query.to_string_lossy()));
+    let (song, chosen) = (lock(&crate::SONG).clone(), app(|a| a.settings.service));
+    if song.is_empty() || SERVICES[chosen].1.is_empty() {
+        return;
+    }
+    let tries = SEARCHED.with_borrow_mut(|last| {
+        let again = last.0 == song && last.1 == chosen;
+        *last = (song.clone(), chosen, if again { last.2 + 1 } else { 0 });
+        last.2
+    });
+    if let Ok(words) = Uri::EscapeComponent(&HSTRING::from(search_words(&song))) {
+        let base = SERVICES[service_for(chosen, tries)].1;
+        open_web(&format!("{base}{}", words.to_string_lossy()));
     }
 }
 
 thread_local! {
+    /// Song, chosen service and how many times it was searched again.
+    static SEARCHED: RefCell<(String, usize, usize)> = const { RefCell::new((String::new(), 0, 0)) };
     static IN_ABOUT: Cell<bool> = const { Cell::new(false) };
 }
 
@@ -361,6 +401,20 @@ pub fn click(right: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn song_search() {
+        assert_eq!(
+            search_words("Tarkan - Kuzu Kuzu (Official [HD] Video)"),
+            "Tarkan Kuzu Kuzu"
+        );
+        assert_eq!(search_words("Jay-Z\tEncore) [Live"), "Jay-Z Encore)");
+        assert_eq!(search_words("(Intro)"), "(Intro)");
+        // Asking again goes through every service once, never "off", and starts over.
+        let order: Vec<_> = (0..8).map(|n| service_for(6, n)).collect();
+        assert_eq!(order, [6, 0, 1, 2, 3, 4, 5, 6]);
+        assert!(order.iter().all(|s| !SERVICES[*s].1.is_empty()));
+    }
 
     #[test]
     fn settings_survive_a_round_trip_and_bad_input() {

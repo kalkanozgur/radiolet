@@ -150,7 +150,8 @@ pub fn parse_title(meta: &str) -> String {
     if title == "-" {
         String::new()
     } else {
-        title.into()
+        // Some stations put a tab between artist and song.
+        title.replace('\t', " - ")
     }
 }
 
@@ -166,6 +167,7 @@ mod tests {
         );
         assert_eq!(parse_title("StreamTitle='Yarım\0\0"), "Yarım");
         assert_eq!(parse_title("StreamTitle=' - ';"), "");
+        assert_eq!(parse_title("StreamTitle='A\tB';"), "A - B");
         assert_eq!(parse_title("StreamUrl='x';"), "");
         assert_eq!(decode(b"\xDEark\xFD"), "Şarkı");
         assert_eq!(decode("Şarkı".as_bytes()), "Şarkı");

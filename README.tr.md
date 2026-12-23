@@ -16,6 +16,7 @@ English: [README.md](README.md)
 - Arama [radio-browser.info](https://www.radio-browser.info) kullanır. Sonuca çift tıklayınca istasyon eklenir ve çalar.
 - İstasyonlar `%APPDATA%\radiolet\stations.txt` dosyasında, her satırda bir `İsim | adres`. Kalem düğmesiyle düzenlenir, sıralanır, silinir.
 - Her istasyon kendi ses düzeyini hatırlar.
+- Şarkının yanındaki büyüteç şarkıyı seçilen serviste arar; bulunamadıysa tekrar basınca sıradaki serviste arar.
 - Dişli düğmesi ayarları açar: Windows ile başlat, açılınca çal, simge tıklamaları, şarkı bildirimi, tampon, şarkı arama servisi, hakkında. Satıra tıklayınca değer değişir. Ayarlar `%APPDATA%\radiolet\settings.txt` dosyasında durur.
 
 ## Klasör yapısı
