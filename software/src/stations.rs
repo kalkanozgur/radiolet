@@ -1,5 +1,5 @@
 //! Station list and settings, kept as plain text in %APPDATA%\radiolet.
-use std::{fs, io, io::Write, path::PathBuf};
+use std::{collections::HashMap, fs, io, io::Write, path::PathBuf};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Station {
@@ -156,8 +156,8 @@ pub fn edit(station: &Station, change: Change) -> io::Result<()> {
     fs::rename(temp, list_path())
 }
 
-/// Last station URL and volume (0-100).
-pub fn load_state() -> (String, u32) {
+/// Last station URL, volume (0-100) and the volume of every station by URL.
+pub fn load_state() -> (String, u32, HashMap<String, u32>) {
     let text = fs::read_to_string(dir().join("state.txt")).unwrap_or_default();
     let mut lines = text.lines();
     let volume = lines
@@ -165,12 +165,21 @@ pub fn load_state() -> (String, u32) {
         .and_then(|v| v.parse().ok())
         .unwrap_or(50)
         .min(100);
-    (lines.next().unwrap_or_default().into(), volume)
+    let last = lines.next().unwrap_or_default().into();
+    let own = |line: &str| {
+        let (volume, url) = line.split_once(' ')?;
+        Some((url.to_owned(), volume.parse::<u32>().ok()?.min(100)))
+    };
+    (last, volume, lines.filter_map(own).collect())
 }
 
-pub fn save_state(url: &str, volume: u32) {
+pub fn save_state(url: &str, volume: u32, volumes: &HashMap<String, u32>) {
+    let mut text = format!("{volume}\n{url}\n");
+    for (url, volume) in volumes {
+        text += &format!("{volume} {url}\n");
+    }
     // Losing the last station or volume is harmless, so a failed write is ignored.
-    let _ = fs::write(dir().join("state.txt"), format!("{volume}\n{url}\n"));
+    let _ = fs::write(dir().join("state.txt"), text);
 }
 
 #[cfg(test)]

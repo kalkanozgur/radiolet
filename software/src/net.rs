@@ -4,12 +4,24 @@ use windows::{
     Data::Json::JsonArray,
     Foundation::Uri,
     Storage::Streams::{Buffer, DataReader, IInputStream, InputStreamOptions},
-    Web::Http::{HttpClient, HttpCompletionOption, HttpMethod, HttpRequestMessage},
+    Web::Http::Filters::{HttpBaseProtocolFilter, HttpCacheReadBehavior, HttpCacheWriteBehavior},
+    Web::Http::{
+        HttpClient, HttpCompletionOption, HttpMethod, HttpRequestMessage, HttpResponseMessage,
+    },
     Win32::Globalization::{MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar},
     core::{HSTRING, Result, h},
 };
 
 const API: &str = "https://all.api.radio-browser.info/json/stations/search?hidebroken=true&order=clickcount&reverse=true&limit=100&name=";
+
+/// Without this Windows stores streams on disk and answers a reconnect with the old audio.
+pub fn client() -> Result<HttpClient> {
+    let filter = HttpBaseProtocolFilter::new()?;
+    let cache = filter.CacheControl()?;
+    cache.SetReadBehavior(HttpCacheReadBehavior::NoCache)?;
+    cache.SetWriteBehavior(HttpCacheWriteBehavior::NoCache)?;
+    HttpClient::Create(&filter)
+}
 
 pub struct Found {
     pub station: Station,
@@ -17,7 +29,7 @@ pub struct Found {
 }
 
 pub fn search(query: &str) -> Result<Vec<Found>> {
-    let client = HttpClient::new()?;
+    let client = client()?;
     client
         .DefaultRequestHeaders()?
         .UserAgent()?
@@ -66,10 +78,20 @@ fn read(stream: &IInputStream, count: u32) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
+/// Audio bytes between two titles, or 0 when the station does not send any.
+pub fn title_interval(response: &HttpResponseMessage) -> Result<u32> {
+    let value = response.Headers()?.Lookup(h!("icy-metaint"));
+    Ok(value
+        .ok()
+        .and_then(|v| v.to_string_lossy().trim().parse::<u32>().ok())
+        .filter(|n| (1..=1 << 20).contains(n))
+        .unwrap_or(0))
+}
+
 /// Reads just far enough into the stream to get one title, then hangs up.
 /// `Ok(None)` means the station does not send titles at all.
 pub fn song_title(url: &str) -> Result<Option<String>> {
-    let client = HttpClient::new()?;
+    let client = client()?;
     let request = HttpRequestMessage::Create(&HttpMethod::Get()?, &Uri::CreateUri(&url.into())?)?;
     request
         .Headers()?
@@ -78,16 +100,11 @@ pub fn song_title(url: &str) -> Result<Option<String>> {
         .SendRequestWithOptionAsync(&request, HttpCompletionOption::ResponseHeadersRead)?
         .join()?;
     response.EnsureSuccessStatusCode()?;
-    let interval = response
-        .Headers()?
-        .Lookup(h!("icy-metaint"))
-        .ok()
-        .and_then(|v| v.to_string_lossy().trim().parse::<u32>().ok())
-        .filter(|n| (1..=1 << 20).contains(n));
-    let Some(interval) = interval else {
+    let interval = title_interval(&response)?;
+    if interval == 0 {
         response.Close()?;
         return Ok(None);
-    };
+    }
     let stream = response.Content()?.ReadAsInputStreamAsync()?.join()?;
     let head = read(&stream, interval + 1)?;
     let size = if head.len() as u32 == interval + 1 {
@@ -105,7 +122,7 @@ pub fn song_title(url: &str) -> Result<Option<String>> {
 }
 
 /// Titles are UTF-8 or, on older Turkish servers, Windows-1254.
-fn decode(bytes: &[u8]) -> String {
+pub fn decode(bytes: &[u8]) -> String {
     if let Ok(s) = std::str::from_utf8(bytes) {
         return s.into();
     }
@@ -122,7 +139,7 @@ fn decode(bytes: &[u8]) -> String {
     String::from_utf16_lossy(&wide[..n as usize])
 }
 
-fn parse_title(meta: &str) -> String {
+pub fn parse_title(meta: &str) -> String {
     let Some((_, rest)) = meta.split_once("StreamTitle='") else {
         return String::new();
     };

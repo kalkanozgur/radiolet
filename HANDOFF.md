@@ -1,10 +1,12 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-23 13:25 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-23 14:15 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
 Windows sürümü çalışıyor (prototip): çalma, arama, şarkı adı, yeniden bağlanma. Mobil sürüm başlamadı.
 
 ## Son yapılanlar
+- Kesintiler giderildi: kendi okuyucumuz ve tamponumuz (`software/src/stream.rs`); oynatıcı kendi iş parçacığında
+- Ayarlar ve hakkında (`settings.rs`), şarkı bildirimi (`popup.rs`), istasyon başına ses
 - Liste düzenleme panelde (`software/src/edit.rs`); ses çubuğu Windows'unki gibi (tekerlek, tıklama)
 - İstasyon arama panel görünümüne geçti (`software/src/search.rs`)
 - Traydio benzeri panel (`software/src/panel.rs`), bağlanıyor göstergesi, yeni tıklama düzeni
@@ -37,7 +39,8 @@ Windows sürümü çalışıyor (prototip): çalma, arama, şarkı adı, yeniden
 - `software/` içinde: `cargo clippy --all-targets -- -D warnings`, `cargo test -- --include-ignored`; ayrıca `software/tests/e2e.ps1` (sürerken test kopyasının tepsi simgesine tıklama; açık olan asıl Radiolet etkilenmez)
 
 ## Kısıtlar / kararlar
-- Şarkı adı için 20 saniyede bir kısa ikinci bağlantı açılır; "ICY 200 OK" ile yanıt veren çok eski sunucular ve HLS yayınlarda ad gelmez
+- MP3 ve AAC (ADTS) yayını `stream.rs` okur, şarkı adı aynı bağlantıdan gelir; HLS ve diğerlerini Windows açar (tampon ayarı onlarda geçmez, ad için ikinci bağlantı)
+- `MediaPlayer` yalnız kendi iş parçacığında çağrılır (`App::player`): arayüzde çağrılırsa araya mesaj girer ve uygulama çöker
 - `.pls` / `.m3u` liste adresleri değil, doğrudan yayın adresi gerekir (`.m3u8` çalışır)
 
 ---

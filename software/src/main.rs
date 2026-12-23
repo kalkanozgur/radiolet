@@ -2,16 +2,22 @@
 mod edit;
 mod net;
 mod panel;
+mod popup;
 mod search;
+mod settings;
 mod stations;
+mod stream;
 
 use net::Found;
+use settings::Settings;
 use stations::Station;
 use std::{
     cell::{Cell, RefCell},
+    collections::HashMap,
     sync::{
         Mutex, MutexGuard, PoisonError,
-        atomic::{AtomicU32, Ordering::SeqCst},
+        atomic::{AtomicI32, AtomicU32, Ordering::SeqCst},
+        mpsc::{Sender, channel},
     },
     thread,
     time::Duration,
@@ -20,7 +26,7 @@ use windows::{
     Foundation::{TypedEventHandler, Uri},
     Media::{
         Core::MediaSource,
-        Playback::{MediaPlaybackState, MediaPlayer},
+        Playback::{MediaPlaybackSession, MediaPlaybackState, MediaPlayer},
     },
     Win32::{
         Foundation::*,
@@ -39,6 +45,7 @@ const WM_TRAY: u32 = WM_APP;
 const WM_SONG: u32 = WM_APP + 1;
 const WM_FOUND: u32 = WM_APP + 2;
 const WM_STATE: u32 = WM_APP + 3;
+const WM_SOURCE: u32 = WM_APP + 4;
 
 const TIMER_WATCHDOG: usize = 1;
 const TIMER_BLINK: usize = 2;
@@ -48,11 +55,15 @@ const CMD_SEARCH: usize = 11;
 const CMD_EDIT: usize = 12;
 const CMD_QUIT: usize = 13;
 const CMD_PANEL: usize = 14;
+const CMD_SETTINGS: usize = 15;
+const CMD_SONG: usize = 16;
 const CMD_VOLUME: usize = 100; // + 0..=100
 const CMD_STATION: usize = 1000; // + index
 
 /// Bumped on every play/stop and every search, so late worker threads know they are stale.
 static PLAY_ID: AtomicU32 = AtomicU32::new(0);
+/// The last `MediaPlaybackState` the player reported.
+static STATE: AtomicI32 = AtomicI32::new(0);
 static SEARCH_ID: AtomicU32 = AtomicU32::new(0);
 static SONG: Mutex<String> = Mutex::new(String::new());
 
@@ -64,13 +75,19 @@ struct App {
     hwnd: HWND,
     search: HWND,
     edit: HWND,
+    options: HWND,
+    popup: HWND,
+    settings: Settings,
     panel: HWND,
-    player: MediaPlayer,
+    player: Sender<Job>,
     stations: Vec<Station>,
     results: Vec<Found>,
     current: Option<Station>,
     playing: bool,
     volume: u32,
+    /// By station address, so every station keeps its own.
+    volumes: HashMap<String, u32>,
+    muted: bool,
     waited: u32,
     /// Audio is really coming through, not just requested.
     connected: bool,
@@ -93,8 +110,48 @@ fn app<T>(f: impl FnOnce(&mut App) -> T) -> T {
     APP_STATE.with_borrow_mut(|a| f(a.as_mut().expect("app state")))
 }
 
+type Job = Box<dyn FnOnce(&MediaPlayer) -> Result<()> + Send>;
+
+fn start_player(volume: u32, hwnd: isize) -> Result<Sender<Job>> {
+    let (jobs, todo) = channel::<Job>();
+    let (ready, started) = channel::<Result<()>>();
+    thread::spawn(move || {
+        let create = || -> Result<MediaPlayer> {
+            let player = MediaPlayer::new()?;
+            // Media keys would pause a live stream and fight the reconnect watchdog.
+            player.CommandManager()?.SetIsEnabled(false)?;
+            player.SetVolume(volume as f64 / 100.0)?;
+            let session = player.PlaybackSession()?;
+            session.PlaybackStateChanged(&TypedEventHandler::new(
+                move |session: windows::core::Ref<MediaPlaybackSession>, _| {
+                    STATE.store(session.ok()?.PlaybackState()?.0, SeqCst);
+                    post(hwnd, WM_STATE, 0);
+                    Ok(())
+                },
+            ))?;
+            Ok(player)
+        };
+        let player = match create() {
+            Ok(player) => player,
+            Err(e) => {
+                let _ = ready.send(Err(e));
+                return;
+            }
+        };
+        let _ = ready.send(Ok(()));
+        for job in todo {
+            let _ = job(&player);
+        }
+    });
+    started.recv().unwrap_or_else(|_| Err(E_FAIL.into()))?;
+    Ok(jobs)
+}
+
 impl App {
     fn play(&mut self, station: Station) {
+        let last = self.volume;
+        let volume = *self.volumes.entry(station.url.clone()).or_insert(last);
+        self.set_volume(volume, false);
         self.current = Some(station);
         self.playing = true;
         self.connect();
@@ -108,23 +165,56 @@ impl App {
         self.connected = false;
         let id = PLAY_ID.fetch_add(1, SeqCst) + 1;
         lock(&SONG).clear();
-        let start = || -> Result<()> {
-            let uri = Uri::CreateUri(&HSTRING::from(&station.url))?;
-            self.player.SetSource(&MediaSource::CreateFromUri(&uri)?)?;
-            self.player.Play()
-        };
-        // On error stay in the playing state, so the watchdog tries again.
-        let _ = start();
+        self.silence();
         let (url, hwnd) = (station.url.clone(), self.hwnd.0 as isize);
-        thread::spawn(move || watch_song(id, &url, hwnd));
+        thread::spawn(move || stream::run(id, url, hwnd));
+    }
+
+    /// The stream is open: play it, or without a source let Windows open the address itself.
+    fn start(&mut self, id: u32, source: Option<MediaSource>) {
+        let Some(station) = self.current.as_ref().filter(|_| self.playing) else {
+            return;
+        };
+        let (url, hwnd) = (station.url.clone(), self.hwnd.0 as isize);
+        self.player(move |p| {
+            if PLAY_ID.load(SeqCst) != id {
+                return Ok(());
+            }
+            // `stream` keeps the reserve, so the player need not build one of its own first.
+            p.SetRealTimePlayback(source.is_some())?;
+            let source = match source {
+                Some(source) => source,
+                None => {
+                    let uri = Uri::CreateUri(&HSTRING::from(&url))?;
+                    thread::spawn(move || watch_song(id, &url, hwnd));
+                    MediaSource::CreateFromUri(&uri)?
+                }
+            };
+            p.SetSource(&source)?;
+            p.Play()
+        });
+    }
+
+    /// Runs on the player's own thread: on this one Windows lets other window messages in while
+    /// the player works, and they would find the app state in use.
+    fn player(&self, job: impl FnOnce(&MediaPlayer) -> Result<()> + Send + 'static) {
+        // A failed job leaves the app in the playing state, so the watchdog tries again.
+        let _ = self.player.send(Box::new(job));
     }
 
     fn stop(&mut self) {
         PLAY_ID.fetch_add(1, SeqCst);
         self.playing = false;
         lock(&SONG).clear();
-        // Dropping the source closes the connection; Pause would keep buffering old audio.
-        let _ = self.player.SetSource(None);
+        self.silence();
+    }
+
+    fn silence(&self) {
+        self.player(|p| {
+            stream::close();
+            // Dropping the source closes the connection; Pause would keep buffering old audio.
+            p.SetSource(None)
+        });
     }
 
     fn toggle(&mut self) {
@@ -141,18 +231,36 @@ impl App {
 
     fn set_volume(&mut self, volume: u32, save: bool) {
         self.volume = volume;
-        let _ = self.player.SetVolume(volume as f64 / 100.0);
+        self.player(move |p| p.SetVolume(volume as f64 / 100.0));
+        self.mute(false);
         if save {
+            if let Some(s) = &self.current {
+                self.volumes.insert(s.url.clone(), volume);
+            }
             self.save();
         }
     }
 
-    fn save(&self) {
-        stations::save_state(self.current.as_ref().map_or("", |s| &s.url), self.volume);
+    fn mute(&mut self, muted: bool) {
+        self.muted = muted;
+        self.player(move |p| p.SetIsMuted(muted));
     }
 
-    fn state(&self) -> Result<MediaPlaybackState> {
-        self.player.PlaybackSession()?.PlaybackState()
+    fn next(&mut self) {
+        let at = self.stations.iter().position(|s| self.is_current(s));
+        let next = at.map_or(0, |i| (i + 1) % self.stations.len());
+        if let Some(station) = self.stations.get(next).cloned() {
+            self.play(station);
+        }
+    }
+
+    fn save(&self) {
+        let url = self.current.as_ref().map_or("", |s| &s.url);
+        stations::save_state(url, self.volume, &self.volumes);
+    }
+
+    fn state(&self) -> MediaPlaybackState {
+        MediaPlaybackState(STATE.load(SeqCst))
     }
 
     fn connecting(&self) -> bool {
@@ -174,8 +282,8 @@ impl App {
             return;
         }
         match self.state() {
-            Ok(MediaPlaybackState::Playing) => self.waited = 0,
-            Ok(MediaPlaybackState::Opening | MediaPlaybackState::Buffering) => self.waited += 1,
+            MediaPlaybackState::Playing => self.waited = 0,
+            MediaPlaybackState::Opening | MediaPlaybackState::Buffering => self.waited += 1,
             _ => self.waited += 2, // ended or failed: no point in waiting as long
         }
         if self.waited >= 3 {
@@ -191,14 +299,16 @@ impl App {
             return format!("Bağlanıyor: {}", s.name);
         }
         let song = lock(&SONG);
-        if song.is_empty() {
+        if self.muted {
+            format!("Sessiz: {}", s.name)
+        } else if song.is_empty() {
             format!("Çalıyor: {}", s.name)
         } else {
             format!("{song}\n{}", s.name)
         }
     }
 
-    fn update_tray(&self, action: NOTIFY_ICON_MESSAGE) {
+    fn tray(&self) -> NOTIFYICONDATAW {
         let mut data = NOTIFYICONDATAW {
             cbSize: size_of::<NOTIFYICONDATAW>() as u32,
             hWnd: self.hwnd,
@@ -214,10 +324,16 @@ impl App {
             .take(data.szTip.len() - 1)
             .collect();
         data.szTip[..tip.len()].copy_from_slice(&tip);
-        // SAFETY: `data` is fully initialised, has its size set and outlives the call.
-        unsafe {
-            let _ = Shell_NotifyIconW(action, &data);
-        }
+        data
+    }
+}
+
+/// Must not be called from inside `app()`.
+fn update_tray(action: NOTIFY_ICON_MESSAGE) {
+    let data = app(|a| a.tray());
+    // SAFETY: `data` is fully initialised, has its size set and outlives the call.
+    unsafe {
+        let _ = Shell_NotifyIconW(action, &data);
     }
 }
 
@@ -228,6 +344,7 @@ fn post(hwnd: isize, msg: u32, id: u32) {
     }
 }
 
+/// Only for what `stream` cannot play.
 /// shortcut: polls a second short connection every 20 s, switch to one shared stream if a station bans it.
 fn watch_song(id: u32, url: &str, hwnd: isize) {
     while PLAY_ID.load(SeqCst) == id {
@@ -256,10 +373,9 @@ fn error_box(text: &str) {
 /// Shows the player state in the tray and the panel, and blinks while there is no sound yet.
 /// Must not be called from inside `app()`.
 fn refresh() {
-    let (hwnd, panel, flyouts, connecting) = app(|a| {
-        a.update_tray(NIM_MODIFY);
-        (a.hwnd, a.panel, a.flyouts(), a.connecting())
-    });
+    update_tray(NIM_MODIFY);
+    let (hwnd, panel, flyouts, connecting) =
+        app(|a| (a.hwnd, a.panel, a.flyouts(), a.connecting()));
     // SAFETY: Win32 calls on the UI thread without pointers.
     unsafe {
         if connecting {
@@ -294,6 +410,17 @@ fn command(cmd: usize) {
         CMD_PANEL => panel::toggle(),
         CMD_SEARCH => search::open(),
         CMD_EDIT => edit::open(),
+        CMD_SETTINGS => settings::open(),
+        CMD_SONG => settings::search_song(),
+        settings::CMD_NEXT => {
+            app(App::next);
+            refresh();
+            panel::refresh_lists();
+        }
+        settings::CMD_MUTE => {
+            app(|a| a.mute(!a.muted));
+            refresh();
+        }
         // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
         CMD_QUIT => unsafe {
             let _ = DestroyWindow(app(|a| a.hwnd));
@@ -319,8 +446,8 @@ extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
             TASKBAR_CREATED.store(RegisterWindowMessageW(w!("TaskbarCreated")), SeqCst)
         },
         WM_TRAY => match lp.0 as u32 {
-            WM_LBUTTONUP => command(CMD_PANEL),
-            WM_RBUTTONUP => command(CMD_TOGGLE),
+            WM_LBUTTONUP => settings::click(false),
+            WM_RBUTTONUP => settings::click(true),
             _ => {}
         },
         WM_COMMAND => command(wp.0 & 0xffff),
@@ -335,20 +462,27 @@ extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
             }
         }
         WM_STATE => {
-            app(|a| a.connected = a.state() == Ok(MediaPlaybackState::Playing));
+            app(|a| a.connected = a.state() == MediaPlaybackState::Playing);
             refresh();
         }
-        WM_SONG if wp.0 as u32 == PLAY_ID.load(SeqCst) => refresh(),
+        WM_SOURCE => {
+            let offered = lock(&stream::SOURCE).take();
+            if let Some((id, source)) = offered.filter(|(id, _)| *id == PLAY_ID.load(SeqCst)) {
+                app(|a| a.start(id, source));
+            }
+        }
+        WM_SONG if wp.0 as u32 == PLAY_ID.load(SeqCst) => {
+            refresh();
+            popup::song_changed();
+        }
         WM_DESTROY => {
-            app(|a| {
-                a.stop();
-                a.update_tray(NIM_DELETE);
-            });
+            app(App::stop);
+            update_tray(NIM_DELETE);
             // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
             unsafe { PostQuitMessage(0) }
         }
         // Explorer restarted and forgot our icon.
-        m if m != 0 && m == TASKBAR_CREATED.load(SeqCst) => app(|a| a.update_tray(NIM_ADD)),
+        m if m != 0 && m == TASKBAR_CREATED.load(SeqCst) => update_tray(NIM_ADD),
         // SAFETY: forwards the arguments Windows gave this window procedure.
         _ => return unsafe { DefWindowProcW(hwnd, msg, wp, lp) },
     }
@@ -401,11 +535,7 @@ fn run() -> Result<()> {
             error_box(&format!("İstasyon listesi okunamadı: {e}"));
             Vec::new()
         });
-        let (last, volume) = stations::load_state();
-        let player = MediaPlayer::new()?;
-        // Media keys would pause a live stream and fight the reconnect watchdog.
-        player.CommandManager()?.SetIsEnabled(false)?;
-        player.SetVolume(volume as f64 / 100.0)?;
+        let (last, volume, volumes) = stations::load_state();
 
         let instance: HINSTANCE = GetModuleHandleW(None)?.into();
         let [stopped, playing, connecting] = panel::STATE_COLORS;
@@ -438,18 +568,17 @@ fn run() -> Result<()> {
         let panel = panel::create(instance)?;
         let search = search::create(instance)?;
         let edit = edit::create(instance)?;
-        let target = hwnd.0 as isize;
-        player
-            .PlaybackSession()?
-            .PlaybackStateChanged(&TypedEventHandler::new(move |_, _| {
-                post(target, WM_STATE, 0);
-                Ok(())
-            }))?;
+        let options = settings::create(instance)?;
+        let popup = popup::create(instance)?;
+        let player = start_player(volume, hwnd.0 as isize)?;
         let current = stations.iter().find(|s| s.url == last).cloned();
         APP_STATE.set(Some(App {
             hwnd,
             search,
             edit,
+            options,
+            popup,
+            settings: Settings::load(),
             panel,
             player,
             stations,
@@ -457,18 +586,23 @@ fn run() -> Result<()> {
             current,
             playing: false,
             volume,
+            volumes,
+            muted: false,
             waited: 0,
             connected: false,
             blink: false,
             icons,
         }));
-        app(|a| a.update_tray(NIM_ADD));
+        update_tray(NIM_ADD);
+        if app(|a| a.settings.autoplay) {
+            command(CMD_TOGGLE);
+        }
         SetTimer(Some(hwnd), TIMER_WATCHDOG, 5000, None);
 
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
             LAST_MESSAGE.set(msg.message);
-            if ![panel, search, edit]
+            if ![panel, search, edit, options]
                 .iter()
                 .any(|w| IsDialogMessageW(*w, &msg).as_bool())
             {
