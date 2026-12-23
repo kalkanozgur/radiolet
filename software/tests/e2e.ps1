@@ -161,6 +161,17 @@ $seen = foreach ($i in 1..10) {
   [void][U]::PostMessage($panel, 0x20A, [IntPtr](120 -shl 16), [IntPtr]0); Start-Sleep -Milliseconds 300
   $got = foreach ($row in 1001, 1003) { Command $main $row; Start-Sleep -Milliseconds 500; [int][U]::SendMessage($bar, 0x400, [IntPtr]0, [NullString]::Value) }
   Check 'and keeps what the wheel set' ("$got" -eq '1 9') "$got"
+  # The bar as it is on the screen against a full redraw, which PrintWindow asks for.
+  if (-not [U]::IsWindowVisible($panel)) { Command $main 14; Start-Sleep -Milliseconds 500 }
+  $r = New-Object U+R; [void][U]::GetWindowRect($bar, [ref]$r); $size = New-Object Drawing.Size ($r.Rt - $r.L), ($r.B - $r.T)
+  $wrong = foreach ($volume in 80, 10) {
+    Command $main (100 + $volume); Start-Sleep -Milliseconds 500
+    $seen, $full = 1..2 | ForEach-Object { New-Object Drawing.Bitmap $size.Width, $size.Height }
+    $g = [Drawing.Graphics]::FromImage($seen); $g.CopyFromScreen($r.L, $r.T, 0, 0, $size)
+    $g = [Drawing.Graphics]::FromImage($full); $dc = $g.GetHdc(); [void][U]::PrintWindow($bar, $dc, 2); $g.ReleaseHdc($dc)
+    $n = 0; foreach ($x in 0..($size.Width - 1)) { foreach ($y in 0..($size.Height - 1)) { if ($seen.GetPixel($x, $y) -ne $full.GetPixel($x, $y)) { $n++ } } }; $n
+  }
+  Check 'the volume bar is redrawn whole' ("$wrong" -eq '0 0') "$wrong pixels differ"
   Command $main 10; Start-Sleep 1; Check 'right click stops' ((Status) -eq 'Durdu') (Status)
   # Fast, mixed commands: a message that lands while the player is busy once closed the app.
   $random = New-Object Random 7; foreach ($i in 1..80) { Command $main @(1000, 1001, 1002, 1015, 10, 17, 18, 14, 15, 12, 11, 101)[$random.Next(12)]; Start-Sleep -Milliseconds $random.Next(5, 200) }

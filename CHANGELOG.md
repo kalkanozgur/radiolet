@@ -16,6 +16,7 @@ Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 - Her istasyonun kendi ses düzeyi
 
 ### Düzeltildi
+- İstasyon değişince ses çubuğunda eski yuvarlağın izi kalıyordu
 - Fare tekerleğiyle ayarlanan ses kaydedilmiyor, istasyon eski sesine dönüyordu
 - Çalmanın ilk yarım dakikasındaki kesintiler: yayın uygulamanın kendi tamponundan çalınır
 - Oynatıcı meşgulken gelen bir tıklama uygulamayı kapatabiliyordu
