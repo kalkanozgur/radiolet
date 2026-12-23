@@ -13,6 +13,7 @@ Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 - Bağlanırken simge yeşil-turuncu yanıp söner
 
 ### Düzeltildi
+- Ses çubuğu Windows'unki gibi: tıklanan yere gider, tekerlek panelin her yerinde çalışır (liste hariç)
 - Fare tekerleği ve yukarı/aşağı tuşları ses çubuğunda ters çalışıyordu
 
 ### Değişti

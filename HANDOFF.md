@@ -5,7 +5,7 @@
 Windows sürümü çalışıyor (prototip): çalma, arama, şarkı adı, yeniden bağlanma. Mobil sürüm başlamadı.
 
 ## Son yapılanlar
-- Liste düzenleme panelde (`software/src/edit.rs`); ses çubuğunun tekerlek yönü düzeldi
+- Liste düzenleme panelde (`software/src/edit.rs`); ses çubuğu Windows'unki gibi (tekerlek, tıklama)
 - İstasyon arama panel görünümüne geçti (`software/src/search.rs`)
 - Traydio benzeri panel (`software/src/panel.rs`), bağlanıyor göstergesi, yeni tıklama düzeni
 - İskelet, Windows uygulaması, birim testleri ve `software/tests/e2e.ps1`

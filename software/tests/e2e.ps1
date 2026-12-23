@@ -81,6 +81,12 @@ try {
   $wheel = foreach ($step in 120, -120) { [void][U]::PostMessage($bar, 0x20A, [IntPtr]($step * 65536), [IntPtr]0); Volume }
   $keys = foreach ($key in 0x26, 0x28, 0x27, 0x25) { [void][U]::PostMessage($bar, 0x100, [IntPtr]$key, [IntPtr]0); [void][U]::PostMessage($bar, 0x101, [IntPtr]$key, [IntPtr]0); Volume }
   Check 'wheel up, arrow up and right raise the volume' ("$wheel $keys" -eq '52 50 52 50 52 50') "$wheel $keys"
+  [void][U]::PostMessage($panel, 0x20A, [IntPtr](120 * 65536), [IntPtr]0); $got = Volume; Check 'wheel works beside the bar' ($got -eq 52) $got
+  Command $main 200; [void][U]::PostMessage($panel, 0x20A, [IntPtr](120 * 65536), [IntPtr]0); $got = Volume; Check 'wheel stops at 100' ($got -eq 100) $got
+  $r = New-Object U+R; [void][U]::GetWindowRect($bar, [ref]$r); $width = $r.Rt - $r.L; $y = [int](($r.B - $r.T) / 2)
+  $clicks = foreach ($part in 0, 0.25, 0.75, 1) { $at = [IntPtr](($y -shl 16) -bor [int](($width - 1) * $part)); [void][U]::PostMessage($bar, 0x201, [IntPtr]1, $at); [void][U]::PostMessage($bar, 0x202, [IntPtr]0, $at); Volume }
+  Check 'a click sets the volume there' ($clicks[0] -eq 0 -and [math]::Abs($clicks[1] - 25) -le 4 -and [math]::Abs($clicks[2] - 75) -le 4 -and $clicks[3] -eq 100) "$clicks, label $([U]::Text([U]::GetDlgItem($panel, 33)))"
+  $saved = [int](Get-Content "$Out\appdata\radiolet\state.txt")[0]; Check 'volume saved' ($saved -eq 100) $saved
   Command $main 101
 
   $edit = [U]::Find($app.Id, 'RadioletEdit'); $rows = [U]::GetDlgItem($edit, 47); $name = [U]::GetDlgItem($edit, 40); $url = [U]::GetDlgItem($edit, 41)
