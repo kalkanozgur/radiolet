@@ -1,0 +1,42 @@
+# Etiketle yayımlar: v1.2.3 → derle, exe'yi ve CHANGELOG bölümünü sürüm sayfasına koy.
+# Uygulama yalnız "radiolet.exe" adlı dosyayla güncellenir (software/src/update.rs).
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    working-directory: software
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Sürüm ve notlar
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          $cargo = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          if ($cargo -ne $version) { throw "Cargo.toml: $cargo, etiket: $version" }
+          $log = Get-Content ../CHANGELOG.md -Raw -Encoding utf8
+          $notes = [regex]::Match($log, "(?ms)^## \[$([regex]::Escape($version))\][^\n]*\n(.*?)(?=^## \[|\z)").Groups[1].Value.Trim()
+          if (-not $notes) { throw "CHANGELOG.md içinde $version bölümü yok" }
+          $notes | Set-Content ../notes.md -Encoding utf8
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo test --locked
+      - run: cargo build --locked --release
+      - name: Yayımla
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $hash = (Get-FileHash target/release/radiolet.exe).Hash.ToLower()
+          "`nSHA-256 (``radiolet.exe``): ``$hash``" | Add-Content ../notes.md -Encoding utf8
+          gh release create $env:GITHUB_REF_NAME target/release/radiolet.exe --verify-tag --title "Radiolet $env:GITHUB_REF_NAME" --notes-file ../notes.md

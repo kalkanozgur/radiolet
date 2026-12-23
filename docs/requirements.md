@@ -1,7 +1,7 @@
 # Gereksinimler
 
 ## Amaç
-Traydio'nun temel işini (tepsiden radyo dinlemek) çok daha az bellek ve diskle yapmak.
+Tepsiden radyo dinlemek; çok az bellek ve disk kullanmak.
 
 ## Fonksiyonel gereksinimler
 | # | Gereksinim | Durum |
@@ -18,8 +18,9 @@ Traydio'nun temel işini (tepsiden radyo dinlemek) çok daha az bellek ve diskle
 | F10 | Her istasyonun kendi ses düzeyi | Var |
 | F11 | Ayarlar ve hakkında sayfası | Var |
 | F12 | Şarkı değişince bildirim, şarkıyı müzik servisinde arama | Var |
+| F13 | GitHub'dan güncelleme (doğrulanmış indirme, kullanıcı onayıyla) | Var |
 
-Kapsam dışı (Traydio'da var, istenmedi): cihaza yansıtma, Last.fm, yerel müzik, beyaz gürültü, mini oynatıcı, çoklu dil.
+Kapsam dışı: cihaza yansıtma, Last.fm, yerel müzik, beyaz gürültü, mini oynatıcı, çoklu dil.
 
 ## Çevre
 Windows 11 x64'te denendi. Windows 10 ve ARM64: doğrulanmadı.

@@ -2,7 +2,7 @@
 - Tarih: 2026-12-23
 - Durum: Kabul
 ## Bağlam
-Traydio 2.3.1 (.NET 11, WinUI 3, LibVLC) aynı işi 141 MB kurulum ve 269 MB özel bellekle yapıyor. Hafif bir karşılığı isteniyor; Android ve iOS sonra düşünülüyor.
+Windows tepsisinden, az bellek ve disk kullanarak radyo dinlemek isteniyor; Android ve iOS sonra düşünülüyor.
 ## Karar
 - Ad: Radiolet. Gerekçe: `research/notes/2026-12-23_app-name-scan.md`.
 - Modüller: software (Rust), research.

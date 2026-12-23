@@ -8,6 +8,7 @@ license = "MIT"
 version = "0.101.0"
 features = [
     "Data_Json", "Foundation", "Foundation_Collections", "Media_Core", "Media_MediaProperties", "Media_Playback",
+    "Security_Cryptography_Core",
     "Storage_Streams", "Web_Http", "Web_Http_Filters", "Web_Http_Headers",
     "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_UI_Controls", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_Security",
     "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_System_WinRT",

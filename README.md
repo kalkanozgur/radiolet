@@ -5,9 +5,16 @@ Türkçe: [README.tr.md](README.tr.md)
 
 | Field | Value |
 |---|---|
-| Status | Prototype |
+| Status | v0.1.0 (Windows) |
 | Modules | software (Rust), research |
 | Started | 2026-12-23 |
+
+## Install
+1. Download `radiolet.exe` from the [latest release](https://github.com/kalkanozgur/radiolet/releases/latest), put it in a folder you can write to and run it. Needs 64-bit Windows 10/11; tested on Windows 11.
+2. The file is not signed, so Windows may warn. You can compare its hash with the release page first: `Get-FileHash radiolet.exe`.
+3. To update: Settings > About (Ayarlar > Hakkında), click the version row.
+
+The interface is in Turkish. To remove it, turn off "Windows ile başlat", quit, then delete the exe and `%APPDATA%\radiolet`.
 
 ## Usage
 - Left-click the tray icon: open the panel (stations, song, volume, search, quit).
@@ -18,6 +25,9 @@ Türkçe: [README.tr.md](README.tr.md)
 - Every station keeps its own volume.
 - The magnifier next to the song looks it up on the chosen service; click it again to try the next one. With Spotify, Apple Music or Qobuz it first asks Deezer's open catalogue whether the song exists, and opens YouTube if not.
 - The gear button opens the settings: start with Windows, play on open, tray clicks, song pop-up, buffer, song search service, about. Click a row to change it. They are saved in `%APPDATA%\radiolet\settings.txt`.
+
+## Network
+It connects only to the station you play, radio-browser.info (when you search for stations), Deezer (asked for the song when you click the magnifier) and GitHub (a daily version check; "Yeni sürümü haber ver" turns it off).
 
 ## Folder structure
 ```

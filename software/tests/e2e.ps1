@@ -33,6 +33,7 @@ public static class A{  public static float Peak(uint pid){ ID d; ((IDE)new DE()
 $null = New-Item -ItemType Directory -Force "$Out\appdata\radiolet"
 $env:APPDATA = "$Out\appdata"; $list = "$Out\appdata\radiolet\stations.txt"; $log = "$Out\server.log"
 Remove-Item $list, $log -ErrorAction SilentlyContinue
+Set-Content "$Out\appdata\radiolet\settings.txt" "update_check=0" # a note about a release would disturb the checks
 $script:failed = 0
 [void][U]::SetProcessDPIAware() # else the screenshot is cropped on scaled displays
 function Check($name, $ok, $info) { if (-not $ok) { $script:failed++ }; "$(if ($ok) {'PASS'} else {'FAIL'})  $name  $info" }
@@ -152,7 +153,7 @@ $seen = foreach ($i in 1..10) {
   Command $options 2; Start-Sleep -Milliseconds 300; Tray 0x205; Check 'right click plays the next station' ((Status) -match 'Drop') (Status)
   Command $main 18; Start-Sleep 4; Check 'mute' ((Status) -eq 'Sessiz: Drop' -or (Status) -match 'Bağlanıyor') (Status); Command $main 18
   Command $main 15; Start-Sleep -Milliseconds 400; Choose 2; $got = "$(Setting left_click) $(Setting right_click)"; Check 'one click always opens the panel' ($got -eq '1 0') $got
-  Choose 7; Start-Sleep -Milliseconds 300; Check 'about page' ([int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value) -eq 5); Screenshot $options about
+  Choose 8; Start-Sleep -Milliseconds 300; Check 'about page' ([int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value) -eq 4); Screenshot $options about
   Command $options 2; Command $options 2; Start-Sleep -Milliseconds 300
 
   Command $main 1001; Start-Sleep -Milliseconds 300; Command $main 101; Command $main 1003; Start-Sleep -Milliseconds 300; Command $main 107
