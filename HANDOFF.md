@@ -20,7 +20,7 @@ Windows sürümü v0.1.0 olarak yayımlandı. Mobil sürüm başlamadı; proje �
 - Android ve iOS hangi teknolojiyle yapılacak? (ayrı ADR)
 
 ## Yapılacaklar
-- Uzun süreli (saatlerce) bellek ölçümü
+- Uzun süre ölçümü sürüyor (2026-12-23 15:32'de başladı, 8 saat): `pwsh -File software/tests/soak.ps1 -Report`; bitince sonucu `research/measurements/` altına yaz
 - Panel ve arama açık temada ve başka DPI ölçeklerinde denenmedi
 
 ## Sıradaki adımlar (sırayla)
