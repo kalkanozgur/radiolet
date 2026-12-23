@@ -266,6 +266,8 @@ pub fn refresh(panel: HWND) {
     let bar = control(panel, ID_VOLUME);
     if send(bar, TBM_GETPOS, 0, 0) != volume as isize {
         send(bar, TBM_SETPOS, 1, volume as isize);
+        // Windows redraws only its own, smaller thumb and not the coloured line.
+        repaint(bar, None);
     }
 }
 
