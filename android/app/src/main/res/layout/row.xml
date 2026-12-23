@@ -16,7 +16,7 @@
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:ellipsize="end"
-        android:maxLines="1"
+        android:maxLines="2"
         android:textColor="@color/station" />
 
     <!-- The row blocks its focus: a focusable child would swallow taps on the row, and ImageButton

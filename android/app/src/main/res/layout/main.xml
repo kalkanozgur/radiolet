@@ -77,7 +77,6 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:accessibilityLiveRegion="polite"
             android:orientation="vertical"
             android:paddingTop="8dp"
             android:paddingBottom="8dp">
@@ -95,8 +94,9 @@
                 style="@android:style/TextAppearance.Material.Caption"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:accessibilityLiveRegion="polite"
                 android:ellipsize="end"
-                android:maxLines="1" />
+                android:maxLines="2" />
         </LinearLayout>
 
         <ImageButton

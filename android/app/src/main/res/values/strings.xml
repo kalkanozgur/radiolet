@@ -12,6 +12,7 @@
     <string name="move_up">Yukarı taşı</string>
     <string name="move_down">Aşağı taşı</string>
     <string name="delete">Sil</string>
+    <string name="delete_question">%1$s silinsin mi?</string>
     <string name="more">%1$s: seçenekler</string>
     <string name="remote_hint">Düzenlemek için OK’e uzun bas</string>
     <string name="play">Çal</string>
@@ -19,6 +20,9 @@
     <string name="stopped">Durdu</string>
     <string name="playing">Çalıyor</string>
     <string name="connecting">Bağlanıyor…</string>
+    <string name="no_answer">Yayın yanıt vermiyor, yeniden deneniyor…</string>
+    <string name="waiting">Bekliyor</string>
+    <string name="row_playing">%1$s, çalıyor</string>
     <string name="empty">Liste boş. Büyüteçle ara veya artıyla ekle.</string>
     <string name="invalid">Ad boş olamaz; adres http:// veya https:// ile başlamalı.</string>
     <string name="exists">Bu adres listede var.</string>
@@ -26,5 +30,5 @@
     <string name="search_hint">Adı yaz, ara</string>
     <string name="searching">Aranıyor…</string>
     <string name="no_result">Sonuç yok.</string>
-    <string name="search_failed">Arama başarısız: %1$s</string>
+    <string name="search_failed">Arama yapılamadı. İnternet bağlantını kontrol edip yeniden dene.</string>
 </resources>

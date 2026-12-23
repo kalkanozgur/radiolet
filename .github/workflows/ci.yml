@@ -51,3 +51,10 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+      # A crash at launch passes the tests and lint above. The pictures show the TV layout.
+      - run: sudo chmod 666 /dev/kvm && ./smoke.sh
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: android-tv
+          path: android/build/smoke

@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Typeface
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -24,6 +25,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import java.io.IOException
 
 private const val SEARCH = 1
+private const val NO_ANSWER_MS = 20_000L
 
 class MainActivity : Activity(), Player.Listener {
     private lateinit var title: TextView
@@ -36,6 +38,9 @@ class MainActivity : Activity(), Player.Listener {
 
     /** Picked in the search while the player was not connected yet. */
     private var pending: Station? = null
+
+    /** Since when the station is being connected to, in uptime; 0 when it is not. */
+    private var connectingSince = 0L
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -112,30 +117,48 @@ class MainActivity : Activity(), Player.Listener {
         val player = controller
         pending = if (player == null) station else null
         player?.run {
-            setMediaItem(MediaItem.Builder().setMediaId(station.url).build())
+            setMediaItem(mediaItem(station))
             prepare()
             play()
         }
     }
 
-    private fun isPlaying(station: Station) =
-        controller?.run { playWhenReady && currentMediaItem?.mediaId == station.url } == true
+    /** Only names the station; the service looks it up in the list. */
+    private fun mediaItem(station: Station) = MediaItem.Builder().setMediaId(station.url).build()
 
-    override fun onEvents(player: Player, events: Player.Events) = show()
+    private fun isPlaying(station: Station) =
+        isLoaded(station) && controller?.playWhenReady == true
+
+    override fun onEvents(player: Player, events: Player.Events) {
+        if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) connectingSince = 0
+        show()
+    }
 
     private fun show() {
         val player = controller
         val now = player?.currentMediaItem?.mediaMetadata
         val playing = player != null && player.playWhenReady && now != null
+        val connecting = playing && player.playbackState != Player.STATE_READY
+        val time = SystemClock.uptimeMillis()
+        if (!connecting) {
+            connectingSince = 0
+        } else if (connectingSince == 0L) {
+            connectingSince = time
+            status.postDelayed(::show, NO_ANSWER_MS)
+        }
         title.text = now?.title ?: Stations.last(this)?.name ?: getString(R.string.app_name)
         val state = getString(
             when {
                 !playing -> R.string.stopped
-                player.playbackState != Player.STATE_READY -> R.string.connecting
+                player.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE -> R.string.waiting
+                connecting && time - connectingSince >= NO_ANSWER_MS -> R.string.no_answer
+                connecting -> R.string.connecting
                 else -> R.string.playing
             },
         )
-        status.text = listOfNotNull(state, now?.artist).joinToString(" · ")
+        // TalkBack reads this line out every time it is set.
+        val line = listOfNotNull(state, now?.artist).joinToString(" · ")
+        if (line != status.text.toString()) status.text = line
         toggle.setImageResource(if (playing) R.drawable.ic_stop else R.drawable.ic_play)
         toggle.contentDescription = getString(if (playing) R.string.stop else R.string.play)
         rows.notifyDataSetChanged()
@@ -164,9 +187,24 @@ class MainActivity : Activity(), Player.Listener {
             item(R.string.edit) { edit(station) }
             if (position > 0) item(R.string.move_up) { swap(position - 1) }
             if (position < stations.lastIndex) item(R.string.move_down) { swap(position + 1) }
-            item(R.string.delete) { save(stations - station) }
+            item(R.string.delete) { delete(station) }
             show()
         }
+    }
+
+    private fun isLoaded(station: Station) = controller?.currentMediaItem?.mediaId == station.url
+
+    private fun delete(station: Station) {
+        AlertDialog.Builder(this)
+            .setMessage(getString(R.string.delete_question, station.name))
+            .setPositiveButton(R.string.delete) { _, _ ->
+                if (save(stations - station) && isLoaded(station)) {
+                    controller?.pause()
+                    controller?.clearMediaItems()
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     /** Changes [old], or adds a new station when there is none. */
@@ -186,7 +224,11 @@ class MainActivity : Activity(), Player.Listener {
             when {
                 new == null -> url.error = getString(R.string.invalid)
                 stations.any { it != old && it.url == new.url } -> url.error = getString(R.string.exists)
-                save(if (old == null) stations + new else stations.map { if (it == old) new else it }) -> dialog.dismiss()
+                save(if (old == null) stations + new else stations.map { if (it == old) new else it }) -> {
+                    // Goes on playing under the new name; another address is connected to at once.
+                    if (old != null && old != new && isLoaded(old)) controller?.replaceMediaItem(0, mediaItem(new))
+                    dialog.dismiss()
+                }
             }
         }
     }
@@ -203,6 +245,7 @@ class MainActivity : Activity(), Player.Listener {
                 text = station.name
                 setTypeface(null, if (isPlaying(station)) Typeface.BOLD else Typeface.NORMAL)
                 isActivated = isPlaying(station)
+                contentDescription = if (isActivated) getString(R.string.row_playing, station.name) else null
             }
             row.findViewById<View>(R.id.more).apply {
                 contentDescription = getString(R.string.more, station.name)

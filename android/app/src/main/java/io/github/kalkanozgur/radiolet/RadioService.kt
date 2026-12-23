@@ -1,9 +1,11 @@
 package io.github.kalkanozgur.radiolet
 
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -15,7 +17,12 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.ForwardingRenderer
+import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.metadata.MetadataOutput
+import androidx.media3.exoplayer.metadata.MetadataRenderer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.extractor.metadata.icy.IcyInfo
@@ -29,6 +36,7 @@ import com.google.common.util.concurrent.ListenableFuture
 
 private const val AFTER_END_MS = 1_000L
 private const val AFTER_ERROR_MS = 5_000L
+private const val GIVE_UP_MS = 30 * 60_000L
 
 /** Plays the stations; the screens, the notification, headsets and remotes all control it from outside. */
 @OptIn(UnstableApi::class)
@@ -42,8 +50,16 @@ class RadioService : MediaSessionService() {
         player.prepare()
     }
 
+    /** Without it a night without network would keep the device awake until morning. */
+    private val giveUp = Runnable { player.pause() }
+    private var silent = false
+    private lateinit var wakeLock: PowerManager.WakeLock
+
     override fun onCreate() {
         super.onCreate()
+        wakeLock = getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "radiolet:reconnect")
+            .apply { setReferenceCounted(false) }
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent(USER_AGENT)
             .setAllowCrossProtocolRedirects(true)
@@ -55,7 +71,7 @@ class RadioService : MediaSessionService() {
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
-        player = ExoPlayer.Builder(this)
+        player = ExoPlayer.Builder(this, Renderers(this))
             .setMediaSourceFactory(sources)
             .setAudioAttributes(audio, true)
             .setHandleAudioBecomingNoisy(true)
@@ -75,7 +91,7 @@ class RadioService : MediaSessionService() {
     override fun onGetSession(controller: ControllerInfo) = session
 
     override fun onDestroy() {
-        handler.removeCallbacks(reconnect)
+        handler.removeCallbacksAndMessages(null)
         session.release()
         player.release()
         super.onDestroy()
@@ -87,7 +103,13 @@ class RadioService : MediaSessionService() {
             if (!playWhenReady) {
                 handler.removeCallbacks(reconnect)
                 player.stop()
+                showSong("")
             }
+        }
+
+        // A phone call or an assistant is over: go on live, not from the old audio in the buffer.
+        override fun onPlaybackSuppressionReasonChanged(reason: Int) {
+            if (reason == Player.PLAYBACK_SUPPRESSION_REASON_NONE && player.playWhenReady) reconnect.run()
         }
 
         override fun onPlaybackStateChanged(state: Int) {
@@ -98,23 +120,35 @@ class RadioService : MediaSessionService() {
 
         private fun reconnectIn(delay: Long) {
             handler.removeCallbacks(reconnect)
-            if (player.playWhenReady) handler.postDelayed(reconnect, delay)
+            if (!player.playWhenReady) return
+            // The player lets the device sleep once a stream is over, and the reconnect would sleep with it.
+            wakeLock.acquire(delay + 1_000)
+            handler.postDelayed(reconnect, delay)
+        }
+
+        override fun onEvents(player: Player, events: Player.Events) {
+            val now = player.playWhenReady && player.playbackState != Player.STATE_READY
+            if (now == silent) return
+            silent = now
+            if (now) handler.postDelayed(giveUp, GIVE_UP_MS) else handler.removeCallbacks(giveUp)
         }
 
         override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
-            handler.removeCallbacks(reconnect)
+            handler.removeCallbacksAndMessages(null)
+            silent = false
             if (item != null) Stations.saveLast(this@RadioService, item.mediaId)
         }
 
         override fun onMetadata(metadata: Metadata) {
+            for (i in 0 until metadata.length()) (metadata[i] as? IcyInfo)?.let { showSong(songTitle(it.rawMetadata)) }
+        }
+
+        private fun showSong(song: String) {
             val item = player.currentMediaItem ?: return
-            for (i in 0 until metadata.length()) {
-                val icy = metadata[i] as? IcyInfo ?: continue
-                val named = item.buildUpon()
-                    .setMediaMetadata(describe(item.mediaMetadata.station.toString(), songTitle(icy.rawMetadata)))
-                    .build()
-                if (named != item) player.replaceMediaItem(player.currentMediaItemIndex, named)
-            }
+            val named = item.buildUpon()
+                .setMediaMetadata(describe(item.mediaMetadata.station.toString(), song))
+                .build()
+            if (named != item) player.replaceMediaItem(player.currentMediaItemIndex, named)
         }
     }
 
@@ -133,7 +167,8 @@ class RadioService : MediaSessionService() {
             }
             val stations = Stations.load(this@RadioService)
             if (stations.isNotEmpty()) {
-                val now = stations.indexOfFirst { it.url == player.currentMediaItem?.mediaId }
+                val url = player.currentMediaItem?.mediaId ?: Stations.last(this@RadioService)?.url
+                val now = stations.indexOfFirst { it.url == url }
                 this@RadioService.player.run {
                     setMediaItem(mediaItem(stations[(now + step).mod(stations.size)]))
                     prepare()
@@ -185,5 +220,21 @@ class RadioService : MediaSessionService() {
             .setTitle(song.ifEmpty { station })
             .setArtist(station.takeIf { song.isNotEmpty() })
             .build()
+    }
+}
+
+/** Media3 looks for song names every 10 ms, which keeps the whole player awake; twice a second is plenty. */
+@OptIn(UnstableApi::class)
+private class Renderers(context: Context) : DefaultRenderersFactory(context) {
+    override fun buildMetadataRenderers(
+        context: Context,
+        output: MetadataOutput,
+        looper: Looper,
+        extensionMode: Int,
+        out: ArrayList<Renderer>,
+    ) {
+        out += object : ForwardingRenderer(MetadataRenderer(output, looper)) {
+            override fun getDurationToProgressUs(positionUs: Long, elapsedRealtimeUs: Long) = 500_000L
+        }
     }
 }

@@ -3,6 +3,7 @@ package io.github.kalkanozgur.radiolet
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.inputmethod.InputMethodManager
 import android.widget.ArrayAdapter
 import android.widget.EditText
@@ -25,8 +26,9 @@ class SearchActivity : Activity() {
         query = findViewById(R.id.query)
         status = findViewById(R.id.status)
         list = findViewById(R.id.list)
-        query.setOnEditorActionListener { _, _, _ ->
-            search(query.text.trim().toString())
+        // Enter on a keyboard or a remote reports both its press and its release.
+        query.setOnEditorActionListener { _, _, key ->
+            if (key == null || key.action == KeyEvent.ACTION_DOWN) search()
             true
         }
         list.setOnItemClickListener { _, _, position, _ ->
@@ -36,7 +38,8 @@ class SearchActivity : Activity() {
         }
     }
 
-    private fun search(words: String) {
+    private fun search() {
+        val words = query.text.trim().toString()
         if (words.isEmpty()) return
         val id = ++searchId
         status.setText(R.string.searching)
@@ -46,10 +49,10 @@ class SearchActivity : Activity() {
             val message = try {
                 found = searchStations(words)
                 if (found.isEmpty()) getString(R.string.no_result) else ""
-            } catch (e: IOException) {
-                getString(R.string.search_failed, e.message)
-            } catch (e: JSONException) {
-                getString(R.string.search_failed, e.message)
+            } catch (_: IOException) {
+                getString(R.string.search_failed)
+            } catch (_: JSONException) {
+                getString(R.string.search_failed)
             }
             runOnUiThread { if (id == searchId) show(found, message) }
         }

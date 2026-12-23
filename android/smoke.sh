@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Starts the release build on an Android TV emulator, walks through it with remote keys and takes pictures.
+# Needs Linux with KVM and the Android SDK; made for CI. Fails when the app does not start or crashes.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+app=io.github.kalkanozgur.radiolet
+image='system-images;android-28;android-tv;x86' # Android 9, what the older TV sticks run
+tools=$ANDROID_HOME/cmdline-tools/latest/bin
+out=build/smoke
+mkdir -p "$out"
+
+"$tools/sdkmanager" emulator "$image" < <(yes) > /dev/null
+echo no | "$tools/avdmanager" create avd --force --name tv --device tv_1080p --package "$image"
+"$ANDROID_HOME/emulator/emulator" -avd tv -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$out/emulator.txt" 2>&1 &
+trap 'adb emu kill || true' EXIT
+
+rm -f "$out/key"
+keytool -genkeypair -keystore "$out/key" -storepass android -alias test -keyalg RSA -dname CN=test
+"$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks "$out/key" --ks-pass pass:android \
+    --out "$out/app.apk" app/build/outputs/apk/release/app-release-unsigned.apk
+rm "$out/key"
+
+timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+adb install "$out/app.apk"
+
+picture() { sleep 3; adb exec-out screencap -p > "$out/$1.png"; }
+key() { adb shell input keyevent "$1"; }
+
+adb logcat -b crash -c
+adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER "$app"
+picture 1-start
+key DPAD_DOWN; key DPAD_CENTER; sleep 5
+picture 2-playing
+key MENU
+picture 3-menu
+key BACK; key DPAD_UP; key DPAD_UP; key DPAD_CENTER
+picture 4-search
+
+adb logcat -d -b crash | tee "$out/crash.txt"
+adb shell pidof "$app"
+[ ! -s "$out/crash.txt" ]

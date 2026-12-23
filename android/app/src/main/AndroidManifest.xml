@@ -20,8 +20,10 @@
         android:theme="@style/AppTheme"
         tools:targetApi="24">
 
+        <!-- Both screens are kept through a rotation, so typed text and results stay. -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="true"
             android:launchMode="singleTask">
             <intent-filter>
@@ -31,7 +33,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Kept through a rotation, so the results stay. -->
         <activity
             android:name=".SearchActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"

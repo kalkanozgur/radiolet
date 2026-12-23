@@ -32,9 +32,10 @@ fun searchStations(query: String): List<Found> {
     return (0 until answer.length()).mapNotNull { i ->
         val item = answer.getJSONObject(i)
         Stations.fromInput(item.optString("name"), item.optString("url_resolved"))?.let {
-            Found(it, "${item.optString("countrycode")} ${item.optString("codec")} ${item.optInt("bitrate")}")
+            val rate = item.optInt("bitrate").takeIf { rate -> rate > 0 }
+            Found(it, listOfNotNull(item.optString("countrycode"), item.optString("codec"), rate).joinToString(" "))
         }
-    }
+    }.distinctBy { it.station.url }
 }
 
 /** Song name out of an ICY block; empty when it has none. UTF-8 or, on older Turkish servers, Windows-1254. */
