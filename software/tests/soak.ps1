@@ -13,7 +13,7 @@ function Rows { if (Test-Path $Out) { @(Import-Csv $Out) } else { @() } }
 if ($Remove) {
   Unregister-ScheduledTask $task -Confirm:$false
   # Stopping the task leaves its hidden window's child running.
-  Get-CimInstance Win32_Process -Filter "ProcessId <> $PID" | Where-Object { $_.CommandLine -like "*-File*soak.ps1*$Out*" -and $_.Name -ne 'conhost.exe' } | ForEach-Object { Stop-Process -Id $_.ProcessId }
+  Get-CimInstance Win32_Process -Filter "ProcessId <> $PID" | Where-Object { $_.CommandLine -like "*-File*soak.ps1*$Out*" -and $_.Name -in 'pwsh.exe', 'powershell.exe' } | ForEach-Object { Stop-Process -Id $_.ProcessId }
   return
 }
 if ($Install) {
