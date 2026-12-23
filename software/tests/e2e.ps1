@@ -73,6 +73,8 @@ try {
   Check 'added station plays' ((Peak 5) -gt 0)
   Check 'added station saved' ((Get-Content $list | Where-Object { $_ -match '^[^#].*\|' }).Count -eq 3)
   Screenshot $search search
+  # Reopened first: a click elsewhere on the desktop closes it, as it should.
+  Command $main 11; Start-Sleep -Milliseconds 400
   $panel = [U]::Find($app.Id, 'RadioletPanel'); $was = [U]::IsWindowVisible($search); Command $search 2; Start-Sleep -Milliseconds 600
   Check 'back returns from search to the panel' ($was -and -not [U]::IsWindowVisible($search) -and [U]::IsWindowVisible($panel))
 
@@ -156,6 +158,9 @@ $seen = foreach ($i in 1..10) {
   Command $main 1001; Start-Sleep -Milliseconds 300; Command $main 101; Command $main 1003; Start-Sleep -Milliseconds 300; Command $main 107
   $bar = [U]::GetDlgItem($panel, 32); $got = foreach ($row in 1001, 1003) { Command $main $row; Start-Sleep -Milliseconds 500; [int][U]::SendMessage($bar, 0x400, [IntPtr]0, [NullString]::Value) }
   Check 'every station keeps its volume' ("$got" -eq '1 7') "$got"
+  [void][U]::PostMessage($panel, 0x20A, [IntPtr](120 -shl 16), [IntPtr]0); Start-Sleep -Milliseconds 300
+  $got = foreach ($row in 1001, 1003) { Command $main $row; Start-Sleep -Milliseconds 500; [int][U]::SendMessage($bar, 0x400, [IntPtr]0, [NullString]::Value) }
+  Check 'and keeps what the wheel set' ("$got" -eq '1 9') "$got"
   Command $main 10; Start-Sleep 1; Check 'right click stops' ((Status) -eq 'Durdu') (Status)
   # Fast, mixed commands: a message that lands while the player is busy once closed the app.
   $random = New-Object Random 7; foreach ($i in 1..80) { Command $main @(1000, 1001, 1002, 1015, 10, 17, 18, 14, 15, 12, 11, 101)[$random.Next(12)]; Start-Sleep -Milliseconds $random.Next(5, 200) }
