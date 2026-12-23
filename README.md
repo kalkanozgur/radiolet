@@ -10,8 +10,9 @@ Türkçe: [README.tr.md](README.tr.md)
 | Started | 2026-12-23 |
 
 ## Usage
-- Left-click the tray icon: play or stop the last station.
-- Right-click: stations, volume, search, edit list, quit.
+- Left-click the tray icon: open the panel (stations, song, volume, search, quit).
+- Right-click: play or stop the last station.
+- Icon: grey is stopped, green is playing, blinking green and orange is connecting.
 - Search uses [radio-browser.info](https://www.radio-browser.info). Double-click a result to add and play it.
 - Stations live in `%APPDATA%\radiolet\stations.txt`, one `Name | URL` per line.
 
@@ -31,3 +32,6 @@ Needs Rust (MSVC toolchain) on Windows. Run in `software/`:
 
 ## AI agent handoff
 See `HANDOFF.md` for current state and next steps. Rules live in `AGENTS.md`.
+
+## License
+[MIT](LICENSE)

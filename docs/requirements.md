@@ -6,13 +6,14 @@ Traydio'nun temel işini (tepsiden radyo dinlemek) çok daha az bellek ve diskle
 ## Fonksiyonel gereksinimler
 | # | Gereksinim | Durum |
 |---|---|---|
-| F1 | Tepsi simgesi: sol tık çal/durdur, sağ tık menü | Var |
+| F1 | Tepsi simgesi: sol tık panel, sağ tık son istasyonu çal/durdur | Var |
 | F2 | İstasyon listesi düz metin dosyasında | Var |
 | F3 | Ses düzeyi; son istasyon ve ses hatırlanır | Var |
 | F4 | Yayın kopunca yeniden bağlanma | Var |
 | F5 | radio-browser.info üzerinden arama ve ekleme | Var |
 | F6 | Çalan şarkı adı (ICY gönderen istasyonlarda) | Var |
-| F7 | Android ve iOS sürümü | TBD |
+| F7 | Ses gelmiyorken simge yeşil-turuncu yanıp söner | Var |
+| F8 | Android ve iOS sürümü | TBD |
 
 Kapsam dışı (Traydio'da var, istenmedi): cihaza yansıtma, Last.fm, yerel müzik, beyaz gürültü, mini oynatıcı, çoklu dil.
 

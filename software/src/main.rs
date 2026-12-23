@@ -1,11 +1,12 @@
 #![windows_subsystem = "windows"]
 mod net;
+mod panel;
 mod stations;
 
 use net::Found;
 use stations::Station;
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     sync::{
         Mutex, MutexGuard, PoisonError,
         atomic::{AtomicU32, Ordering::SeqCst},
@@ -14,7 +15,7 @@ use std::{
     time::Duration,
 };
 use windows::{
-    Foundation::Uri,
+    Foundation::{TypedEventHandler, Uri},
     Media::{
         Core::MediaSource,
         Playback::{MediaPlaybackState, MediaPlayer},
@@ -36,11 +37,16 @@ const APP: PCWSTR = w!("Radiolet");
 const WM_TRAY: u32 = WM_APP;
 const WM_SONG: u32 = WM_APP + 1;
 const WM_FOUND: u32 = WM_APP + 2;
+const WM_STATE: u32 = WM_APP + 3;
+
+const TIMER_WATCHDOG: usize = 1;
+const TIMER_BLINK: usize = 2;
 
 const CMD_TOGGLE: usize = 10;
 const CMD_SEARCH: usize = 11;
 const CMD_EDIT: usize = 12;
 const CMD_QUIT: usize = 13;
+const CMD_PANEL: usize = 14;
 const CMD_VOLUME: usize = 100; // + 0..=100
 const CMD_STATION: usize = 1000; // + index
 
@@ -64,6 +70,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 struct App {
     hwnd: HWND,
     search: HWND,
+    panel: HWND,
     player: MediaPlayer,
     stations: Vec<Station>,
     results: Vec<Found>,
@@ -71,10 +78,21 @@ struct App {
     playing: bool,
     volume: u32,
     waited: u32,
-    icons: [HICON; 2],
+    /// Audio is really coming through, not just requested.
+    connected: bool,
+    blink: bool,
+    icons: [HICON; 3],
 }
 
-thread_local!(static APP_STATE: RefCell<Option<App>> = const { RefCell::new(None) });
+thread_local! {
+    static APP_STATE: RefCell<Option<App>> = const { RefCell::new(None) };
+    static LAST_MESSAGE: Cell<u32> = const { Cell::new(0) };
+}
+
+/// The message the main loop is dispatching right now.
+fn last_message() -> u32 {
+    LAST_MESSAGE.get()
+}
 
 /// Keep closures short: a window message sent from inside one must not come back here.
 fn app<T>(f: impl FnOnce(&mut App) -> T) -> T {
@@ -93,6 +111,7 @@ impl App {
     fn connect(&mut self) {
         let Some(station) = &self.current else { return };
         self.waited = 0;
+        self.connected = false;
         let id = PLAY_ID.fetch_add(1, SeqCst) + 1;
         lock(&SONG).clear();
         let start = || -> Result<()> {
@@ -104,7 +123,6 @@ impl App {
         let _ = start();
         let (url, hwnd) = (station.url.clone(), self.hwnd.0 as isize);
         thread::spawn(move || watch_song(id, &url, hwnd));
-        self.update_tray(NIM_MODIFY);
     }
 
     fn stop(&mut self) {
@@ -113,7 +131,6 @@ impl App {
         lock(&SONG).clear();
         // Dropping the source closes the connection; Pause would keep buffering old audio.
         let _ = self.player.SetSource(None);
-        self.update_tray(NIM_MODIFY);
     }
 
     fn toggle(&mut self) {
@@ -128,14 +145,33 @@ impl App {
         }
     }
 
-    fn set_volume(&mut self, volume: u32) {
+    fn set_volume(&mut self, volume: u32, save: bool) {
         self.volume = volume;
         let _ = self.player.SetVolume(volume as f64 / 100.0);
-        self.save();
+        if save {
+            self.save();
+        }
     }
 
     fn save(&self) {
         stations::save_state(self.current.as_ref().map_or("", |s| &s.url), self.volume);
+    }
+
+    fn state(&self) -> Result<MediaPlaybackState> {
+        self.player.PlaybackSession()?.PlaybackState()
+    }
+
+    fn connecting(&self) -> bool {
+        self.playing && !self.connected
+    }
+
+    /// Index into `icons` and `STATE_COLORS`: stopped, playing, or the orange blink phase.
+    fn icon_index(&self) -> usize {
+        match (self.playing, self.connecting() && self.blink) {
+            (false, _) => 0,
+            (true, false) => 1,
+            (true, true) => 2,
+        }
     }
 
     /// Every 5 s: reconnect when a stream ended or failed (5-10 s) or is stuck (15 s).
@@ -143,11 +179,7 @@ impl App {
         if !self.playing {
             return;
         }
-        let state = self
-            .player
-            .PlaybackSession()
-            .and_then(|s| s.PlaybackState());
-        match state {
+        match self.state() {
             Ok(MediaPlaybackState::Playing) => self.waited = 0,
             Ok(MediaPlaybackState::Opening | MediaPlaybackState::Buffering) => self.waited += 1,
             _ => self.waited += 2, // ended or failed: no point in waiting as long
@@ -159,11 +191,14 @@ impl App {
 
     fn status(&self) -> String {
         let Some(s) = self.current.as_ref().filter(|_| self.playing) else {
-            return "Radiolet: durdu".into();
+            return "Durdu".into();
         };
+        if !self.connected {
+            return format!("Bağlanıyor: {}", s.name);
+        }
         let song = lock(&SONG);
         if song.is_empty() {
-            s.name.clone()
+            format!("Çalıyor: {}", s.name)
         } else {
             format!("{song}\n{}", s.name)
         }
@@ -176,7 +211,7 @@ impl App {
             uID: 1,
             uFlags: NIF_ICON | NIF_TIP | NIF_MESSAGE,
             uCallbackMessage: WM_TRAY,
-            hIcon: self.icons[self.playing as usize],
+            hIcon: self.icons[self.icon_index()],
             ..Default::default()
         };
         let tip: Vec<u16> = self
@@ -224,75 +259,43 @@ fn error_box(text: &str) {
     }
 }
 
-fn menu_text(s: &str) -> HSTRING {
-    s.replace('&', "&&").replace(['\t', '\n'], " ").into()
+/// Shows the player state in the tray and the panel, and blinks while there is no sound yet.
+/// Must not be called from inside `app()`.
+fn refresh() {
+    let (hwnd, panel, connecting) = app(|a| {
+        a.update_tray(NIM_MODIFY);
+        (a.hwnd, a.panel, a.connecting())
+    });
+    // SAFETY: Win32 calls on the UI thread without pointers.
+    unsafe {
+        if connecting {
+            SetTimer(Some(hwnd), TIMER_BLINK, 500, None);
+        } else {
+            let _ = KillTimer(Some(hwnd), TIMER_BLINK);
+        }
+        if IsWindowVisible(panel).as_bool() {
+            panel::refresh(panel);
+        }
+    }
 }
 
-fn show_menu(hwnd: HWND) -> Result<()> {
-    // Reread each time so edits made in Notepad show up at once.
-    if let Ok(list) = stations::load() {
-        app(|a| a.stations = list);
-    }
-    // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
-    unsafe {
-        let menu = CreatePopupMenu()?;
-        let volumes = CreatePopupMenu()?;
-        app(|a| -> Result<()> {
-            for line in a.status().lines() {
-                AppendMenuW(menu, MF_GRAYED, 0, &menu_text(line))?;
-            }
-            AppendMenuW(
-                menu,
-                MF_STRING,
-                CMD_TOGGLE,
-                if a.playing { w!("Durdur") } else { w!("Çal") },
-            )?;
-            AppendMenuW(menu, MF_SEPARATOR, 0, None)?;
-            for (i, s) in a.stations.iter().enumerate() {
-                let on = a.current.as_ref().is_some_and(|c| c.url == s.url);
-                AppendMenuW(
-                    menu,
-                    if on { MF_CHECKED } else { MF_STRING },
-                    CMD_STATION + i,
-                    &menu_text(&s.name),
-                )?;
-            }
-            AppendMenuW(menu, MF_SEPARATOR, 0, None)?;
-            for v in (0..=100).rev().step_by(10) {
-                let flag = if v == a.volume as usize {
-                    MF_CHECKED
-                } else {
-                    MF_STRING
-                };
-                AppendMenuW(
-                    volumes,
-                    flag,
-                    CMD_VOLUME + v,
-                    &HSTRING::from(format!("%{v}")),
-                )?;
-            }
-            AppendMenuW(
-                menu,
-                MF_POPUP,
-                volumes.0 as usize,
-                &HSTRING::from(format!("Ses (%{})", a.volume)),
-            )?;
-            AppendMenuW(menu, MF_STRING, CMD_SEARCH, w!("İstasyon ara..."))?;
-            AppendMenuW(menu, MF_STRING, CMD_EDIT, w!("Listeyi düzenle"))?;
-            AppendMenuW(menu, MF_STRING, CMD_QUIT, w!("Çıkış"))
-        })?;
-        let mut p = POINT::default();
-        GetCursorPos(&mut p)?;
-        // Without foreground the menu would not close on an outside click.
-        let _ = SetForegroundWindow(hwnd);
-        let _ = TrackPopupMenu(menu, TPM_RIGHTBUTTON, p.x, p.y, None, hwnd, None);
-        DestroyMenu(menu)
-    }
+fn play(station: Station) {
+    app(|a| a.play(station));
+    refresh();
+    panel::refresh_list(app(|a| a.panel));
 }
 
 fn command(cmd: usize) {
     match cmd {
-        CMD_TOGGLE => app(App::toggle),
+        CMD_TOGGLE => {
+            app(App::toggle);
+            refresh();
+            panel::refresh_list(app(|a| a.panel));
+        }
+        CMD_PANEL => {
+            let (hwnd, panel) = app(|a| (a.hwnd, a.panel));
+            panel::toggle(hwnd, panel);
+        }
         CMD_SEARCH => {
             let search = app(|a| a.search);
             // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
@@ -317,12 +320,15 @@ fn command(cmd: usize) {
         CMD_QUIT => unsafe {
             let _ = DestroyWindow(app(|a| a.hwnd));
         },
-        CMD_VOLUME..=200 => app(|a| a.set_volume((cmd - CMD_VOLUME) as u32)),
-        CMD_STATION.. => app(|a| {
-            if let Some(s) = a.stations.get(cmd - CMD_STATION).cloned() {
-                a.play(s);
+        CMD_VOLUME..=200 => {
+            app(|a| a.set_volume((cmd - CMD_VOLUME) as u32, true));
+            refresh();
+        }
+        CMD_STATION.. => {
+            if let Some(s) = app(|a| a.stations.get(cmd - CMD_STATION).cloned()) {
+                play(s);
             }
-        }),
+        }
         _ => {}
     }
 }
@@ -335,15 +341,26 @@ extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
             TASKBAR_CREATED.store(RegisterWindowMessageW(w!("TaskbarCreated")), SeqCst)
         },
         WM_TRAY => match lp.0 as u32 {
-            WM_LBUTTONUP => command(CMD_TOGGLE),
-            WM_RBUTTONUP => {
-                let _ = show_menu(hwnd);
-            }
+            WM_LBUTTONUP => command(CMD_PANEL),
+            WM_RBUTTONUP => command(CMD_TOGGLE),
             _ => {}
         },
         WM_COMMAND => command(wp.0 & 0xffff),
-        WM_TIMER => app(App::watchdog),
-        WM_SONG if wp.0 as u32 == PLAY_ID.load(SeqCst) => app(|a| a.update_tray(NIM_MODIFY)),
+        WM_TIMER if wp.0 == TIMER_BLINK => {
+            app(|a| a.blink = !a.blink);
+            refresh();
+        }
+        WM_TIMER => {
+            app(App::watchdog);
+            if app(|a| a.connecting()) {
+                refresh();
+            }
+        }
+        WM_STATE => {
+            app(|a| a.connected = a.state() == Ok(MediaPlaybackState::Playing));
+            refresh();
+        }
+        WM_SONG if wp.0 as u32 == PLAY_ID.load(SeqCst) => refresh(),
         WM_DESTROY => {
             app(|a| {
                 a.stop();
@@ -433,7 +450,7 @@ fn add_selected(hwnd: HWND) {
         Ok(()) => set_status(hwnd, &format!("Listede, çalınıyor: {}", station.name)),
         Err(e) => set_status(hwnd, &format!("Listeye yazılamadı: {e}")),
     }
-    app(|a| a.play(station));
+    play(station);
 }
 
 extern "system" fn search_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
@@ -478,10 +495,7 @@ fn create_search_window(instance: HINSTANCE, icon: HICON) -> Result<HWND> {
             hbrBackground: HBRUSH((COLOR_BTNFACE.0 + 1) as usize as _),
             ..Default::default()
         });
-        let screen = GetDC(None);
-        let dpi = GetDeviceCaps(Some(screen), LOGPIXELSY);
-        ReleaseDC(None, screen);
-        let px = |v: i32| v * dpi / 96;
+        let px = panel::px;
         let style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
         let mut r = RECT {
             left: 0,
@@ -505,22 +519,7 @@ fn create_search_window(instance: HINSTANCE, icon: HICON) -> Result<HWND> {
             Some(instance),
             None,
         )?;
-        let font = CreateFontW(
-            -px(12),
-            0,
-            0,
-            0,
-            400,
-            0,
-            0,
-            0,
-            DEFAULT_CHARSET,
-            OUT_DEFAULT_PRECIS,
-            CLIP_DEFAULT_PRECIS,
-            CLEARTYPE_QUALITY,
-            0,
-            w!("Segoe UI"),
-        );
+        let font = panel::font(12, 400, w!("Segoe UI"));
         let tab = WS_TABSTOP.0;
         let border = WS_EX_CLIENTEDGE;
         let none = WINDOW_EX_STYLE(0);
@@ -642,7 +641,11 @@ fn run() -> Result<()> {
     // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
     unsafe {
         RoInitialize(RO_INIT_SINGLETHREADED)?;
-        let _mutex = CreateMutexW(None, false, w!("Local\\radiolet"))?;
+        // One instance per data folder, so a test copy can run beside the real one.
+        let mutex = format!("Local\\{}", stations::dir().display())
+            .replace('\\', "/")
+            .replacen('/', "\\", 1);
+        let _mutex = CreateMutexW(None, false, &HSTRING::from(mutex))?;
         if GetLastError() == ERROR_ALREADY_EXISTS {
             return Ok(());
         }
@@ -657,7 +660,12 @@ fn run() -> Result<()> {
         player.SetVolume(volume as f64 / 100.0)?;
 
         let instance: HINSTANCE = GetModuleHandleW(None)?.into();
-        let icons = [make_icon([130, 130, 130])?, make_icon([30, 160, 90])?];
+        let [stopped, playing, connecting] = panel::STATE_COLORS;
+        let icons = [
+            make_icon(stopped)?,
+            make_icon(playing)?,
+            make_icon(connecting)?,
+        ];
         let class = w!("Radiolet");
         RegisterClassW(&WNDCLASSW {
             lpfnWndProc: Some(main_proc),
@@ -680,10 +688,19 @@ fn run() -> Result<()> {
             None,
         )?;
         let search = create_search_window(instance, icons[1])?;
+        let panel = panel::create(instance)?;
+        let target = hwnd.0 as isize;
+        player
+            .PlaybackSession()?
+            .PlaybackStateChanged(&TypedEventHandler::new(move |_, _| {
+                post(target, WM_STATE, 0);
+                Ok(())
+            }))?;
         let current = stations.iter().find(|s| s.url == last).cloned();
         APP_STATE.set(Some(App {
             hwnd,
             search,
+            panel,
             player,
             stations,
             results: Vec::new(),
@@ -691,14 +708,18 @@ fn run() -> Result<()> {
             playing: false,
             volume,
             waited: 0,
+            connected: false,
+            blink: false,
             icons,
         }));
         app(|a| a.update_tray(NIM_ADD));
-        SetTimer(Some(hwnd), 1, 5000, None);
+        SetTimer(Some(hwnd), TIMER_WATCHDOG, 5000, None);
 
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
-            if !IsDialogMessageW(search, &msg).as_bool() {
+            LAST_MESSAGE.set(msg.message);
+            if !IsDialogMessageW(search, &msg).as_bool() && !IsDialogMessageW(panel, &msg).as_bool()
+            {
                 let _ = TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }

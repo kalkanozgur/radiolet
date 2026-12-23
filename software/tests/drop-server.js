@@ -7,8 +7,9 @@ require('http').createServer((q, r) => {
   note(`open ${q.url}`);
   r.on('close', () => note(`close ${q.url}`));
   r.writeHead(200, { 'Content-Type': 'audio/mpeg' });
+  // About 5 s of audio; the download length varies, so cut it.
+  if (q.url === '/drop') return r.write(clip.subarray(0, 40000)), setTimeout(() => r.destroy(), 2000);
   r.write(clip);
-  if (q.url === '/drop') return setTimeout(() => r.destroy(), 2000);
   const loop = setInterval(() => r.write(clip), 3000);
   r.on('close', () => clearInterval(loop));
 }).listen(18099, '127.0.0.1');

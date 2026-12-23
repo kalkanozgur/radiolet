@@ -1,10 +1,11 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-23 11:02 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-23 11:30 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
 Windows sürümü çalışıyor (prototip): çalma, arama, şarkı adı, yeniden bağlanma. Mobil sürüm başlamadı.
 
 ## Son yapılanlar
+- Traydio benzeri panel (`software/src/panel.rs`), bağlanıyor göstergesi, yeni tıklama düzeni
 - İskelet, Windows uygulaması, birim testleri ve `software/tests/e2e.ps1`
 
 ## Açık sorun / blokaj
@@ -14,9 +15,8 @@ Windows sürümü çalışıyor (prototip): çalma, arama, şarkı adı, yeniden
 - Android ve iOS hangi teknolojiyle yapılacak? (ayrı ADR)
 
 ## Yapılacaklar
-- Yayın açılmıyorsa bunu tepside göster (şimdi yeşil simgeyle sessizce yeniden dener)
 - Uzun süreli (saatlerce) bellek ölçümü
-- Tepsi menüsü ve tıklama elle denenmedi; e2e komutları doğrudan pencereye yollar
+- Panel açık temada ve başka DPI ölçeklerinde denenmedi
 
 ## Sıradaki adımlar (sırayla)
 1. Birkaç gün gerçek kullanım; eksikleri not et
@@ -31,7 +31,7 @@ Windows sürümü çalışıyor (prototip): çalma, arama, şarkı adı, yeniden
 - `docs/requirements.md` — gereksinimler ve sınırlar
 
 ## Doğrulama
-- `software/` içinde: `cargo clippy --all-targets -- -D warnings`, `cargo test -- --include-ignored`; ayrıca `software/tests/e2e.ps1` (sürerken tepsi simgesine tıklama, sonucu bozar)
+- `software/` içinde: `cargo clippy --all-targets -- -D warnings`, `cargo test -- --include-ignored`; ayrıca `software/tests/e2e.ps1` (sürerken test kopyasının tepsi simgesine tıklama; açık olan asıl Radiolet etkilenmez)
 
 ## Kısıtlar / kararlar
 - Şarkı adı için 20 saniyede bir kısa ikinci bağlantı açılır; "ICY 200 OK" ile yanıt veren çok eski sunucular ve HLS yayınlarda ad gelmez

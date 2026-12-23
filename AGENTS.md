@@ -23,7 +23,7 @@ Rol: senior yazılımcı; `research/` işlerinde araştırmacı-analist
 | Değişen | Birlikte güncelle |
 |---|---|
 | `README.md` | `README.tr.md` |
-| Komut/kontrol numarası (`CMD_*`, `ID_*`) veya pencere sınıfı | `software/tests/e2e.ps1` |
+| Komut/kontrol numarası (`CMD_*`, `ID_*`), panel metni veya pencere sınıfı | `software/tests/e2e.ps1` |
 | Varsayılan istasyonlar | `software/tests/e2e.ps1` (ilk 5 sıra), `stations.rs` testi |
 | Bellek/boyut sonucu | `research/measurements/`, `docs/requirements.md` |
 
