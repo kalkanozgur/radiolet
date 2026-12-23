@@ -1,4 +1,5 @@
 #![windows_subsystem = "windows"]
+mod edit;
 mod net;
 mod panel;
 mod search;
@@ -62,6 +63,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 struct App {
     hwnd: HWND,
     search: HWND,
+    edit: HWND,
     panel: HWND,
     player: MediaPlayer,
     stations: Vec<Station>,
@@ -254,9 +256,9 @@ fn error_box(text: &str) {
 /// Shows the player state in the tray and the panel, and blinks while there is no sound yet.
 /// Must not be called from inside `app()`.
 fn refresh() {
-    let (hwnd, panel, search, connecting) = app(|a| {
+    let (hwnd, panel, flyouts, connecting) = app(|a| {
         a.update_tray(NIM_MODIFY);
-        (a.hwnd, a.panel, a.search, a.connecting())
+        (a.hwnd, a.panel, a.flyouts(), a.connecting())
     });
     // SAFETY: Win32 calls on the UI thread without pointers.
     unsafe {
@@ -268,8 +270,10 @@ fn refresh() {
         if IsWindowVisible(panel).as_bool() {
             panel::refresh(panel);
         }
-        if IsWindowVisible(search).as_bool() {
-            panel::refresh_logo(search);
+        for hwnd in flyouts {
+            if IsWindowVisible(hwnd).as_bool() {
+                panel::refresh_logo(hwnd);
+            }
         }
     }
 }
@@ -289,17 +293,7 @@ fn command(cmd: usize) {
         }
         CMD_PANEL => panel::toggle(),
         CMD_SEARCH => search::open(),
-        // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
-        CMD_EDIT => unsafe {
-            ShellExecuteW(
-                None,
-                w!("open"),
-                &HSTRING::from(stations::list_path().as_path()),
-                None,
-                None,
-                SW_SHOWNORMAL,
-            );
-        },
+        CMD_EDIT => edit::open(),
         // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
         CMD_QUIT => unsafe {
             let _ = DestroyWindow(app(|a| a.hwnd));
@@ -443,6 +437,7 @@ fn run() -> Result<()> {
         )?;
         let panel = panel::create(instance)?;
         let search = search::create(instance)?;
+        let edit = edit::create(instance)?;
         let target = hwnd.0 as isize;
         player
             .PlaybackSession()?
@@ -454,6 +449,7 @@ fn run() -> Result<()> {
         APP_STATE.set(Some(App {
             hwnd,
             search,
+            edit,
             panel,
             player,
             stations,
@@ -472,7 +468,9 @@ fn run() -> Result<()> {
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
             LAST_MESSAGE.set(msg.message);
-            if !IsDialogMessageW(search, &msg).as_bool() && !IsDialogMessageW(panel, &msg).as_bool()
+            if ![panel, search, edit]
+                .iter()
+                .any(|w| IsDialogMessageW(*w, &msg).as_bool())
             {
                 let _ = TranslateMessage(&msg);
                 DispatchMessageW(&msg);

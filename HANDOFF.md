@@ -1,10 +1,11 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-23 12:40 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-23 13:25 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
 Windows sürümü çalışıyor (prototip): çalma, arama, şarkı adı, yeniden bağlanma. Mobil sürüm başlamadı.
 
 ## Son yapılanlar
+- Liste düzenleme panelde (`software/src/edit.rs`); ses çubuğunun tekerlek yönü düzeldi
 - İstasyon arama panel görünümüne geçti (`software/src/search.rs`)
 - Traydio benzeri panel (`software/src/panel.rs`), bağlanıyor göstergesi, yeni tıklama düzeni
 - İskelet, Windows uygulaması, birim testleri ve `software/tests/e2e.ps1`
@@ -13,7 +14,6 @@ Windows sürümü çalışıyor (prototip): çalma, arama, şarkı adı, yeniden
 - Yok
 
 ## Açık sorular
-- Liste düzenleme de panel içine alınsın mı? (şu an Not Defteri; "stations.txt baştan yazılmaz" kuralı değişir)
 - Android ve iOS hangi teknolojiyle yapılacak? (ayrı ADR)
 
 ## Yapılacaklar

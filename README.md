@@ -14,7 +14,7 @@ Türkçe: [README.tr.md](README.tr.md)
 - Right-click: play or stop the last station.
 - Icon: grey is stopped, green is playing, blinking green and orange is connecting.
 - Search uses [radio-browser.info](https://www.radio-browser.info). Double-click a result to add and play it.
-- Stations live in `%APPDATA%\radiolet\stations.txt`, one `Name | URL` per line.
+- Stations live in `%APPDATA%\radiolet\stations.txt`, one `Name | URL` per line. The pencil button edits, reorders and deletes them.
 
 ## Folder structure
 ```

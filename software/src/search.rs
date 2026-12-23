@@ -14,10 +14,10 @@ use windows::{
 
 const ID_FIND: usize = 1; // IDOK, so Enter triggers it
 const ID_BACK: usize = 2; // IDCANCEL, so Esc triggers it
-pub const ID_QUERY: usize = 20;
+const ID_QUERY: usize = 20;
 pub const ID_LIST: usize = 21;
 const ID_ADD: usize = 22;
-pub const ID_STATUS: usize = 23;
+const ID_STATUS: usize = 23;
 
 const QUERY_CARD: [i32; 4] = [12, 82, 264, 114];
 const STATUS_CARD: [i32; 4] = [12, 388, 308, 420];

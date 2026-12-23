@@ -1,8 +1,8 @@
 //! The flyout above the tray icon. Native controls, owner-drawn to match the Windows theme,
 //! so keyboard use, scrolling and screen reader names come from Windows.
 use crate::{
-    App, CMD_EDIT, CMD_QUIT, CMD_SEARCH, CMD_STATION, CMD_TOGGLE, app, command, control, search,
-    stations,
+    App, CMD_EDIT, CMD_QUIT, CMD_SEARCH, CMD_STATION, CMD_TOGGLE, app, command, control, edit,
+    search, stations,
 };
 use std::{cell::Cell, mem::size_of};
 use windows::{
@@ -203,9 +203,12 @@ pub fn send(hwnd: HWND, msg: u32, wp: usize, lp: isize) -> isize {
 }
 
 pub fn window_text(hwnd: HWND) -> String {
-    let mut buf = [0u16; 300];
     // SAFETY: the buffer is a local slice with its real length.
-    let len = unsafe { GetWindowTextW(hwnd, &mut buf) } as usize;
+    let (buf, len) = unsafe {
+        let mut buf = vec![0u16; GetWindowTextLengthW(hwnd) as usize + 1];
+        let len = GetWindowTextW(hwnd, &mut buf) as usize;
+        (buf, len)
+    };
     String::from_utf16_lossy(&buf[..len])
 }
 
@@ -242,7 +245,6 @@ pub fn refresh(panel: HWND) {
     if send(bar, TBM_GETPOS, 0, 0) != volume as isize {
         send(bar, TBM_SETPOS, 1, volume as isize);
     }
-    refresh_logo(panel);
 }
 
 pub fn refresh_logo(hwnd: HWND) {
@@ -263,15 +265,17 @@ pub fn set_rows(list: HWND, names: &[HSTRING]) {
     }
 }
 
-fn fill_list(panel: HWND) {
-    // Reread each time so edits made in Notepad show up at once.
+/// Rereads the file each time, so edits made by hand show up at once.
+pub fn reload_names() -> Vec<HSTRING> {
     if let Ok(list) = stations::load() {
         app(|a| a.stations = list);
     }
-    let (names, current) = app(|a| {
-        let names: Vec<_> = a.stations.iter().map(|s| HSTRING::from(&s.name)).collect();
-        (names, a.stations.iter().position(|s| a.is_current(s)))
-    });
+    app(|a| a.stations.iter().map(|s| HSTRING::from(&s.name)).collect())
+}
+
+fn fill_list(panel: HWND) {
+    let names = reload_names();
+    let current = app(|a| a.stations.iter().position(|s| a.is_current(s)));
     let list = control(panel, ID_LIST);
     set_rows(list, &names);
     send(list, LB_SETCURSEL, current.unwrap_or(0), 0);
@@ -286,28 +290,28 @@ pub fn hide(hwnd: HWND) {
 
 /// Opens the panel above the tray icon, or closes whichever flyout is open.
 pub fn toggle() {
-    let (panel, search) = app(|a| (a.panel, a.search));
+    let flyouts = app(|a| a.flyouts());
     // SAFETY: Win32 calls on the UI thread without pointers.
     let was_open = unsafe {
         // The click that got us here has already taken focus from the flyout and hidden it.
         let just_hidden = GetTickCount64().saturating_sub(HIDDEN_AT.get()) < 300;
-        IsWindowVisible(panel).as_bool() || IsWindowVisible(search).as_bool() || just_hidden
+        just_hidden || flyouts.iter().any(|w| IsWindowVisible(*w).as_bool())
     };
     if was_open {
-        hide(panel);
-        hide(search);
+        flyouts.into_iter().for_each(hide);
     } else {
         open();
     }
 }
 
 pub fn open() {
-    let (owner, panel, search) = app(|a| (a.hwnd, a.panel, a.search));
+    let (owner, [panel, search, edit]) = app(|a| (a.hwnd, a.flyouts()));
     fill_list(panel);
     refresh(panel);
     let list = control(panel, ID_LIST);
     show(owner, panel, list, list);
     hide(search);
+    hide(edit);
 }
 
 /// Shows a flyout above the tray icon in the current Windows theme.
@@ -601,7 +605,7 @@ fn track_hover(child: HWND, panel: HWND) {
     let mut row = -1;
     // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
     unsafe {
-        if [ID_LIST, search::ID_LIST].contains(&(GetDlgCtrlID(child) as usize)) {
+        if [ID_LIST, search::ID_LIST, edit::ID_LIST].contains(&(GetDlgCtrlID(child) as usize)) {
             let mut p = POINT::default();
             let _ = GetCursorPos(&mut p);
             let _ = ScreenToClient(child, &mut p);
@@ -692,7 +696,8 @@ pub fn flyout_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             let (theme, dc) = (THEME.get(), HDC(wp.0 as _));
             // SAFETY: plain query about the control that sent the message.
             let id = unsafe { GetDlgCtrlID(HWND(lp.0 as _)) } as usize;
-            let in_card = [ID_STATUS, search::ID_STATUS, search::ID_QUERY].contains(&id);
+            let in_card = matches!(msg, WM_CTLCOLORSTATIC | WM_CTLCOLOREDIT)
+                && ![ID_PERCENT, ID_VOLUME, edit::ID_STATUS].contains(&id);
             let back = if in_card { theme.card } else { theme.back };
             // SAFETY: the DC is valid for this message; the returned brush is a stock object.
             return unsafe {
@@ -825,7 +830,7 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
             dwICC: ICC_BAR_CLASSES,
         });
     }
-    let bar = WS_TABSTOP.0 | TBS_NOTICKS | TBS_FIXEDLENGTH;
+    let bar = WS_TABSTOP.0 | TBS_NOTICKS | TBS_FIXEDLENGTH | TBS_DOWNISLEFT;
     let panel = create_flyout(
         instance,
         w!("RadioletPanel"),
@@ -899,6 +904,10 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
 }
 
 impl App {
+    pub fn flyouts(&self) -> [HWND; 3] {
+        [self.panel, self.search, self.edit]
+    }
+
     pub fn is_current(&self, s: &stations::Station) -> bool {
         self.current.as_ref().is_some_and(|c| c.url == s.url)
     }
