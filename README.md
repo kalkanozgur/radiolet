@@ -32,3 +32,6 @@ Needs Rust (MSVC toolchain) on Windows. Run in `software/`:
 
 ## AI agent handoff
 See `HANDOFF.md` for current state and next steps. Rules live in `AGENTS.md`.
+
+## License
+[MIT](LICENSE)

@@ -32,3 +32,6 @@ Windows'ta Rust (MSVC araçları) gerekir. `software/` içinde çalıştır:
 
 ## Yapay zeka ajanı devri
 Son durum ve sıradaki adımlar `HANDOFF.md`'de, kurallar `AGENTS.md`'de.
+
+## Lisans
+[MIT](LICENSE)
