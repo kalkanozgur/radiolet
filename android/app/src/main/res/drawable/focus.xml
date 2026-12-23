@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The default focus is too faint to follow with a remote from across the room. -->
+<!-- The default focus is too faint to follow with a remote from across the room.
+     No theme attributes as drawables in here: Android loads a selector without a theme and crashes. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
         <shape>
@@ -10,5 +11,11 @@
                 android:color="@color/accent" />
         </shape>
     </item>
-    <item android:drawable="?android:attr/selectableItemBackground" />
+    <item android:state_pressed="true">
+        <shape>
+            <corners android:radius="8dp" />
+            <solid android:color="@color/focus" />
+        </shape>
+    </item>
+    <item android:drawable="@android:color/transparent" />
 </selector>

@@ -1,8 +1,8 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-23 22:00 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-23 22:35 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
-Windows sürümü v0.1.0 olarak yayımlandı. Android uygulaması (telefon + TV) yazıldı ve derleniyor, hiçbir cihazda denenmedi. iOS başlamadı.
+Windows sürümü v0.1.0 olarak yayımlandı. Android uygulaması (telefon + TV) telefonda (Galaxy M21, Android 12) çalışıyor, TV'de denenmedi. iOS başlamadı.
 
 ## Son yapılanlar
 - Android uygulaması (`android/`), kararlar ADR-0002'de
@@ -22,14 +22,16 @@ Windows sürümü v0.1.0 olarak yayımlandı. Android uygulaması (telefon + TV)
 - Android imza anahtarı nerede duracak? Kaybolursa güncelleme yayımlanamaz
 
 ## Yapılacaklar
-- Android'i telefonda ve TV'de dene: çalma, arka plan, kilit ekranı, kulaklık, şarkı adı, ağ kesintisi, kumanda (OK'e uzun basma, kanal +/−, odak)
-- Android'de çalarken belleği ölç, `docs/requirements.md`'ye sınır yaz
+- Android'i TV'de ve Mi Stick'te dene: afiş, kenar boşluğu, odak, uzun OK, kanal +/−, Ana ekranda çalmaya devam
+- Telefonda kalanlar: Bluetooth kulaklık, görüşme sırasında susma, ekran döndürme
+- Android işlemci kullanımı %23–26 (bir küçük çekirdek): ekran kapalıyken ve pille ölç, düşürmenin yolunu ara
+- CI'da uygulamayı bir kez açan emülatör denemesi: açılışta çökmeyi lint ve birim testleri görmüyor
 - Uzun süre ölçümü sürüyor (2026-12-23 15:32'de başladı, 8 saat): `pwsh -File software/tests/soak.ps1 -Report`; bitince sonucu `research/measurements/` altına yaz
 - Panel ve arama açık temada ve başka DPI ölçeklerinde denenmedi
 
 ## Sıradaki adımlar (sırayla)
 1. Birkaç gün gerçek kullanım; eksikleri not et
-2. Android cihaz denemesi; sonra imza anahtarı ve `release.yml`'e APK (Windows sürümüyle aynı yayına)
+2. Android TV denemesi; sonra imza anahtarı ve `release.yml`'e APK (Windows sürümüyle aynı yayına)
 3. Marka tescili taraması (ilk yayından önce yapılmadı)
 
 ## Dokunma
@@ -48,6 +50,7 @@ Windows sürümü v0.1.0 olarak yayımlandı. Android uygulaması (telefon + TV)
 - Yeni sürüm: `software/Cargo.toml` sürümü + `CHANGELOG.md` başlığı → PR → `v*` etiketi. Güncelleyici yalnız `radiolet.exe` adlı dosyayı arar, adı değiştirme.
 - MP3 ve AAC (ADTS) yayını `stream.rs` okur, şarkı adı aynı bağlantıdan gelir; HLS ve diğerlerini Windows açar (tampon ayarı onlarda geçmez, ad için ikinci bağlantı)
 - `MediaPlayer` yalnız kendi iş parçacığında çağrılır (`App::player`): arayüzde çağrılırsa araya mesaj girer ve uygulama çöker
+- Android'de `selector` içinde `?android:attr/...` çizimi kullanma: açılışta çöker
 - `.pls` / `.m3u` liste adresleri değil, doğrudan yayın adresi gerekir (`.m3u8` çalışır)
 
 ---

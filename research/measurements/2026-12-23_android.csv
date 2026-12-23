@@ -1,0 +1,7 @@
+build,station,screen,app_state,metric,value,unit
+release,Metro FM (AAC),on,background,memory_pss,19.1,MB
+release,Metro FM (AAC),on,background,memory_private_dirty,10.4,MB
+release,Metro FM (AAC),on,background,cpu_one_core_25s,26.3,percent
+release,Metro FM (AAC),on,background,cpu_one_core_15s_top,23.9,percent
+release+offload,Metro FM (AAC),on,background,cpu_one_core_25s,23.1,percent
+release,-,-,-,apk_size,1.14,MB

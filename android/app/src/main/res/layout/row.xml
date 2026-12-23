@@ -3,6 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:descendantFocusability="blocksDescendants"
     android:gravity="center_vertical"
     android:minHeight="56dp"
     android:paddingStart="16dp"
@@ -18,11 +19,11 @@
         android:maxLines="1"
         android:textColor="@color/station" />
 
-    <!-- Not focusable: a focusable child would swallow taps on the row. Described in code. -->
+    <!-- The row blocks its focus: a focusable child would swallow taps on the row, and ImageButton
+         ignores focusable="false". Described in code. -->
     <ImageButton
         android:id="@+id/more"
         style="@style/IconButton"
-        android:focusable="false"
         android:src="@drawable/ic_more"
         tools:ignore="ContentDescription" />
 </LinearLayout>

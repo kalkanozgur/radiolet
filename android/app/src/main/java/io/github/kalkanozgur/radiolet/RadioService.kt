@@ -27,7 +27,8 @@ import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 
-private const val RECONNECT_MS = 5_000L
+private const val AFTER_END_MS = 1_000L
+private const val AFTER_ERROR_MS = 5_000L
 
 /** Plays the stations; the screens, the notification, headsets and remotes all control it from outside. */
 @OptIn(UnstableApi::class)
@@ -90,14 +91,14 @@ class RadioService : MediaSessionService() {
         }
 
         override fun onPlaybackStateChanged(state: Int) {
-            if (state == Player.STATE_ENDED) reconnectLater()
+            if (state == Player.STATE_ENDED) reconnectIn(AFTER_END_MS)
         }
 
-        override fun onPlayerError(error: PlaybackException) = reconnectLater()
+        override fun onPlayerError(error: PlaybackException) = reconnectIn(AFTER_ERROR_MS)
 
-        private fun reconnectLater() {
+        private fun reconnectIn(delay: Long) {
             handler.removeCallbacks(reconnect)
-            if (player.playWhenReady) handler.postDelayed(reconnect, RECONNECT_MS)
+            if (player.playWhenReady) handler.postDelayed(reconnect, delay)
         }
 
         override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
