@@ -1,8 +1,8 @@
 //! The flyout above the tray icon. Native controls, owner-drawn to match the Windows theme,
 //! so keyboard use, scrolling and screen reader names come from Windows.
 use crate::{
-    App, CMD_EDIT, CMD_QUIT, CMD_SEARCH, CMD_STATION, CMD_TOGGLE, app, command, control, edit,
-    search, stations,
+    App, CMD_EDIT, CMD_QUIT, CMD_SEARCH, CMD_SETTINGS, CMD_SONG, CMD_STATION, CMD_TOGGLE, app,
+    command, control, edit, search, settings, stations,
 };
 use std::{cell::Cell, mem::size_of};
 use windows::{
@@ -222,7 +222,7 @@ pub fn set_text(hwnd: HWND, s: &str) {
     }
 }
 
-fn repaint(hwnd: HWND, r: Option<&RECT>) {
+pub fn repaint(hwnd: HWND, r: Option<&RECT>) {
     // SAFETY: `r` is a reference that outlives the call.
     unsafe {
         let _ = InvalidateRect(Some(hwnd), r.map(|r| r as *const _), true);
@@ -231,7 +231,21 @@ fn repaint(hwnd: HWND, r: Option<&RECT>) {
 
 /// Brings the panel in line with the player. Must not be called from inside `app()`.
 pub fn refresh(panel: HWND) {
-    let (status, playing, volume) = app(|a| (a.status(), a.playing, a.volume));
+    let (status, playing, volume, muted, searches) = app(|a| {
+        (
+            a.status(),
+            a.playing,
+            a.volume,
+            a.muted,
+            a.settings.searches(),
+        )
+    });
+    let song = playing && searches && !crate::lock(&crate::SONG).is_empty();
+    // SAFETY: shows or hides our own control.
+    unsafe {
+        let show = if song { SW_SHOWNA } else { SW_HIDE };
+        let _ = ShowWindow(control(panel, CMD_SONG), show);
+    }
     set_text(
         control(panel, ID_STATUS),
         status.lines().next().unwrap_or_default(),
@@ -240,7 +254,15 @@ pub fn refresh(panel: HWND) {
         control(panel, CMD_TOGGLE),
         if playing { "Durdur" } else { "Çal" },
     );
-    set_text(control(panel, ID_PERCENT), &format!("%{volume}"));
+    let percent = if muted {
+        "Sessiz".into()
+    } else {
+        format!("%{volume}")
+    };
+    if window_text(control(panel, ID_PERCENT)) != percent {
+        set_text(control(panel, ID_PERCENT), &percent);
+        repaint(panel, Some(&rect(SPEAKER)));
+    }
     let bar = control(panel, ID_VOLUME);
     if send(bar, TBM_GETPOS, 0, 0) != volume as isize {
         send(bar, TBM_SETPOS, 1, volume as isize);
@@ -305,18 +327,29 @@ pub fn toggle() {
 }
 
 pub fn open() {
-    let (owner, [panel, search, edit]) = app(|a| (a.hwnd, a.flyouts()));
+    let (owner, [panel, others @ ..]) = app(|a| (a.hwnd, a.flyouts()));
     fill_list(panel);
     refresh(panel);
     let list = control(panel, ID_LIST);
     show(owner, panel, list, list);
-    hide(search);
-    hide(edit);
+    others.into_iter().for_each(hide);
 }
 
 /// Shows a flyout above the tray icon in the current Windows theme.
 pub fn show(owner: HWND, panel: HWND, list: HWND, focus: HWND) {
     HOVER.set((HWND::default(), -1));
+    hide(app(|a| a.popup));
+    apply_theme(panel, Some(list));
+    place(owner, panel, HEIGHT, SWP_SHOWWINDOW);
+    repaint(panel, None);
+    // SAFETY: Win32 calls on the UI thread about our own windows.
+    unsafe {
+        let _ = SetForegroundWindow(panel);
+        let _ = SetFocus(Some(focus));
+    }
+}
+
+pub fn apply_theme(panel: HWND, list: Option<HWND>) {
     // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
     unsafe {
         let (theme, dark) = read_theme();
@@ -334,8 +367,16 @@ pub fn show(owner: HWND, panel: HWND, list: HWND, focus: HWND) {
         } else {
             w!("Explorer")
         };
-        let _ = SetWindowTheme(list, style, None);
+        if let Some(list) = list {
+            let _ = SetWindowTheme(list, style, None);
+        }
+    }
+}
 
+/// Puts a window of the given height above the tray icon.
+pub fn place(owner: HWND, panel: HWND, height: i32, flags: SET_WINDOW_POS_FLAGS) {
+    // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
+    unsafe {
         let id = NOTIFYICONIDENTIFIER {
             cbSize: size_of::<NOTIFYICONIDENTIFIER>() as u32,
             hWnd: owner,
@@ -362,7 +403,7 @@ pub fn show(owner: HWND, panel: HWND, list: HWND, focus: HWND) {
             MonitorFromPoint(anchor, MONITOR_DEFAULTTONEAREST),
             &mut info,
         );
-        let (area, gap, width, height) = (info.rcWork, px(12), px(WIDTH), px(HEIGHT));
+        let (area, gap, width, height) = (info.rcWork, px(12), px(WIDTH), px(height));
         // Clamping to the work area also handles taskbars on the other screen edges.
         let x = (anchor.x - width / 2)
             .min(area.right - width - gap)
@@ -370,18 +411,7 @@ pub fn show(owner: HWND, panel: HWND, list: HWND, focus: HWND) {
         let y = (anchor.y - height)
             .min(area.bottom - height - gap)
             .max(area.top + gap);
-        let _ = SetWindowPos(
-            panel,
-            Some(HWND_TOPMOST),
-            x,
-            y,
-            width,
-            height,
-            SWP_SHOWWINDOW,
-        );
-        repaint(panel, None);
-        let _ = SetForegroundWindow(panel);
-        let _ = SetFocus(Some(focus));
+        let _ = SetWindowPos(panel, Some(HWND_TOPMOST), x, y, width, height, flags);
     }
 }
 
@@ -442,7 +472,54 @@ pub fn draw_row(item: &DRAWITEMSTRUCT, row: Option<(String, bool)>, marked: bool
     text(dc, &name, r, fonts.text, foreground, DT_LEFT);
 }
 
+/// A name on the left and its value on the right.
+pub fn draw_setting(item: &DRAWITEMSTRUCT, row: Option<(&str, &str)>) {
+    let (theme, fonts, dc) = (THEME.get(), FONTS.get(), item.hDC);
+    let mut r = item.rcItem;
+    fill(dc, &r, theme.back);
+    let Some((name, value)) = row else { return };
+    r.bottom -= px(4);
+    let focused = item.itemState.0 & ODS_FOCUS.0 != 0;
+    let hot = focused || HOVER.get() == (item.hwndItem, item.itemID as i32);
+    fill_round(dc, &r, if hot { theme.hover } else { theme.card }, px(8));
+    r.left += px(12);
+    r.right -= px(12);
+    text(dc, name, r, fonts.text, theme.text, DT_LEFT);
+    text(dc, value, r, fonts.small, theme.dim, DT_RIGHT);
+}
+
+/// The two lines of the "now playing" note.
+pub fn draw_note(dc: HDC, song: &str, station: &str) {
+    let (theme, fonts) = (THEME.get(), FONTS.get());
+    text(
+        dc,
+        "\u{E8D6}",
+        rect([12, 8, 44, 64]),
+        fonts.icon,
+        theme.accent,
+        DT_CENTER,
+    );
+    text(
+        dc,
+        song,
+        rect([52, 12, 308, 36]),
+        fonts.text,
+        theme.text,
+        DT_LEFT,
+    );
+    text(
+        dc,
+        station,
+        rect([52, 36, 308, 58]),
+        fonts.small,
+        theme.dim,
+        DT_LEFT,
+    );
+}
+
 pub enum Look {
+    /// On the card that shows the song.
+    OnCard,
     Accent,
     Card,
     Plain,
@@ -453,11 +530,12 @@ pub fn draw_button(item: &DRAWITEMSTRUCT, glyph: &str, labelled: bool, look: Loo
     let (theme, fonts, dc, r) = (THEME.get(), FONTS.get(), item.hDC, item.rcItem);
     let has = |flag: ODS_FLAGS| item.itemState.0 & flag.0 != 0;
     let hot = HOVER.get().0 == item.hwndItem || has(ODS_FOCUS);
-    fill(dc, &r, theme.back);
+    let on_card = matches!(look, Look::OnCard);
+    fill(dc, &r, if on_card { theme.card } else { theme.back });
     let (back, color) = match look {
         Look::Accent => (theme.accent, theme.on_accent),
         _ if hot => (theme.hover, theme.text),
-        Look::Card => (theme.card, theme.text),
+        Look::Card | Look::OnCard => (theme.card, theme.text),
         Look::Plain => (theme.back, theme.text),
     };
     fill_round(dc, &r, back, px(8));
@@ -504,6 +582,8 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
         }
         CMD_SEARCH => draw_button(item, "\u{E710}", true, Look::Card),
         CMD_EDIT => draw_button(item, "\u{E70F}", false, Look::Plain),
+        CMD_SETTINGS => draw_button(item, "\u{E713}", false, Look::Plain),
+        CMD_SONG => draw_button(item, "\u{E721}", false, Look::OnCard),
         _ => draw_button(item, "", true, Look::Plain),
     }
 }
@@ -596,7 +676,7 @@ fn paint_panel(dc: HDC) {
     draw_card(dc, CARD);
     let note = rect([CARD[0] + 8, CARD[1], CARD[0] + 32, CARD[3]]);
     text(dc, "\u{E8D6}", note, icon, theme.dim, DT_CENTER);
-    let muted = app(|a| a.volume) == 0;
+    let muted = app(|a| a.muted || a.volume == 0);
     let speaker = if muted { "\u{E74F}" } else { "\u{E767}" };
     text(dc, speaker, rect(SPEAKER), icon, theme.text, DT_CENTER);
 }
@@ -605,7 +685,9 @@ fn track_hover(child: HWND, panel: HWND) {
     let mut row = -1;
     // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
     unsafe {
-        if [ID_LIST, search::ID_LIST, edit::ID_LIST].contains(&(GetDlgCtrlID(child) as usize)) {
+        if [ID_LIST, search::ID_LIST, edit::ID_LIST, settings::ID_LIST]
+            .contains(&(GetDlgCtrlID(child) as usize))
+        {
             let mut p = POINT::default();
             let _ = GetCursorPos(&mut p);
             let _ = ScreenToClient(child, &mut p);
@@ -691,7 +773,9 @@ extern "system" fn panel_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
                 2 => unsafe {
                     let _ = ShowWindow(hwnd, SW_HIDE);
                 },
-                CMD_TOGGLE..=CMD_QUIT if code == BN_CLICKED => command(id),
+                CMD_TOGGLE..=CMD_QUIT | CMD_SETTINGS | CMD_SONG if code == BN_CLICKED => {
+                    command(id)
+                }
                 _ => {}
             }
         }
@@ -887,7 +971,21 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 w!("Listeyi düzenle"),
                 CMD_EDIT,
                 BUTTON,
+                [230, 42, 266, 74],
+            ),
+            (
+                w!("BUTTON"),
+                w!("Ayarlar"),
+                CMD_SETTINGS,
+                BUTTON,
                 [272, 42, 308, 74],
+            ),
+            (
+                w!("BUTTON"),
+                w!("Şarkıyı ara"),
+                CMD_SONG,
+                BUTTON,
+                [272, CARD[1] + 3, 304, CARD[3] - 3],
             ),
             (
                 w!("LISTBOX"),
@@ -901,7 +999,7 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 w!(""),
                 ID_STATUS,
                 LABEL,
-                [CARD[0] + 38, CARD[1] + 4, CARD[2] - 8, CARD[3] - 4],
+                [CARD[0] + 38, CARD[1] + 4, CARD[2] - 38, CARD[3] - 4],
             ),
             (
                 w!("msctls_trackbar32"),
@@ -946,8 +1044,8 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
 }
 
 impl App {
-    pub fn flyouts(&self) -> [HWND; 3] {
-        [self.panel, self.search, self.edit]
+    pub fn flyouts(&self) -> [HWND; 4] {
+        [self.panel, self.search, self.edit, self.options]
     }
 
     pub fn is_current(&self, s: &stations::Station) -> bool {

@@ -11,12 +11,18 @@ Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 - Çalan şarkı adı
 - Tepsi paneli: istasyon listesi, çalan şarkı, ses çubuğu; Windows teması ve vurgu rengi
 - Bağlanırken simge yeşil-turuncu yanıp söner
+- Ayarlar sayfası: Windows ile başlat, açılınca çal, simge tıklamaları, tampon, hakkında
+- Şarkı değişince kısa bildirim; çalan şarkıyı seçilen müzik servisinde arama
+- Her istasyonun kendi ses düzeyi
 
 ### Düzeltildi
+- Çalmanın ilk yarım dakikasındaki kesintiler: yayın uygulamanın kendi tamponundan çalınır
+- Oynatıcı meşgulken gelen bir tıklama uygulamayı kapatabiliyordu
 - Ses çubuğu Windows'unki gibi: tıklanan yere gider, tekerlek panelin her yerinde çalışır (liste hariç)
 - Fare tekerleği ve yukarı/aşağı tuşları ses çubuğunda ters çalışıyordu
 
 ### Değişti
+- Şarkı adı sesle aynı bağlantıdan gelir; ikinci bağlantı yalnız HLS gibi yayınlarda açılır
 - Liste düzenleme Not Defteri yerine panelde: ekle, ad/adres değiştir, sırala, sil
 - İstasyon arama tepsi paneliyle aynı yerde ve aynı görünümde açılır
 - Sol tık paneli açar, sağ tık son istasyonu çalar veya durdurur

@@ -107,8 +107,11 @@ fn save(hwnd: HWND) {
         app(|a| {
             if a.is_current(&old) {
                 a.current = Some(new.clone());
-                a.save();
             }
+            if let Some(volume) = a.volumes.remove(&old.url) {
+                a.volumes.insert(new.url.clone(), volume);
+            }
+            a.save();
         });
         select(hwnd, Some(new));
         set_status(hwnd, "Kaydedildi.");
