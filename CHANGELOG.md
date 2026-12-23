@@ -16,6 +16,7 @@ Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 - Her istasyonun kendi ses düzeyi
 
 ### Düzeltildi
+- Fare tekerleğiyle ayarlanan ses kaydedilmiyor, istasyon eski sesine dönüyordu
 - Çalmanın ilk yarım dakikasındaki kesintiler: yayın uygulamanın kendi tamponundan çalınır
 - Oynatıcı meşgulken gelen bir tıklama uygulamayı kapatabiliyordu
 - Ses çubuğu Windows'unki gibi: tıklanan yere gider, tekerlek panelin her yerinde çalışır (liste hariç)

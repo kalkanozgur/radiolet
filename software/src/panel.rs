@@ -786,8 +786,8 @@ extern "system" fn panel_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
         WM_HSCROLL => {
             let bar = control(hwnd, ID_VOLUME);
             let volume = send(bar, TBM_GETPOS, 0, 0) as u32;
-            // Write the setting once, when the drag or key press ends.
-            let done = (wp.0 & 0xffff) as u32 == TB_ENDTRACK;
+            // Not on every step of a drag. The wheel sends no TB_ENDTRACK, so do not wait for one.
+            let done = (wp.0 & 0xffff) as u32 != TB_THUMBTRACK;
             app(|a| a.set_volume(volume, done));
             set_text(control(hwnd, ID_PERCENT), &format!("%{volume}"));
             repaint(bar, None);
