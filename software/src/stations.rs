@@ -31,14 +31,32 @@ pub fn is_stream_url(url: &str) -> bool {
 pub fn parse(text: &str) -> Vec<Station> {
     text.trim_start_matches('\u{feff}')
         .lines()
-        .filter(|l| !l.trim_start().starts_with('#'))
-        .filter_map(|l| l.split_once('|'))
-        .map(|(n, u)| Station {
-            name: n.trim().into(),
-            url: u.trim().into(),
-        })
-        .filter(|s| !s.name.is_empty() && is_stream_url(&s.url))
+        .filter_map(parse_line)
         .collect()
+}
+
+fn parse_line(line: &str) -> Option<Station> {
+    if line.trim_start().starts_with('#') {
+        return None;
+    }
+    let (name, url) = line.split_once('|')?;
+    let (name, url) = (name.trim(), url.trim());
+    (!name.is_empty() && is_stream_url(url)).then(|| Station {
+        name: name.into(),
+        url: url.into(),
+    })
+}
+
+impl Station {
+    /// Typed text, cleaned the way the file will store it; none when it would not load again.
+    pub fn from_input(name: &str, url: &str) -> Option<Self> {
+        let (name, url) = (name.into(), url.trim().into());
+        let typed = Self { name, url };
+        let one_word = !typed
+            .url
+            .contains(|c: char| c.is_whitespace() || c.is_control());
+        parse_line(&to_line(&typed)).filter(|_| one_word)
+    }
 }
 
 /// One line of the file; the name comes from the web, so it must not break the format.
@@ -81,6 +99,63 @@ pub fn add(s: &Station) -> io::Result<()> {
         .write_all(text.as_bytes())
 }
 
+#[derive(Clone, Copy)]
+pub enum Change<'a> {
+    Replace(&'a Station),
+    Remove,
+    Up,
+    Down,
+}
+
+/// Touches only the lines involved, so comments and hand-made edits survive.
+fn edit_text(text: &str, station: &Station, change: Change) -> Option<String> {
+    let body = text.trim_start_matches('\u{feff}');
+    let mut lines: Vec<String> = body.split_inclusive('\n').map(Into::into).collect();
+    if let Some(last) = lines.last_mut().filter(|l| !l.ends_with('\n')) {
+        last.push('\n');
+    }
+    let at = lines
+        .iter()
+        .position(|l| parse_line(l).as_ref() == Some(station))?;
+    let is_station = |l: &String| parse_line(l).is_some();
+    let other = match change {
+        Change::Replace(new) => {
+            let end = if lines[at].ends_with("\r\n") {
+                "\r\n"
+            } else {
+                "\n"
+            };
+            lines[at] = to_line(new).replace('\n', end);
+            None
+        }
+        Change::Remove => {
+            lines.remove(at);
+            None
+        }
+        Change::Up => lines[..at].iter().rposition(is_station),
+        Change::Down => lines[at + 1..]
+            .iter()
+            .position(is_station)
+            .map(|i| at + 1 + i),
+    };
+    if let Some(other) = other {
+        lines.swap(at, other);
+    }
+    Some(text[..text.len() - body.len()].to_owned() + &lines.concat())
+}
+
+pub fn edit(station: &Station, change: Change) -> io::Result<()> {
+    // Rewriting a file in another encoding would garble the names in it.
+    let text = String::from_utf8(fs::read(list_path())?)
+        .map_err(|_| io::Error::other("dosya UTF-8 değil"))?;
+    let new = edit_text(&text, station, change)
+        .ok_or_else(|| io::Error::other("liste dışarıda değişmiş"))?;
+    // Written beside the list first, so a crash cannot leave half a file.
+    let temp = dir().join("stations.tmp");
+    fs::write(&temp, new)?;
+    fs::rename(temp, list_path())
+}
+
 /// Last station URL and volume (0-100).
 pub fn load_state() -> (String, u32) {
     let text = fs::read_to_string(dir().join("state.txt")).unwrap_or_default();
@@ -115,6 +190,30 @@ mod tests {
             }]
         );
         assert_eq!(parse(DEFAULTS).len(), 5);
+    }
+
+    #[test]
+    fn edits_only_the_lines_involved() {
+        let s = |name: &str, url: &str| Station::from_input(name, url).unwrap();
+        let (a, b) = (s("A", "http://a"), s("B", "http://b"));
+        let text = "\u{feff}# baş\r\nA | http://a\r\n# orta\r\nB | http://b";
+        let edit = |station, change| edit_text(text, station, change).unwrap();
+        let swapped = "\u{feff}# baş\r\nB | http://b\n# orta\r\nA | http://a\r\n";
+        assert_eq!(edit(&b, Change::Up), swapped);
+        assert_eq!(edit(&a, Change::Down), swapped);
+        assert_eq!(edit(&a, Change::Up), format!("{text}\n"));
+        assert_eq!(
+            edit(&a, Change::Remove),
+            "\u{feff}# baş\r\n# orta\r\nB | http://b\n"
+        );
+        assert_eq!(
+            edit(&a, Change::Replace(&s("C", "https://c"))),
+            "\u{feff}# baş\r\nC | https://c\r\n# orta\r\nB | http://b\n"
+        );
+        assert_eq!(edit_text(text, &s("X", "http://x"), Change::Remove), None);
+        assert_eq!(Station::from_input("A", "file:///c:/x"), None);
+        assert_eq!(Station::from_input("A", "http://a b"), None);
+        assert_eq!(Station::from_input(" # ", "http://a"), None);
     }
 
     #[test]

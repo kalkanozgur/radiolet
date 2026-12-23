@@ -12,6 +12,10 @@ Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 - Tepsi paneli: istasyon listesi, çalan şarkı, ses çubuğu; Windows teması ve vurgu rengi
 - Bağlanırken simge yeşil-turuncu yanıp söner
 
+### Düzeltildi
+- Fare tekerleği ve yukarı/aşağı tuşları ses çubuğunda ters çalışıyordu
+
 ### Değişti
+- Liste düzenleme Not Defteri yerine panelde: ekle, ad/adres değiştir, sırala, sil
 - İstasyon arama tepsi paneliyle aynı yerde ve aynı görünümde açılır
 - Sol tık paneli açar, sağ tık son istasyonu çalar veya durdurur

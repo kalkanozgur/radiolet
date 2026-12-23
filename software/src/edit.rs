@@ -1,0 +1,277 @@
+//! Station list editor, drawn like the panel and opened in the same place.
+use crate::{app, control, panel, stations, stations::Change, stations::Station};
+use std::cell::RefCell;
+use windows::{
+    Win32::{
+        Foundation::*,
+        UI::{Controls::*, Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
+    },
+    core::{Result, w},
+};
+
+const ID_SAVE: usize = 1; // IDOK, so Enter triggers it
+const ID_BACK: usize = 2; // IDCANCEL, so Esc triggers it
+const ID_NAME: usize = 40;
+const ID_URL: usize = 41;
+const ID_UP: usize = 42;
+const ID_DOWN: usize = 43;
+const ID_DELETE: usize = 44;
+const ID_NEW: usize = 45;
+pub const ID_STATUS: usize = 46;
+pub const ID_LIST: usize = 47;
+
+const NAME_CARD: [i32; 4] = [12, 344, 308, 376];
+const URL_CARD: [i32; 4] = [12, 384, 308, 416];
+
+thread_local! {
+    /// The station in the form; none while a new one is being typed.
+    static EDITING: RefCell<Option<Station>> = const { RefCell::new(None) };
+}
+
+pub fn open() {
+    let (owner, panel, edit) = app(|a| (a.hwnd, a.panel, a.edit));
+    let typed = [ID_NAME, ID_URL].map(|id| panel::window_text(control(edit, id)));
+    if EDITING.with_borrow(Option::is_none) && typed.iter().all(String::is_empty) {
+        let first = app(|a| a.current.clone().or_else(|| a.stations.first().cloned()));
+        select(edit, first);
+    } else {
+        // Closed halfway, for example to copy an address: keep what was typed.
+        fill_list(edit);
+    }
+    let list = control(edit, ID_LIST);
+    panel::show(owner, edit, list, list);
+    panel::hide(panel);
+}
+
+fn set_status(hwnd: HWND, text: &str) {
+    panel::set_text(control(hwnd, ID_STATUS), text);
+}
+
+fn fill_list(hwnd: HWND) {
+    let list = control(hwnd, ID_LIST);
+    panel::set_rows(list, &panel::reload_names());
+    let editing = EDITING.with_borrow(Clone::clone);
+    let row = app(|a| a.stations.iter().position(|s| Some(s) == editing.as_ref()));
+    panel::send(list, LB_SETCURSEL, row.unwrap_or(usize::MAX), 0);
+}
+
+/// Puts a station in the form and marks its row; none empties the form for a new one.
+fn select(hwnd: HWND, station: Option<Station>) {
+    let (name, url) = station
+        .as_ref()
+        .map_or(("", ""), |s| (s.name.as_str(), s.url.as_str()));
+    panel::set_text(control(hwnd, ID_NAME), name);
+    panel::set_text(control(hwnd, ID_URL), url);
+    EDITING.set(station);
+    fill_list(hwnd);
+}
+
+fn change(hwnd: HWND, change: Change) -> bool {
+    let Some(station) = EDITING.with_borrow(Clone::clone) else {
+        set_status(hwnd, "Önce istasyon seç.");
+        return false;
+    };
+    match stations::edit(&station, change) {
+        Ok(()) => {
+            set_status(hwnd, "");
+            true
+        }
+        Err(e) => {
+            fill_list(hwnd);
+            set_status(hwnd, &format!("Olmadı: {e}"));
+            false
+        }
+    }
+}
+
+fn save(hwnd: HWND) {
+    let [name, url] = [ID_NAME, ID_URL].map(|id| panel::window_text(control(hwnd, id)));
+    let Some(new) = Station::from_input(&name, &url) else {
+        return set_status(hwnd, "Ad ve http adresi yaz.");
+    };
+    let old = EDITING.with_borrow(Clone::clone);
+    let taken = |s: &Station| s.url == new.url && Some(s) != old.as_ref();
+    if stations::load().is_ok_and(|list| list.iter().any(taken)) {
+        return set_status(hwnd, "Bu adres listede var.");
+    }
+    let Some(old) = old else {
+        return match stations::add(&new) {
+            Ok(()) => {
+                select(hwnd, Some(new));
+                set_status(hwnd, "Eklendi.");
+            }
+            Err(e) => set_status(hwnd, &format!("Olmadı: {e}")),
+        };
+    };
+    if change(hwnd, Change::Replace(&new)) {
+        app(|a| {
+            if a.is_current(&old) {
+                a.current = Some(new.clone());
+                a.save();
+            }
+        });
+        select(hwnd, Some(new));
+        set_status(hwnd, "Kaydedildi.");
+        crate::refresh();
+    }
+}
+
+fn delete(hwnd: HWND) {
+    if change(hwnd, Change::Remove) {
+        // The form keeps the text, so a slip can be undone.
+        EDITING.set(None);
+        fill_list(hwnd);
+        set_status(hwnd, "Silindi. Kaydet geri ekler.");
+    }
+}
+
+fn draw_item(item: &DRAWITEMSTRUCT) {
+    use panel::Look::*;
+    match item.CtlID as usize {
+        ID_LIST => {
+            // The accent colour means "playing" elsewhere, so here only the marked row stands out.
+            let row = app(|a| Some((a.stations.get(item.itemID as usize)?.name.clone(), false)));
+            panel::draw_row(item, row, item.itemState.0 & ODS_SELECTED.0 != 0);
+        }
+        ID_SAVE => panel::draw_button(item, "\u{E74E}", true, Accent),
+        ID_NEW => panel::draw_button(item, "\u{E710}", false, Card),
+        ID_UP => panel::draw_button(item, "\u{E74A}", false, Card),
+        ID_DOWN => panel::draw_button(item, "\u{E74B}", false, Card),
+        ID_DELETE => panel::draw_button(item, "\u{E74D}", false, Card),
+        _ => panel::draw_button(item, "\u{E72B}", false, Plain),
+    }
+}
+
+extern "system" fn edit_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    match msg {
+        WM_COMMAND => {
+            let (id, code) = (wp.0 & 0xffff, (wp.0 >> 16) as u32);
+            // SAFETY: plain query of this thread's focus.
+            let focus = unsafe { GetFocus() };
+            let pressed = [ID_UP, ID_DOWN, ID_DELETE, ID_NEW, ID_BACK]
+                .iter()
+                .any(|b| focus == control(hwnd, *b));
+            match id {
+                // Enter lands here too: press the focused button.
+                ID_SAVE if pressed => {
+                    panel::send(focus, BM_CLICK, 0, 0);
+                }
+                ID_SAVE => save(hwnd),
+                ID_LIST if code == LBN_SELCHANGE => {
+                    let row = panel::send(control(hwnd, ID_LIST), LB_GETCURSEL, 0, 0);
+                    let picked = app(|a| a.stations.get(row as usize).cloned());
+                    select(hwnd, picked);
+                    set_status(hwnd, "");
+                }
+                ID_UP | ID_DOWN if code == BN_CLICKED => {
+                    let step = if id == ID_UP {
+                        Change::Up
+                    } else {
+                        Change::Down
+                    };
+                    if change(hwnd, step) {
+                        fill_list(hwnd);
+                    }
+                }
+                ID_DELETE if code == BN_CLICKED => delete(hwnd),
+                ID_NEW if code == BN_CLICKED => {
+                    select(hwnd, None);
+                    set_status(hwnd, "Yeni istasyon");
+                    // SAFETY: focuses our own control.
+                    unsafe {
+                        let _ = SetFocus(Some(control(hwnd, ID_NAME)));
+                    }
+                }
+                ID_BACK if code == BN_CLICKED => {
+                    select(hwnd, None);
+                    set_status(hwnd, "");
+                    panel::open();
+                }
+                _ => {}
+            }
+        }
+        // SAFETY: WM_DRAWITEM always carries a valid DRAWITEMSTRUCT.
+        WM_DRAWITEM => draw_item(unsafe { &*(lp.0 as *const DRAWITEMSTRUCT) }),
+        WM_PAINT => panel::paint(hwnd, |dc| {
+            panel::draw_title(dc, "Listeyi düzenle", [56, 42, 264, 74]);
+            panel::draw_card(dc, NAME_CARD);
+            panel::draw_card(dc, URL_CARD);
+        }),
+        _ => return panel::flyout_proc(hwnd, msg, wp, lp),
+    }
+    LRESULT(0)
+}
+
+pub fn create(instance: HINSTANCE) -> Result<HWND> {
+    use panel::{BUTTON, LABEL, LIST};
+    let text = WS_TABSTOP.0 | ES_AUTOHSCROLL as u32;
+    let [name, url] = [NAME_CARD, URL_CARD].map(|[l, t, r, b]| [l + 10, t + 6, r - 10, b - 6]);
+    let hwnd = panel::create_flyout(
+        instance,
+        w!("RadioletEdit"),
+        w!("Radiolet: listeyi düzenle"),
+        edit_proc,
+        &[
+            (
+                w!("LISTBOX"),
+                w!("İstasyonlar"),
+                ID_LIST,
+                LIST,
+                [12, 82, 308, 296],
+            ),
+            (
+                w!("BUTTON"),
+                w!("Yukarı taşı"),
+                ID_UP,
+                BUTTON,
+                [12, 304, 48, 336],
+            ),
+            (
+                w!("BUTTON"),
+                w!("Aşağı taşı"),
+                ID_DOWN,
+                BUTTON,
+                [54, 304, 90, 336],
+            ),
+            (w!("STATIC"), w!(""), ID_STATUS, LABEL, [100, 304, 264, 336]),
+            (
+                w!("BUTTON"),
+                w!("Sil"),
+                ID_DELETE,
+                BUTTON,
+                [272, 304, 308, 336],
+            ),
+            (w!("EDIT"), w!(""), ID_NAME, text, name),
+            (w!("EDIT"), w!(""), ID_URL, text, url),
+            (
+                w!("BUTTON"),
+                w!("Kaydet"),
+                ID_SAVE,
+                BUTTON,
+                [12, 432, 308, 466],
+            ),
+            (w!("BUTTON"), w!("Geri"), ID_BACK, BUTTON, [12, 42, 48, 74]),
+            (
+                w!("BUTTON"),
+                w!("Yeni istasyon"),
+                ID_NEW,
+                BUTTON,
+                [272, 42, 308, 74],
+            ),
+        ],
+    )?;
+    // Shown while a box is empty, and read out as its name.
+    let hints = [
+        (ID_NAME, w!("İstasyon adı")),
+        (ID_URL, w!("Yayın adresi (http...)")),
+    ];
+    for (id, hint) in hints {
+        panel::send(
+            control(hwnd, id),
+            EM_SETCUEBANNER,
+            1,
+            hint.as_ptr() as isize,
+        );
+    }
+    Ok(hwnd)
+}

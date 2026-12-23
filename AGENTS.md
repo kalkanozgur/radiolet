@@ -15,7 +15,7 @@ Rol: senior yazılımcı; `research/` işlerinde araştırmacı-analist
 ## Proje özel
 - Hafiflik ana gereksinim: sınırlar `docs/requirements.md` > Kabul kriterleri. Sınırı aşan değişiklik ölçümle gelir.
 - Tek bağımlılık `windows` crate'i. Yenisi için sor.
-- `stations.txt` kullanıcının elle düzenlediği dosya: baştan yazma, yalnız sona ekle.
+- `stations.txt` elle de düzenlenir: uygulama yalnız ilgili satıra dokunur (`stations::edit`), yorumlar ve diğer satırlar korunur.
 - Ağdan gelen istasyon adı ve adresi güvenilmezdir; `stations.rs` içindeki temizlikten geçer.
 - Derleme yolu uzunsa `link.exe` LNK1104 verir (260 karakter): `CARGO_TARGET_DIR` ile kısa yol kullan.
 
@@ -24,7 +24,7 @@ Rol: senior yazılımcı; `research/` işlerinde araştırmacı-analist
 |---|---|
 | `README.md` | `README.tr.md` |
 | Komut/kontrol numarası (`CMD_*`, `ID_*`), panel metni veya pencere sınıfı | `software/tests/e2e.ps1` |
-| Varsayılan istasyonlar | `software/tests/e2e.ps1` (ilk 5 sıra), `stations.rs` testi |
+| Varsayılan istasyonlar | `stations.rs` testi (e2e kendi haber kanallarını kullanır, müzik çalmaz) |
 | Bellek/boyut sonucu | `research/measurements/`, `docs/requirements.md` |
 
 ## Oturum sonu

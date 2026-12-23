@@ -14,7 +14,7 @@ English: [README.md](README.md)
 - Sağ tık: son istasyonu çalar veya durdurur.
 - Simge: gri durdu, yeşil çalıyor, yeşil-turuncu yanıp sönme bağlanıyor.
 - Arama [radio-browser.info](https://www.radio-browser.info) kullanır. Sonuca çift tıklayınca istasyon eklenir ve çalar.
-- İstasyonlar `%APPDATA%\radiolet\stations.txt` dosyasında, her satırda bir `İsim | adres`.
+- İstasyonlar `%APPDATA%\radiolet\stations.txt` dosyasında, her satırda bir `İsim | adres`. Kalem düğmesiyle düzenlenir, sıralanır, silinir.
 
 ## Klasör yapısı
 ```
