@@ -1,0 +1,134 @@
+//! Station list and settings, kept as plain text in %APPDATA%\radiolet.
+use std::{fs, io, io::Write, path::PathBuf};
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Station {
+    pub name: String,
+    pub url: String,
+}
+
+const DEFAULTS: &str = "\
+# Her satır: İsim | yayın adresi
+Metro FM | http://22193.live.streamtheworld.com/METRO_FMAAC_SC
+Virgin Radio Türkiye | http://29103.live.streamtheworld.com/VIRGIN_RADIO_SC
+Süper FM | http://25603.live.streamtheworld.com/SUPER_FMAAC_SC
+Radyo Fenomen | https://live.radyofenomen.com/fenomen/128/icecast.audio
+Kral FM | https://dygedge2.radyotvonline.net/kralfm/playlist.m3u8
+";
+
+pub fn dir() -> PathBuf {
+    PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join("radiolet")
+}
+
+pub fn list_path() -> PathBuf {
+    dir().join("stations.txt")
+}
+
+pub fn is_stream_url(url: &str) -> bool {
+    url.starts_with("http://") || url.starts_with("https://")
+}
+
+pub fn parse(text: &str) -> Vec<Station> {
+    text.trim_start_matches('\u{feff}')
+        .lines()
+        .filter(|l| !l.trim_start().starts_with('#'))
+        .filter_map(|l| l.split_once('|'))
+        .map(|(n, u)| Station {
+            name: n.trim().into(),
+            url: u.trim().into(),
+        })
+        .filter(|s| !s.name.is_empty() && is_stream_url(&s.url))
+        .collect()
+}
+
+/// One line of the file; the name comes from the web, so it must not break the format.
+pub fn to_line(s: &Station) -> String {
+    let clean = s.name.replace(|c: char| c.is_control() || c == '|', " ");
+    format!(
+        "{} | {}\n",
+        clean.trim().trim_start_matches('#').trim(),
+        s.url
+    )
+}
+
+pub fn load() -> io::Result<Vec<Station>> {
+    match fs::read(list_path()) {
+        Ok(b) => Ok(parse(&String::from_utf8_lossy(&b))),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            fs::create_dir_all(dir())?;
+            fs::write(list_path(), DEFAULTS)?;
+            Ok(parse(DEFAULTS))
+        }
+        Err(e) => Err(e),
+    }
+}
+
+/// Appends only, so hand-made edits and comments in the file survive.
+pub fn add(s: &Station) -> io::Result<()> {
+    if load()?.iter().any(|x| x.url == s.url) {
+        return Ok(());
+    }
+    let ends_clean = fs::read(list_path())?.last().is_none_or(|b| *b == b'\n');
+    let line = to_line(s);
+    let text = if ends_clean {
+        line
+    } else {
+        format!("\n{line}")
+    };
+    fs::OpenOptions::new()
+        .append(true)
+        .open(list_path())?
+        .write_all(text.as_bytes())
+}
+
+/// Last station URL and volume (0-100).
+pub fn load_state() -> (String, u32) {
+    let text = fs::read_to_string(dir().join("state.txt")).unwrap_or_default();
+    let mut lines = text.lines();
+    let volume = lines
+        .next()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(50)
+        .min(100);
+    (lines.next().unwrap_or_default().into(), volume)
+}
+
+pub fn save_state(url: &str, volume: u32) {
+    // Losing the last station or volume is harmless, so a failed write is ignored.
+    let _ = fs::write(dir().join("state.txt"), format!("{volume}\n{url}\n"));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_only_valid_lines() {
+        let got = parse(
+            "\u{feff}# not | http://x\r\nA | http://a/;\r\nboş\nB | file:///c:/x\n | http://c\n",
+        );
+        assert_eq!(
+            got,
+            [Station {
+                name: "A".into(),
+                url: "http://a/;".into()
+            }]
+        );
+        assert_eq!(parse(DEFAULTS).len(), 5);
+    }
+
+    #[test]
+    fn hostile_name_stays_one_line() {
+        let s = Station {
+            name: "#a|b\nc".into(),
+            url: "http://x".into(),
+        };
+        assert_eq!(
+            parse(&to_line(&s)),
+            [Station {
+                name: "a b c".into(),
+                url: "http://x".into()
+            }]
+        );
+    }
+}

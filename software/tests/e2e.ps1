@@ -1,0 +1,82 @@
+﻿# End-to-end check of the real app: playback, stop, search, add, reconnect, memory.
+# Plays at 1 % volume with its own data folder. Needs network, node and a free single-instance slot.
+# Usage: pwsh -File e2e.ps1 -Exe <radiolet.exe> -Out <empty folder>
+param([Parameter(Mandatory)][string]$Exe, [Parameter(Mandatory)][string]$Out)
+Add-Type @'
+using System; using System.Text; using System.Runtime.InteropServices;
+public static class U {
+ [DllImport("user32",CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c,string t);
+ [DllImport("user32")] public static extern bool PostMessage(IntPtr h,uint m,IntPtr w,IntPtr l);
+ [DllImport("user32",CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h,uint m,IntPtr w,string l);
+ [DllImport("user32",CharSet=CharSet.Unicode,EntryPoint="SendMessageW")] public static extern IntPtr SendMessageB(IntPtr h,uint m,IntPtr w,StringBuilder l);
+ [DllImport("user32")] public static extern bool SetProcessDPIAware();
+ [DllImport("user32")] public static extern IntPtr GetDlgItem(IntPtr h,int id);
+ [DllImport("user32")] public static extern bool GetWindowRect(IntPtr h,out R r);
+ [DllImport("user32")] public static extern bool PrintWindow(IntPtr h,IntPtr dc,uint f);
+ public struct R{public int L,T,Rt,B;}
+}
+[ComImport,Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class DE{}
+[Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IDE{int a();int GetDefaultAudioEndpoint(int f,int r,out ID d);}
+[Guid("D666063F-1587-4E43-81F1-B948E807363F"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface ID{int Activate(ref Guid i,int c,IntPtr p,[MarshalAs(UnmanagedType.IUnknown)]out object o);}
+[Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IM{int a();int b();int GetSessionEnumerator(out IE e);}
+[Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IE{int GetCount(out int n);int GetSession(int i,out IC c);}
+[Guid("bfb7ff88-7239-4fc9-8fa2-07c950be9c6d"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IC{int a();int b();int c();int d();int e();int f();int g();int h();int i();int j();int k();int GetProcessId(out uint p);}
+[Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IP{int GetPeakValue(out float p);}
+public static class A{  public static float Peak(uint pid){ ID d; ((IDE)new DE()).GetDefaultAudioEndpoint(0,1,out d); var g=typeof(IM).GUID; object o; d.Activate(ref g,23,IntPtr.Zero,out o); IE e; ((IM)o).GetSessionEnumerator(out e); int n; e.GetCount(out n); float m=0; for(int i=0;i<n;i++){IC c;e.GetSession(i,out c);uint p;c.GetProcessId(out p); if(p==pid){float v;((IP)c).GetPeakValue(out v); m=Math.Max(m,v);}} return m; } }
+'@
+
+$null = New-Item -ItemType Directory -Force "$Out\appdata\radiolet"
+$env:APPDATA = "$Out\appdata"; $list = "$Out\appdata\radiolet\stations.txt"; $log = "$Out\server.log"
+Remove-Item $list, $log -ErrorAction SilentlyContinue
+$script:failed = 0
+[void][U]::SetProcessDPIAware() # else the screenshot is cropped on scaled displays
+function Check($name, $ok, $info) { if (-not $ok) { $script:failed++ }; "$(if ($ok) {'PASS'} else {'FAIL'})  $name  $info" }
+function Command($window, $id) { [void][U]::PostMessage($window, 0x111, [IntPtr]$id, [IntPtr]0) }
+function Peak([double]$sec) { [double]$m = 0; $end = (Get-Date).AddSeconds($sec); while ((Get-Date) -lt $end) { $m = [math]::Max($m, [double][A]::Peak($app.Id)); Start-Sleep -Milliseconds 100 }; $m }
+function Memory { $app.Refresh(); "$([math]::Round($app.PrivateMemorySize64/1MB,1)) MB private, $([math]::Round($app.WorkingSet64/1MB,1)) MB working set" }
+
+if (Get-Process radiolet -ErrorAction SilentlyContinue) { throw 'Radiolet is already running; quit it first.' }
+$clip = "$Out\clip.mp3"
+curl.exe -s -m 5 -o $clip http://29103.live.streamtheworld.com/VIRGIN_RADIO_SC
+$server = Start-Process node -ArgumentList "`"$PSScriptRoot\drop-server.js`"", "`"$clip`"", "`"$log`"" -PassThru -WindowStyle Hidden
+$app = Start-Process $Exe -PassThru
+try {
+  Start-Sleep 1
+  $main = [U]::FindWindow('Radiolet', [NullString]::Value); $search = [U]::FindWindow('RadioletSearch', [NullString]::Value)
+  Check 'windows created' ($main -ne 0 -and $search -ne 0)
+  Check 'default list written' (Test-Path $list)
+  "info  idle: $(Memory)"
+  Command $main 101
+  foreach ($i in 0..4) { Command $main (1000 + $i); $peak = Peak 4; Check "station $i plays" ($peak -gt 0) "signal $([math]::Round($peak,2)) (before app volume), $(Memory)" }
+  $second = Start-Process $Exe -PassThru; Check 'second instance exits' ($second.WaitForExit(3000))
+
+  Command $main 11
+  $text = [U]::GetDlgItem($search, 20); $found = [U]::GetDlgItem($search, 21)
+  [void][U]::SendMessage($text, 0xC, [IntPtr]0, 'joy türk'); Command $search 1; Start-Sleep 4
+  $count = [int][U]::SendMessage($found, 0x18B, [IntPtr]0, [NullString]::Value); Check 'search finds stations' ($count -gt 0) $count
+  [void][U]::SendMessage($found, 0x186, [IntPtr]0, [NullString]::Value); Command $search 22
+  Check 'added station plays' ((Peak 5) -gt 0)
+  Check 'added station saved' ((Get-Content $list | Where-Object { $_ -match '^[^#].*\|' }).Count -eq 6)
+  Add-Type -AssemblyName System.Drawing
+  $r = New-Object U+R; [void][U]::GetWindowRect($search, [ref]$r)
+  $bmp = New-Object Drawing.Bitmap ($r.Rt - $r.L), ($r.B - $r.T); $g = [Drawing.Graphics]::FromImage($bmp); $dc = $g.GetHdc()
+  [void][U]::PrintWindow($search, $dc, 2); $g.ReleaseHdc($dc); $bmp.Save("$Out\search.png")
+  Command $search 2
+  $cpu = $app.TotalProcessorTime; Start-Sleep 8; $app.Refresh()
+  "info  playing: CPU $([math]::Round(($app.TotalProcessorTime - $cpu).TotalSeconds / 8 * 100, 2)) % of one core, $(Memory)"
+  Command $main 13; Check 'quits cleanly' ($app.WaitForExit(4000) -and $app.ExitCode -eq 0)
+
+  Set-Content $list "Drop | http://127.0.0.1:18099/drop`nLive | http://127.0.0.1:18099/live"
+  $app = Start-Process $Exe -PassThru; Start-Sleep 1; $main = [U]::FindWindow('Radiolet', [NullString]::Value)
+  Command $main 1000; Start-Sleep 20
+  Command $main 1001; $peak = Peak 5; Command $main 10; Start-Sleep 3
+  $lines = Get-Content $log; $lines | ForEach-Object { "info  server $_" }
+  Check 'reconnects after a drop' (@($lines -match 'open /drop').Count -ge 2)
+  Check 'live plays' ($peak -gt 0)
+  Check 'stop closes the stream' (@($lines -match 'open /live').Count -eq @($lines -match 'close /live').Count)
+  Check 'silent after stop' ((Peak 1) -eq 0)
+  Command $main 13; Check 'quits cleanly again' ($app.WaitForExit(4000))
+} finally {
+  foreach ($p in $app, $server) { if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id } }
+}
+"$script:failed failed"; exit $script:failed
