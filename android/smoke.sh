@@ -29,7 +29,10 @@ picture() { sleep 3; adb exec-out screencap -p > "$out/$1.png"; }
 key() { adb shell input keyevent "$1"; }
 
 adb logcat -b crash -c
-adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER "$app"
+# Found the way the TV launcher finds it.
+screen=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN \
+    -c android.intent.category.LEANBACK_LAUNCHER "$app" | tail -1 | tr -d '\r')
+adb shell am start -W -n "$screen"
 picture 1-start
 key DPAD_DOWN; key DPAD_CENTER; sleep 5
 picture 2-playing
@@ -38,6 +41,7 @@ picture 3-menu
 key BACK; key DPAD_UP; key DPAD_UP; key DPAD_CENTER
 picture 4-search
 
-adb logcat -d -b crash | tee "$out/crash.txt"
+# The emulator's own TV apps crash too, so only this app counts.
+adb logcat -d -b crash > "$out/crash.txt"
 adb shell pidof "$app"
-[ ! -s "$out/crash.txt" ]
+if grep -A 20 "Process: $app" "$out/crash.txt"; then exit 1; fi

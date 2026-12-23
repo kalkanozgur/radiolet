@@ -15,7 +15,7 @@ private const val API =
         "?hidebroken=true&order=clickcount&reverse=true&limit=100&name="
 
 class Found(val station: Station, val detail: String) {
-    override fun toString() = "${station.name}  ($detail)"
+    override fun toString() = if (detail.isEmpty()) station.name else "${station.name}  ($detail)"
 }
 
 /** Asks radio-browser.info; blocks, so not for the main thread. */

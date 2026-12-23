@@ -62,7 +62,8 @@ class SearchActivity : Activity() {
         status.text = message
         val mine = Stations.load(this).map { it.url }
         val marked = found.map {
-            if (it.station.url in mine) Found(it.station, getString(R.string.in_list, it.detail)) else it
+            if (it.station.url !in mine) return@map it
+            Found(it.station, listOf(it.detail, getString(R.string.in_list)).filter(String::isNotEmpty).joinToString(" · "))
         }
         list.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, marked)
         // With a remote the next press has to land on the results, not in the text box.

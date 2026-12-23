@@ -90,7 +90,7 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
         when (code) {
             KeyEvent.KEYCODE_CHANNEL_UP -> controller?.seekToNext()
             KeyEvent.KEYCODE_CHANNEL_DOWN -> controller?.seekToPrevious()
-            KeyEvent.KEYCODE_MENU -> list.selectedView?.let { openMenu(it, list.selectedItemPosition) }
+            KeyEvent.KEYCODE_MENU -> list.selectedView?.takeIf { list.hasFocus() }?.let { openMenu(it, list.selectedItemPosition) }
             else -> return super.onKeyDown(code, event)
         }
         return true
@@ -175,7 +175,10 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
         val sleepAt = player?.sessionExtras?.getLong(SLEEP_AT)?.takeIf { it > 0 }
         val end = sleepAt?.let { getString(R.string.sleep_at, DateFormat.getTimeFormat(this).format(Date(it))) }
         val line = listOfNotNull(state, media?.artist, end).joinToString(" · ")
-        if (line != status.text.toString()) status.text = line
+        if (line != status.text.toString()) {
+            status.text = line
+            status.contentDescription = listOfNotNull(state, media?.station, end).joinToString(" · ")
+        }
         toggle.setImageResource(if (playing) R.drawable.ic_stop else R.drawable.ic_play)
         toggle.contentDescription = getString(if (playing) R.string.stop else R.string.play)
         // Only a song has an artist line; on a TV the row would be a useless stop for the remote.
@@ -217,7 +220,11 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
 
     private fun openMenu(row: View, position: Int) {
         val station = stations[position]
-        fun swap(other: Int) = save(stations.toMutableList().apply { this[position] = set(other, station) })
+        fun swap(other: Int) {
+            val saved = save(stations.toMutableList().apply { this[position] = set(other, station) })
+            // The remote stays on the station, so it can be moved on.
+            if (saved && !list.isInTouchMode) list.setSelection(other)
+        }
         PopupMenu(this, row).apply {
             fun item(text: Int, action: () -> Unit) = menu.add(text).setOnMenuItemClickListener {
                 action()
@@ -260,6 +267,8 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
         // Set here, not in the builder: that one closes the dialog even when the input is wrong.
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val new = Stations.fromInput(name.text.toString(), url.text.toString())
+            // The error only shows on the field that has the focus.
+            url.requestFocus()
             when {
                 new == null -> url.error = getString(R.string.invalid)
                 stations.any { it != old && it.url == new.url } -> url.error = getString(R.string.exists)

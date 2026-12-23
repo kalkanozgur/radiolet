@@ -34,7 +34,7 @@
     <string name="write_failed">Liste yazılamadı: %1$s</string>
     <string name="search_hint">Adı yaz, ara</string>
     <string name="searching">Aranıyor…</string>
-    <string name="in_list">%1$s · listede</string>
+    <string name="in_list">listede</string>
     <string name="no_result">Sonuç yok.</string>
     <string name="search_failed">Arama yapılamadı. İnternet bağlantını kontrol edip yeniden dene.</string>
 </resources>
