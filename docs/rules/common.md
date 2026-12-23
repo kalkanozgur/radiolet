@@ -1,6 +1,6 @@
 # Ortak çalışma kuralları
 
-> Bu depoda çalışan insanlar ve ajanlar için ortak kurallar. Kaynak `ai-skill/claude-rules/common.md`; projede elle düzenleme. Projeye özel kural ve sapma kökteki `AGENTS.md`'de (eski düzende `CLAUDE.md`); çelişkide o geçerli. Modül kuralları `docs/rules/<modül>.md`. Aynı kuralları global `CLAUDE.md`'sinden alan Claude Code bu dosyayı okumaz. Sürüm: 2026-12-22
+> Bu depoda çalışan insanlar ve ajanlar için ortak kurallar. Kaynak `ai-skill/claude-rules/common.md`; projede elle düzenleme. Projeye özel kural ve sapma kökteki `AGENTS.md`'de (eski düzende `CLAUDE.md`); çelişkide o geçerli. Modül kuralları `docs/rules/<modül>.md`. Aynı kuralları global `CLAUDE.md`'sinden alan Claude Code bu dosyayı okumaz. Sürüm: 2026-12-23
 
 ## 1. İletişim
 - Türkçe (doküman, rapor, yorum); kodda İngilizce tanımlayıcı. Kısa, teknik, dolgusuz; madde/tablo, uzun paragraf yok. Seviye: mühendislik ortağı (hesap, mimari, tolerans); doğrudan uygulanabilir kod/formül/iş akışı.
@@ -40,6 +40,7 @@
 ## 5. Git ve sürüm
 - Conventional Commits, kapsam = modül (`feat(core)`, `fix(web)`, `cad(mech)`, `exp(research)`, `docs`, `chore`).
 - Uzak repoda: dal → PR → squash merge; main'e push yok. CI tamamen yeşil ve çakışma yoksa sormadan `gh pr merge --squash --delete-branch`; aksi hâlde onay. Tag ve push yalnız onayla.
+- Public repoda her zaman CI olur: repo açılırken `.github/workflows/ci.yml` (biçim, lint, test, derleme) eklenir; her PR'da ve main push'unda çalışır.
 - Her commit mesajı ve PR açıklaması düzenlemeyi yapan ajanı yazar: `Agent: <araç> · <model-id> · effort <seviye>` (effort bilinmiyorsa `effort ?`).
 - Sürüm: yazılım SemVer tag (öncesi CHANGELOG); PCB `rA`, `rB` (`hardware/pcb/fab/rX/`); mekanik `rNN`, export adında rev (`<proje>_<parca>_rNN.step`).
 

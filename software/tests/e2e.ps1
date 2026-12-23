@@ -70,7 +70,8 @@ try {
   Check 'added station plays' ((Peak 5) -gt 0)
   Check 'added station saved' ((Get-Content $list | Where-Object { $_ -match '^[^#].*\|' }).Count -eq 6)
   Screenshot $search search
-  Command $search 2
+  $panel = [U]::Find($app.Id, 'RadioletPanel'); $was = [U]::IsWindowVisible($search); Command $search 2; Start-Sleep -Milliseconds 600
+  Check 'back returns from search to the panel' ($was -and -not [U]::IsWindowVisible($search) -and [U]::IsWindowVisible($panel))
   $cpu = $app.TotalProcessorTime; Start-Sleep 8; $app.Refresh()
   "info  playing: CPU $([math]::Round(($app.TotalProcessorTime - $cpu).TotalSeconds / 8 * 100, 2)) % of one core, $(Memory)"
   Command $main 13; Check 'quits cleanly' ($app.WaitForExit(4000) -and $app.ExitCode -eq 0)

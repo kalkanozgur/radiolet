@@ -1,7 +1,8 @@
 //! The flyout above the tray icon. Native controls, owner-drawn to match the Windows theme,
 //! so keyboard use, scrolling and screen reader names come from Windows.
 use crate::{
-    App, CMD_EDIT, CMD_QUIT, CMD_SEARCH, CMD_STATION, CMD_TOGGLE, app, command, control, stations,
+    App, CMD_EDIT, CMD_QUIT, CMD_SEARCH, CMD_STATION, CMD_TOGGLE, app, command, control, search,
+    stations,
 };
 use std::{cell::Cell, mem::size_of};
 use windows::{
@@ -121,7 +122,7 @@ fn read_theme() -> (Theme, bool) {
 }
 
 /// System DPI scaling; the manifest declares the app system DPI aware.
-pub fn px(v: i32) -> i32 {
+fn px(v: i32) -> i32 {
     // SAFETY: the screen DC is released before returning.
     unsafe {
         let screen = GetDC(None);
@@ -140,7 +141,7 @@ fn rect([left, top, right, bottom]: [i32; 4]) -> RECT {
     }
 }
 
-pub fn font(size: i32, weight: i32, face: PCWSTR) -> HFONT {
+fn font(size: i32, weight: i32, face: PCWSTR) -> HFONT {
     // SAFETY: plain values and a static string.
     unsafe {
         CreateFontW(
@@ -196,12 +197,12 @@ fn text(dc: HDC, s: &str, mut r: RECT, font: HFONT, color: COLORREF, align: DRAW
     }
 }
 
-fn send(hwnd: HWND, msg: u32, wp: usize, lp: isize) -> isize {
+pub fn send(hwnd: HWND, msg: u32, wp: usize, lp: isize) -> isize {
     // SAFETY: callers pass either plain numbers or pointers to locals that outlive the call.
     unsafe { SendMessageW(hwnd, msg, Some(WPARAM(wp)), Some(LPARAM(lp))).0 }
 }
 
-fn window_text(hwnd: HWND) -> String {
+pub fn window_text(hwnd: HWND) -> String {
     let mut buf = [0u16; 300];
     // SAFETY: the buffer is a local slice with its real length.
     let len = unsafe { GetWindowTextW(hwnd, &mut buf) } as usize;
@@ -209,7 +210,7 @@ fn window_text(hwnd: HWND) -> String {
 }
 
 /// Skips unchanged text, so the 2 Hz blink does not make the label flicker.
-fn set_text(hwnd: HWND, s: &str) {
+pub fn set_text(hwnd: HWND, s: &str) {
     if window_text(hwnd) != s {
         // SAFETY: the string outlives the call.
         unsafe {
@@ -241,12 +242,25 @@ pub fn refresh(panel: HWND) {
     if send(bar, TBM_GETPOS, 0, 0) != volume as isize {
         send(bar, TBM_SETPOS, 1, volume as isize);
     }
-    repaint(panel, Some(&rect(LOGO)));
+    refresh_logo(panel);
 }
 
-/// The current station changed, so the highlighted row did too.
-pub fn refresh_list(panel: HWND) {
+pub fn refresh_logo(hwnd: HWND) {
+    repaint(hwnd, Some(&rect(LOGO)));
+}
+
+/// The current station changed, so the highlighted rows did too.
+pub fn refresh_lists() {
+    let (panel, search) = app(|a| (a.panel, a.search));
     repaint(control(panel, ID_LIST), None);
+    repaint(control(search, search::ID_LIST), None);
+}
+
+pub fn set_rows(list: HWND, names: &[HSTRING]) {
+    send(list, LB_RESETCONTENT, 0, 0);
+    for name in names {
+        send(list, LB_ADDSTRING, 0, name.as_ptr() as isize);
+    }
 }
 
 fn fill_list(panel: HWND) {
@@ -259,23 +273,48 @@ fn fill_list(panel: HWND) {
         (names, a.stations.iter().position(|s| a.is_current(s)))
     });
     let list = control(panel, ID_LIST);
-    send(list, LB_RESETCONTENT, 0, 0);
-    for name in &names {
-        send(list, LB_ADDSTRING, 0, name.as_ptr() as isize);
-    }
+    set_rows(list, &names);
     send(list, LB_SETCURSEL, current.unwrap_or(0), 0);
 }
 
-/// Opens the panel above the tray icon, or closes it when it is open.
-pub fn toggle(owner: HWND, panel: HWND) {
+pub fn hide(hwnd: HWND) {
+    // SAFETY: hides our own window.
+    unsafe {
+        let _ = ShowWindow(hwnd, SW_HIDE);
+    }
+}
+
+/// Opens the panel above the tray icon, or closes whichever flyout is open.
+pub fn toggle() {
+    let (panel, search) = app(|a| (a.panel, a.search));
+    // SAFETY: Win32 calls on the UI thread without pointers.
+    let was_open = unsafe {
+        // The click that got us here has already taken focus from the flyout and hidden it.
+        let just_hidden = GetTickCount64().saturating_sub(HIDDEN_AT.get()) < 300;
+        IsWindowVisible(panel).as_bool() || IsWindowVisible(search).as_bool() || just_hidden
+    };
+    if was_open {
+        hide(panel);
+        hide(search);
+    } else {
+        open();
+    }
+}
+
+pub fn open() {
+    let (owner, panel, search) = app(|a| (a.hwnd, a.panel, a.search));
+    fill_list(panel);
+    refresh(panel);
+    let list = control(panel, ID_LIST);
+    show(owner, panel, list, list);
+    hide(search);
+}
+
+/// Shows a flyout above the tray icon in the current Windows theme.
+pub fn show(owner: HWND, panel: HWND, list: HWND, focus: HWND) {
+    HOVER.set((HWND::default(), -1));
     // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
     unsafe {
-        // The click that got us here has already taken focus from the panel and hidden it.
-        let just_hidden = GetTickCount64().saturating_sub(HIDDEN_AT.get()) < 300;
-        if IsWindowVisible(panel).as_bool() || just_hidden {
-            let _ = ShowWindow(panel, SW_HIDE);
-            return;
-        }
         let (theme, dark) = read_theme();
         THEME.set(theme);
         let dark_flag = BOOL::from(dark);
@@ -291,9 +330,7 @@ pub fn toggle(owner: HWND, panel: HWND) {
         } else {
             w!("Explorer")
         };
-        let _ = SetWindowTheme(control(panel, ID_LIST), style, None);
-        fill_list(panel);
-        refresh(panel);
+        let _ = SetWindowTheme(list, style, None);
 
         let id = NOTIFYICONIDENTIFIER {
             cbSize: size_of::<NOTIFYICONIDENTIFIER>() as u32,
@@ -340,7 +377,7 @@ pub fn toggle(owner: HWND, panel: HWND) {
         );
         repaint(panel, None);
         let _ = SetForegroundWindow(panel);
-        let _ = SetFocus(Some(control(panel, ID_LIST)));
+        let _ = SetFocus(Some(focus));
     }
 }
 
@@ -355,85 +392,69 @@ fn play_selected(panel: HWND) {
     }
 }
 
-fn draw_item(item: &DRAWITEMSTRUCT) {
+/// One station row. `row` is its text and whether that station is the current one.
+pub fn draw_row(item: &DRAWITEMSTRUCT, row: Option<(String, bool)>, marked: bool) {
     let (theme, fonts, dc) = (THEME.get(), FONTS.get(), item.hDC);
-    let (id, mut r) = (item.CtlID as usize, item.rcItem);
-    let hover = HOVER.get();
-    let has = |flag: ODS_FLAGS| item.itemState.0 & flag.0 != 0;
-    if id == ID_LIST {
-        fill(dc, &r, theme.back);
-        if item.itemID == u32::MAX {
-            return;
-        }
-        let index = item.itemID as usize;
-        let Some((name, current)) = app(|a| {
-            a.stations
-                .get(index)
-                .map(|s| (s.name.clone(), a.is_current(s)))
-        }) else {
-            return;
-        };
-        r.bottom -= px(4);
-        let focused = has(ODS_SELECTED) && has(ODS_FOCUS);
-        let color = if current {
-            theme.accent
-        } else if focused || hover == (item.hwndItem, index as i32) {
-            theme.hover
-        } else {
-            theme.back
-        };
-        fill_round(dc, &r, color, px(8));
-        let foreground = if current { theme.on_accent } else { theme.text };
-        // A letter badge stands in for the station logo, which would need downloads and decoding.
-        let badge = RECT {
-            left: r.left + px(8),
-            top: r.top + px(5),
-            right: r.left + px(34),
-            bottom: r.bottom - px(5),
-        };
-        fill_round(
-            dc,
-            &badge,
-            if current { theme.on_accent } else { theme.card },
-            px(6),
-        );
-        let letter = name.chars().next().unwrap_or(' ').to_string();
-        text(
-            dc,
-            &letter,
-            badge,
-            fonts.small,
-            if current { theme.accent } else { theme.dim },
-            DT_CENTER,
-        );
-        r.left += px(44);
-        r.right -= px(8);
-        return text(dc, &name, r, fonts.text, foreground, DT_LEFT);
-    }
-
-    let hot = hover.0 == item.hwndItem || has(ODS_FOCUS);
+    let mut r = item.rcItem;
     fill(dc, &r, theme.back);
-    let label = window_text(item.hwndItem);
-    let (glyph, back, color) = match id {
-        CMD_TOGGLE => {
-            let playing = label == "Durdur";
-            (
-                if playing { "\u{E71A}" } else { "\u{E768}" },
-                theme.accent,
-                theme.on_accent,
-            )
-        }
-        CMD_SEARCH => (
-            "\u{E710}",
-            if hot { theme.hover } else { theme.card },
-            theme.text,
-        ),
-        CMD_EDIT => (
-            "\u{E70F}",
-            if hot { theme.hover } else { theme.back },
-            theme.text,
-        ),
-        _ => ("", if hot { theme.hover } else { theme.back }, theme.text),
+    let Some((name, current)) = row else { return };
+    r.bottom -= px(4);
+    let focused = item.itemState.0 & (ODS_SELECTED.0 | ODS_FOCUS.0) == ODS_SELECTED.0 | ODS_FOCUS.0;
+    let color = if current {
+        theme.accent
+    } else if marked || focused || HOVER.get() == (item.hwndItem, item.itemID as i32) {
+        theme.hover
+    } else {
+        theme.back
+    };
+    fill_round(dc, &r, color, px(8));
+    if marked && !current {
+        let bar = RECT {
+            top: r.top + px(10),
+            right: r.left + px(3),
+            bottom: r.bottom - px(10),
+            ..r
+        };
+        fill_round(dc, &bar, theme.accent, px(3));
+    }
+    let foreground = if current { theme.on_accent } else { theme.text };
+    // A letter badge stands in for the station logo, which would need downloads and decoding.
+    let badge = RECT {
+        left: r.left + px(8),
+        top: r.top + px(5),
+        right: r.left + px(34),
+        bottom: r.bottom - px(5),
+    };
+    let (badge_back, badge_text) = if current {
+        (theme.on_accent, theme.accent)
+    } else {
+        (theme.card, theme.dim)
+    };
+    fill_round(dc, &badge, badge_back, px(6));
+    let letter = name.chars().next().unwrap_or(' ').to_string();
+    text(dc, &letter, badge, fonts.small, badge_text, DT_CENTER);
+    r.left += px(44);
+    r.right -= px(8);
+    text(dc, &name, r, fonts.text, foreground, DT_LEFT);
+}
+
+pub enum Look {
+    Accent,
+    Card,
+    Plain,
+}
+
+/// Shows the glyph, the button's own text, or both.
+pub fn draw_button(item: &DRAWITEMSTRUCT, glyph: &str, labelled: bool, look: Look) {
+    let (theme, fonts, dc, r) = (THEME.get(), FONTS.get(), item.hDC, item.rcItem);
+    let has = |flag: ODS_FLAGS| item.itemState.0 & flag.0 != 0;
+    let hot = HOVER.get().0 == item.hwndItem || has(ODS_FOCUS);
+    fill(dc, &r, theme.back);
+    let (back, color) = match look {
+        Look::Accent => (theme.accent, theme.on_accent),
+        _ if hot => (theme.hover, theme.text),
+        Look::Card => (theme.card, theme.text),
+        Look::Plain => (theme.back, theme.text),
     };
     fill_round(dc, &r, back, px(8));
     if has(ODS_FOCUS) && !has(ODS_NOFOCUSRECT) {
@@ -442,9 +463,10 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
             let _ = DrawFocusRect(dc, &r);
         }
     }
-    match id {
-        CMD_EDIT => text(dc, glyph, r, fonts.icon, color, DT_CENTER),
-        CMD_QUIT => text(dc, &label, r, fonts.text, color, DT_CENTER),
+    let label = window_text(item.hwndItem);
+    match (glyph.is_empty(), labelled) {
+        (false, false) => text(dc, glyph, r, fonts.icon, color, DT_CENTER),
+        (true, _) => text(dc, &label, r, fonts.text, color, DT_CENTER),
         _ => {
             let middle = (r.left + r.right) / 2;
             let icon = RECT {
@@ -453,18 +475,32 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
                 ..r
             };
             text(dc, glyph, icon, fonts.icon, color, DT_CENTER);
-            text(
-                dc,
-                &label,
-                RECT {
-                    left: middle - px(14),
-                    ..r
-                },
-                fonts.text,
-                color,
-                DT_LEFT,
-            );
+            let rest = RECT {
+                left: middle - px(14),
+                ..r
+            };
+            text(dc, &label, rest, fonts.text, color, DT_LEFT);
         }
+    }
+}
+
+fn draw_item(item: &DRAWITEMSTRUCT) {
+    match item.CtlID as usize {
+        ID_LIST => {
+            let row = app(|a| {
+                let station = a.stations.get(item.itemID as usize)?;
+                Some((station.name.clone(), a.is_current(station)))
+            });
+            draw_row(item, row, false);
+        }
+        CMD_TOGGLE => {
+            let playing = window_text(item.hwndItem) == "Durdur";
+            let glyph = if playing { "\u{E71A}" } else { "\u{E768}" };
+            draw_button(item, glyph, true, Look::Accent);
+        }
+        CMD_SEARCH => draw_button(item, "\u{E710}", true, Look::Card),
+        CMD_EDIT => draw_button(item, "\u{E70F}", false, Look::Plain),
+        _ => draw_button(item, "", true, Look::Plain),
     }
 }
 
@@ -518,14 +554,24 @@ fn draw_slider(draw: &NMCUSTOMDRAW) -> u32 {
     CDRF_SKIPDEFAULT
 }
 
-fn paint(hwnd: HWND) {
+pub fn draw_card(dc: HDC, r: [i32; 4]) {
+    fill_round(dc, &rect(r), THEME.get().card, px(8));
+}
+
+pub fn draw_title(dc: HDC, title: &str, r: [i32; 4]) {
+    let color = THEME.get().text;
+    text(dc, title, rect(r), FONTS.get().title, color, DT_LEFT);
+}
+
+/// Paints the header every flyout shares, then the rest of the window.
+pub fn paint(hwnd: HWND, rest: impl FnOnce(HDC)) {
     let (theme, fonts) = (THEME.get(), FONTS.get());
-    let (state, volume) = app(|a| (a.icon_index(), a.volume));
+    let [r, g, b] = STATE_COLORS[app(|a| a.icon_index())].map(u32::from);
+    let name = rect([44, 8, 300, 34]);
     // SAFETY: BeginPaint and EndPaint are paired and `ps` outlives both.
     unsafe {
         let mut ps = PAINTSTRUCT::default();
         let dc = BeginPaint(hwnd, &mut ps);
-        let [r, g, b] = STATE_COLORS[state].map(u32::from);
         text(
             dc,
             "\u{EC05}",
@@ -534,43 +580,28 @@ fn paint(hwnd: HWND) {
             rgb(r, g, b),
             DT_CENTER,
         );
-        text(
-            dc,
-            "Radiolet",
-            rect([44, 8, 300, 34]),
-            fonts.small,
-            theme.text,
-            DT_LEFT,
-        );
-        text(
-            dc,
-            "İstasyonlar",
-            rect([14, 82, 300, 108]),
-            fonts.title,
-            theme.text,
-            DT_LEFT,
-        );
-        fill_round(dc, &rect(CARD), theme.card, px(8));
-        let note = rect([CARD[0] + 8, CARD[1], CARD[0] + 32, CARD[3]]);
-        text(dc, "\u{E8D6}", note, fonts.icon, theme.dim, DT_CENTER);
-        let speaker = if volume == 0 { "\u{E74F}" } else { "\u{E767}" };
-        text(
-            dc,
-            speaker,
-            rect(SPEAKER),
-            fonts.icon,
-            theme.text,
-            DT_CENTER,
-        );
+        text(dc, "Radiolet", name, fonts.small, theme.text, DT_LEFT);
+        rest(dc);
         let _ = EndPaint(hwnd, &ps);
     }
+}
+
+fn paint_panel(dc: HDC) {
+    let (theme, icon) = (THEME.get(), FONTS.get().icon);
+    draw_title(dc, "İstasyonlar", [14, 82, 300, 108]);
+    draw_card(dc, CARD);
+    let note = rect([CARD[0] + 8, CARD[1], CARD[0] + 32, CARD[3]]);
+    text(dc, "\u{E8D6}", note, icon, theme.dim, DT_CENTER);
+    let muted = app(|a| a.volume) == 0;
+    let speaker = if muted { "\u{E74F}" } else { "\u{E767}" };
+    text(dc, speaker, rect(SPEAKER), icon, theme.text, DT_CENTER);
 }
 
 fn track_hover(child: HWND, panel: HWND) {
     let mut row = -1;
     // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
     unsafe {
-        if child == control(panel, ID_LIST) {
+        if [ID_LIST, search::ID_LIST].contains(&(GetDlgCtrlID(child) as usize)) {
             let mut p = POINT::default();
             let _ = GetCursorPos(&mut p);
             let _ = ScreenToClient(child, &mut p);
@@ -648,9 +679,20 @@ extern "system" fn panel_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
         }
         // SAFETY: WM_DRAWITEM always carries a valid DRAWITEMSTRUCT.
         WM_DRAWITEM => draw_item(unsafe { &*(lp.0 as *const DRAWITEMSTRUCT) }),
-        WM_CTLCOLORSTATIC | WM_CTLCOLORLISTBOX | WM_CTLCOLORBTN => {
+        WM_PAINT => paint(hwnd, paint_panel),
+        _ => return flyout_proc(hwnd, msg, wp, lp),
+    }
+    LRESULT(0)
+}
+
+/// Colours, hover and closing, the same for every flyout.
+pub fn flyout_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    match msg {
+        WM_CTLCOLORSTATIC | WM_CTLCOLOREDIT | WM_CTLCOLORLISTBOX | WM_CTLCOLORBTN => {
             let (theme, dc) = (THEME.get(), HDC(wp.0 as _));
-            let in_card = HWND(lp.0 as _) == control(hwnd, ID_STATUS);
+            // SAFETY: plain query about the control that sent the message.
+            let id = unsafe { GetDlgCtrlID(HWND(lp.0 as _)) } as usize;
+            let in_card = [ID_STATUS, search::ID_STATUS, search::ID_QUERY].contains(&id);
             let back = if in_card { theme.card } else { theme.back };
             // SAFETY: the DC is valid for this message; the returned brush is a stock object.
             return unsafe {
@@ -669,7 +711,6 @@ extern "system" fn panel_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
             fill(HDC(wp.0 as _), &r, THEME.get().back);
             return LRESULT(1);
         }
-        WM_PAINT => paint(hwnd),
         WM_SETCURSOR => {
             track_hover(HWND(wp.0 as _), hwnd);
             // SAFETY: forwards the arguments Windows gave this window procedure.
@@ -692,23 +733,28 @@ extern "system" fn panel_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
     LRESULT(0)
 }
 
-pub fn create(instance: HINSTANCE) -> Result<HWND> {
-    let fonts = Fonts {
-        text: font(14, 400, w!("Segoe UI")),
-        small: font(12, 400, w!("Segoe UI")),
-        title: font(16, 600, w!("Segoe UI")),
-        icon: font(16, 400, w!("Segoe MDL2 Assets")),
-    };
-    FONTS.set(fonts);
+pub const BUTTON: u32 = WS_TABSTOP.0 | BS_OWNERDRAW as u32;
+pub const LIST: u32 = WS_TABSTOP.0
+    | WS_VSCROLL.0
+    | (LBS_NOTIFY | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS | LBS_NOINTEGRALHEIGHT) as u32;
+pub const LABEL: u32 = SS_NOPREFIX | SS_ENDELLIPSIS | SS_CENTERIMAGE;
+
+/// Window class, text, id, style and [left, top, right, bottom].
+type ControlSpec = (PCWSTR, PCWSTR, usize, u32, [i32; 4]);
+
+/// A hidden popup window with the panel's size and look.
+pub fn create_flyout(
+    instance: HINSTANCE,
+    class: PCWSTR,
+    title: PCWSTR,
+    proc: extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT,
+    controls: &[ControlSpec],
+) -> Result<HWND> {
+    let fonts = FONTS.get();
     // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
     unsafe {
-        let _ = InitCommonControlsEx(&INITCOMMONCONTROLSEX {
-            dwSize: size_of::<INITCOMMONCONTROLSEX>() as u32,
-            dwICC: ICC_BAR_CLASSES,
-        });
-        let class = w!("RadioletPanel");
         RegisterClassW(&WNDCLASSW {
-            lpfnWndProc: Some(panel_proc),
+            lpfnWndProc: Some(proc),
             hInstance: instance,
             lpszClassName: class,
             hCursor: LoadCursorW(None, IDC_ARROW)?,
@@ -718,7 +764,7 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
         let panel = CreateWindowExW(
             WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_CONTROLPARENT,
             class,
-            w!("Radiolet"),
+            title,
             WS_POPUP | WS_CLIPCHILDREN,
             0,
             0,
@@ -739,70 +785,7 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
             size,
         );
 
-        let button = WS_TABSTOP.0 | BS_OWNERDRAW as u32;
-        let list = WS_TABSTOP.0
-            | WS_VSCROLL.0
-            | (LBS_NOTIFY | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS | LBS_NOINTEGRALHEIGHT) as u32;
-        let label = SS_NOPREFIX | SS_ENDELLIPSIS | SS_CENTERIMAGE;
-        let bar = WS_TABSTOP.0 | TBS_NOTICKS | TBS_FIXEDLENGTH;
-        for (kind, name, id, style, [l, t, r, b]) in [
-            (
-                w!("BUTTON"),
-                w!("İstasyon"),
-                CMD_SEARCH,
-                button,
-                [12, 42, 124, 74],
-            ),
-            (
-                w!("BUTTON"),
-                w!("Listeyi düzenle"),
-                CMD_EDIT,
-                button,
-                [272, 42, 308, 74],
-            ),
-            (
-                w!("LISTBOX"),
-                w!("İstasyonlar"),
-                ID_LIST,
-                list,
-                [12, 112, 308, 336],
-            ),
-            (
-                w!("STATIC"),
-                w!(""),
-                ID_STATUS,
-                label,
-                [CARD[0] + 38, CARD[1] + 4, CARD[2] - 8, CARD[3] - 4],
-            ),
-            (
-                w!("msctls_trackbar32"),
-                w!("Ses"),
-                ID_VOLUME,
-                bar,
-                [42, 395, 264, 419],
-            ),
-            (
-                w!("STATIC"),
-                w!(""),
-                ID_PERCENT,
-                label | SS_RIGHT,
-                [266, 390, 306, 418],
-            ),
-            (
-                w!("BUTTON"),
-                w!("Çal"),
-                CMD_TOGGLE,
-                button,
-                [12, 432, 224, 466],
-            ),
-            (
-                w!("BUTTON"),
-                w!("Çıkış"),
-                CMD_QUIT,
-                button,
-                [236, 432, 308, 466],
-            ),
-        ] {
+        for &(kind, name, id, style, [l, t, r, b]) in controls {
             let style = WS_CHILD | WS_VISIBLE | WINDOW_STYLE(style);
             let c = CreateWindowExW(
                 WINDOW_EX_STYLE(0),
@@ -819,20 +802,100 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 None,
             )?;
             send(c, WM_SETFONT, fonts.small.0 as usize, 0);
+            if style.0 & LIST == LIST {
+                send(c, LB_SETITEMHEIGHT, 0, px(40) as isize);
+            }
         }
-        send(
-            control(panel, ID_LIST),
-            LB_SETITEMHEIGHT,
-            0,
-            px(40) as isize,
-        );
-        let bar = control(panel, ID_VOLUME);
-        send(bar, TBM_SETRANGEMAX, 0, 100);
-        send(bar, TBM_SETPAGESIZE, 0, 10);
-        send(bar, TBM_SETLINESIZE, 0, 2);
-        send(bar, TBM_SETTHUMBLENGTH, px(16) as usize, 0);
         Ok(panel)
     }
+}
+
+pub fn create(instance: HINSTANCE) -> Result<HWND> {
+    let fonts = Fonts {
+        text: font(14, 400, w!("Segoe UI")),
+        small: font(12, 400, w!("Segoe UI")),
+        title: font(16, 600, w!("Segoe UI")),
+        icon: font(16, 400, w!("Segoe MDL2 Assets")),
+    };
+    FONTS.set(fonts);
+    // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
+    unsafe {
+        let _ = InitCommonControlsEx(&INITCOMMONCONTROLSEX {
+            dwSize: size_of::<INITCOMMONCONTROLSEX>() as u32,
+            dwICC: ICC_BAR_CLASSES,
+        });
+    }
+    let bar = WS_TABSTOP.0 | TBS_NOTICKS | TBS_FIXEDLENGTH;
+    let panel = create_flyout(
+        instance,
+        w!("RadioletPanel"),
+        w!("Radiolet"),
+        panel_proc,
+        &[
+            (
+                w!("BUTTON"),
+                w!("İstasyon"),
+                CMD_SEARCH,
+                BUTTON,
+                [12, 42, 124, 74],
+            ),
+            (
+                w!("BUTTON"),
+                w!("Listeyi düzenle"),
+                CMD_EDIT,
+                BUTTON,
+                [272, 42, 308, 74],
+            ),
+            (
+                w!("LISTBOX"),
+                w!("İstasyonlar"),
+                ID_LIST,
+                LIST,
+                [12, 112, 308, 336],
+            ),
+            (
+                w!("STATIC"),
+                w!(""),
+                ID_STATUS,
+                LABEL,
+                [CARD[0] + 38, CARD[1] + 4, CARD[2] - 8, CARD[3] - 4],
+            ),
+            (
+                w!("msctls_trackbar32"),
+                w!("Ses"),
+                ID_VOLUME,
+                bar,
+                [42, 395, 264, 419],
+            ),
+            (
+                w!("STATIC"),
+                w!(""),
+                ID_PERCENT,
+                LABEL | SS_RIGHT,
+                [266, 390, 306, 418],
+            ),
+            (
+                w!("BUTTON"),
+                w!("Çal"),
+                CMD_TOGGLE,
+                BUTTON,
+                [12, 432, 224, 466],
+            ),
+            (
+                w!("BUTTON"),
+                w!("Çıkış"),
+                CMD_QUIT,
+                BUTTON,
+                [236, 432, 308, 466],
+            ),
+        ],
+    )?;
+    let bar = control(panel, ID_VOLUME);
+    send(bar, TBM_SETRANGEMAX, 0, 100);
+    send(bar, TBM_SETPAGESIZE, 0, 10);
+    send(bar, TBM_SETLINESIZE, 0, 2);
+    send(bar, TBM_SETTHUMBLENGTH, px(16) as usize, 0);
+    Ok(panel)
 }
 
 impl App {

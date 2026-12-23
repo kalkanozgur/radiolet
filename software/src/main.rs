@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 mod net;
 mod panel;
+mod search;
 mod stations;
 
 use net::Found;
@@ -22,13 +23,12 @@ use windows::{
     },
     Win32::{
         Foundation::*,
-        Graphics::Gdi::*,
         System::{
             LibraryLoader::GetModuleHandleW,
             Threading::CreateMutexW,
             WinRT::{RO_INIT_SINGLETHREADED, RoInitialize},
         },
-        UI::{Input::KeyboardAndMouse::*, Shell::*, WindowsAndMessaging::*},
+        UI::{Shell::*, WindowsAndMessaging::*},
     },
     core::{HSTRING, PCWSTR, Result, w},
 };
@@ -50,18 +50,10 @@ const CMD_PANEL: usize = 14;
 const CMD_VOLUME: usize = 100; // + 0..=100
 const CMD_STATION: usize = 1000; // + index
 
-const ID_FIND: usize = 1; // IDOK, so Enter triggers it
-const ID_CLOSE: usize = 2; // IDCANCEL, so Esc triggers it
-const ID_QUERY: usize = 20;
-const ID_LIST: usize = 21;
-const ID_ADD: usize = 22;
-const ID_STATUS: usize = 23;
-
 /// Bumped on every play/stop and every search, so late worker threads know they are stale.
 static PLAY_ID: AtomicU32 = AtomicU32::new(0);
 static SEARCH_ID: AtomicU32 = AtomicU32::new(0);
 static SONG: Mutex<String> = Mutex::new(String::new());
-static FOUND: Mutex<Option<std::result::Result<Vec<Found>, String>>> = Mutex::new(None);
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
@@ -262,9 +254,9 @@ fn error_box(text: &str) {
 /// Shows the player state in the tray and the panel, and blinks while there is no sound yet.
 /// Must not be called from inside `app()`.
 fn refresh() {
-    let (hwnd, panel, connecting) = app(|a| {
+    let (hwnd, panel, search, connecting) = app(|a| {
         a.update_tray(NIM_MODIFY);
-        (a.hwnd, a.panel, a.connecting())
+        (a.hwnd, a.panel, a.search, a.connecting())
     });
     // SAFETY: Win32 calls on the UI thread without pointers.
     unsafe {
@@ -276,13 +268,16 @@ fn refresh() {
         if IsWindowVisible(panel).as_bool() {
             panel::refresh(panel);
         }
+        if IsWindowVisible(search).as_bool() {
+            panel::refresh_logo(search);
+        }
     }
 }
 
 fn play(station: Station) {
     app(|a| a.play(station));
     refresh();
-    panel::refresh_list(app(|a| a.panel));
+    panel::refresh_lists();
 }
 
 fn command(cmd: usize) {
@@ -290,21 +285,10 @@ fn command(cmd: usize) {
         CMD_TOGGLE => {
             app(App::toggle);
             refresh();
-            panel::refresh_list(app(|a| a.panel));
+            panel::refresh_lists();
         }
-        CMD_PANEL => {
-            let (hwnd, panel) = app(|a| (a.hwnd, a.panel));
-            panel::toggle(hwnd, panel);
-        }
-        CMD_SEARCH => {
-            let search = app(|a| a.search);
-            // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
-            unsafe {
-                let _ = ShowWindow(search, SW_SHOWNORMAL);
-                let _ = SetForegroundWindow(search);
-                let _ = SetFocus(Some(control(search, ID_QUERY)));
-            }
-        }
+        CMD_PANEL => panel::toggle(),
+        CMD_SEARCH => search::open(),
         // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
         CMD_EDIT => unsafe {
             ShellExecuteW(
@@ -382,236 +366,6 @@ fn control(parent: HWND, id: usize) -> HWND {
     unsafe { GetDlgItem(Some(parent), id as i32).unwrap_or_default() }
 }
 
-fn set_status(hwnd: HWND, text: &str) {
-    // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
-    unsafe {
-        let _ = SetWindowTextW(control(hwnd, ID_STATUS), &HSTRING::from(text));
-    }
-}
-
-fn start_search(hwnd: HWND) {
-    let mut buf = [0u16; 200];
-    // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
-    let len = unsafe { GetWindowTextW(control(hwnd, ID_QUERY), &mut buf) } as usize;
-    let query = String::from_utf16_lossy(&buf[..len]).trim().to_owned();
-    if query.is_empty() {
-        return;
-    }
-    set_status(hwnd, "Aranıyor...");
-    let id = SEARCH_ID.fetch_add(1, SeqCst) + 1;
-    let target = hwnd.0 as isize;
-    thread::spawn(move || {
-        let found = net::search(&query).map_err(|e| e.message().to_string());
-        let mut slot = lock(&FOUND);
-        if SEARCH_ID.load(SeqCst) == id {
-            *slot = Some(found);
-            post(target, WM_FOUND, id);
-        }
-    });
-}
-
-fn show_found(hwnd: HWND) {
-    let Some(found) = lock(&FOUND).take() else {
-        return;
-    };
-    let (items, status) = match found {
-        Ok(v) if v.is_empty() => (v, "Sonuç yok.".into()),
-        Ok(v) => {
-            let n = v.len();
-            (v, format!("{n} istasyon bulundu."))
-        }
-        Err(e) => (Vec::new(), format!("Arama başarısız: {e}")),
-    };
-    let list = control(hwnd, ID_LIST);
-    // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
-    unsafe {
-        SendMessageW(list, LB_RESETCONTENT, None, None);
-        for f in &items {
-            let label = HSTRING::from(&f.label);
-            SendMessageW(
-                list,
-                LB_ADDSTRING,
-                None,
-                Some(LPARAM(label.as_ptr() as isize)),
-            );
-        }
-    }
-    app(|a| a.results = items);
-    set_status(hwnd, &status);
-}
-
-fn add_selected(hwnd: HWND) {
-    // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
-    let index = unsafe { SendMessageW(control(hwnd, ID_LIST), LB_GETCURSEL, None, None) }.0;
-    let Some(station) = app(|a| a.results.get(index as usize).map(|f| f.station.clone())) else {
-        return set_status(hwnd, "Önce listeden bir istasyon seç.");
-    };
-    match stations::add(&station) {
-        Ok(()) => set_status(hwnd, &format!("Listede, çalınıyor: {}", station.name)),
-        Err(e) => set_status(hwnd, &format!("Listeye yazılamadı: {e}")),
-    }
-    play(station);
-}
-
-extern "system" fn search_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
-    match msg {
-        WM_COMMAND => {
-            let (id, code) = (wp.0 & 0xffff, (wp.0 >> 16) as u32);
-            // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
-            let in_list = unsafe { GetFocus() } == control(hwnd, ID_LIST);
-            match id {
-                ID_FIND if in_list => add_selected(hwnd),
-                ID_FIND => start_search(hwnd),
-                ID_ADD => add_selected(hwnd),
-                ID_LIST if code == LBN_DBLCLK => add_selected(hwnd),
-                // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
-                ID_CLOSE => unsafe {
-                    let _ = ShowWindow(hwnd, SW_HIDE);
-                },
-                _ => {}
-            }
-        }
-        WM_FOUND => show_found(hwnd),
-        // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
-        WM_CLOSE => unsafe {
-            let _ = ShowWindow(hwnd, SW_HIDE);
-        },
-        // SAFETY: forwards the arguments Windows gave this window procedure.
-        _ => return unsafe { DefWindowProcW(hwnd, msg, wp, lp) },
-    }
-    LRESULT(0)
-}
-
-fn create_search_window(instance: HINSTANCE, icon: HICON) -> Result<HWND> {
-    // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
-    unsafe {
-        let class = w!("RadioletSearch");
-        RegisterClassW(&WNDCLASSW {
-            lpfnWndProc: Some(search_proc),
-            hInstance: instance,
-            lpszClassName: class,
-            hIcon: icon,
-            hCursor: LoadCursorW(None, IDC_ARROW)?,
-            hbrBackground: HBRUSH((COLOR_BTNFACE.0 + 1) as usize as _),
-            ..Default::default()
-        });
-        let px = panel::px;
-        let style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
-        let mut r = RECT {
-            left: 0,
-            top: 0,
-            right: px(440),
-            bottom: px(380),
-        };
-        AdjustWindowRect(&mut r, style, false)?;
-        let (width, height) = (r.right - r.left, r.bottom - r.top);
-        let hwnd = CreateWindowExW(
-            WS_EX_CONTROLPARENT,
-            class,
-            w!("Radiolet: istasyon ara"),
-            style,
-            CW_USEDEFAULT,
-            CW_USEDEFAULT,
-            width,
-            height,
-            None,
-            None,
-            Some(instance),
-            None,
-        )?;
-        let font = panel::font(12, 400, w!("Segoe UI"));
-        let tab = WS_TABSTOP.0;
-        let border = WS_EX_CLIENTEDGE;
-        let none = WINDOW_EX_STYLE(0);
-        for (kind, text, id, extra, ex, x, y, w, h) in [
-            (
-                w!("STATIC"),
-                w!("İstasyon adı:"),
-                0,
-                0,
-                none,
-                10,
-                14,
-                80,
-                20,
-            ),
-            (
-                w!("EDIT"),
-                w!(""),
-                ID_QUERY,
-                tab | ES_AUTOHSCROLL as u32,
-                border,
-                92,
-                10,
-                250,
-                24,
-            ),
-            (
-                w!("BUTTON"),
-                w!("Ara"),
-                ID_FIND,
-                tab | BS_DEFPUSHBUTTON as u32,
-                none,
-                350,
-                9,
-                80,
-                26,
-            ),
-            (
-                w!("LISTBOX"),
-                w!(""),
-                ID_LIST,
-                tab | WS_VSCROLL.0 | LBS_NOTIFY as u32,
-                border,
-                10,
-                44,
-                420,
-                290,
-            ),
-            (
-                w!("STATIC"),
-                w!("Adı yaz, Enter'a bas."),
-                ID_STATUS,
-                SS_NOPREFIX_ELLIPSIS,
-                none,
-                10,
-                350,
-                310,
-                20,
-            ),
-            (
-                w!("BUTTON"),
-                w!("Ekle ve çal"),
-                ID_ADD,
-                tab,
-                none,
-                330,
-                344,
-                100,
-                28,
-            ),
-        ] {
-            let c = CreateWindowExW(
-                ex,
-                kind,
-                text,
-                WS_CHILD | WS_VISIBLE | WINDOW_STYLE(extra),
-                px(x),
-                px(y),
-                px(w),
-                px(h),
-                Some(hwnd),
-                Some(HMENU(id as _)),
-                Some(instance),
-                None,
-            )?;
-            SendMessageW(c, WM_SETFONT, Some(WPARAM(font.0 as usize)), None);
-        }
-        Ok(hwnd)
-    }
-}
-const SS_NOPREFIX_ELLIPSIS: u32 = 0x80 | 0x4000;
-
 /// Draws a small radio, so no icon file or resource compiler is needed.
 fn make_icon(rgb: [u8; 3]) -> Result<HICON> {
     let mut pixels = [0u8; 32 * 32 * 4];
@@ -687,8 +441,8 @@ fn run() -> Result<()> {
             Some(instance),
             None,
         )?;
-        let search = create_search_window(instance, icons[1])?;
         let panel = panel::create(instance)?;
+        let search = search::create(instance)?;
         let target = hwnd.0 as isize;
         player
             .PlaybackSession()?
