@@ -1,6 +1,7 @@
 //! Settings and about page, drawn like the panel: every row is a setting, a click changes it.
 use crate::{
-    APP, CMD_PANEL, CMD_TOGGLE, app, command, control, lock, net, panel, post, stations, stream,
+    APP, CMD_PANEL, CMD_TOGGLE, app, command, control, lock, net, panel, popup, post, stations,
+    stream, update,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -55,8 +56,8 @@ const SERVICES: [(&str, &str); 8] = [
 const SHOPS: [usize; 3] = [2, 3, 6];
 const YOUTUBE: usize = 1;
 const WM_ASKED: u32 = WM_APP + 5;
-const ABOUT: [(&str, &str, &str); 5] = [
-    ("Sürüm", env!("CARGO_PKG_VERSION"), ""),
+/// Below the version, which is a row of its own.
+const ABOUT: [(&str, &str, &str); 3] = [
     ("Lisans", "MIT", ""),
     (
         "Kaynak kod",
@@ -67,11 +68,6 @@ const ABOUT: [(&str, &str, &str); 5] = [
         "İstasyon verisi",
         "radio-browser.info",
         "https://www.radio-browser.info",
-    ),
-    (
-        "Esin kaynağı",
-        "Traydio",
-        "https://github.com/TheJoeFin/Trdo",
     ),
 ];
 
@@ -84,6 +80,8 @@ pub struct Settings {
     service: usize,
     pub autoplay: bool,
     pub popup: bool,
+    /// Say when a new version is out.
+    pub updates: bool,
 }
 
 impl Default for Settings {
@@ -95,6 +93,7 @@ impl Default for Settings {
             service: 0,
             autoplay: false,
             popup: true,
+            updates: true,
         }
     }
 }
@@ -114,6 +113,7 @@ impl Settings {
                 "song_search" if value < SERVICES.len() => s.service = value,
                 "play_on_open" => s.autoplay = value == 1,
                 "song_popup" => s.popup = value == 1,
+                "update_check" => s.updates = value == 1,
                 _ => {}
             }
         }
@@ -123,8 +123,14 @@ impl Settings {
 
     fn text(&self) -> String {
         format!(
-            "left_click={}\nright_click={}\nbuffer={}\nsong_search={}\nplay_on_open={}\nsong_popup={}\n",
-            self.left, self.right, self.buffer, self.service, self.autoplay as u8, self.popup as u8
+            "left_click={}\nright_click={}\nbuffer={}\nsong_search={}\nplay_on_open={}\nsong_popup={}\nupdate_check={}\n",
+            self.left,
+            self.right,
+            self.buffer,
+            self.service,
+            self.autoplay as u8,
+            self.popup as u8,
+            self.updates as u8
         )
     }
 
@@ -287,13 +293,16 @@ thread_local! {
     static IN_ABOUT: Cell<bool> = const { Cell::new(false) };
 }
 
-fn rows() -> Vec<(&'static str, &'static str)> {
+fn rows() -> Vec<(String, String)> {
     if IN_ABOUT.get() {
-        return ABOUT.iter().map(|r| (r.0, r.1)).collect();
+        let version = (format!("Sürüm {}", update::VERSION), update::status());
+        let rest = ABOUT.iter().map(|r| (r.0.into(), r.1.into()));
+        return [version].into_iter().chain(rest).collect();
     }
     let s = app(|a| a.settings);
     let on = |v| if v { "Açık" } else { "Kapalı" };
-    vec![
+    let about = update::available().map_or("\u{203A}".into(), |tag| format!("{tag} çıktı"));
+    [
         ("Windows ile başlat", on(starts_with_windows())),
         ("Açılınca çal", on(s.autoplay)),
         ("Simgeye sol tık", CLICKS[s.left].0),
@@ -301,8 +310,11 @@ fn rows() -> Vec<(&'static str, &'static str)> {
         ("Şarkı değişince bildir", on(s.popup)),
         ("Tampon", BUFFERS[s.buffer].0),
         ("Şarkıyı ara", SERVICES[s.service].0),
-        ("Hakkında", "\u{203A}"),
+        ("Yeni sürümü haber ver", on(s.updates)),
+        ("Hakkında", about.as_str()),
     ]
+    .map(|(name, value)| (name.into(), value.into()))
+    .to_vec()
 }
 
 fn fill(hwnd: HWND, row: usize) {
@@ -323,8 +335,12 @@ fn show_page(hwnd: HWND, about: bool) {
 }
 
 pub fn open() {
+    open_page(false);
+}
+
+pub fn open_page(about: bool) {
     let (owner, panel, hwnd) = app(|a| (a.hwnd, a.panel, a.options));
-    show_page(hwnd, false);
+    show_page(hwnd, about);
     let list = control(hwnd, ID_LIST);
     panel::show(owner, hwnd, list, list);
     panel::hide(panel);
@@ -334,7 +350,10 @@ pub fn open() {
 fn activate(hwnd: HWND) {
     let row = panel::send(control(hwnd, ID_LIST), LB_GETCURSEL, 0, 0) as usize;
     if IN_ABOUT.get() {
-        if let Some((_, _, url)) = ABOUT.get(row).filter(|r| !r.2.is_empty()) {
+        if row == 0 {
+            update::go_on(hwnd);
+            fill(hwnd, 0);
+        } else if let Some((_, _, url)) = ABOUT.get(row - 1).filter(|r| !r.2.is_empty()) {
             open_web(url);
         }
         return;
@@ -356,7 +375,8 @@ fn activate(hwnd: HWND) {
         4 => s.popup = !s.popup,
         5 => next(&mut s.buffer, BUFFERS.len()),
         6 => next(&mut s.service, SERVICES.len()),
-        7 => return show_page(hwnd, true),
+        7 => s.updates = !s.updates,
+        8 => return show_page(hwnd, true),
         _ => return,
     }
     stream::BUFFER_MS.store(BUFFERS[s.buffer].1, SeqCst);
@@ -387,6 +407,19 @@ extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -
                 _ => {}
             }
         }
+        update::WM_UPDATE => {
+            if IN_ABOUT.get() {
+                fill(hwnd, 0);
+            }
+            match (wp.0 as u32, update::available()) {
+                (update::INSTALLED, _) => {
+                    crate::RESUME.set(app(|a| a.playing));
+                    command(crate::CMD_QUIT);
+                }
+                (update::FOUND_BY_ITSELF, Some(tag)) => popup::new_version(&tag),
+                _ => {}
+            }
+        }
         WM_ASKED => {
             let (chosen, opened) = SEARCHED.with_borrow(|last| (last.1, last.2));
             if opened.is_none() {
@@ -396,7 +429,7 @@ extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -
         // SAFETY: WM_DRAWITEM always carries a valid DRAWITEMSTRUCT.
         WM_DRAWITEM => match unsafe { &*(lp.0 as *const DRAWITEMSTRUCT) } {
             item if item.CtlID as usize == ID_LIST => {
-                panel::draw_setting(item, rows().get(item.itemID as usize).copied())
+                panel::draw_setting(item, rows().get(item.itemID as usize))
             }
             item => panel::draw_button(item, "\u{E72B}", false, panel::Look::Plain),
         },
@@ -476,6 +509,7 @@ mod tests {
             service: 7,
             autoplay: true,
             popup: false,
+            updates: false,
         };
         assert_eq!(Settings::parse(&s.text()), s);
         assert!(!s.searches());

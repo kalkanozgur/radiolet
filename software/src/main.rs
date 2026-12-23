@@ -7,6 +7,7 @@ mod search;
 mod settings;
 mod stations;
 mod stream;
+mod update;
 
 use net::Found;
 use settings::Settings;
@@ -49,6 +50,7 @@ const WM_SOURCE: u32 = WM_APP + 4;
 
 const TIMER_WATCHDOG: usize = 1;
 const TIMER_BLINK: usize = 2;
+const TIMER_UPDATE: usize = 3;
 
 const CMD_TOGGLE: usize = 10;
 const CMD_SEARCH: usize = 11;
@@ -97,6 +99,8 @@ struct App {
 
 thread_local! {
     static APP_STATE: RefCell<Option<App>> = const { RefCell::new(None) };
+    /// It was playing when an update asked for a restart.
+    static RESUME: Cell<bool> = const { Cell::new(false) };
     static LAST_MESSAGE: Cell<u32> = const { Cell::new(0) };
 }
 
@@ -451,6 +455,14 @@ extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
             _ => {}
         },
         WM_COMMAND => command(wp.0 & 0xffff),
+        WM_TIMER if wp.0 == TIMER_UPDATE => {
+            // SAFETY: our own timer; from the first check on, once a day.
+            unsafe { SetTimer(Some(hwnd), TIMER_UPDATE, 24 * 60 * 60 * 1000, None) };
+            let (options, wanted) = app(|a| (a.options, a.settings.updates));
+            if wanted {
+                update::check(options, false);
+            }
+        }
         WM_TIMER if wp.0 == TIMER_BLINK => {
             app(|a| a.blink = !a.blink);
             refresh();
@@ -527,7 +539,8 @@ fn run() -> Result<()> {
         let mutex = format!("Local\\{}", stations::dir().display())
             .replace('\\', "/")
             .replacen('/', "\\", 1);
-        let _mutex = CreateMutexW(None, false, &HSTRING::from(mutex))?;
+        update::start();
+        let mutex = CreateMutexW(None, false, &HSTRING::from(mutex))?;
         if GetLastError() == ERROR_ALREADY_EXISTS {
             return Ok(());
         }
@@ -594,10 +607,11 @@ fn run() -> Result<()> {
             icons,
         }));
         update_tray(NIM_ADD);
-        if app(|a| a.settings.autoplay) {
+        if app(|a| a.settings.autoplay) || std::env::args().any(|a| a == "--play") {
             command(CMD_TOGGLE);
         }
         SetTimer(Some(hwnd), TIMER_WATCHDOG, 5000, None);
+        SetTimer(Some(hwnd), TIMER_UPDATE, 60_000, None);
 
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
@@ -610,6 +624,9 @@ fn run() -> Result<()> {
                 DispatchMessageW(&msg);
             }
         }
+        // A new copy would take this one for a running Radiolet and leave.
+        let _ = CloseHandle(mutex);
+        update::restart(RESUME.get());
     }
     Ok(())
 }

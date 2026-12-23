@@ -25,6 +25,7 @@ Rol: senior yazılımcı; `research/` işlerinde araştırmacı-analist
 | `README.md` | `README.tr.md` |
 | Komut/kontrol numarası (`CMD_*`, `ID_*`), panel metni veya pencere sınıfı | `software/tests/e2e.ps1` |
 | Varsayılan istasyonlar | `stations.rs` testi (e2e kendi haber kanallarını kullanır, müzik çalmaz) |
+| Sürüm (`software/Cargo.toml`) | `Cargo.lock`, `CHANGELOG.md` başlığı, `v*` etiketi |
 | Bellek/boyut sonucu | `research/measurements/`, `docs/requirements.md` |
 
 ## Oturum sonu

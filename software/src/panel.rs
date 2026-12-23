@@ -475,7 +475,7 @@ pub fn draw_row(item: &DRAWITEMSTRUCT, row: Option<(String, bool)>, marked: bool
 }
 
 /// A name on the left and its value on the right.
-pub fn draw_setting(item: &DRAWITEMSTRUCT, row: Option<(&str, &str)>) {
+pub fn draw_setting(item: &DRAWITEMSTRUCT, row: Option<&(String, String)>) {
     let (theme, fonts, dc) = (THEME.get(), FONTS.get(), item.hDC);
     let mut r = item.rcItem;
     fill(dc, &r, theme.back);

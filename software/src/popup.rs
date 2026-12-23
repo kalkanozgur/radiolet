@@ -1,5 +1,6 @@
-//! The small "now playing" note above the tray icon when the song changes.
-use crate::{app, lock, panel};
+//! The small note above the tray icon: the song changed, or a new version is out.
+use crate::{app, lock, panel, settings};
+use std::cell::RefCell;
 use windows::{
     Win32::{Foundation::*, Graphics::Gdi::*, UI::WindowsAndMessaging::*},
     core::{Result, w},
@@ -8,15 +9,32 @@ use windows::{
 const HEIGHT: i32 = 72;
 const SHOWN_MS: u32 = 5000;
 
+thread_local! {
+    /// The new version to tell about; without one the note is about the song.
+    static VERSION: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
 /// Must not be called from inside `app()`.
 pub fn song_changed() {
-    let (owner, popup, wanted, flyouts) = app(|a| (a.hwnd, a.popup, a.settings.popup, a.flyouts()));
+    if app(|a| a.settings.popup) && !lock(&crate::SONG).is_empty() {
+        show(None);
+    }
+}
+
+/// Must not be called from inside `app()`.
+pub fn new_version(tag: &str) {
+    show(Some(tag.into()));
+}
+
+fn show(version: Option<String>) {
+    let (owner, popup, flyouts) = app(|a| (a.hwnd, a.popup, a.flyouts()));
     // SAFETY: plain query about our own windows.
     let busy = unsafe { flyouts.iter().any(|w| IsWindowVisible(*w).as_bool()) };
-    // An open page already shows the song or would be covered.
-    if !wanted || busy || lock(&crate::SONG).is_empty() {
+    // An open page already shows it or would be covered.
+    if busy {
         return;
     }
+    VERSION.set(version);
     panel::apply_theme(popup, None);
     panel::place(owner, popup, HEIGHT, SWP_SHOWWINDOW | SWP_NOACTIVATE);
     panel::repaint(popup, None);
@@ -34,16 +52,27 @@ extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
                 let _ = KillTimer(Some(hwnd), 1);
             }
             panel::hide(hwnd);
+            if msg == WM_LBUTTONUP && VERSION.with_borrow(Option::is_some) {
+                settings::open_page(true);
+            }
         }
         WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
         WM_PAINT => {
-            let station = app(|a| a.current.as_ref().map(|s| s.name.clone()));
-            let song = lock(&crate::SONG).clone();
+            let (first, second) = match VERSION.with_borrow(Clone::clone) {
+                Some(tag) => (
+                    format!("Radiolet {tag} çıktı"),
+                    "Yüklemek için tıkla".into(),
+                ),
+                None => {
+                    let station = app(|a| a.current.as_ref().map(|s| s.name.clone()));
+                    (lock(&crate::SONG).clone(), station.unwrap_or_default())
+                }
+            };
             // SAFETY: BeginPaint and EndPaint are paired and `ps` outlives both.
             unsafe {
                 let mut ps = PAINTSTRUCT::default();
                 let dc = BeginPaint(hwnd, &mut ps);
-                panel::draw_note(dc, &song, &station.unwrap_or_default());
+                panel::draw_note(dc, &first, &second);
                 let _ = EndPaint(hwnd, &ps);
             }
         }
@@ -53,6 +82,6 @@ extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
 }
 
 pub fn create(instance: HINSTANCE) -> Result<HWND> {
-    let title = w!("Radiolet: çalan şarkı");
+    let title = w!("Radiolet: bildirim");
     panel::create_flyout(instance, w!("RadioletPopup"), title, popup_proc, &[])
 }

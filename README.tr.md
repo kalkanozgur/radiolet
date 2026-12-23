@@ -5,9 +5,16 @@ English: [README.md](README.md)
 
 | Alan | Değer |
 |---|---|
-| Durum | Prototip |
+| Durum | v0.1.0 (Windows) |
 | Modüller | software (Rust), research |
 | Başlangıç | 2026-12-23 |
+
+## Kurulum
+1. [Son sürümden](https://github.com/kalkanozgur/radiolet/releases/latest) `radiolet.exe` dosyasını indir, yazabildiğin bir klasöre koy ve çalıştır. 64 bit Windows 10/11 gerekir; Windows 11'de denendi.
+2. Dosya imzalı olmadığı için Windows uyarabilir. İstersen önce özetini sürüm sayfasındakiyle karşılaştır: `Get-FileHash radiolet.exe`.
+3. Güncelleme: Ayarlar > Hakkında > Sürüm satırı.
+
+Kaldırmak için "Windows ile başlat" ayarını kapat, çık, exe'yi ve `%APPDATA%\radiolet` klasörünü sil.
 
 ## Kullanım
 - Tepsi simgesine sol tık: paneli açar (istasyonlar, şarkı, ses, arama, çıkış).
@@ -18,6 +25,9 @@ English: [README.md](README.md)
 - Her istasyon kendi ses düzeyini hatırlar.
 - Şarkının yanındaki büyüteç şarkıyı seçilen serviste arar; bulunamadıysa tekrar basınca sıradaki serviste arar. Spotify, Apple Music veya Qobuz seçiliyse önce Deezer'ın açık kataloğuna şarkıyı sorar, yoksa YouTube'u açar.
 - Dişli düğmesi ayarları açar: Windows ile başlat, açılınca çal, simge tıklamaları, şarkı bildirimi, tampon, şarkı arama servisi, hakkında. Satıra tıklayınca değer değişir. Ayarlar `%APPDATA%\radiolet\settings.txt` dosyasında durur.
+
+## Ağ bağlantıları
+Yalnız şunlara bağlanır: çaldığın istasyon, radio-browser.info (istasyon ararken), Deezer (büyütece basınca şarkı adını sorar), GitHub (günde bir sürüm denetimi; "Yeni sürümü haber ver" ile kapanır).
 
 ## Klasör yapısı
 ```
