@@ -16,6 +16,7 @@ Türkçe: [README.tr.md](README.tr.md)
 - Search uses [radio-browser.info](https://www.radio-browser.info). Double-click a result to add and play it.
 - Stations live in `%APPDATA%\radiolet\stations.txt`, one `Name | URL` per line. The pencil button edits, reorders and deletes them.
 - Every station keeps its own volume.
+- The magnifier next to the song looks it up on the chosen service; click it again to try the next one.
 - The gear button opens the settings: start with Windows, play on open, tray clicks, song pop-up, buffer, song search service, about. Click a row to change it. They are saved in `%APPDATA%\radiolet\settings.txt`.
 
 ## Folder structure
