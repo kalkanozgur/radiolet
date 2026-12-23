@@ -1,12 +1,12 @@
 # Radiolet
-Windows tepsisi için küçücük bir internet radyosu. Tek küçük exe; kurulum ve ek çalışma ortamı gerekmez.
+Windows tepsisi için küçücük bir internet radyosu. Tek küçük exe; kurulum ve ek çalışma ortamı gerekmez. Telefon ve TV için Android uygulaması geliştiriliyor.
 
 English: [README.md](README.md)
 
 | Alan | Değer |
 |---|---|
-| Durum | v0.1.0 (Windows) |
-| Modüller | software (Rust), research |
+| Durum | v0.1.0 (Windows); Android henüz yayımlanmadı |
+| Modüller | software (Rust), android (Kotlin), research |
 | Başlangıç | 2026-12-23 |
 
 ## Kurulum
@@ -33,6 +33,7 @@ Yalnız şunlara bağlanır: çaldığın istasyon, radio-browser.info (istasyon
 ```
 radiolet/
 ├─ software/     Windows app (Rust): src, tests
+├─ android/      Android phone and TV app (Kotlin, Media3)
 ├─ research/     notes, experiments, measurements
 └─ docs/         requirements, rules, devlog, decisions
 ```
@@ -42,6 +43,10 @@ Windows'ta Rust (MSVC araçları) gerekir. `software/` içinde çalıştır:
 - Derle: `cargo build --release`
 - Test: `cargo test` (ağ testleri için `-- --include-ignored` ekle)
 - Uçtan uca test: `software/tests/e2e.ps1` (kullanımı dosyanın başında)
+
+Android için JDK 21 ve Android SDK (platform 37) gerekir; `android/local.properties` içine `sdk.dir` yaz. `android/` içinde çalıştır:
+- Derle ve bağlı cihaza kur: `./gradlew installDebug`
+- Test: `./gradlew testDebugUnitTest lintDebug`
 
 ## Yapay zeka ajanı devri
 Son durum ve sıradaki adımlar `HANDOFF.md`'de, kurallar `AGENTS.md`'de.

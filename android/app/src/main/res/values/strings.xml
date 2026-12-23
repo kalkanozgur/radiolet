@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="tr">
+    <string name="app_name" translatable="false">Radiolet</string>
+    <string name="search_title">İstasyon ara</string>
+    <string name="add_title">Yeni istasyon</string>
+    <string name="edit_title">İstasyonu düzenle</string>
+    <string name="station_name">İstasyon adı</string>
+    <string name="station_url">Yayın adresi (http…)</string>
+    <string name="save">Kaydet</string>
+    <string name="cancel">Vazgeç</string>
+    <string name="edit">Düzenle</string>
+    <string name="move_up">Yukarı taşı</string>
+    <string name="move_down">Aşağı taşı</string>
+    <string name="delete">Sil</string>
+    <string name="more">%1$s: seçenekler</string>
+    <string name="remote_hint">Düzenlemek için OK’e uzun bas</string>
+    <string name="play">Çal</string>
+    <string name="stop">Durdur</string>
+    <string name="stopped">Durdu</string>
+    <string name="playing">Çalıyor</string>
+    <string name="connecting">Bağlanıyor…</string>
+    <string name="empty">Liste boş. Büyüteçle ara veya artıyla ekle.</string>
+    <string name="invalid">Ad boş olamaz; adres http:// veya https:// ile başlamalı.</string>
+    <string name="exists">Bu adres listede var.</string>
+    <string name="write_failed">Liste yazılamadı: %1$s</string>
+    <string name="search_hint">Adı yaz, ara</string>
+    <string name="searching">Aranıyor…</string>
+    <string name="no_result">Sonuç yok.</string>
+    <string name="search_failed">Arama başarısız: %1$s</string>
+</resources>
