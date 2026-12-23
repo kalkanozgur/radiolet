@@ -1,7 +1,7 @@
 //! Station search (radio-browser.info) and song titles (ICY metadata).
 use crate::stations::{Station, is_stream_url};
 use windows::{
-    Data::Json::JsonArray,
+    Data::Json::{JsonArray, JsonObject},
     Foundation::Uri,
     Storage::Streams::{Buffer, DataReader, IInputStream, InputStreamOptions},
     Web::Http::Filters::{HttpBaseProtocolFilter, HttpCacheReadBehavior, HttpCacheWriteBehavior},
@@ -26,6 +26,16 @@ pub fn client() -> Result<HttpClient> {
 pub struct Found {
     pub station: Station,
     pub label: String,
+}
+
+/// Whether Deezer's open catalogue knows the song: the shops themselves do not tell a program.
+pub fn is_released(words: &str) -> Result<bool> {
+    let words = Uri::EscapeComponent(&HSTRING::from(words))?.to_string_lossy();
+    let url = format!("https://api.deezer.com/search?limit=1&q={words}");
+    let response = client()?.GetAsync(&Uri::CreateUri(&url.into())?)?.join()?;
+    response.EnsureSuccessStatusCode()?;
+    let answer = JsonObject::Parse(&response.Content()?.ReadAsStringAsync()?.join()?)?;
+    Ok(answer.GetNamedNumber(h!("total"))? > 0.0)
 }
 
 pub fn search(query: &str) -> Result<Vec<Found>> {
@@ -179,6 +189,13 @@ mod tests {
     fn live_search() {
         let found = search("fenomen türk").unwrap().len() + search("metro fm").unwrap().len();
         assert!(found > 0);
+    }
+
+    #[test]
+    #[ignore]
+    fn live_catalogue() {
+        assert!(is_released("Fanfare Ciocarlia Godzila").unwrap());
+        assert!(!is_released("zqxjk vwpfh qqzzt").unwrap());
     }
 
     #[test]
