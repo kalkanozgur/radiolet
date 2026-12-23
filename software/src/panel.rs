@@ -637,6 +637,40 @@ fn track_hover(child: HWND, panel: HWND) {
     }
 }
 
+/// Moves the volume to the clicked spot, as the Windows volume slider does; a plain trackbar
+/// only steps towards it. The thumb is then under the mouse, so dragging just continues.
+extern "system" fn volume_proc(
+    bar: HWND,
+    msg: u32,
+    wp: WPARAM,
+    lp: LPARAM,
+    _: usize,
+    _: usize,
+) -> LRESULT {
+    // SAFETY: plain query for our own control's parent.
+    let panel = unsafe { GetParent(bar) }.unwrap_or_default();
+    if msg == WM_LBUTTONDOWN {
+        let x = lp.0 as i16 as i32;
+        let (mut track, mut thumb) = (RECT::default(), RECT::default());
+        send(bar, TBM_GETCHANNELRECT, 0, &raw mut track as isize);
+        send(bar, TBM_GETTHUMBRECT, 0, &raw mut thumb as isize);
+        if !(thumb.left..thumb.right).contains(&x) {
+            let size = thumb.right - thumb.left;
+            let room = (track.right - track.left - size).max(1);
+            let volume = ((x - track.left - size / 2) * 100 / room).clamp(0, 100);
+            send(bar, TBM_SETPOS, 1, volume as isize);
+            send(panel, WM_HSCROLL, TB_THUMBTRACK as usize, bar.0 as isize);
+        }
+    }
+    // SAFETY: forwards the arguments Windows gave this subclass procedure.
+    let result = unsafe { DefSubclassProc(bar, msg, wp, lp) };
+    if msg == WM_LBUTTONUP {
+        // The trackbar skips this after a click past its ends, and the volume would not be saved.
+        send(panel, WM_HSCROLL, TB_ENDTRACK as usize, bar.0 as isize);
+    }
+    result
+}
+
 extern "system" fn panel_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
         WM_COMMAND => {
@@ -660,6 +694,10 @@ extern "system" fn panel_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
                 CMD_TOGGLE..=CMD_QUIT if code == BN_CLICKED => command(id),
                 _ => {}
             }
+        }
+        // The wheel sets the volume anywhere on the panel but the list, which scrolls.
+        WM_MOUSEWHEEL => {
+            send(control(hwnd, ID_VOLUME), msg, wp.0, lp.0);
         }
         WM_HSCROLL => {
             let bar = control(hwnd, ID_VOLUME);
@@ -896,6 +934,10 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
         ],
     )?;
     let bar = control(panel, ID_VOLUME);
+    // SAFETY: the procedure is a plain function that lives as long as the program.
+    unsafe {
+        let _ = SetWindowSubclass(bar, Some(volume_proc), 1, 0);
+    }
     send(bar, TBM_SETRANGEMAX, 0, 100);
     send(bar, TBM_SETPAGESIZE, 0, 10);
     send(bar, TBM_SETLINESIZE, 0, 2);
