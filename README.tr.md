@@ -1,0 +1,33 @@
+# Radiolet
+Windows tepsisi için küçücük bir internet radyosu. Tek küçük exe; kurulum ve ek çalışma ortamı gerekmez.
+
+English: [README.md](README.md)
+
+| Alan | Değer |
+|---|---|
+| Durum | Prototip |
+| Modüller | software (Rust), research |
+| Başlangıç | 2026-12-23 |
+
+## Kullanım
+- Tepsi simgesine sol tık: son istasyonu çal veya durdur.
+- Sağ tık: istasyonlar, ses, arama, listeyi düzenle, çıkış.
+- Arama [radio-browser.info](https://www.radio-browser.info) kullanır. Sonuca çift tıklayınca istasyon eklenir ve çalar.
+- İstasyonlar `%APPDATA%\radiolet\stations.txt` dosyasında, her satırda bir `İsim | adres`.
+
+## Klasör yapısı
+```
+radiolet/
+├─ software/     Windows app (Rust): src, tests
+├─ research/     notes, experiments, measurements
+└─ docs/         requirements, rules, devlog, decisions
+```
+
+## Hızlı başlangıç
+Windows'ta Rust (MSVC araçları) gerekir. `software/` içinde çalıştır:
+- Derle: `cargo build --release`
+- Test: `cargo test` (ağ testleri için `-- --include-ignored` ekle)
+- Uçtan uca test: `software/tests/e2e.ps1` (kullanımı dosyanın başında)
+
+## Yapay zeka ajanı devri
+Son durum ve sıradaki adımlar `HANDOFF.md`'de, kurallar `AGENTS.md`'de.
