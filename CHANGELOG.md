@@ -24,6 +24,7 @@ Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 - Fare tekerleği ve yukarı/aşağı tuşları ses çubuğunda ters çalışıyordu
 
 ### Değişti
+- Şarkı arama: Spotify, Apple Music veya Qobuz seçiliyken şarkı katalogda yoksa kendiliğinden YouTube'da arar
 - Şarkı arama: aynı şarkıda büyütece tekrar basınca sıradaki serviste arar; "(Official Video)" gibi ekler aramaya gitmez
 - Şarkı adı sesle aynı bağlantıdan gelir; ikinci bağlantı yalnız HLS gibi yayınlarda açılır
 - Liste düzenleme Not Defteri yerine panelde: ekle, ad/adres değiştir, sırala, sil

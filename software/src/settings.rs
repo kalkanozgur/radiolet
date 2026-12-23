@@ -1,9 +1,13 @@
 //! Settings and about page, drawn like the panel: every row is a setting, a click changes it.
-use crate::{APP, CMD_PANEL, CMD_TOGGLE, app, command, control, lock, panel, stations, stream};
+use crate::{
+    APP, CMD_PANEL, CMD_TOGGLE, app, command, control, lock, net, panel, post, stations, stream,
+};
 use std::{
     cell::{Cell, RefCell},
     fs,
-    sync::atomic::Ordering::SeqCst,
+    sync::{atomic::Ordering::SeqCst, mpsc::channel},
+    thread,
+    time::Duration,
 };
 use windows::{
     Foundation::Uri,
@@ -47,6 +51,10 @@ const SERVICES: [(&str, &str); 8] = [
     ("Qobuz", "https://www.qobuz.com/us-en/search/tracks/"),
     ("Kapalı", ""),
 ];
+/// These sell or stream releases only, so what no shop knows is not worth looking up there.
+const SHOPS: [usize; 3] = [2, 3, 6];
+const YOUTUBE: usize = 1;
+const WM_ASKED: u32 = WM_APP + 5;
 const ABOUT: [(&str, &str, &str); 5] = [
     ("Sürüm", env!("CARGO_PKG_VERSION"), ""),
     ("Lisans", "MIT", ""),
@@ -220,32 +228,62 @@ fn search_words(song: &str) -> String {
         .unwrap_or_else(|| words(song))
 }
 
-/// The service for the nth search of the same song. The last entry of the table means "off".
-fn service_for(chosen: usize, tries: usize) -> usize {
-    (chosen + tries) % (SERVICES.len() - 1)
+/// The service after this one. The last entry of the table means "off".
+fn next_service(service: usize) -> usize {
+    (service + 1) % (SERVICES.len() - 1)
 }
 
-/// Looks the current song up on the chosen service, and on the next one each time it is asked
-/// again: most services do not tell a program whether they found anything.
+/// Looks the current song up on the chosen service, or on YouTube when record shops do not know
+/// it. Asked again for the same song, goes on to the next service.
 pub fn search_song() {
-    let (song, chosen) = (lock(&crate::SONG).clone(), app(|a| a.settings.service));
+    let (song, chosen, hwnd) = (
+        lock(&crate::SONG).clone(),
+        app(|a| a.settings.service),
+        app(|a| a.options.0 as isize),
+    );
     if song.is_empty() || SERVICES[chosen].1.is_empty() {
         return;
     }
-    let tries = SEARCHED.with_borrow_mut(|last| {
-        let again = last.0 == song && last.1 == chosen;
-        *last = (song.clone(), chosen, if again { last.2 + 1 } else { 0 });
-        last.2
+    let last = SEARCHED.with_borrow(|l| (l.0 == song && l.1 == chosen).then_some(l.2));
+    match last {
+        Some(None) => {} // still asking
+        Some(Some(opened)) => open_search(next_service(opened)),
+        None => {
+            let words = search_words(&song);
+            SEARCHED.set((song, chosen, None));
+            if !SHOPS.contains(&chosen) {
+                return open_search(chosen);
+            }
+            thread::spawn(move || {
+                let (answer, asked) = channel();
+                thread::spawn(move || answer.send(net::is_released(&words)));
+                // Slow or failed: go by the user's choice.
+                let known = asked.recv_timeout(Duration::from_secs(3));
+                let missing = matches!(known, Ok(Ok(false)));
+                post(hwnd, WM_ASKED, missing as u32);
+            });
+        }
+    }
+}
+
+fn open_search(service: usize) {
+    let words = SEARCHED.with_borrow_mut(|last| {
+        last.2 = Some(service);
+        search_words(&last.0)
     });
-    if let Ok(words) = Uri::EscapeComponent(&HSTRING::from(search_words(&song))) {
-        let base = SERVICES[service_for(chosen, tries)].1;
-        open_web(&format!("{base}{}", words.to_string_lossy()));
+    if let Ok(words) = Uri::EscapeComponent(&HSTRING::from(words)) {
+        open_web(&format!(
+            "{}{}",
+            SERVICES[service].1,
+            words.to_string_lossy()
+        ));
     }
 }
 
 thread_local! {
-    /// Song, chosen service and how many times it was searched again.
-    static SEARCHED: RefCell<(String, usize, usize)> = const { RefCell::new((String::new(), 0, 0)) };
+    /// Song, chosen service and the service opened last; none while still asking.
+    static SEARCHED: RefCell<(String, usize, Option<usize>)> =
+        const { RefCell::new((String::new(), 0, None)) };
     static IN_ABOUT: Cell<bool> = const { Cell::new(false) };
 }
 
@@ -349,6 +387,12 @@ extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -
                 _ => {}
             }
         }
+        WM_ASKED => {
+            let (chosen, opened) = SEARCHED.with_borrow(|last| (last.1, last.2));
+            if opened.is_none() {
+                open_search(if wp.0 == 1 { YOUTUBE } else { chosen });
+            }
+        }
         // SAFETY: WM_DRAWITEM always carries a valid DRAWITEMSTRUCT.
         WM_DRAWITEM => match unsafe { &*(lp.0 as *const DRAWITEMSTRUCT) } {
             item if item.CtlID as usize == ID_LIST => {
@@ -411,9 +455,16 @@ mod tests {
         assert_eq!(search_words("Jay-Z\tEncore) [Live"), "Jay-Z Encore)");
         assert_eq!(search_words("(Intro)"), "(Intro)");
         // Asking again goes through every service once, never "off", and starts over.
-        let order: Vec<_> = (0..8).map(|n| service_for(6, n)).collect();
+        let order: Vec<_> = std::iter::successors(Some(6), |s| Some(next_service(*s)))
+            .take(8)
+            .collect();
         assert_eq!(order, [6, 0, 1, 2, 3, 4, 5, 6]);
         assert!(order.iter().all(|s| !SERVICES[*s].1.is_empty()));
+        assert_eq!(
+            SHOPS.map(|s| SERVICES[s].0),
+            ["Spotify", "Apple Music", "Qobuz"]
+        );
+        assert_eq!(SERVICES[YOUTUBE].0, "YouTube");
     }
 
     #[test]
