@@ -2,11 +2,15 @@ package io.github.kalkanozgur.radiolet
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Typeface
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.text.format.DateFormat
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -23,14 +27,17 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import java.io.IOException
+import java.util.Date
 
 private const val SEARCH = 1
 private const val NO_ANSWER_MS = 20_000L
 
-class MainActivity : Activity(), Player.Listener {
+class MainActivity : Activity(), Player.Listener, MediaController.Listener {
     private lateinit var title: TextView
     private lateinit var status: TextView
+    private lateinit var now: View
     private lateinit var toggle: ImageButton
+    private lateinit var sleep: View
     private lateinit var list: ListView
     private var stations = emptyList<Station>()
     private var connection: ListenableFuture<MediaController>? = null
@@ -48,11 +55,15 @@ class MainActivity : Activity(), Player.Listener {
         title = findViewById(R.id.title)
         status = findViewById(R.id.status)
         toggle = findViewById(R.id.toggle)
+        now = findViewById(R.id.now)
+        now.setOnClickListener { copySong() }
         stations = Stations.load(this)
         findViewById<View>(R.id.search).setOnClickListener {
             startActivityForResult(Intent(this, SearchActivity::class.java), SEARCH)
         }
         findViewById<View>(R.id.add).setOnClickListener { edit(null) }
+        sleep = findViewById(R.id.sleep)
+        sleep.setOnClickListener { openSleepMenu() }
         // With nothing loaded the service starts the last station.
         toggle.setOnClickListener { controller?.run { if (playWhenReady) pause() else play() } }
         list = findViewById(R.id.list)
@@ -67,6 +78,8 @@ class MainActivity : Activity(), Player.Listener {
                 openMenu(row, position)
                 true
             }
+            // On a TV one press then plays the last station.
+            Stations.last(this@MainActivity)?.let { setSelection(stations.indexOf(it)) }
             requestFocus()
         }
         if (resources.getBoolean(R.bool.remote)) findViewById<TextView>(R.id.hint).setText(R.string.remote_hint)
@@ -86,7 +99,7 @@ class MainActivity : Activity(), Player.Listener {
     override fun onStart() {
         super.onStart()
         val token = SessionToken(this, ComponentName(this, RadioService::class.java))
-        val future = MediaController.Builder(this, token).buildAsync()
+        val future = MediaController.Builder(this, token).setListener(this).buildAsync()
         connection = future
         future.addListener({
             if (connection === future && !future.isCancelled) {
@@ -134,10 +147,12 @@ class MainActivity : Activity(), Player.Listener {
         show()
     }
 
+    override fun onExtrasChanged(controller: MediaController, extras: Bundle) = show()
+
     private fun show() {
         val player = controller
-        val now = player?.currentMediaItem?.mediaMetadata
-        val playing = player != null && player.playWhenReady && now != null
+        val media = player?.currentMediaItem?.mediaMetadata
+        val playing = player != null && player.playWhenReady && media != null
         val connecting = playing && player.playbackState != Player.STATE_READY
         val time = SystemClock.uptimeMillis()
         if (!connecting) {
@@ -146,7 +161,7 @@ class MainActivity : Activity(), Player.Listener {
             connectingSince = time
             status.postDelayed(::show, NO_ANSWER_MS)
         }
-        title.text = now?.title ?: Stations.last(this)?.name ?: getString(R.string.app_name)
+        title.text = media?.title ?: Stations.last(this)?.name ?: getString(R.string.app_name)
         val state = getString(
             when {
                 !playing -> R.string.stopped
@@ -157,11 +172,35 @@ class MainActivity : Activity(), Player.Listener {
             },
         )
         // TalkBack reads this line out every time it is set.
-        val line = listOfNotNull(state, now?.artist).joinToString(" · ")
+        val sleepAt = player?.sessionExtras?.getLong(SLEEP_AT)?.takeIf { it > 0 }
+        val end = sleepAt?.let { getString(R.string.sleep_at, DateFormat.getTimeFormat(this).format(Date(it))) }
+        val line = listOfNotNull(state, media?.artist, end).joinToString(" · ")
         if (line != status.text.toString()) status.text = line
         toggle.setImageResource(if (playing) R.drawable.ic_stop else R.drawable.ic_play)
         toggle.contentDescription = getString(if (playing) R.string.stop else R.string.play)
+        // Only a song has an artist line; on a TV the row would be a useless stop for the remote.
+        now.isClickable = media?.artist != null && !resources.getBoolean(R.bool.remote)
+        sleep.visibility = if (playing) View.VISIBLE else View.GONE
         rows.notifyDataSetChanged()
+    }
+
+    private fun copySong() {
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, title.text))
+        // Newer versions show it themselves.
+        if (Build.VERSION.SDK_INT < 33) Toast.makeText(this, R.string.copied, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun openSleepMenu() {
+        PopupMenu(this, sleep).apply {
+            for (minutes in intArrayOf(15, 30, 60, 0)) {
+                val text = if (minutes == 0) getString(R.string.sleep_off) else getString(R.string.minutes, minutes)
+                menu.add(text).setOnMenuItemClickListener {
+                    controller?.sendCustomCommand(SLEEP, Bundle().apply { putInt(SLEEP_MINUTES, minutes) })
+                    true
+                }
+            }
+            show()
+        }
     }
 
     private fun save(changed: List<Station>): Boolean {

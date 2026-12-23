@@ -31,6 +31,13 @@
             android:layout_weight="1" />
 
         <ImageButton
+            android:id="@+id/sleep"
+            style="@style/IconButton"
+            android:contentDescription="@string/sleep"
+            android:src="@drawable/ic_sleep"
+            android:visibility="gone" />
+
+        <ImageButton
             android:id="@+id/search"
             style="@style/IconButton"
             android:contentDescription="@string/search_title"
@@ -74,9 +81,11 @@
         android:paddingEnd="8dp">
 
         <LinearLayout
+            android:id="@+id/now"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:background="?android:attr/selectableItemBackground"
             android:orientation="vertical"
             android:paddingTop="8dp"
             android:paddingBottom="8dp">

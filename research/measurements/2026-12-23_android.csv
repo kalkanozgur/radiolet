@@ -5,3 +5,11 @@ release,Metro FM (AAC),on,background,cpu_one_core_25s,26.3,percent
 release,Metro FM (AAC),on,background,cpu_one_core_15s_top,23.9,percent
 release+offload,Metro FM (AAC),on,background,cpu_one_core_25s,23.1,percent
 release,-,-,-,apk_size,1.14,MB
+release,Süper FM (AAC),on,background,cpu_one_core_20s,25.5,percent
+release,Süper FM (AAC),on,background,cpu_one_core_20s,24.8,percent
+release,Süper FM (AAC),on,background,player_wakeups,131,per_second
+release+2s_audio_buffer,Süper FM (AAC),on,background,cpu_one_core_20s,25.9,percent
+release+sync_codec_queue,Süper FM (AAC),on,background,cpu_one_core_20s,24.8,percent
+release+metadata_500ms,Süper FM (AAC),on,background,cpu_one_core_20s,15.8,percent
+release+metadata_500ms,Süper FM (AAC),on,background,player_wakeups,40,per_second
+release+metadata_500ms+sync_codec_queue,Süper FM (AAC),on,background,cpu_one_core_20s,14.2,percent

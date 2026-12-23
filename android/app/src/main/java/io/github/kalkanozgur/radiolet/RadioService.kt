@@ -3,6 +3,7 @@ package io.github.kalkanozgur.radiolet
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -28,15 +29,24 @@ import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.extractor.metadata.icy.IcyInfo
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSession.ConnectionResult
 import androidx.media3.session.MediaSession.ControllerInfo
 import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
 import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionCommands
+import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 
 private const val AFTER_END_MS = 1_000L
 private const val AFTER_ERROR_MS = 5_000L
 private const val GIVE_UP_MS = 30 * 60_000L
+
+/** Stops the radio after [SLEEP_MINUTES], 0 turns that off; the session extras tell the time as [SLEEP_AT]. */
+val SLEEP = SessionCommand("radiolet.sleep", Bundle.EMPTY)
+const val SLEEP_MINUTES = "minutes"
+const val SLEEP_AT = "sleep_at"
 
 /** Plays the stations; the screens, the notification, headsets and remotes all control it from outside. */
 @OptIn(UnstableApi::class)
@@ -53,6 +63,7 @@ class RadioService : MediaSessionService() {
     /** Without it a night without network would keep the device awake until morning. */
     private val giveUp = Runnable { player.pause() }
     private var silent = false
+    private val sleep = Runnable { player.pause() }
     private lateinit var wakeLock: PowerManager.WakeLock
 
     override fun onCreate() {
@@ -97,6 +108,17 @@ class RadioService : MediaSessionService() {
         super.onDestroy()
     }
 
+    private fun sleepIn(minutes: Int) {
+        handler.removeCallbacks(sleep)
+        val extras = Bundle()
+        if (minutes > 0) {
+            val delay = minutes * 60_000L
+            handler.postDelayed(sleep, delay)
+            extras.putLong(SLEEP_AT, System.currentTimeMillis() + delay)
+        }
+        session.sessionExtras = extras
+    }
+
     private inner class Watcher : Player.Listener {
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             // A paused live stream would go on from old audio, so pausing hangs up.
@@ -104,12 +126,13 @@ class RadioService : MediaSessionService() {
                 handler.removeCallbacks(reconnect)
                 player.stop()
                 showSong("")
+                sleepIn(0)
             }
         }
 
         // A phone call or an assistant is over: go on live, not from the old audio in the buffer.
         override fun onPlaybackSuppressionReasonChanged(reason: Int) {
-            if (reason == Player.PLAYBACK_SUPPRESSION_REASON_NONE && player.playWhenReady) reconnect.run()
+            if (reason == Player.PLAYBACK_SUPPRESSION_REASON_NONE) reconnectIn(0)
         }
 
         override fun onPlaybackStateChanged(state: Int) {
@@ -134,9 +157,14 @@ class RadioService : MediaSessionService() {
         }
 
         override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
-            handler.removeCallbacksAndMessages(null)
+            handler.removeCallbacks(reconnect)
+            handler.removeCallbacks(giveUp)
             silent = false
-            if (item != null) Stations.saveLast(this@RadioService, item.mediaId)
+            if (item == null) return
+            Stations.saveLast(this@RadioService, item.mediaId)
+            // The address was corrected after an error: the reconnect removed above was the only one on its way.
+            val over = player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED
+            if (player.playWhenReady && over) reconnect.run()
         }
 
         override fun onMetadata(metadata: Metadata) {
@@ -180,6 +208,24 @@ class RadioService : MediaSessionService() {
     }
 
     private inner class Requests : MediaSession.Callback {
+        override fun onConnect(session: MediaSession, controller: ControllerInfo): ConnectionResult {
+            val result = ConnectionResult.AcceptedResultBuilder(session, controller)
+            if (controller.packageName == packageName) {
+                result.setAvailableSessionCommands(SessionCommands.Builder().add(SLEEP).build())
+            }
+            return result.build()
+        }
+
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: ControllerInfo,
+            command: SessionCommand,
+            args: Bundle,
+        ): ListenableFuture<SessionResult> {
+            if (command == SLEEP && player.playWhenReady) sleepIn(args.getInt(SLEEP_MINUTES))
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+
         // Other apps can connect too, so they only get to play what is in the list.
         override fun onAddMediaItems(
             session: MediaSession,

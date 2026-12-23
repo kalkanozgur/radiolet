@@ -8,9 +8,10 @@ app=io.github.kalkanozgur.radiolet
 image='system-images;android-28;android-tv;x86' # Android 9, what the older TV sticks run
 tools=$ANDROID_HOME/cmdline-tools/latest/bin
 out=build/smoke
-mkdir -p "$out"
+export PATH="$ANDROID_HOME/platform-tools:$PATH" ANDROID_AVD_HOME="$PWD/build/avd"
+mkdir -p "$out" "$ANDROID_AVD_HOME"
 
-"$tools/sdkmanager" emulator "$image" < <(yes) > /dev/null
+"$tools/sdkmanager" emulator "$image" < <(yes 2> /dev/null) > /dev/null
 echo no | "$tools/avdmanager" create avd --force --name tv --device tv_1080p --package "$image"
 "$ANDROID_HOME/emulator/emulator" -avd tv -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$out/emulator.txt" 2>&1 &
 trap 'adb emu kill || true' EXIT

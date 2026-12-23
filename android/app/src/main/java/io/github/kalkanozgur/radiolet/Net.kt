@@ -14,7 +14,7 @@ private const val API =
     "https://all.api.radio-browser.info/json/stations/search" +
         "?hidebroken=true&order=clickcount&reverse=true&limit=100&name="
 
-class Found(val station: Station, private val detail: String) {
+class Found(val station: Station, val detail: String) {
     override fun toString() = "${station.name}  ($detail)"
 }
 
@@ -32,8 +32,8 @@ fun searchStations(query: String): List<Found> {
     return (0 until answer.length()).mapNotNull { i ->
         val item = answer.getJSONObject(i)
         Stations.fromInput(item.optString("name"), item.optString("url_resolved"))?.let {
-            val rate = item.optInt("bitrate").takeIf { rate -> rate > 0 }
-            Found(it, listOfNotNull(item.optString("countrycode"), item.optString("codec"), rate).joinToString(" "))
+            val detail = listOf("countrycode", "codec", "bitrate").map(item::optString)
+            Found(it, detail.filter { text -> text.isNotEmpty() && text != "0" }.joinToString(" "))
         }
     }.distinctBy { it.station.url }
 }

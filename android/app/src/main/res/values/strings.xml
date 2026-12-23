@@ -19,9 +19,14 @@
     <string name="stop">Durdur</string>
     <string name="stopped">Durdu</string>
     <string name="playing">Çalıyor</string>
+    <string name="sleep">Uyku zamanlayıcısı</string>
+    <string name="sleep_off">Kapalı</string>
+    <string name="sleep_at">uyku %1$s</string>
+    <string name="minutes">%1$d dakika</string>
     <string name="connecting">Bağlanıyor…</string>
     <string name="no_answer">Yayın yanıt vermiyor, yeniden deneniyor…</string>
     <string name="waiting">Bekliyor</string>
+    <string name="copied">Şarkı adı kopyalandı</string>
     <string name="row_playing">%1$s, çalıyor</string>
     <string name="empty">Liste boş. Büyüteçle ara veya artıyla ekle.</string>
     <string name="invalid">Ad boş olamaz; adres http:// veya https:// ile başlamalı.</string>
@@ -29,6 +34,7 @@
     <string name="write_failed">Liste yazılamadı: %1$s</string>
     <string name="search_hint">Adı yaz, ara</string>
     <string name="searching">Aranıyor…</string>
+    <string name="in_list">%1$s · listede</string>
     <string name="no_result">Sonuç yok.</string>
     <string name="search_failed">Arama yapılamadı. İnternet bağlantını kontrol edip yeniden dene.</string>
 </resources>
