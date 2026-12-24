@@ -18,7 +18,7 @@ The interface is in Turkish. To remove it, turn off "Windows ile başlat", quit,
 
 ## Usage
 - Left-click the tray icon: open the panel (stations, song, volume, search, quit).
-- Right-click: play or stop the last station.
+- Right-click: play or stop the last station. The play/pause button of a headset or keyboard does the same.
 - Icon: grey is stopped, green is playing, blinking green and orange is connecting.
 - Search uses [radio-browser.info](https://www.radio-browser.info). Double-click a result to add and play it.
 - Stations live in `%APPDATA%\radiolet\stations.txt`, one `Name | URL` per line. The pencil button edits, reorders and deletes them.
