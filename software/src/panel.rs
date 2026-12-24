@@ -299,10 +299,15 @@ pub fn reload_names() -> Vec<HSTRING> {
 
 fn fill_list(panel: HWND) {
     let names = reload_names();
-    let current = app(|a| a.stations.iter().position(|s| a.is_current(s)));
-    let list = control(panel, ID_LIST);
-    set_rows(list, &names);
-    send(list, LB_SETCURSEL, current.unwrap_or(0), 0);
+    set_rows(control(panel, ID_LIST), &names);
+    select_current();
+}
+
+/// Also scrolls the row into view.
+pub fn select_current() {
+    let row = app(|a| a.stations.iter().position(|s| a.is_current(s)));
+    let panel = app(|a| a.panel);
+    send(control(panel, ID_LIST), LB_SETCURSEL, row.unwrap_or(0), 0);
 }
 
 pub fn hide(hwnd: HWND) {
@@ -586,6 +591,8 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
         CMD_EDIT => draw_button(item, "\u{E70F}", false, Look::Plain),
         CMD_SETTINGS => draw_button(item, "\u{E713}", false, Look::Plain),
         CMD_SONG => draw_button(item, "\u{E721}", false, Look::OnCard),
+        settings::CMD_PREVIOUS => draw_button(item, "\u{E892}", false, Look::Card),
+        settings::CMD_NEXT => draw_button(item, "\u{E893}", false, Look::Card),
         _ => draw_button(item, "", true, Look::Plain),
     }
 }
@@ -775,7 +782,13 @@ extern "system" fn panel_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
                 2 => unsafe {
                     let _ = ShowWindow(hwnd, SW_HIDE);
                 },
-                CMD_TOGGLE..=CMD_QUIT | CMD_SETTINGS | CMD_SONG if code == BN_CLICKED => {
+                CMD_TOGGLE..=CMD_QUIT
+                | CMD_SETTINGS
+                | CMD_SONG
+                | settings::CMD_NEXT
+                | settings::CMD_PREVIOUS
+                    if code == BN_CLICKED =>
+                {
                     command(id)
                 }
                 _ => {}
@@ -1019,10 +1032,24 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
             ),
             (
                 w!("BUTTON"),
+                w!("Önceki istasyon"),
+                settings::CMD_PREVIOUS,
+                BUTTON,
+                [12, 432, 48, 466],
+            ),
+            (
+                w!("BUTTON"),
                 w!("Çal"),
                 CMD_TOGGLE,
                 BUTTON,
-                [12, 432, 224, 466],
+                [54, 432, 182, 466],
+            ),
+            (
+                w!("BUTTON"),
+                w!("Sonraki istasyon"),
+                settings::CMD_NEXT,
+                BUTTON,
+                [188, 432, 224, 466],
             ),
             (
                 w!("BUTTON"),

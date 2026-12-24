@@ -134,10 +134,11 @@ fn start_player(volume: u32, hwnd: isize) -> Result<Sender<Job>> {
             keys.SetIsPlayEnabled(true)?;
             keys.SetIsPauseEnabled(true)?;
             keys.SetIsStopEnabled(true)?;
+            keys.SetIsNextEnabled(true)?;
+            keys.SetIsPreviousEnabled(true)?;
             keys.ButtonPressed(&TypedEventHandler::new(
                 move |_, pressed: windows::core::Ref<ButtonPressed>| {
-                    let play = pressed.ok()?.Button()? == Button::Play;
-                    post(hwnd, WM_MEDIA_KEY, play as u32);
+                    post(hwnd, WM_MEDIA_KEY, pressed.ok()?.Button()?.0 as u32);
                     Ok(())
                 },
             ))?;
@@ -288,10 +289,12 @@ impl App {
         self.player(move |p| p.SetIsMuted(muted));
     }
 
-    fn next(&mut self) {
+    /// Plays the next (1) or previous (-1) station; past the end of the list comes the other end.
+    fn step(&mut self, by: isize) {
+        let len = self.stations.len() as isize;
         let at = self.stations.iter().position(|s| self.is_current(s));
-        let next = at.map_or(0, |i| (i + 1) % self.stations.len());
-        if let Some(station) = self.stations.get(next).cloned() {
+        let to = at.map_or(0, |i| (i as isize + by).rem_euclid(len));
+        if let Some(station) = self.stations.get(to as usize).cloned() {
             self.play(station);
         }
     }
@@ -454,10 +457,11 @@ fn command(cmd: usize) {
         CMD_EDIT => edit::open(),
         CMD_SETTINGS => settings::open(),
         CMD_SONG => settings::search_song(),
-        settings::CMD_NEXT => {
-            app(App::next);
+        settings::CMD_NEXT | settings::CMD_PREVIOUS => {
+            app(|a| a.step(if cmd == settings::CMD_NEXT { 1 } else { -1 }));
             refresh();
             panel::refresh_lists();
+            panel::select_current();
         }
         settings::CMD_MUTE => {
             app(|a| a.mute(!a.muted));
@@ -521,8 +525,13 @@ extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
                 app(|a| a.start(id, source));
             }
         }
-        // Some headsets send the same button twice; the second one must not undo the first.
-        WM_MEDIA_KEY if app(|a| a.playing) != (wp.0 == 1) => command(CMD_TOGGLE),
+        WM_MEDIA_KEY => match Button(wp.0 as i32) {
+            Button::Next => command(settings::CMD_NEXT),
+            Button::Previous => command(settings::CMD_PREVIOUS),
+            // Some headsets send the same button twice; the second one must not undo the first.
+            b if app(|a| a.playing) != (b == Button::Play) => command(CMD_TOGGLE),
+            _ => {}
+        },
         WM_SONG if wp.0 as u32 == PLAY_ID.load(SeqCst) => {
             refresh();
             popup::song_changed();

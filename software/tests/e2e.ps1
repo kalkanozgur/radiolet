@@ -136,6 +136,11 @@ try {
   Tray 0x205; Start-Sleep 2; Check 'right click plays the last station' ((Status) -eq 'Çalıyor: Live') (Status); Screenshot $panel panel-playing
   $got = foreach ($button in 'Pause', 'Pause', 'Play', 'TogglePlayPause', 'TogglePlayPause') { $answer = Headset $button; "$(Status) ($answer)" }
   Check 'headset button stops and plays' (($got -join ', ') -eq 'Durdu (True), Durdu (True), Çalıyor: Live (True), Durdu (True), Çalıyor: Live (True)') ($got -join ', ')
+  $got = foreach ($button in 'SkipNext', 'SkipPrevious') { $answer = Headset $button; "$(Status) ($answer)" }
+  Check 'headset changes the station' (($got -join ', ') -eq 'Bağlanıyor: Dead (True), Çalıyor: Live (True)') ($got -join ', ')
+  $got = foreach ($id in 19, 19, 17, 17) { Command $panel $id; Start-Sleep -Milliseconds 400; [int][U]::SendMessage($rows, 0x188, [IntPtr]0, [NullString]::Value) }
+  Check 'previous and next go around the list' ("$got" -eq '0 15 0 1') "rows $got"
+  Start-Sleep 2; Check 'and play that station' ((Status) -eq 'Çalıyor: Live') (Status)
   [void][U]::PostMessage($rows, 0x100, [IntPtr]0x28, [IntPtr]0); Start-Sleep 1; Check 'arrow key only selects' ((Status) -eq 'Çalıyor: Live')
   $at = [IntPtr]((20 -shl 16) -bor 60); [void][U]::PostMessage($rows, 0x201, [IntPtr]1, $at); [void][U]::PostMessage($rows, 0x202, [IntPtr]0, $at); Start-Sleep -Milliseconds 800
   Check 'clicking a row plays it' ((Status) -match 'Drop') (Status)

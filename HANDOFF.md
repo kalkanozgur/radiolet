@@ -5,7 +5,7 @@
 Windows sürümü v0.1.0 olarak yayımlandı. Android uygulaması (telefon + TV) telefonda (Galaxy M21, Android 12) ve TV'de (Vestel, Android 14) çalışıyor; `main`'de, yayımlanmadı. iOS başlamadı.
 
 ## Son yapılanlar
-- Windows: kulaklık ve klavyedeki oynat/duraklat tuşu (`tell_windows`, `WM_MEDIA_KEY`); yayında yok, sonraki sürüme girecek
+- Windows: önceki, oynat/duraklat, sonraki; kulaklık ve klavye tuşu (`tell_windows`, `WM_MEDIA_KEY`), panelde düğme (`App::step`); yayında yok, sonraki sürüme girecek
 - Android uygulaması (`android/`), kararlar ADR-0002'de
 - GitHub'dan güncelleme (`update.rs`), yayın iş akışı (`.github/workflows/release.yml`)
 - Kesintiler giderildi: kendi okuyucumuz ve tamponumuz (`software/src/stream.rs`); oynatıcı kendi iş parçacığında
