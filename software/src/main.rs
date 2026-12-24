@@ -27,7 +27,10 @@ use windows::{
     Foundation::{TypedEventHandler, Uri},
     Media::{
         Core::MediaSource,
+        MediaPlaybackStatus, MediaPlaybackType,
         Playback::{MediaPlaybackSession, MediaPlaybackState, MediaPlayer},
+        SystemMediaTransportControlsButton as Button,
+        SystemMediaTransportControlsButtonPressedEventArgs as ButtonPressed,
     },
     Win32::{
         Foundation::*,
@@ -47,6 +50,7 @@ const WM_SONG: u32 = WM_APP + 1;
 const WM_FOUND: u32 = WM_APP + 2;
 const WM_STATE: u32 = WM_APP + 3;
 const WM_SOURCE: u32 = WM_APP + 4;
+const WM_MEDIA_KEY: u32 = WM_APP + 5;
 
 const TIMER_WATCHDOG: usize = 1;
 const TIMER_BLINK: usize = 2;
@@ -122,8 +126,21 @@ fn start_player(volume: u32, hwnd: isize) -> Result<Sender<Job>> {
     thread::spawn(move || {
         let create = || -> Result<MediaPlayer> {
             let player = MediaPlayer::new()?;
-            // Media keys would pause a live stream and fight the reconnect watchdog.
+            // Left to Windows, media keys would pause a live stream and fight the reconnect
+            // watchdog. So they come here, and do what a click on the tray icon does.
             player.CommandManager()?.SetIsEnabled(false)?;
+            let keys = player.SystemMediaTransportControls()?;
+            keys.SetIsEnabled(true)?;
+            keys.SetIsPlayEnabled(true)?;
+            keys.SetIsPauseEnabled(true)?;
+            keys.SetIsStopEnabled(true)?;
+            keys.ButtonPressed(&TypedEventHandler::new(
+                move |_, pressed: windows::core::Ref<ButtonPressed>| {
+                    let play = pressed.ok()?.Button()? == Button::Play;
+                    post(hwnd, WM_MEDIA_KEY, play as u32);
+                    Ok(())
+                },
+            ))?;
             player.SetVolume(volume as f64 / 100.0)?;
             let session = player.PlaybackSession()?;
             session.PlaybackStateChanged(&TypedEventHandler::new(
@@ -159,7 +176,27 @@ impl App {
         self.current = Some(station);
         self.playing = true;
         self.connect();
+        self.tell_windows();
         self.save();
+    }
+
+    /// What the next press of a headset button should do, and the name shown beside the
+    /// volume keys. "Paused" even though we hang up: the next press has to come back to us.
+    fn tell_windows(&self) {
+        let status = if self.playing {
+            MediaPlaybackStatus::Playing
+        } else {
+            MediaPlaybackStatus::Paused
+        };
+        let name = HSTRING::from(self.current.as_ref().map_or("Radiolet", |s| &s.name));
+        self.player(move |p| {
+            let keys = p.SystemMediaTransportControls()?;
+            keys.SetPlaybackStatus(status)?;
+            let shown = keys.DisplayUpdater()?;
+            shown.SetType(MediaPlaybackType::Music)?;
+            shown.MusicProperties()?.SetTitle(&name)?;
+            shown.Update()
+        });
     }
 
     /// Also used to reconnect after a drop.
@@ -211,6 +248,7 @@ impl App {
         self.playing = false;
         lock(&SONG).clear();
         self.silence();
+        self.tell_windows();
     }
 
     fn silence(&self) {
@@ -483,6 +521,8 @@ extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
                 app(|a| a.start(id, source));
             }
         }
+        // Some headsets send the same button twice; the second one must not undo the first.
+        WM_MEDIA_KEY if app(|a| a.playing) != (wp.0 == 1) => command(CMD_TOGGLE),
         WM_SONG if wp.0 as u32 == PLAY_ID.load(SeqCst) => {
             refresh();
             popup::song_changed();
@@ -607,6 +647,7 @@ fn run() -> Result<()> {
             icons,
         }));
         update_tray(NIM_ADD);
+        app(|a| a.tell_windows());
         if app(|a| a.settings.autoplay) || std::env::args().any(|a| a == "--play") {
             command(CMD_TOGGLE);
         }

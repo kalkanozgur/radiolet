@@ -31,6 +31,7 @@ public static class A{  public static float Peak(uint pid){ ID d; ((IDE)new DE()
 '@
 
 $null = New-Item -ItemType Directory -Force "$Out\appdata\radiolet"
+$Exe = (Copy-Item $Exe "$Out\radiolet-e2e.exe" -PassThru).FullName # Windows lists media sessions by file name
 $env:APPDATA = "$Out\appdata"; $list = "$Out\appdata\radiolet\stations.txt"; $log = "$Out\server.log"
 Remove-Item $list, $log -ErrorAction SilentlyContinue
 Set-Content "$Out\appdata\radiolet\settings.txt" "update_check=0" # a note about a release would disturb the checks
@@ -47,6 +48,17 @@ function Screenshot($window, $name) {
 }
 function Tray($event) { [void][U]::PostMessage($main, 0x8000, [IntPtr]1, [IntPtr]$event); Start-Sleep -Milliseconds 600 }
 function Status { [U]::Text([U]::GetDlgItem($panel, 31)) }
+# Presses a headset button on the test copy alone; a real key press could reach another player.
+function Headset($button) {
+  powershell.exe -NoProfile -Command @"
+    Add-Type -AssemblyName System.Runtime.WindowsRuntime
+    `$type = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]
+    `$task = [WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { `$_.ToString() -match 'AsTask\[TResult\]\(Windows.Foundation.IAsyncOperation``1\[TResult\]\)' }
+    `$session = `$task.MakeGenericMethod(`$type).Invoke(`$null, @(`$type::RequestAsync())).Result.GetSessions() | Where-Object SourceAppUserModelId -eq 'radiolet-e2e.exe'
+    if (`$session) { `$task.MakeGenericMethod([bool]).Invoke(`$null, @(`$session.Try${button}Async())).Result } else { 'no session' }
+"@
+  Start-Sleep 2
+}
 function Memory { $app.Refresh(); "$([math]::Round($app.PrivateMemorySize64/1MB,1)) MB private, $([math]::Round($app.WorkingSet64/1MB,1)) MB working set" }
 
 $clip = "$Out\clip.mp3"
@@ -122,6 +134,8 @@ try {
   Tray 0x202; Check 'left click opens the panel' ([U]::IsWindowVisible($panel)) "status: $(Status)"
   Check 'panel lists stations' ([int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value) -eq 16)
   Tray 0x205; Start-Sleep 2; Check 'right click plays the last station' ((Status) -eq 'Çalıyor: Live') (Status); Screenshot $panel panel-playing
+  $got = foreach ($button in 'Pause', 'Pause', 'Play', 'TogglePlayPause', 'TogglePlayPause') { $answer = Headset $button; "$(Status) ($answer)" }
+  Check 'headset button stops and plays' (($got -join ', ') -eq 'Durdu (True), Durdu (True), Çalıyor: Live (True), Durdu (True), Çalıyor: Live (True)') ($got -join ', ')
   [void][U]::PostMessage($rows, 0x100, [IntPtr]0x28, [IntPtr]0); Start-Sleep 1; Check 'arrow key only selects' ((Status) -eq 'Çalıyor: Live')
   $at = [IntPtr]((20 -shl 16) -bor 60); [void][U]::PostMessage($rows, 0x201, [IntPtr]1, $at); [void][U]::PostMessage($rows, 0x202, [IntPtr]0, $at); Start-Sleep -Milliseconds 800
   Check 'clicking a row plays it' ((Status) -match 'Drop') (Status)
