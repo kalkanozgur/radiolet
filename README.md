@@ -1,12 +1,12 @@
 # Radiolet
-A tiny internet radio for the Windows tray. One small exe, no installer, no runtime.
+A tiny internet radio for the Windows tray. One small exe, no installer, no runtime. An Android app for phones and TVs is in development.
 
 Türkçe: [README.tr.md](README.tr.md)
 
 | Field | Value |
 |---|---|
-| Status | v0.1.0 (Windows) |
-| Modules | software (Rust), research |
+| Status | v0.1.0 (Windows); Android not released yet |
+| Modules | software (Rust), android (Kotlin), research |
 | Started | 2026-12-23 |
 
 ## Install
@@ -33,6 +33,7 @@ It connects only to the station you play, radio-browser.info (when you search fo
 ```
 radiolet/
 ├─ software/     Windows app (Rust): src, tests
+├─ android/      Android phone and TV app (Kotlin, Media3)
 ├─ research/     notes, experiments, measurements
 └─ docs/         requirements, rules, devlog, decisions
 ```
@@ -42,6 +43,10 @@ Needs Rust (MSVC toolchain) on Windows. Run in `software/`:
 - Build: `cargo build --release`
 - Test: `cargo test` (add `-- --include-ignored` for the network tests)
 - End-to-end test: `software/tests/e2e.ps1` (usage is at the top of the file)
+
+Android needs JDK 21 and the Android SDK (platform 37); put `sdk.dir` in `android/local.properties`. Run in `android/`:
+- Build and install on a connected device: `./gradlew installDebug`
+- Test: `./gradlew testDebugUnitTest lintDebug`
 
 ## AI agent handoff
 See `HANDOFF.md` for current state and next steps. Rules live in `AGENTS.md`.

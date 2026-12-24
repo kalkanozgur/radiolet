@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Televisions can cut off the edges of the picture, and are driven by a remote. -->
+<resources>
+    <bool name="remote">true</bool>
+    <dimen name="edge_x">48dp</dimen>
+    <dimen name="edge_y">27dp</dimen>
+</resources>

@@ -1,0 +1,7 @@
+build,station,app_state,metric,value,unit
+release,Süper FM (AAC),foreground,memory_pss,47.0,MB
+release,Süper FM (AAC),foreground,cpu_one_core_20s,5.8,percent
+release,Süper FM (AAC),background after search and editing,memory_pss,53.1,MB
+release,Süper FM (AAC),background after search and editing,cpu_one_core_20s,5.9,percent
+release,Metro FM (AAC),background 10 s after a fresh start,memory_pss,48.2,MB
+release,Süper FM (AAC),background after search and editing,memory_private,36.3,MB

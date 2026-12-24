@@ -1,5 +1,5 @@
 # Radiolet — proje kuralları
-Az kaynakla çalışan internet radyosu: şimdi Windows tepsi uygulaması, sonra Android ve iOS.
+Az kaynakla çalışan internet radyosu: Windows tepsi uygulaması (`software/`), Android telefon ve TV uygulaması (`android/`), sonra iOS.
 
 Rol: senior yazılımcı; `research/` işlerinde araştırmacı-analist
 
@@ -14,9 +14,10 @@ Rol: senior yazılımcı; `research/` işlerinde araştırmacı-analist
 
 ## Proje özel
 - Hafiflik ana gereksinim: sınırlar `docs/requirements.md` > Kabul kriterleri. Sınırı aşan değişiklik ölçümle gelir.
-- Tek bağımlılık `windows` crate'i. Yenisi için sor.
-- `stations.txt` elle de düzenlenir: uygulama yalnız ilgili satıra dokunur (`stations::edit`), yorumlar ve diğer satırlar korunur.
-- Ağdan gelen istasyon adı ve adresi güvenilmezdir; `stations.rs` içindeki temizlikten geçer.
+- Bağımlılık: Windows'ta yalnız `windows` crate'i, Android'de yalnız Media3 (test için JUnit). Yenisi için sor.
+- Android: arayüz Android'in kendi görünümleri; her ekran kumandayla da kullanılabilmeli (odak görünür, dokunma şart değil).
+- Windows'ta `stations.txt` elle de düzenlenir: uygulama yalnız ilgili satıra dokunur (`stations::edit`), yorumlar ve diğer satırlar korunur.
+- Ağdan gelen istasyon adı ve adresi güvenilmezdir; temizlikten geçer (`stations.rs`, `Stations.kt`).
 - Derleme yolu uzunsa `link.exe` LNK1104 verir (260 karakter): `CARGO_TARGET_DIR` ile kısa yol kullan.
 
 ## Değişirse ne etkilenir
@@ -24,8 +25,9 @@ Rol: senior yazılımcı; `research/` işlerinde araştırmacı-analist
 |---|---|
 | `README.md` | `README.tr.md` |
 | Komut/kontrol numarası (`CMD_*`, `ID_*`), panel metni veya pencere sınıfı | `software/tests/e2e.ps1` |
-| Varsayılan istasyonlar | `stations.rs` testi (e2e kendi haber kanallarını kullanır, müzik çalmaz) |
+| Varsayılan istasyonlar, istasyon satırı biçimi, şarkı adı ayrıştırma | `software/src/{stations,net}.rs` ve `android/.../{Stations,Net}.kt` birlikte; testleri (e2e kendi haber kanallarını kullanır, müzik çalmaz) |
 | Sürüm (`software/Cargo.toml`) | `Cargo.lock`, `CHANGELOG.md` başlığı, `v*` etiketi |
+| Yayına APK eklenirse | Windows güncelleyicisi "latest" sürümde `radiolet.exe` arar: APK aynı sürüme konur, ayrı sürüm açılmaz |
 | Bellek/boyut sonucu | `research/measurements/`, `docs/requirements.md` |
 
 ## Oturum sonu
