@@ -27,6 +27,11 @@ adb install "$out/app.apk"
 
 picture() { sleep 3; adb exec-out screencap -p > "$out/$1.png"; }
 key() { adb shell input keyevent "$1"; }
+hold() { # a real press for $2 seconds; "input keyevent --longpress" is a short one on Android 9
+    adb emu event send "EV_KEY:$1:1" EV_SYN:0:0
+    sleep "$2"
+    adb emu event send "EV_KEY:$1:0" EV_SYN:0:0
+}
 expect() { # the screen that must have the focus now
     sleep 1
     adb shell dumpsys window | grep mCurrentFocus | tee "$out/focus.txt"
@@ -42,12 +47,14 @@ adb shell am start -W -n "$screen"
 picture 1-start
 key DPAD_DOWN; key DPAD_CENTER; sleep 5
 picture 2-playing
-adb shell input keyevent --longpress DPAD_CENTER
+hold KEY_ENTER 1
 picture 3-menu
+expect PopupWindow
 key BACK
 expect MainActivity
-key MENU
+hold KEY_MENU 0.2
 picture 4-menu-key
+expect PopupWindow
 key BACK
 expect MainActivity
 key DPAD_UP; key DPAD_UP; key DPAD_RIGHT; key DPAD_CENTER # past the sleep timer

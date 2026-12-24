@@ -1,8 +1,8 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-23 22:35 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-24 11:00 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
-Windows sürümü v0.1.0 olarak yayımlandı. Android uygulaması (telefon + TV) telefonda (Galaxy M21, Android 12) çalışıyor, TV'de denenmedi. iOS başlamadı.
+Windows sürümü v0.1.0 olarak yayımlandı. Android uygulaması (telefon + TV) telefonda (Galaxy M21, Android 12) ve TV'de (Vestel, Android 14) çalışıyor; PR kalkanozgur/radiolet#14 açık. iOS başlamadı.
 
 ## Son yapılanlar
 - Android uygulaması (`android/`), kararlar ADR-0002'de
@@ -22,16 +22,15 @@ Windows sürümü v0.1.0 olarak yayımlandı. Android uygulaması (telefon + TV)
 - Android imza anahtarı nerede duracak? Kaybolursa güncelleme yayımlanamaz
 
 ## Yapılacaklar
-- Android'i TV'de ve Mi Stick'te dene: afiş, kenar boşluğu, odak, uzun OK, kanal +/−, Ana ekranda çalmaya devam
-- Telefonda kalanlar: Bluetooth kulaklık, görüşme sırasında susma, ekran döndürme
-- Android işlemci kullanımı %23–26 (bir küçük çekirdek): ekran kapalıyken ve pille ölç, düşürmenin yolunu ara
-- CI'da uygulamayı bir kez açan emülatör denemesi: açılışta çökmeyi lint ve birim testleri görmüyor
-- Uzun süre ölçümü sürüyor (2026-12-23 15:32'de başladı, 8 saat): `pwsh -File software/tests/soak.ps1 -Report`; bitince sonucu `research/measurements/` altına yaz
+- Android'i Mi Stick'te dene; TV'de kalanlar: afiş, gerçek kumandada kanal +/−, sesi duyarak kontrol
+- Telefonda kalanlar: Bluetooth kulaklık, görüşme sırasında susma, uyku zamanlayıcısı, şarkı kopyalama, TalkBack, büyük yazı, 30 dk sonra durma
+- Virgin Radio'nun varsayılan adresi (`29103...`) 2026-12-24'te 503 verdi: `stations.rs`, `Stations.kt` ve `net.rs` testinde birlikte değiştir (aday, uygulamada denenmedi: `http://playerservices.streamtheworld.com/api/livestream-redirect/VIRGIN_RADIO_SC`); sonra `e2e.ps1`
+- Uzun süre ölçümü bitti ama radyo yalnız 1 sa 46 dk çaldı (en çok 11,7 MB, işlemci ~%2, çökme yok): `soak.ps1` yalnız çalan dakikaları saysın, sonra yinele
 - Panel ve arama açık temada ve başka DPI ölçeklerinde denenmedi
 
 ## Sıradaki adımlar (sırayla)
 1. Birkaç gün gerçek kullanım; eksikleri not et
-2. Android TV denemesi; sonra imza anahtarı ve `release.yml`'e APK (Windows sürümüyle aynı yayına)
+2. Mi Stick denemesi; sonra imza anahtarı ve `release.yml`'e APK (Windows sürümüyle aynı yayına)
 3. Marka tescili taraması (ilk yayından önce yapılmadı)
 
 ## Dokunma

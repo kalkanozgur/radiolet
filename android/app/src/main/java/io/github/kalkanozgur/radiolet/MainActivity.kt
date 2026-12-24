@@ -90,9 +90,16 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
         when (code) {
             KeyEvent.KEYCODE_CHANNEL_UP -> controller?.seekToNext()
             KeyEvent.KEYCODE_CHANNEL_DOWN -> controller?.seekToPrevious()
-            KeyEvent.KEYCODE_MENU -> list.selectedView?.takeIf { list.hasFocus() }?.let { openMenu(it, list.selectedItemPosition) }
+            KeyEvent.KEYCODE_MENU -> Unit // on release, below
             else -> return super.onKeyDown(code, event)
         }
+        return true
+    }
+
+    override fun onKeyUp(code: Int, event: KeyEvent): Boolean {
+        if (code != KeyEvent.KEYCODE_MENU) return super.onKeyUp(code, event)
+        // Opened on the press, the menu would get the release itself, and it closes on that.
+        list.selectedView?.takeIf { list.hasFocus() }?.let { openMenu(it, list.selectedItemPosition) }
         return true
     }
 
