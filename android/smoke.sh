@@ -14,7 +14,7 @@ mkdir -p "$out" "$ANDROID_AVD_HOME"
 "$tools/sdkmanager" emulator "$image" < <(yes 2> /dev/null) > /dev/null
 echo no | "$tools/avdmanager" create avd --force --name tv --device tv_1080p --package "$image"
 "$ANDROID_HOME/emulator/emulator" -avd tv -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$out/emulator.txt" 2>&1 &
-trap 'adb emu kill || true' EXIT
+trap 'adb logcat -d > "$out/log.txt" || true; adb emu kill || true' EXIT
 
 rm -f "$out/key"
 keytool -genkeypair -keystore "$out/key" -storepass android -alias test -keyalg RSA -dname CN=test
@@ -27,6 +27,12 @@ adb install "$out/app.apk"
 
 picture() { sleep 3; adb exec-out screencap -p > "$out/$1.png"; }
 key() { adb shell input keyevent "$1"; }
+expect() { # the screen that must have the focus now
+    sleep 1
+    adb shell dumpsys window | grep mCurrentFocus | tee "$out/focus.txt"
+    grep "$1" "$out/focus.txt" > /dev/null || { echo "expected $1"; failed=1; }
+}
+failed=0
 
 adb logcat -b crash -c
 # Found the way the TV launcher finds it.
@@ -36,15 +42,20 @@ adb shell am start -W -n "$screen"
 picture 1-start
 key DPAD_DOWN; key DPAD_CENTER; sleep 5
 picture 2-playing
-key MENU
+adb shell input keyevent --longpress DPAD_CENTER
 picture 3-menu
 key BACK
-picture 4-list
+expect MainActivity
+key MENU
+picture 4-menu-key
+key BACK
+expect MainActivity
 key DPAD_UP; key DPAD_UP; key DPAD_RIGHT; key DPAD_CENTER # past the sleep timer
 picture 5-search
-adb shell dumpsys window | grep mCurrentFocus | tee /dev/stderr | grep SearchActivity
+expect SearchActivity
 
 # The emulator's own TV apps crash too, so only this app counts.
 adb logcat -d -b crash > "$out/crash.txt"
 adb shell pidof "$app"
 if grep -A 20 "Process: $app" "$out/crash.txt"; then exit 1; fi
+exit $failed
