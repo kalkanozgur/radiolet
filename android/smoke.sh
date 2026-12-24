@@ -27,11 +27,6 @@ adb install "$out/app.apk"
 
 picture() { sleep 3; adb exec-out screencap -p > "$out/$1.png"; }
 key() { adb shell input keyevent "$1"; }
-hold() { # a real press for $2 seconds; "input keyevent --longpress" is a short one on Android 9
-    adb emu event send "EV_KEY:$1:1" EV_SYN:0:0
-    sleep "$2"
-    adb emu event send "EV_KEY:$1:0" EV_SYN:0:0
-}
 expect() { # the screen that must have the focus now
     sleep 1
     adb shell dumpsys window | grep mCurrentFocus | tee "$out/focus.txt"
@@ -47,19 +42,24 @@ adb shell am start -W -n "$screen"
 picture 1-start
 key DPAD_DOWN; key DPAD_CENTER; sleep 5
 picture 2-playing
-hold KEY_ENTER 1
+key MENU
 picture 3-menu
 expect PopupWindow
 key BACK
 expect MainActivity
-hold KEY_MENU 0.2
-picture 4-menu-key
+key DPAD_UP; key DPAD_UP; key DPAD_RIGHT; key DPAD_CENTER # past the sleep timer
+picture 4-search
+expect SearchActivity
+
+# Android 9 cannot hold a key from here, so the long press is a touch on the first row.
+adb shell am force-stop "$app"
+adb shell am start -W -n "$screen"
+sleep 2
+adb shell input swipe 960 222 960 222 1000
+picture 5-long-press
 expect PopupWindow
 key BACK
 expect MainActivity
-key DPAD_UP; key DPAD_UP; key DPAD_RIGHT; key DPAD_CENTER # past the sleep timer
-picture 5-search
-expect SearchActivity
 
 # The emulator's own TV apps crash too, so only this app counts.
 adb logcat -d -b crash > "$out/crash.txt"
