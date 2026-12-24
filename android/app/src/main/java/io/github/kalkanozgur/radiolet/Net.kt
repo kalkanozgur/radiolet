@@ -33,7 +33,7 @@ fun searchStations(query: String): List<Found> {
         val item = answer.getJSONObject(i)
         Stations.fromInput(item.optString("name"), item.optString("url_resolved"))?.let {
             val detail = listOf("countrycode", "codec", "bitrate").map(item::optString)
-            Found(it, detail.filter { text -> text.isNotEmpty() && text != "0" }.joinToString(" "))
+            Found(it, detail.filter { text -> text !in setOf("", "0", "UNKNOWN") }.joinToString(" "))
         }
     }.distinctBy { it.station.url }
 }

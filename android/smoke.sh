@@ -38,8 +38,11 @@ key DPAD_DOWN; key DPAD_CENTER; sleep 5
 picture 2-playing
 key MENU
 picture 3-menu
-key BACK; key DPAD_UP; key DPAD_UP; key DPAD_CENTER
-picture 4-search
+key BACK
+picture 4-list
+key DPAD_UP; key DPAD_UP; key DPAD_RIGHT; key DPAD_CENTER # past the sleep timer
+picture 5-search
+adb shell dumpsys window | grep mCurrentFocus | tee /dev/stderr | grep SearchActivity
 
 # The emulator's own TV apps crash too, so only this app counts.
 adb logcat -d -b crash > "$out/crash.txt"

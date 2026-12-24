@@ -175,9 +175,10 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
         val sleepAt = player?.sessionExtras?.getLong(SLEEP_AT)?.takeIf { it > 0 }
         val end = sleepAt?.let { getString(R.string.sleep_at, DateFormat.getTimeFormat(this).format(Date(it))) }
         val line = listOfNotNull(state, media?.artist, end).joinToString(" · ")
-        if (line != status.text.toString()) {
+        val spoken = listOfNotNull(state, media?.station, end).joinToString(" · ")
+        if (line != status.text.toString() || spoken != status.contentDescription?.toString()) {
             status.text = line
-            status.contentDescription = listOfNotNull(state, media?.station, end).joinToString(" · ")
+            status.contentDescription = spoken
         }
         toggle.setImageResource(if (playing) R.drawable.ic_stop else R.drawable.ic_play)
         toggle.contentDescription = getString(if (playing) R.string.stop else R.string.play)
