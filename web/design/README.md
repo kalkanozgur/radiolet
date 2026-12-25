@@ -1,7 +1,7 @@
 # Web arayüzü projesi: Android ekranlarının aynısı
 
 ## Başlangıç istemi (yeni oturuma yapıştır)
-> `web/design/README.md` ve `HANDOFF.md`'yi oku (`main`'de `web/` yoksa dal: `claude/relaxed-ptolemy-ce0d07`). Web arayüzünü Android telefon ve TV ekranlarının aynısı hâline getir; aşamaları sırayla uygula, her aşamayı kendin tarayıcıda doğrula. Benden elle test isteme; "Açık sorular"ı başta tek kartta sor.
+> Önce radiolet PR 34 açıksa CI yeşilse squash-merge et ve güncel `main`den başla (değilse dal: `claude/relaxed-ptolemy-ce0d07`). `web/design/README.md` ve `HANDOFF.md`yi oku. Web arayüzünü Android telefon ve TV ekranlarının aynısı hâline getir; aşamaları sırayla uygula, her aşamayı kendin tarayıcıda doğrula. Benden elle test isteme; "Açık sorular"ı başta tek kartta sor.
 
 ## Hedef (kullanıcı, 2026-12-26)
 Web uygulaması Android mobil ve Android TV ile **aynı arayüz, aynı işlevler**. Şimdiki arayüz geçici (işlev iskeleti). `core.js` kalır; `player.js` ve `logic.js` **değişecek** (aşağıda); `index.html`, `style.css`, `app.js` yeniden yazılabilir. Konsey (2 Sonnet + Gemini Helium) bu belgeyi inceledi.
