@@ -65,7 +65,7 @@ pub extern "C" fn alloc(len: usize) -> *mut u8 {
 }
 
 /// The answer's address in the high half and length in the low one; 0 for none. The page
-/// gives the answer back with `free`.
+/// gives the answer back with `release`.
 ///
 /// # Safety
 /// `ptr` and `len` must be what `alloc` returned and was asked for.
@@ -83,7 +83,7 @@ pub unsafe extern "C" fn call(op: u32, ptr: *mut u8, len: usize) -> u64 {
 /// # Safety
 /// `ptr` and `len` must describe an answer of `call`, given back once.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn free(ptr: *mut u8, len: usize) {
+pub unsafe extern "C" fn release(ptr: *mut u8, len: usize) {
     // SAFETY: the box `call` leaked.
     drop(unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(ptr, len)) });
 }

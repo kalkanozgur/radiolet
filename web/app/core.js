@@ -3,7 +3,7 @@ const [DEFAULTS, PARSE, ADD, REPLACE, REMOVE, UP, DOWN, IS_NAME] = [0, 1, 2, 3, 
 
 export async function load(source) {
   const { instance } = await WebAssembly.instantiate(await source, {});
-  const { memory, alloc, call, free } = instance.exports;
+  const { memory, alloc, call, release } = instance.exports;
 
   // Null when the change cannot be made.
   function run(op, ...fields) {
@@ -15,7 +15,7 @@ export async function load(source) {
     const from = Number(answer >> 32n);
     const length = Number(answer & 0xffffffffn);
     const text = new TextDecoder().decode(new Uint8Array(memory.buffer, from, length));
-    free(from, length);
+    release(from, length);
     return text;
   }
 
