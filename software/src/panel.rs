@@ -19,6 +19,7 @@ const ID_LIST: usize = 30;
 const ID_STATUS: usize = 31;
 const ID_VOLUME: usize = 32;
 const ID_PERCENT: usize = 33;
+const ID_STATE: usize = 34;
 // Missing from the `windows` crate modules in use.
 const TBM_GETPOS: u32 = WM_USER;
 const SS_RIGHT: u32 = 0x2;
@@ -28,9 +29,10 @@ const SS_ENDELLIPSIS: u32 = 0x4000;
 
 const WIDTH: i32 = 320;
 const HEIGHT: i32 = 480;
-const CARD: [i32; 4] = [12, 344, 308, 380];
-const SPEAKER: [i32; 4] = [12, 388, 40, 420];
-const LOGO: [i32; 4] = [14, 8, 38, 34];
+const CARD: [i32; 4] = [12, 324, 308, 378];
+const SPEAKER: [i32; 4] = [12, 386, 40, 414];
+pub const LOGO_SIZE: i32 = 28;
+const LOGO: [i32; 4] = [12, 10, 12 + LOGO_SIZE, 10 + LOGO_SIZE];
 
 #[derive(Clone, Copy, Default)]
 struct Theme {
@@ -49,6 +51,8 @@ struct Fonts {
     small: HFONT,
     title: HFONT,
     icon: HFONT,
+    big: HFONT,
+    chevron: HFONT,
 }
 
 thread_local! {
@@ -63,8 +67,13 @@ const fn rgb(r: u32, g: u32, b: u32) -> COLORREF {
     COLORREF(r | g << 8 | b << 16)
 }
 
-/// Tray and logo colours: stopped, playing, connecting.
-pub const STATE_COLORS: [[u8; 3]; 3] = [[130, 130, 130], [30, 160, 90], [240, 140, 20]];
+/// Tray and logo colours: stopped, playing, connecting, lost.
+pub const STATE_COLORS: [[u8; 3]; 4] = [
+    [130, 130, 130],
+    [30, 160, 90],
+    [240, 140, 20],
+    [220, 60, 60],
+];
 
 fn registry_dword(key: PCWSTR, name: PCWSTR) -> Option<u32> {
     let (mut value, mut size) = (0u32, 4u32);
@@ -122,7 +131,7 @@ fn read_theme() -> (Theme, bool) {
 }
 
 /// System DPI scaling; the manifest declares the app system DPI aware.
-fn px(v: i32) -> i32 {
+pub fn px(v: i32) -> i32 {
     // SAFETY: the screen DC is released before returning.
     unsafe {
         let screen = GetDC(None);
@@ -184,7 +193,70 @@ fn fill_round(dc: HDC, r: &RECT, color: COLORREF, radius: i32) {
     }
 }
 
+/// A rounded shape with smooth edges: drawn four times as large on `back`, then scaled down.
+/// GDI has no anti-aliasing of its own, and circles show it.
+pub fn fill_smooth(
+    dc: HDC,
+    r: &RECT,
+    color: COLORREF,
+    back: COLORREF,
+    radius: i32,
+    edge: Option<COLORREF>,
+) {
+    const N: i32 = 4;
+    let (w, h) = (r.right - r.left, r.bottom - r.top);
+    let large = RECT {
+        left: 0,
+        top: 0,
+        right: w * N,
+        bottom: h * N,
+    };
+    // SAFETY: the memory DC and bitmap made here are released before returning.
+    unsafe {
+        let memory = CreateCompatibleDC(Some(dc));
+        let bitmap = CreateCompatibleBitmap(dc, large.right, large.bottom);
+        let old = SelectObject(memory, bitmap.into());
+        fill(memory, &large, back);
+        match edge {
+            None => fill_round(memory, &large, color, radius * N),
+            // A line of one pixel around it, drawn in the same pass so no corner is left over.
+            Some(edge) => {
+                fill_round(memory, &large, edge, radius * N);
+                let line = px(1) * N;
+                let inner = RECT {
+                    left: line,
+                    top: line,
+                    right: large.right - line,
+                    bottom: large.bottom - line,
+                };
+                fill_round(memory, &inner, color, (radius - px(2)).max(0) * N);
+            }
+        }
+        SetStretchBltMode(dc, HALFTONE);
+        let _ = StretchBlt(
+            dc,
+            r.left,
+            r.top,
+            w,
+            h,
+            Some(memory),
+            0,
+            0,
+            large.right,
+            large.bottom,
+            SRCCOPY,
+        );
+        SelectObject(memory, old);
+        let _ = DeleteObject(bitmap.into());
+        let _ = DeleteDC(memory);
+    }
+}
+
 fn text(dc: HDC, s: &str, mut r: RECT, font: HFONT, color: COLORREF, align: DRAW_TEXT_FORMAT) {
+    // An empty buffer has no real address, and `DrawTextW` reads it all the same.
+    if s.is_empty() {
+        return;
+    }
     let mut wide: Vec<u16> = s.encode_utf16().collect();
     let format = align | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS;
     // SAFETY: `dc` is valid for the paint message being handled; the buffer outlives the call.
@@ -231,9 +303,9 @@ pub fn repaint(hwnd: HWND, r: Option<&RECT>) {
 
 /// Brings the panel in line with the player. Must not be called from inside `app()`.
 pub fn refresh(panel: HWND) {
-    let (status, playing, volume, muted, searches) = app(|a| {
+    let ((line, state), playing, volume, muted, searches) = app(|a| {
         (
-            a.status(),
+            a.card(),
             a.playing,
             a.volume,
             a.muted,
@@ -246,10 +318,8 @@ pub fn refresh(panel: HWND) {
         let show = if song { SW_SHOWNA } else { SW_HIDE };
         let _ = ShowWindow(control(panel, CMD_SONG), show);
     }
-    set_text(
-        control(panel, ID_STATUS),
-        status.lines().next().unwrap_or_default(),
-    );
+    set_text(control(panel, ID_STATUS), &line);
+    set_text(control(panel, ID_STATE), &state);
     set_text(
         control(panel, CMD_TOGGLE),
         if playing { "Durdur" } else { "Çal" },
@@ -441,15 +511,14 @@ pub fn draw_row(item: &DRAWITEMSTRUCT, row: Option<(String, bool)>, marked: bool
     let Some((name, current)) = row else { return };
     r.bottom -= px(4);
     let focused = item.itemState.0 & (ODS_SELECTED.0 | ODS_FOCUS.0) == ODS_SELECTED.0 | ODS_FOCUS.0;
-    let color = if current {
-        theme.accent
-    } else if marked || focused || HOVER.get() == (item.hwndItem, item.itemID as i32) {
+    let hot = focused || HOVER.get() == (item.hwndItem, item.itemID as i32);
+    let color = if current || marked || hot {
         theme.hover
     } else {
         theme.back
     };
     fill_round(dc, &r, color, px(8));
-    if marked && !current {
+    if current || marked {
         let bar = RECT {
             top: r.top + px(10),
             right: r.left + px(3),
@@ -458,7 +527,6 @@ pub fn draw_row(item: &DRAWITEMSTRUCT, row: Option<(String, bool)>, marked: bool
         };
         fill_round(dc, &bar, theme.accent, px(3));
     }
-    let foreground = if current { theme.on_accent } else { theme.text };
     // A letter badge stands in for the station logo, which would need downloads and decoding.
     let badge = RECT {
         left: r.left + px(8),
@@ -466,33 +534,116 @@ pub fn draw_row(item: &DRAWITEMSTRUCT, row: Option<(String, bool)>, marked: bool
         right: r.left + px(34),
         bottom: r.bottom - px(5),
     };
-    let (badge_back, badge_text) = if current {
-        (theme.on_accent, theme.accent)
+    if current {
+        text(dc, "\u{E767}", badge, fonts.icon, theme.accent, DT_CENTER);
     } else {
-        (theme.card, theme.dim)
-    };
-    fill_round(dc, &badge, badge_back, px(6));
-    let letter = name.chars().next().unwrap_or(' ').to_string();
-    text(dc, &letter, badge, fonts.small, badge_text, DT_CENTER);
+        fill_round(dc, &badge, theme.card, px(6));
+        let letter = name.chars().next().unwrap_or(' ').to_string();
+        text(dc, &letter, badge, fonts.small, theme.dim, DT_CENTER);
+    }
     r.left += px(44);
     r.right -= px(8);
-    text(dc, &name, r, fonts.text, foreground, DT_LEFT);
+    text(dc, &name, r, fonts.text, theme.text, DT_LEFT);
 }
 
-/// A name on the left and its value on the right.
-pub fn draw_setting(item: &DRAWITEMSTRUCT, row: Option<&(String, String)>) {
+/// What stands at the right end of a settings row.
+pub enum Value {
+    Switch(bool),
+    /// Opens a list to pick from.
+    Choice(String),
+    /// Opens a page, or only says something.
+    Text(String),
+}
+
+/// One row of a settings card: what is above it, where it sits in the card, and its value.
+pub struct Setting {
+    pub name: String,
+    pub value: Value,
+    /// Space above the card, in 96 dpi pixels, and the group's name written there.
+    pub above: i32,
+    pub heading: &'static str,
+    pub first: bool,
+    pub last: bool,
+}
+
+/// A name on the left and its value on the right, rows of a group joined into one card.
+pub fn draw_setting(item: &DRAWITEMSTRUCT, row: Option<&Setting>) {
     let (theme, fonts, dc) = (THEME.get(), FONTS.get(), item.hDC);
     let mut r = item.rcItem;
     fill(dc, &r, theme.back);
-    let Some((name, value)) = row else { return };
-    r.bottom -= px(4);
+    let Some(row) = row else { return };
+    let heading = RECT {
+        left: r.left + px(2),
+        bottom: r.top + px(row.above),
+        ..r
+    };
+    text(dc, row.heading, heading, fonts.small, theme.dim, DT_LEFT);
+    r.top += px(row.above);
     let focused = item.itemState.0 & ODS_FOCUS.0 != 0;
     let hot = focused || HOVER.get() == (item.hwndItem, item.itemID as i32);
-    fill_round(dc, &r, if hot { theme.hover } else { theme.card }, px(8));
+    let back = if hot { theme.hover } else { theme.card };
+    fill_round(dc, &r, back, px(8));
+    // Square off the sides that join the rows above and below.
+    let corner = px(8);
+    if !row.first {
+        let top = RECT {
+            bottom: r.top + corner,
+            ..r
+        };
+        fill(dc, &top, back);
+        let line = RECT {
+            bottom: r.top + 1,
+            left: r.left + px(12),
+            right: r.right - px(12),
+            ..r
+        };
+        fill(dc, &line, theme.back);
+    }
+    if !row.last {
+        let bottom = RECT {
+            top: r.bottom - corner,
+            ..r
+        };
+        fill(dc, &bottom, back);
+    }
     r.left += px(12);
     r.right -= px(12);
-    text(dc, name, r, fonts.text, theme.text, DT_LEFT);
-    text(dc, value, r, fonts.small, theme.dim, DT_RIGHT);
+    text(dc, &row.name, r, fonts.text, theme.text, DT_LEFT);
+    match &row.value {
+        Value::Switch(on) => {
+            let middle = (r.top + r.bottom) / 2;
+            let pill = RECT {
+                left: r.right - px(36),
+                top: middle - px(9),
+                right: r.right,
+                bottom: middle + px(9),
+            };
+            let (track, knob, edge) = if *on {
+                (theme.accent, theme.on_accent, None)
+            } else {
+                (back, theme.dim, Some(theme.dim))
+            };
+            fill_smooth(dc, &pill, track, back, px(18), edge);
+            let left = pill.left + px(if *on { 22 } else { 4 });
+            let dot = RECT {
+                left,
+                top: middle - px(5),
+                right: left + px(10),
+                bottom: middle + px(5),
+            };
+            fill_smooth(dc, &dot, knob, track, px(10), None);
+        }
+        Value::Choice(value) => {
+            let arrow = RECT {
+                left: r.right - px(12),
+                ..r
+            };
+            text(dc, "\u{E70D}", arrow, fonts.chevron, theme.dim, DT_RIGHT);
+            r.right -= px(18);
+            text(dc, value, r, fonts.small, theme.dim, DT_RIGHT);
+        }
+        Value::Text(value) => text(dc, value, r, fonts.small, theme.dim, DT_RIGHT),
+    }
 }
 
 /// The two lines of the "now playing" note.
@@ -527,6 +678,12 @@ pub fn draw_note(dc: HDC, song: &str, station: &str) {
 pub enum Look {
     /// On the card that shows the song.
     OnCard,
+    /// An outline in the accent colour, with the glyph beside the text.
+    Pill,
+    /// Round; accent for the main one.
+    Circle {
+        main: bool,
+    },
     Accent,
     Card,
     Plain,
@@ -538,14 +695,21 @@ pub fn draw_button(item: &DRAWITEMSTRUCT, glyph: &str, labelled: bool, look: Loo
     let has = |flag: ODS_FLAGS| item.itemState.0 & flag.0 != 0;
     let hot = HOVER.get().0 == item.hwndItem || has(ODS_FOCUS);
     let on_card = matches!(look, Look::OnCard);
-    fill(dc, &r, if on_card { theme.card } else { theme.back });
+    let behind = if on_card { theme.card } else { theme.back };
+    fill(dc, &r, behind);
     let (back, color) = match look {
-        Look::Accent => (theme.accent, theme.on_accent),
+        _ if has(ODS_DISABLED) => (theme.card, theme.dim),
+        Look::Accent | Look::Circle { main: true } => (theme.accent, theme.on_accent),
         _ if hot => (theme.hover, theme.text),
-        Look::Card | Look::OnCard => (theme.card, theme.text),
-        Look::Plain => (theme.back, theme.text),
+        Look::Card | Look::OnCard | Look::Circle { .. } => (theme.card, theme.text),
+        Look::Plain | Look::Pill => (theme.back, theme.text),
     };
-    fill_round(dc, &r, back, px(8));
+    let height = r.bottom - r.top;
+    match look {
+        Look::Circle { .. } => fill_smooth(dc, &r, back, behind, height, None),
+        Look::Pill => fill_smooth(dc, &r, back, behind, height, Some(theme.accent)),
+        _ => fill_round(dc, &r, back, px(8)),
+    }
     if has(ODS_FOCUS) && !has(ODS_NOFOCUSRECT) {
         // SAFETY: `dc` and the rectangle are valid for this paint message.
         unsafe {
@@ -553,6 +717,20 @@ pub fn draw_button(item: &DRAWITEMSTRUCT, glyph: &str, labelled: bool, look: Loo
         }
     }
     let label = window_text(item.hwndItem);
+    if matches!(look, Look::Pill) {
+        let mut inside = RECT {
+            left: r.left + px(16),
+            right: r.left + px(36),
+            ..r
+        };
+        text(dc, glyph, inside, fonts.icon, color, DT_LEFT);
+        inside = RECT {
+            left: inside.right + px(4),
+            right: r.right - px(8),
+            ..r
+        };
+        return text(dc, &label, inside, fonts.text, color, DT_LEFT);
+    }
     match (glyph.is_empty(), labelled) {
         (false, false) => text(dc, glyph, r, fonts.icon, color, DT_CENTER),
         (true, _) => text(dc, &label, r, fonts.text, color, DT_CENTER),
@@ -585,14 +763,17 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
         CMD_TOGGLE => {
             let playing = window_text(item.hwndItem) == "Durdur";
             let glyph = if playing { "\u{E71A}" } else { "\u{E768}" };
-            draw_button(item, glyph, true, Look::Accent);
+            draw_button(item, glyph, false, Look::Circle { main: true });
         }
-        CMD_SEARCH => draw_button(item, "\u{E710}", true, Look::Card),
+        CMD_SEARCH => draw_button(item, "\u{E721}", true, Look::Pill),
         CMD_EDIT => draw_button(item, "\u{E70F}", false, Look::Plain),
         CMD_SETTINGS => draw_button(item, "\u{E713}", false, Look::Plain),
+        CMD_QUIT => draw_button(item, "\u{E7E8}", false, Look::Plain),
         CMD_SONG => draw_button(item, "\u{E721}", false, Look::OnCard),
-        settings::CMD_PREVIOUS => draw_button(item, "\u{E892}", false, Look::Card),
-        settings::CMD_NEXT => draw_button(item, "\u{E893}", false, Look::Card),
+        settings::CMD_PREVIOUS => {
+            draw_button(item, "\u{E892}", false, Look::Circle { main: false })
+        }
+        settings::CMD_NEXT => draw_button(item, "\u{E893}", false, Look::Circle { main: false }),
         _ => draw_button(item, "", true, Look::Plain),
     }
 }
@@ -651,6 +832,12 @@ pub fn draw_card(dc: HDC, r: [i32; 4]) {
     fill_round(dc, &rect(r), THEME.get().card, px(8));
 }
 
+/// The small dim name above a box.
+pub fn draw_label(dc: HDC, label: &str, r: [i32; 4]) {
+    let color = THEME.get().dim;
+    text(dc, label, rect(r), FONTS.get().small, color, DT_LEFT);
+}
+
 pub fn draw_title(dc: HDC, title: &str, r: [i32; 4]) {
     let color = THEME.get().text;
     text(dc, title, rect(r), FONTS.get().title, color, DT_LEFT);
@@ -658,33 +845,28 @@ pub fn draw_title(dc: HDC, title: &str, r: [i32; 4]) {
 
 /// Paints the header every flyout shares, then the rest of the window.
 pub fn paint(hwnd: HWND, rest: impl FnOnce(HDC)) {
-    let (theme, fonts) = (THEME.get(), FONTS.get());
-    let [r, g, b] = STATE_COLORS[app(|a| a.icon_index())].map(u32::from);
-    let name = rect([44, 8, 300, 34]);
     // SAFETY: BeginPaint and EndPaint are paired and `ps` outlives both.
     unsafe {
         let mut ps = PAINTSTRUCT::default();
         let dc = BeginPaint(hwnd, &mut ps);
-        text(
-            dc,
-            "\u{EC05}",
-            rect(LOGO),
-            fonts.icon,
-            rgb(r, g, b),
-            DT_CENTER,
-        );
-        text(dc, "Radiolet", name, fonts.small, theme.text, DT_LEFT);
         rest(dc);
         let _ = EndPaint(hwnd, &ps);
     }
 }
 
 fn paint_panel(dc: HDC) {
-    let (theme, icon) = (THEME.get(), FONTS.get().icon);
-    draw_title(dc, "İstasyonlar", [14, 82, 300, 108]);
+    let (theme, fonts) = (THEME.get(), FONTS.get());
+    let icon = fonts.icon;
+    let logo = app(|a| a.logos[a.icon_index()]);
+    let r = rect(LOGO);
+    // SAFETY: `dc` is valid for this paint message; the icon lives as long as the program.
+    unsafe {
+        let size = px(LOGO_SIZE);
+        let _ = DrawIconEx(dc, r.left, r.top, logo, size, size, 0, None, DI_NORMAL);
+    }
+    let name = rect([12, 44, 164, 80]);
+    text(dc, "Radiolet", name, fonts.big, theme.text, DT_LEFT);
     draw_card(dc, CARD);
-    let note = rect([CARD[0] + 8, CARD[1], CARD[0] + 32, CARD[3]]);
-    text(dc, "\u{E8D6}", note, icon, theme.dim, DT_CENTER);
     let muted = app(|a| a.muted || a.volume == 0);
     let speaker = if muted { "\u{E74F}" } else { "\u{E767}" };
     text(dc, speaker, rect(SPEAKER), icon, theme.text, DT_CENTER);
@@ -837,8 +1019,13 @@ pub fn flyout_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
                 && ![ID_PERCENT, ID_VOLUME, edit::ID_STATUS].contains(&id);
             let back = if in_card { theme.card } else { theme.back };
             // SAFETY: the DC is valid for this message; the returned brush is a stock object.
+            let color = if id == ID_STATE {
+                theme.dim
+            } else {
+                theme.text
+            };
             return unsafe {
-                SetTextColor(dc, theme.text);
+                SetTextColor(dc, color);
                 SetBkColor(dc, back);
                 SetDCBrushColor(dc, back);
                 LRESULT(GetStockObject(DC_BRUSH).0 as isize)
@@ -958,6 +1145,8 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
         small: font(12, 400, w!("Segoe UI")),
         title: font(16, 600, w!("Segoe UI")),
         icon: font(16, 400, w!("Segoe MDL2 Assets")),
+        big: font(23, 600, w!("Segoe UI")),
+        chevron: font(10, 400, w!("Segoe MDL2 Assets")),
     };
     FONTS.set(fonts);
     // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
@@ -976,90 +1165,103 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
         &[
             (
                 w!("BUTTON"),
-                w!("İstasyon"),
+                w!("Ara ve ekle"),
                 CMD_SEARCH,
                 BUTTON,
-                [12, 42, 124, 74],
+                [172, 46, 308, 78],
             ),
             (
                 w!("BUTTON"),
                 w!("Listeyi düzenle"),
                 CMD_EDIT,
                 BUTTON,
-                [230, 42, 266, 74],
+                [204, 8, 236, 40],
             ),
             (
                 w!("BUTTON"),
                 w!("Ayarlar"),
                 CMD_SETTINGS,
                 BUTTON,
-                [272, 42, 308, 74],
-            ),
-            (
-                w!("BUTTON"),
-                w!("Şarkıyı ara"),
-                CMD_SONG,
-                BUTTON,
-                [272, CARD[1] + 3, 304, CARD[3] - 3],
-            ),
-            (
-                w!("LISTBOX"),
-                w!("İstasyonlar"),
-                ID_LIST,
-                LIST,
-                [12, 112, 308, 336],
-            ),
-            (
-                w!("STATIC"),
-                w!(""),
-                ID_STATUS,
-                LABEL,
-                [CARD[0] + 38, CARD[1] + 4, CARD[2] - 38, CARD[3] - 4],
-            ),
-            (
-                w!("msctls_trackbar32"),
-                w!("Ses"),
-                ID_VOLUME,
-                bar,
-                [42, 395, 264, 419],
-            ),
-            (
-                w!("STATIC"),
-                w!(""),
-                ID_PERCENT,
-                LABEL | SS_RIGHT,
-                [266, 390, 306, 418],
-            ),
-            (
-                w!("BUTTON"),
-                w!("Önceki istasyon"),
-                settings::CMD_PREVIOUS,
-                BUTTON,
-                [12, 432, 48, 466],
-            ),
-            (
-                w!("BUTTON"),
-                w!("Çal"),
-                CMD_TOGGLE,
-                BUTTON,
-                [54, 432, 182, 466],
-            ),
-            (
-                w!("BUTTON"),
-                w!("Sonraki istasyon"),
-                settings::CMD_NEXT,
-                BUTTON,
-                [188, 432, 224, 466],
+                [240, 8, 272, 40],
             ),
             (
                 w!("BUTTON"),
                 w!("Çıkış"),
                 CMD_QUIT,
                 BUTTON,
-                [236, 432, 308, 466],
+                [276, 8, 308, 40],
+            ),
+            (
+                w!("BUTTON"),
+                w!("Şarkıyı ara"),
+                CMD_SONG,
+                BUTTON,
+                [268, CARD[1] + 11, 300, CARD[3] - 11],
+            ),
+            (
+                w!("LISTBOX"),
+                w!("İstasyonlar"),
+                ID_LIST,
+                LIST,
+                [12, 84, 308, 320],
+            ),
+            (
+                w!("STATIC"),
+                w!(""),
+                ID_STATUS,
+                LABEL,
+                [CARD[0] + 12, CARD[1] + 6, CARD[2] - 46, CARD[1] + 28],
+            ),
+            (
+                w!("STATIC"),
+                w!(""),
+                ID_STATE,
+                LABEL,
+                [CARD[0] + 12, CARD[1] + 28, CARD[2] - 46, CARD[1] + 48],
+            ),
+            (
+                w!("msctls_trackbar32"),
+                w!("Ses"),
+                ID_VOLUME,
+                bar,
+                [42, 388, 262, 412],
+            ),
+            (
+                w!("STATIC"),
+                w!(""),
+                ID_PERCENT,
+                LABEL | SS_RIGHT,
+                [264, 386, 306, 414],
+            ),
+            (
+                w!("BUTTON"),
+                w!("Önceki istasyon"),
+                settings::CMD_PREVIOUS,
+                BUTTON,
+                [78, 426, 118, 466],
+            ),
+            (
+                w!("BUTTON"),
+                w!("Çal"),
+                CMD_TOGGLE,
+                BUTTON,
+                [134, 420, 186, 472],
+            ),
+            (
+                w!("BUTTON"),
+                w!("Sonraki istasyon"),
+                settings::CMD_NEXT,
+                BUTTON,
+                [202, 426, 242, 466],
             ),
         ],
     )?;
+    send(
+        control(panel, ID_STATUS),
+        WM_SETFONT,
+        fonts.text.0 as usize,
+        0,
+    );
     let bar = control(panel, ID_VOLUME);
     // SAFETY: the procedure is a plain function that lives as long as the program.
     unsafe {

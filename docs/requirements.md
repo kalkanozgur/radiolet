@@ -12,7 +12,7 @@ Windows tepsisinden, Android telefondan ve televizyondan radyo dinlemek; çok az
 | F4 | Yayın kopunca yeniden bağlanma | Var |
 | F5 | radio-browser.info üzerinden arama ve ekleme | Var |
 | F6 | Çalan şarkı adı (ICY gönderen istasyonlarda) | Var |
-| F7 | Ses gelmiyorken simge yeşil-turuncu yanıp söner | Var |
+| F7 | Bağlanırken simge yeşil-turuncu yanıp söner; bağlantı yokken kırmızıdır | Var |
 | F8 | Android sürümü (aşağıda) ve iOS sürümü | Android telefonda ve TV'de çalışıyor; iOS TBD |
 | F9 | Kesintisiz çalma için ayarlanabilir tampon (0,5–8 sn) | Var (MP3 ve AAC; HLS'te Windows'un tamponu) |
 | F10 | Her istasyonun kendi ses düzeyi | Var |

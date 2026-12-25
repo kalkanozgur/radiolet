@@ -1,7 +1,8 @@
 //! Settings and about page, drawn like the panel: every row is a setting, a click changes it.
 use crate::{
-    APP, CMD_PANEL, CMD_TOGGLE, app, command, control, lock, net, panel, popup, post, stations,
-    stream, update,
+    APP, CMD_PANEL, CMD_TOGGLE, app, command, control, lock, net, panel,
+    panel::{Setting, Value},
+    popup, post, stations, stream, update,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -14,12 +15,15 @@ use windows::{
     Foundation::Uri,
     Win32::{
         Foundation::*,
+        Graphics::Gdi::ClientToScreen,
         System::Registry::*,
         UI::{Controls::*, Input::KeyboardAndMouse::*, Shell::*, WindowsAndMessaging::*},
     },
     core::{HSTRING, PCWSTR, Result, w},
 };
 
+/// The panel's list, but every row says how tall it is.
+const ROWS: u32 = panel::LIST & !(LBS_OWNERDRAWFIXED as u32) | LBS_OWNERDRAWVARIABLE as u32;
 const ID_OPEN: usize = 1; // IDOK, so Enter triggers it
 const ID_BACK: usize = 2; // IDCANCEL, so Esc triggers it
 pub const ID_LIST: usize = 50;
@@ -294,28 +298,94 @@ thread_local! {
     static IN_ABOUT: Cell<bool> = const { Cell::new(false) };
 }
 
-fn rows() -> Vec<(String, String)> {
+/// Row heights in 96 dpi pixels: the row itself, and a group's name above its first row.
+const ROW: i32 = 36;
+const HEADING: i32 = 24;
+const GAP: i32 = 10;
+
+fn rows() -> Vec<Setting> {
+    let row = |name: &str, value, above, heading, first, last| Setting {
+        name: name.into(),
+        value,
+        above,
+        heading,
+        first,
+        last,
+    };
     if IN_ABOUT.get() {
-        let version = (format!("Sürüm {}", update::VERSION), update::status());
-        let rest = ABOUT.iter().map(|r| (r.0.into(), r.1.into()));
-        return [version].into_iter().chain(rest).collect();
+        let version = format!("Sürüm {}", update::VERSION);
+        let status = Value::Text(update::status());
+        let mut rows = vec![row(&version, status, 0, "", true, false)];
+        for (i, (name, value, _)) in ABOUT.iter().enumerate() {
+            let value = Value::Text((*value).into());
+            rows.push(row(name, value, 0, "", false, i + 1 == ABOUT.len()));
+        }
+        return rows;
     }
     let s = app(|a| a.settings);
-    let on = |v| if v { "Açık" } else { "Kapalı" };
+    let pick = |v: &str| Value::Choice(v.into());
     let about = update::available().map_or("\u{203A}".into(), |tag| format!("{tag} çıktı"));
-    [
-        ("Windows ile başlat", on(starts_with_windows())),
-        ("Açılınca çal", on(s.autoplay)),
-        ("Simgeye sol tık", CLICKS[s.left].0),
-        ("Simgeye sağ tık", CLICKS[s.right].0),
-        ("Şarkı değişince bildir", on(s.popup)),
-        ("Tampon", BUFFERS[s.buffer].0),
-        ("Şarkıyı ara", SERVICES[s.service].0),
-        ("Yeni sürümü haber ver", on(s.updates)),
-        ("Hakkında", about.as_str()),
+    use Value::Switch;
+    vec![
+        row(
+            "Windows ile başlat",
+            Switch(starts_with_windows()),
+            HEADING,
+            "Genel",
+            true,
+            false,
+        ),
+        row("Açılınca çal", Switch(s.autoplay), 0, "", false, false),
+        row(
+            "Şarkı değişince bildir",
+            Switch(s.popup),
+            0,
+            "",
+            false,
+            false,
+        ),
+        row(
+            "Yeni sürümü haber ver",
+            Switch(s.updates),
+            0,
+            "",
+            false,
+            true,
+        ),
+        row(
+            "Simgeye sol tık",
+            pick(CLICKS[s.left].0),
+            HEADING,
+            "Tepsi simgesi",
+            true,
+            false,
+        ),
+        row(
+            "Simgeye sağ tık",
+            pick(CLICKS[s.right].0),
+            0,
+            "",
+            false,
+            true,
+        ),
+        row(
+            "Tampon",
+            pick(BUFFERS[s.buffer].0),
+            HEADING,
+            "Çalma",
+            true,
+            false,
+        ),
+        row(
+            "Şarkıyı ara",
+            pick(SERVICES[s.service].0),
+            0,
+            "",
+            false,
+            true,
+        ),
+        row("Hakkında", Value::Text(about), GAP, "", true, true),
     ]
-    .map(|(name, value)| (name.into(), value.into()))
-    .to_vec()
 }
 
 fn fill(hwnd: HWND, row: usize) {
@@ -323,7 +393,14 @@ fn fill(hwnd: HWND, row: usize) {
     // Whole sentences, because this is what a screen reader reads.
     let names: Vec<_> = rows()
         .iter()
-        .map(|(n, v)| HSTRING::from(format!("{n}: {v}")))
+        .map(|row| {
+            let value = match &row.value {
+                Value::Switch(true) => "Açık",
+                Value::Switch(false) => "Kapalı",
+                Value::Choice(v) | Value::Text(v) => v,
+            };
+            HSTRING::from(format!("{}: {value}", row.name))
+        })
         .collect();
     panel::set_rows(list, &names);
     panel::send(list, LB_SETCURSEL, row, 0);
@@ -347,7 +424,44 @@ pub fn open_page(about: bool) {
     panel::hide(panel);
 }
 
-/// Moves the chosen row to its next value, or opens what it points to.
+/// A menu under the row's value with the current one marked; none when closed without a pick.
+fn choose(hwnd: HWND, row: usize, names: &[&str], current: usize) -> Option<usize> {
+    let list = control(hwnd, ID_LIST);
+    let mut r = RECT::default();
+    panel::send(list, LB_GETITEMRECT, row, &raw mut r as isize);
+    let mut at = POINT {
+        x: r.right,
+        y: r.bottom,
+    };
+    // SAFETY: the menu is destroyed before returning; `at` and the names outlive their calls.
+    let picked = unsafe {
+        let _ = ClientToScreen(list, &mut at);
+        let menu = CreatePopupMenu().ok()?;
+        for (i, name) in names.iter().enumerate() {
+            let _ = AppendMenuW(menu, MF_STRING, i + 1, &HSTRING::from(*name));
+        }
+        let last = names.len() as u32;
+        let _ = CheckMenuRadioItem(menu, 1, last, current as u32 + 1, MF_BYCOMMAND.0);
+        let flags = TPM_RETURNCMD | TPM_RIGHTALIGN | TPM_NONOTIFY;
+        let picked = TrackPopupMenu(menu, flags, at.x, at.y, None, hwnd, None);
+        let _ = DestroyMenu(menu);
+        picked.0
+    };
+    (picked > 0).then(|| picked as usize - 1)
+}
+
+/// A click on the group's name above a card must not change the card's first row.
+fn on_heading(list: HWND) -> bool {
+    let row = panel::send(list, LB_GETCURSEL, 0, 0) as usize;
+    let mut r = RECT::default();
+    panel::send(list, LB_GETITEMRECT, row, &raw mut r as isize);
+    let y = crate::last_mouse_y();
+    rows()
+        .get(row)
+        .is_some_and(|s| y < r.top + panel::px(s.above))
+}
+
+/// Flips a switch, asks for a choice, or opens what the row points to.
 fn activate(hwnd: HWND) {
     let row = panel::send(control(hwnd, ID_LIST), LB_GETCURSEL, 0, 0) as usize;
     if IN_ABOUT.get() {
@@ -359,24 +473,30 @@ fn activate(hwnd: HWND) {
         }
         return;
     }
-    let next = |value: &mut usize, count| *value = (*value + 1) % count;
     let mut s = app(|a| a.settings);
     match row {
         0 => {
             set_start_with_windows(!starts_with_windows());
         }
         1 => s.autoplay = !s.autoplay,
-        2 | 3 => {
-            next(
-                if row == 2 { &mut s.left } else { &mut s.right },
-                CLICKS.len(),
-            );
-            s.keep_panel_reachable(row == 3);
+        2 => s.popup = !s.popup,
+        3 => s.updates = !s.updates,
+        4 | 5 => {
+            let value = if row == 4 { &mut s.left } else { &mut s.right };
+            let Some(picked) = choose(hwnd, row, &CLICKS.map(|c| c.0), *value) else {
+                return;
+            };
+            *value = picked;
+            s.keep_panel_reachable(row == 5);
         }
-        4 => s.popup = !s.popup,
-        5 => next(&mut s.buffer, BUFFERS.len()),
-        6 => next(&mut s.service, SERVICES.len()),
-        7 => s.updates = !s.updates,
+        6 => match choose(hwnd, row, &BUFFERS.map(|b| b.0), s.buffer) {
+            Some(picked) => s.buffer = picked,
+            None => return,
+        },
+        7 => match choose(hwnd, row, &SERVICES.map(|x| x.0), s.service) {
+            Some(picked) => s.service = picked,
+            None => return,
+        },
         8 => return show_page(hwnd, true),
         _ => return,
     }
@@ -400,7 +520,9 @@ extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -
                 ID_OPEN => activate(hwnd),
                 // Arrow keys also change the selection; only a mouse click should act.
                 ID_LIST if code == LBN_SELCHANGE && crate::last_message() == WM_LBUTTONUP => {
-                    activate(hwnd)
+                    if !on_heading(control(hwnd, ID_LIST)) {
+                        activate(hwnd)
+                    }
                 }
                 ID_LIST if code == LBN_DBLCLK => activate(hwnd),
                 ID_BACK if code == BN_CLICKED && IN_ABOUT.get() => show_page(hwnd, false),
@@ -427,6 +549,12 @@ extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -
                 open_search(if wp.0 == 1 { YOUTUBE } else { chosen });
             }
         }
+        WM_MEASUREITEM => {
+            // SAFETY: WM_MEASUREITEM always carries a valid MEASUREITEMSTRUCT.
+            let item = unsafe { &mut *(lp.0 as *mut MEASUREITEMSTRUCT) };
+            let above = rows().get(item.itemID as usize).map_or(0, |r| r.above);
+            item.itemHeight = panel::px(above + ROW) as u32;
+        }
         // SAFETY: WM_DRAWITEM always carries a valid DRAWITEMSTRUCT.
         WM_DRAWITEM => match unsafe { &*(lp.0 as *const DRAWITEMSTRUCT) } {
             item if item.CtlID as usize == ID_LIST => {
@@ -440,7 +568,7 @@ extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -
             } else {
                 "Ayarlar"
             };
-            panel::draw_title(dc, title, [56, 42, 300, 74]);
+            panel::draw_title(dc, title, [52, 8, 300, 44]);
         }),
         _ => return panel::flyout_proc(hwnd, msg, wp, lp),
     }
@@ -458,15 +586,15 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 w!("LISTBOX"),
                 w!("Ayarlar"),
                 ID_LIST,
-                panel::LIST,
-                [12, 82, 308, 466],
+                ROWS,
+                [12, 48, 308, 472],
             ),
             (
                 w!("BUTTON"),
                 w!("Geri"),
                 ID_BACK,
                 panel::BUTTON,
-                [12, 42, 48, 74],
+                [12, 8, 44, 44],
             ),
         ],
     )

@@ -20,12 +20,12 @@ Kaldırmak için "Windows ile başlat" ayarını kapat, çık, exe'yi ve `%APPDA
 - Tepsi simgesine sol tık: paneli açar (istasyonlar, şarkı, ses, arama, çıkış).
 - Sağ tık: son istasyonu çalar veya durdurur. Kulaklıktaki veya klavyedeki oynat/duraklat tuşu da aynısını yapar.
 - Önceki ve sonraki (panelde, kulaklıkta veya klavyede): listede bir üstteki veya alttaki istasyonu çalar.
-- Simge: gri durdu, yeşil çalıyor, yeşil-turuncu yanıp sönme bağlanıyor.
+- Simge (yayın kulesi): gri ve dalgasız durdu, yeşil çalıyor, yeşil-turuncu yanıp sönme bağlanıyor, kırmızı bağlantı yok.
 - Arama [radio-browser.info](https://www.radio-browser.info) kullanır. Sonuca çift tıklayınca istasyon eklenir ve çalar.
 - İstasyonlar `%APPDATA%\radiolet\stations.txt` dosyasında, her satırda bir `İsim | adres`. Kalem düğmesiyle düzenlenir, sıralanır, silinir.
 - Her istasyon kendi ses düzeyini hatırlar.
 - Şarkının yanındaki büyüteç şarkıyı seçilen serviste arar; bulunamadıysa tekrar basınca sıradaki serviste arar. Spotify, Apple Music veya Qobuz seçiliyse önce Deezer'ın açık kataloğuna şarkıyı sorar, yoksa YouTube'u açar.
-- Dişli düğmesi ayarları açar: Windows ile başlat, açılınca çal, simge tıklamaları, şarkı bildirimi, tampon, şarkı arama servisi, hakkında. Satıra tıklayınca değer değişir. Ayarlar `%APPDATA%\radiolet\settings.txt` dosyasında durur.
+- Dişli düğmesi ayarları açar: Windows ile başlat, açılınca çal, simge tıklamaları, şarkı bildirimi, tampon, şarkı arama servisi, hakkında. Anahtarlar tıklayınca açılıp kapanır, diğer satırlar seçenek listesi açar. Ayarlar `%APPDATA%\radiolet\settings.txt` dosyasında durur.
 
 ## Ağ bağlantıları
 Yalnız şunlara bağlanır: çaldığın istasyon, radio-browser.info (istasyon ararken), Deezer (büyütece basınca şarkı adını sorar), GitHub (günde bir sürüm denetimi; "Yeni sürümü haber ver" ile kapanır).

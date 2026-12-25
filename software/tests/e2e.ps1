@@ -47,7 +47,16 @@ function Screenshot($window, $name) {
   [void][U]::PrintWindow($window, $dc, 2); $g.ReleaseHdc($dc); $bmp.Save("$Out\$name.png")
 }
 function Tray($event) { [void][U]::PostMessage($main, 0x8000, [IntPtr]1, [IntPtr]$event); Start-Sleep -Milliseconds 600 }
-function Status { [U]::Text([U]::GetDlgItem($panel, 31)) }
+# The card's two lines as one: the song, or "state: station", or "Durdu".
+function Status {
+  $line = [U]::Text([U]::GetDlgItem($panel, 31)); $state = [U]::Text([U]::GetDlgItem($panel, 34))
+  if ($state -match ' · ') { $line } elseif ($state -eq 'Durdu') { $state } else { "${state}: $line" }
+}
+# Picks the nth entry of a settings menu by keyboard.
+function Pick-Item($window, $n) {
+  Start-Sleep -Milliseconds 500
+  foreach ($key in @(0x28) * $n + 0x0D) { [void][U]::PostMessage($window, 0x100, [IntPtr]$key, [IntPtr]0); Start-Sleep -Milliseconds 100 }
+}
 # Presses a headset button on the test copy alone; a real key press could reach another player.
 function Headset($button) {
   powershell.exe -NoProfile -Command @"
@@ -153,6 +162,7 @@ $seen = foreach ($i in 1..10) {
     $shot.Dispose(); if ($orange -gt $green) { 'orange' } else { 'green' }; Start-Sleep -Milliseconds 130
   }
   Check 'connecting blinks green and orange' ($seen -contains 'orange' -and $seen -contains 'green') ($seen -join ' ')
+  Start-Sleep 13; Check 'then says there is no connection' ((Status) -eq 'Bağlantı yok: Dead') (Status); Screenshot $panel panel-lost
   Command $main 101; $popup = [U]::Find($app.Id, 'RadioletPopup')
   Command $main 1015; Start-Sleep 5; Check 'song title shows in the panel' ((Status) -eq 'Şarkı & 1') (Status)
   Check 'song button shows' ([U]::IsWindowVisible([U]::GetDlgItem($panel, 16))); Screenshot $panel panel-song
@@ -164,14 +174,14 @@ $seen = foreach ($i in 1..10) {
   function Setting($key) { Start-Sleep -Milliseconds 300; if ((Get-Content $file -Raw) -match "$key=(\d+)") { $Matches[1] } }
   function Choose($row) { [void][U]::SendMessage($rows, 0x186, [IntPtr]$row, [NullString]::Value); Command $options 1 }
   Command $main 15; Start-Sleep -Milliseconds 600; Check 'gear opens the settings' ([U]::IsWindowVisible($options)); Screenshot $options settings
-  $scale = [U]::GetDpiForSystem() / 96; $at = [IntPtr](([int](60 * $scale) -shl 16) -bor 60)
+  $scale = [U]::GetDpiForSystem() / 96; $at = [IntPtr](([int](78 * $scale) -shl 16) -bor 60)
   $got = foreach ($i in 1, 2) { [void][U]::PostMessage($rows, 0x201, [IntPtr]1, $at); [void][U]::PostMessage($rows, 0x202, [IntPtr]0, $at); Start-Sleep 1; Setting play_on_open }
   Check 'clicking a row twice turns it on and off' ("$got" -eq '1 0') "$got"
-  Choose 5; $got = Setting buffer; Check 'buffer changes' ($got -eq 3) $got
-  Choose 3; $got = Setting right_click; Check 'right click changes' ($got -eq 2) $got
+  Choose 6; Pick-Item $options 4; $got = Setting buffer; Check 'buffer changes' ($got -eq 3) $got
+  Choose 5; Pick-Item $options 3; $got = Setting right_click; Check 'right click changes' ($got -eq 2) $got
   Command $options 2; Start-Sleep -Milliseconds 300; Tray 0x205; Check 'right click plays the next station' ((Status) -match 'Drop') (Status)
   Command $main 18; Start-Sleep 4; Check 'mute' ((Status) -eq 'Sessiz: Drop' -or (Status) -match 'Bağlanıyor') (Status); Command $main 18
-  Command $main 15; Start-Sleep -Milliseconds 400; Choose 2; $got = "$(Setting left_click) $(Setting right_click)"; Check 'one click always opens the panel' ($got -eq '1 0') $got
+  Command $main 15; Start-Sleep -Milliseconds 400; Choose 4; Pick-Item $options 2; $got = "$(Setting left_click) $(Setting right_click)"; Check 'one click always opens the panel' ($got -eq '1 0') $got
   Choose 8; Start-Sleep -Milliseconds 300; Check 'about page' ([int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value) -eq 4); Screenshot $options about
   Command $options 2; Command $options 2; Start-Sleep -Milliseconds 300
 

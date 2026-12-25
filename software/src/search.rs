@@ -19,7 +19,7 @@ pub const ID_LIST: usize = 21;
 const ID_ADD: usize = 22;
 const ID_STATUS: usize = 23;
 
-const QUERY_CARD: [i32; 4] = [12, 82, 264, 114];
+const QUERY_CARD: [i32; 4] = [12, 52, 264, 84];
 const STATUS_CARD: [i32; 4] = [12, 388, 308, 420];
 
 static FOUND: Mutex<Option<std::result::Result<Vec<Found>, String>>> = Mutex::new(None);
@@ -48,6 +48,7 @@ fn start_search(hwnd: HWND) {
         return;
     }
     set_status(hwnd, "Aranıyor...");
+    enable_add(hwnd, false);
     let id = SEARCH_ID.fetch_add(1, SeqCst) + 1;
     let target = hwnd.0 as isize;
     thread::spawn(move || {
@@ -75,7 +76,16 @@ fn show_found(hwnd: HWND) {
     let labels: Vec<_> = items.iter().map(|f| HSTRING::from(&f.label)).collect();
     app(|a| a.results = items);
     panel::set_rows(control(hwnd, ID_LIST), &labels);
+    enable_add(hwnd, false);
     set_status(hwnd, &status);
+}
+
+/// "Add" looks and is off until a result is picked.
+fn enable_add(hwnd: HWND, on: bool) {
+    // SAFETY: enables or disables our own control.
+    unsafe {
+        let _ = EnableWindow(control(hwnd, ID_ADD), on);
+    }
 }
 
 fn add_selected(hwnd: HWND) {
@@ -121,6 +131,7 @@ extern "system" fn search_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                 ID_FIND => start_search(hwnd),
                 ID_ADD if code == BN_CLICKED => add_selected(hwnd),
                 ID_LIST if code == LBN_DBLCLK => add_selected(hwnd),
+                ID_LIST if code == LBN_SELCHANGE => enable_add(hwnd, true),
                 ID_BACK if code == BN_CLICKED => panel::open(),
                 _ => {}
             }
@@ -129,7 +140,7 @@ extern "system" fn search_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         // SAFETY: WM_DRAWITEM always carries a valid DRAWITEMSTRUCT.
         WM_DRAWITEM => draw_item(unsafe { &*(lp.0 as *const DRAWITEMSTRUCT) }),
         WM_PAINT => panel::paint(hwnd, |dc| {
-            panel::draw_title(dc, "İstasyon ara", [56, 42, 300, 74]);
+            panel::draw_title(dc, "İstasyon ara", [52, 8, 300, 44]);
             panel::draw_card(dc, QUERY_CARD);
             panel::draw_card(dc, STATUS_CARD);
         }),
@@ -157,14 +168,14 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 w!("Ara"),
                 ID_FIND,
                 panel::BUTTON,
-                [272, 82, 308, 114],
+                [272, 52, 308, 84],
             ),
             (
                 w!("LISTBOX"),
                 w!("Sonuçlar"),
                 ID_LIST,
                 panel::LIST,
-                [12, 122, 308, 380],
+                [12, 92, 308, 380],
             ),
             (
                 w!("STATIC"),
@@ -185,10 +196,11 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 w!("Geri"),
                 ID_BACK,
                 panel::BUTTON,
-                [12, 42, 48, 74],
+                [12, 8, 44, 44],
             ),
         ],
     )?;
+    enable_add(hwnd, false);
     // Shown while the box is empty, and read out as its name.
     let hint = w!("İstasyon adı");
     panel::send(
