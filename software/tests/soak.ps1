@@ -9,6 +9,8 @@ $task = 'Radiolet soak test'; $log = $Out -replace '\.csv$', '.log'
 $inv = [Globalization.CultureInfo]::InvariantCulture
 function Log($text) { Add-Content $log "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $text" -Encoding utf8 }
 function Rows { if (Test-Path $Out) { @(Import-Csv $Out) } else { @() } }
+# Only minutes with sound count towards the hours; the others are still recorded.
+function Heard($row) { [int]$row.heard_pct -ge 50 }
 
 if ($Remove) {
   Unregister-ScheduledTask $task -Confirm:$false
@@ -26,7 +28,7 @@ if ($Install) {
   Start-ScheduledTask $task; return
 }
 if ($Report) {
-  $rows = Rows; "$($rows.Count) dakika / $($Hours * 60)"
+  $rows = Rows; "$(@($rows | Where-Object { Heard $_ }).Count) çalan dakika / $($Hours * 60), kayıtlı $($rows.Count)"
   foreach ($run in $rows | Group-Object pid, started) {
     "--- $($run.Name), $($run.Count) dk"
     foreach ($name in 'private_mb', 'cpu_pct', 'handles', 'threads') {
@@ -54,7 +56,7 @@ public static class A{
   for(int i=0;i<n;i++){IC c;e.GetSession(i,out c);uint p;c.GetProcessId(out p);int s;c.GetState(out s); if(p==pid&&s==1){float v;((IP)c).GetPeakValue(out v); m=Math.Max(m,v);}} return m; } }
 '@
 $null = New-Item -ItemType Directory -Force (Split-Path $Out)
-$done = (Rows).Count; Log "izleme başladı, kayıtlı $done dk"
+$done = @(Rows | Where-Object { Heard $_ }).Count; Log "izleme başladı, kayıtlı $done dk"
 $app = $null; $tick = Get-Date
 while ($done -lt $Hours * 60) {
   Start-Sleep -Milliseconds 400
@@ -81,13 +83,15 @@ while ($done -lt $Hours * 60) {
   $span = ($now - $minute).TotalSeconds
   if ($span -ge 60) {
     $app.Refresh(); if ($app.HasExited) { continue }
-    [pscustomobject]@{
+    $row = [pscustomobject]@{
       time = $now.ToString('yyyy-MM-dd HH:mm:ss'); pid = $app.Id; started = $app.StartTime.ToString('yyyy-MM-dd HH:mm:ss')
       private_mb = ($app.PrivateMemorySize64 / 1MB).ToString('0.0', $inv); working_mb = ($app.WorkingSet64 / 1MB).ToString('0.0', $inv)
       cpu_pct = (($app.TotalProcessorTime - $cpu).TotalSeconds / $span * 100).ToString('0.00', $inv)
       handles = $app.HandleCount; threads = $app.Threads.Count; heard_pct = [int]($heard / $polls * 100)
-    } | Export-Csv $Out -Append -NoTypeInformation -Encoding utf8
-    $done++; $minute = $now; $cpu = $app.TotalProcessorTime; $heard = 0; $polls = 0
+    }
+    $row | Export-Csv $Out -Append -NoTypeInformation -Encoding utf8
+    if (Heard $row) { $done++ }
+    $minute = $now; $cpu = $app.TotalProcessorTime; $heard = 0; $polls = 0
   }
 }
 Log "bitti: $done dk"
