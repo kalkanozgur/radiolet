@@ -4,6 +4,7 @@ Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 ## Yayınlanmadı
 - iOS: yayın kopunca ve görüşme bitince kendiliğinden yeniden bağlanır, 30 dk sonra vazgeçer; kulaklık çıkınca susar.
 - Web arayüzü Android telefon ve TV ekranlarıyla aynı: ana ekran, arama (Önerilen/Popüler), geçmiş, istasyon menüsü, uyku zamanlayıcısı, ayarlar, kumanda düzeni (`?tv=1`).
+- Web arayüzü: İngilizce (tarayıcı diline göre veya ayar menüsünden).
 - Web uygulaması (`web/`): çalma, şarkı adı ve medya kartı, liste düzenleme, `stations.txt` içe/dışa aktarma, arama, geçmiş, favoriler, tema, kurulabilir sayfa. Henüz yayında değil.
 
 ## [0.2.1] - 2026-12-25
