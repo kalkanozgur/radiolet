@@ -1,8 +1,8 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-25 23:15 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-25 23:35 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
-v0.2.x yayında (`radiolet.exe` + imzalı `radiolet.apk`, uygulamalar kendini günceller). Sıradaki iş: **iPhone uygulaması** (yeni oturum); kod henüz yok.
+v0.2.x yayında (`radiolet.exe` + imzalı `radiolet.apk`, uygulamalar kendini günceller). iPhone uygulaması `ios/` altında yazıldı (ADR-0004, radiolet#33); gerçek iPhone'da henüz denenmedi.
 
 ## Son yapılanlar
 - 0.2.0: Windows yenilikleri Android'de (#30), Android uygulama içi güncelleme (#31, ADR-0003); 0.2.1: yeni Android simgesi
@@ -28,9 +28,9 @@ v0.2.x yayında (`radiolet.exe` + imzalı `radiolet.apk`, uygulamalar kendini g�
 - Başka DPI ölçekleri denenmedi; arama ve düzenleme sayfaları açık temada gözle bakılmadı
 
 ## Sıradaki adımlar (sırayla)
-1. iOS ilk sürüm (`ios/`, SwiftUI + AVPlayer, bağımlılıksız): istasyon listesi, arka planda çalma (`UIBackgroundModes: audio`), ICY şarkı adı, kilit ekranı; önce ADR-0004
-2. iOS CI: GitHub macOS runner'ında imzasız IPA (depo public, ücretsiz); sonra `release.yml`'e `radiolet.ipa`. Kaynak davranış: `android/` (`Stations.kt`, `Net.kt`: varsayılanlar, temizlik, istasyon adı filtresi)
-3. Sideloadly ile bir iPhone'a kur; ağdan gelen ad/adres güvenilmez, `http` yayınlar için ATS istisnası gerekir
+1. radiolet#33: CI yeşilse squash merge; `ios` artifact'ından `radiolet.ipa`
+2. Sideloadly ile iPhone'a kur; çalma, arka plan, şarkı adı, kilit ekranını dene (7 günde bir yenilenir)
+3. Sonra: `release.yml`'e `radiolet.ipa`, uygulama ikonu, README (EN+TR) iOS bölümü
 4. 0.2.1 güncellemesini telefonda uygulama içinden doğrula, sonra arkadaşlara gönder; önerileri gerçek dinlemeyle dene
 5. Marka tescili taraması (ilk yayından önce yapılmadı)
 

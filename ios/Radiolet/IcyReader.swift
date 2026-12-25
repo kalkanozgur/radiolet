@@ -15,7 +15,7 @@ final class IcyReader: NSObject, URLSessionDataDelegate {
         stop()
         var request = URLRequest(url: url)
         request.setValue("1", forHTTPHeaderField: "Icy-MetaData")
-        let session = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: nil)
+        let session = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: .main)
         self.session = session
         task = session.dataTask(with: request)
         task?.resume()
@@ -39,6 +39,7 @@ final class IcyReader: NSObject, URLSessionDataDelegate {
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        guard dataTask === task else { return }    // late data of the previous station
         var i = data.startIndex
         while i < data.endIndex {
             if audioLeft > 0 {

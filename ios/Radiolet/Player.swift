@@ -79,7 +79,9 @@ final class Player: ObservableObject {
     private func configureRemoteCommands() {
         let center = MPRemoteCommandCenter.shared()
         center.playCommand.addTarget { [weak self] _ in
-            DispatchQueue.main.async { self?.toggle() }
+            DispatchQueue.main.async {
+                if let self, !self.playing { self.toggle() }
+            }
             return .success
         }
         center.pauseCommand.addTarget { [weak self] _ in
