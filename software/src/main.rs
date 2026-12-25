@@ -88,6 +88,8 @@ struct App {
     panel: HWND,
     player: Sender<Job>,
     stations: Vec<Station>,
+    /// Country and genres by station address.
+    info: HashMap<String, stations::Info>,
     results: Vec<Found>,
     current: Option<Station>,
     playing: bool,
@@ -119,6 +121,10 @@ fn last_message() -> u32 {
 }
 
 /// How far down in its window the mouse was, when that message is a mouse message.
+fn last_mouse_x() -> i32 {
+    LAST_MESSAGE.get().1 as i16 as i32
+}
+
 fn last_mouse_y() -> i32 {
     (LAST_MESSAGE.get().1 >> 16) as i16 as i32
 }
@@ -307,6 +313,14 @@ impl App {
         let to = at.map_or(0, |i| (i as isize + by).rem_euclid(len));
         if let Some(station) = self.stations.get(to as usize).cloned() {
             self.play(station);
+        }
+    }
+
+    /// The country shown in a station's badge; its first letter when unknown.
+    fn badge(&self, s: &Station) -> String {
+        match self.info.get(&s.url) {
+            Some(i) if !i.country.is_empty() => i.country.clone(),
+            _ => s.name.chars().take(1).collect(),
         }
     }
 
@@ -671,6 +685,7 @@ fn run() -> Result<()> {
             panel,
             player,
             stations,
+            info: stations::load_info(),
             results: Vec::new(),
             current,
             playing: false,

@@ -503,12 +503,23 @@ fn play_selected(panel: HWND) {
     }
 }
 
-/// One station row. `row` is its text and whether that station is the current one.
-pub fn draw_row(item: &DRAWITEMSTRUCT, row: Option<(String, bool)>, marked: bool) {
+/// What a station row shows.
+pub struct Row {
+    pub name: String,
+    /// The country code, or the first letter of the name.
+    pub badge: String,
+    pub current: bool,
+    /// A second line, and whether the station is in the list: only search results have them.
+    pub result: Option<(String, bool)>,
+}
+
+/// One station row, of the list or of the search results.
+pub fn draw_row(item: &DRAWITEMSTRUCT, row: Option<Row>, marked: bool) {
     let (theme, fonts, dc) = (THEME.get(), FONTS.get(), item.hDC);
     let mut r = item.rcItem;
     fill(dc, &r, theme.back);
-    let Some((name, current)) = row else { return };
+    let Some(row) = row else { return };
+    let current = row.current;
     r.bottom -= px(4);
     let focused = item.itemState.0 & (ODS_SELECTED.0 | ODS_FOCUS.0) == ODS_SELECTED.0 | ODS_FOCUS.0;
     let hot = focused || HOVER.get() == (item.hwndItem, item.itemID as i32);
@@ -527,23 +538,45 @@ pub fn draw_row(item: &DRAWITEMSTRUCT, row: Option<(String, bool)>, marked: bool
         };
         fill_round(dc, &bar, theme.accent, px(3));
     }
-    // A letter badge stands in for the station logo, which would need downloads and decoding.
+    // A badge stands in for the station logo, which would need downloads and decoding.
+    let middle = (r.top + r.bottom) / 2;
     let badge = RECT {
         left: r.left + px(8),
-        top: r.top + px(5),
+        top: middle - px(13),
         right: r.left + px(34),
-        bottom: r.bottom - px(5),
+        bottom: middle + px(13),
     };
-    if current {
-        text(dc, "\u{E767}", badge, fonts.icon, theme.accent, DT_CENTER);
-    } else {
-        fill_round(dc, &badge, theme.card, px(6));
-        let letter = name.chars().next().unwrap_or(' ').to_string();
-        text(dc, &letter, badge, fonts.small, theme.dim, DT_CENTER);
-    }
+    fill_round(dc, &badge, theme.card, px(6));
+    let color = if current { theme.accent } else { theme.dim };
+    text(dc, &row.badge, badge, fonts.small, color, DT_CENTER);
     r.left += px(44);
     r.right -= px(8);
-    text(dc, &name, r, fonts.text, theme.text, DT_LEFT);
+    let Some((detail, listed)) = row.result else {
+        return text(dc, &row.name, r, fonts.text, theme.text, DT_LEFT);
+    };
+    let add = RECT {
+        left: r.right - px(24),
+        ..r
+    };
+    let (glyph, color) = if listed {
+        ("\u{E73E}", theme.accent)
+    } else {
+        ("\u{E710}", theme.text)
+    };
+    text(dc, glyph, add, fonts.icon, color, DT_CENTER);
+    r.right -= px(30);
+    let name = RECT {
+        top: r.top + px(2),
+        bottom: middle + px(1),
+        ..r
+    };
+    text(dc, &row.name, name, fonts.text, theme.text, DT_LEFT);
+    let under = RECT {
+        top: middle + px(1),
+        bottom: r.bottom - px(1),
+        ..r
+    };
+    text(dc, &detail, under, fonts.small, theme.dim, DT_LEFT);
 }
 
 /// What stands at the right end of a settings row.
@@ -680,6 +713,8 @@ pub enum Look {
     OnCard,
     /// An outline in the accent colour, with the glyph beside the text.
     Pill,
+    /// One of a few choices; filled when it is the one in force.
+    Choice(bool),
     /// Round; accent for the main one.
     Circle {
         main: bool,
@@ -702,12 +737,17 @@ pub fn draw_button(item: &DRAWITEMSTRUCT, glyph: &str, labelled: bool, look: Loo
         Look::Accent | Look::Circle { main: true } => (theme.accent, theme.on_accent),
         _ if hot => (theme.hover, theme.text),
         Look::Card | Look::OnCard | Look::Circle { .. } => (theme.card, theme.text),
-        Look::Plain | Look::Pill => (theme.back, theme.text),
+        Look::Choice(true) => (theme.accent, theme.on_accent),
+        Look::Plain | Look::Pill | Look::Choice(false) => (theme.back, theme.text),
     };
     let height = r.bottom - r.top;
     match look {
         Look::Circle { .. } => fill_smooth(dc, &r, back, behind, height, None),
         Look::Pill => fill_smooth(dc, &r, back, behind, height, Some(theme.accent)),
+        Look::Choice(on) => {
+            let edge = (!on).then_some(theme.dim);
+            fill_smooth(dc, &r, back, behind, height, edge)
+        }
         _ => fill_round(dc, &r, back, px(8)),
     }
     if has(ODS_FOCUS) && !has(ODS_NOFOCUSRECT) {
@@ -756,7 +796,12 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
         ID_LIST => {
             let row = app(|a| {
                 let station = a.stations.get(item.itemID as usize)?;
-                Some((station.name.clone(), a.is_current(station)))
+                Some(Row {
+                    name: station.name.clone(),
+                    badge: a.badge(station),
+                    current: a.is_current(station),
+                    result: None,
+                })
             });
             draw_row(item, row, false);
         }
@@ -766,7 +811,7 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
             draw_button(item, glyph, false, Look::Circle { main: true });
         }
         CMD_SEARCH => draw_button(item, "\u{E721}", true, Look::Pill),
-        CMD_EDIT => draw_button(item, "\u{E70F}", false, Look::Plain),
+        CMD_EDIT => draw_button(item, "\u{E70F}", false, Look::OnCard),
         CMD_SETTINGS => draw_button(item, "\u{E713}", false, Look::Plain),
         CMD_QUIT => draw_button(item, "\u{E7E8}", false, Look::Plain),
         CMD_SONG => draw_button(item, "\u{E721}", false, Look::OnCard),
@@ -1016,10 +1061,10 @@ pub fn flyout_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             // SAFETY: plain query about the control that sent the message.
             let id = unsafe { GetDlgCtrlID(HWND(lp.0 as _)) } as usize;
             let in_card = matches!(msg, WM_CTLCOLORSTATIC | WM_CTLCOLOREDIT)
-                && ![ID_PERCENT, ID_VOLUME, edit::ID_STATUS].contains(&id);
+                && ![ID_PERCENT, ID_VOLUME, edit::ID_STATUS, search::ID_STATUS].contains(&id);
             let back = if in_card { theme.card } else { theme.back };
             // SAFETY: the DC is valid for this message; the returned brush is a stock object.
-            let color = if id == ID_STATE {
+            let color = if id == ID_STATE || id == search::ID_STATUS {
                 theme.dim
             } else {
                 theme.text
@@ -1175,7 +1220,7 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 w!("Listeyi düzenle"),
                 CMD_EDIT,
                 BUTTON,
-                [204, 8, 236, 40],
+                [268, CARD[1] + 11, 300, CARD[3] - 11],
             ),
             (
                 w!("BUTTON"),
@@ -1196,7 +1241,7 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 w!("Şarkıyı ara"),
                 CMD_SONG,
                 BUTTON,
-                [268, CARD[1] + 11, 300, CARD[3] - 11],
+                [232, CARD[1] + 11, 264, CARD[3] - 11],
             ),
             (
                 w!("LISTBOX"),
@@ -1210,14 +1255,14 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 w!(""),
                 ID_STATUS,
                 LABEL,
-                [CARD[0] + 12, CARD[1] + 6, CARD[2] - 46, CARD[1] + 28],
+                [CARD[0] + 12, CARD[1] + 6, CARD[2] - 82, CARD[1] + 28],
             ),
             (
                 w!("STATIC"),
                 w!(""),
                 ID_STATE,
                 LABEL,
-                [CARD[0] + 12, CARD[1] + 28, CARD[2] - 46, CARD[1] + 48],
+                [CARD[0] + 12, CARD[1] + 28, CARD[2] - 82, CARD[1] + 48],
             ),
             (
                 w!("msctls_trackbar32"),

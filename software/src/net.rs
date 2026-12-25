@@ -1,5 +1,5 @@
 //! Station search (radio-browser.info) and song titles (ICY metadata).
-use crate::stations::{Station, is_stream_url};
+use crate::stations::{Info, Station, is_stream_url};
 use windows::{
     Data::Json::{JsonArray, JsonObject},
     Foundation::Uri,
@@ -8,11 +8,14 @@ use windows::{
     Web::Http::{
         HttpClient, HttpCompletionOption, HttpMethod, HttpRequestMessage, HttpResponseMessage,
     },
-    Win32::Globalization::{MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar},
+    Win32::Globalization::{
+        GEO_FRIENDLYNAME, GetGeoInfoEx, GetLocaleInfoEx, LOCALE_SISO3166CTRYNAME,
+        MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar,
+    },
     core::{HSTRING, Result, h},
 };
 
-const API: &str = "https://all.api.radio-browser.info/json/stations/search?hidebroken=true&order=clickcount&reverse=true&limit=100&name=";
+const API: &str = "https://all.api.radio-browser.info/json/stations/search?hidebroken=true&order=clickcount&reverse=true&limit=40";
 
 /// Without this Windows stores streams on disk and answers a reconnect with the old audio.
 pub fn client() -> Result<HttpClient> {
@@ -25,7 +28,46 @@ pub fn client() -> Result<HttpClient> {
 
 pub struct Found {
     pub station: Station,
-    pub label: String,
+    pub info: Info,
+    /// The line under the name: country, genres and bit rate.
+    pub detail: String,
+}
+
+fn geo_name(code: &str) -> Option<String> {
+    let code = HSTRING::from(code);
+    let mut name = [0u16; 80];
+    // SAFETY: both buffers outlive the call, which gets the length of the output.
+    let n = unsafe { GetGeoInfoEx(&code, GEO_FRIENDLYNAME, Some(&mut name)) };
+    (n > 1).then(|| String::from_utf16_lossy(&name[..n as usize - 1]))
+}
+
+/// The country's name in the language of Windows, or the code itself.
+pub fn country_name(code: &str) -> String {
+    geo_name(code).unwrap_or_else(|| code.into())
+}
+
+/// The country of the date and number format. Windows' "location" setting stays at the United
+/// States on many English installs, so it says less about the listener.
+pub fn home_country() -> String {
+    let mut code = [0u16; 16];
+    // SAFETY: no locale name means the user's own; the buffer has its real length.
+    let n = unsafe { GetLocaleInfoEx(None, LOCALE_SISO3166CTRYNAME, Some(&mut code)) };
+    let code = String::from_utf16_lossy(&code[..(n.max(1) - 1) as usize]);
+    Info::new(&code, "").country
+}
+
+fn detail(country: &str, tags: &[String], rate: u32) -> String {
+    let mut parts = Vec::new();
+    if !country.is_empty() {
+        parts.push(country.to_owned());
+    }
+    if !tags.is_empty() {
+        parts.push(tags[..tags.len().min(2)].join(", "));
+    }
+    if rate > 0 {
+        parts.push(format!("{rate} kbps"));
+    }
+    parts.join(" \u{b7} ")
 }
 
 /// Whether Deezer's open catalogue knows the song: the shops themselves do not tell a program.
@@ -38,16 +80,19 @@ pub fn is_released(words: &str) -> Result<bool> {
     Ok(answer.GetNamedNumber(h!("total"))? > 0.0)
 }
 
-pub fn search(query: &str) -> Result<Vec<Found>> {
+/// The most played stations whose name has `query`, in one country when `country` is given.
+pub fn search(query: &str, country: &str) -> Result<Vec<Found>> {
     let client = client()?;
     client
         .DefaultRequestHeaders()?
         .UserAgent()?
         .TryParseAdd(h!("radiolet/0.1"))?;
-    let url = format!(
-        "{API}{}",
-        Uri::EscapeComponent(&HSTRING::from(query))?.to_string_lossy()
-    );
+    let name = Uri::EscapeComponent(&HSTRING::from(query))?.to_string_lossy();
+    let mut url = format!("{API}&name={name}");
+    // An empty code is a filter too: it finds only stations without a country.
+    if !country.is_empty() {
+        url = format!("{url}&countrycode={country}");
+    }
     let response = client.GetAsync(&Uri::CreateUri(&url.into())?)?.join()?;
     response.EnsureSuccessStatusCode()?;
     let list = JsonArray::Parse(&response.Content()?.ReadAsStringAsync()?.join()?)?;
@@ -66,14 +111,19 @@ pub fn search(query: &str) -> Result<Vec<Found>> {
         if station.name.is_empty() || !is_stream_url(&station.url) {
             continue;
         }
-        let rate = o.GetNamedNumber(h!("bitrate")).unwrap_or(0.0);
-        let label = format!(
-            "{}  ({} {} {rate})",
-            station.name,
-            text(h!("countrycode")),
-            text(h!("codec"))
-        );
-        found.push(Found { station, label });
+        let rate = o.GetNamedNumber(h!("bitrate")).unwrap_or(0.0) as u32;
+        let info = Info::new(&text(h!("countrycode")), &text(h!("tags")));
+        let place = if info.country.is_empty() {
+            String::new()
+        } else {
+            country_name(&info.country)
+        };
+        let detail = detail(&place, &info.tags, rate);
+        found.push(Found {
+            station,
+            info,
+            detail,
+        });
     }
     Ok(found)
 }
@@ -183,12 +233,23 @@ mod tests {
         assert_eq!(decode("Şarkı".as_bytes()), "Şarkı");
     }
 
+    #[test]
+    fn result_details() {
+        let tags = ["pop".into(), "rock".into(), "hit".into()];
+        assert_eq!(
+            detail("Türkiye", &tags, 128),
+            "Türkiye \u{b7} pop, rock \u{b7} 128 kbps"
+        );
+        assert_eq!(detail("", &[], 0), "");
+        assert_eq!(country_name("??"), "??");
+    }
+
     // Live network checks: cargo test -- --ignored
     #[test]
     #[ignore]
     fn live_search() {
-        let found = search("fenomen türk").unwrap().len() + search("metro fm").unwrap().len();
-        assert!(found > 0);
+        assert!(!search("trt haber", "").unwrap().is_empty());
+        assert!(!search("", "TR").unwrap().is_empty());
     }
 
     #[test]

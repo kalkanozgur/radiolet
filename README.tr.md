@@ -21,14 +21,14 @@ Kaldırmak için "Windows ile başlat" ayarını kapat, çık, exe'yi ve `%APPDA
 - Sağ tık: son istasyonu çalar veya durdurur. Kulaklıktaki veya klavyedeki oynat/duraklat tuşu da aynısını yapar.
 - Önceki ve sonraki (panelde, kulaklıkta veya klavyede): listede bir üstteki veya alttaki istasyonu çalar.
 - Simge (yayın kulesi): gri ve dalgasız durdu, yeşil çalıyor, yeşil-turuncu yanıp sönme bağlanıyor, kırmızı bağlantı yok.
-- Arama [radio-browser.info](https://www.radio-browser.info) kullanır. Sonuca çift tıklayınca istasyon eklenir ve çalar.
+- Arama [radio-browser.info](https://www.radio-browser.info) kullanır. Sonuçlar yazarken gelir; kutu boşken ülkendeki en çok dinlenenler listelenir. Tıklayınca istasyon dinlenir, sağdaki artı listeye ekler (klavye: Enter dinler, `+` veya Insert ekler). Her satırda ülke kodu, tür ve bit hızı görünür; bunlar `%APPDATA%\radiolet\info.txt` dosyasında tutulur.
 - İstasyonlar `%APPDATA%\radiolet\stations.txt` dosyasında, her satırda bir `İsim | adres`. Kalem düğmesiyle düzenlenir, sıralanır, silinir.
 - Her istasyon kendi ses düzeyini hatırlar.
 - Şarkının yanındaki büyüteç şarkıyı seçilen serviste arar; bulunamadıysa tekrar basınca sıradaki serviste arar. Spotify, Apple Music veya Qobuz seçiliyse önce Deezer'ın açık kataloğuna şarkıyı sorar, yoksa YouTube'u açar.
 - Dişli düğmesi ayarları açar: Windows ile başlat, açılınca çal, simge tıklamaları, şarkı bildirimi, tampon, şarkı arama servisi, hakkında. Anahtarlar tıklayınca açılıp kapanır, diğer satırlar seçenek listesi açar. Ayarlar `%APPDATA%\radiolet\settings.txt` dosyasında durur.
 
 ## Ağ bağlantıları
-Yalnız şunlara bağlanır: çaldığın istasyon, radio-browser.info (istasyon ararken), Deezer (büyütece basınca şarkı adını sorar), GitHub (günde bir sürüm denetimi; "Yeni sürümü haber ver" ile kapanır).
+Yalnız şunlara bağlanır: çaldığın istasyon, radio-browser.info (arama sayfası açıkken: yazdığın metin ya da ülken), Deezer (büyütece basınca şarkı adını sorar), GitHub (günde bir sürüm denetimi; "Yeni sürümü haber ver" ile kapanır).
 
 ## Klasör yapısı
 ```

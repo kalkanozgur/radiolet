@@ -89,14 +89,17 @@ try {
 
   Command $main 11
   $text = [U]::GetDlgItem($search, 20); $found = [U]::GetDlgItem($search, 21)
-  [void][U]::SendMessage($text, 0xC, [IntPtr]0, 'trt haber'); Command $search 1; Start-Sleep 4
-  $count = [int][U]::SendMessage($found, 0x18B, [IntPtr]0, [NullString]::Value); Check 'search finds stations' ($count -gt 0) $count
-  [void][U]::SendMessage($found, 0x186, [IntPtr]0, [NullString]::Value); Command $search 22
-  Check 'added station plays' ((Peak 5) -gt 0)
-  Check 'added station saved' ((Get-Content $list | Where-Object { $_ -match '^[^#].*\|' }).Count -eq 3)
-  Screenshot $search search
+  # No Enter: results come while typing.
+  [void][U]::SendMessage($text, 0xC, [IntPtr]0, 'trt haber'); Start-Sleep 5
+  $count = [int][U]::SendMessage($found, 0x18B, [IntPtr]0, [NullString]::Value); Check 'search finds stations while typing' ($count -gt 0) $count
+  function Listed { (Get-Content $list | Where-Object { $_ -match '^[^#].*\|' }).Count }
+  $r = New-Object U+R; [void][U]::GetWindowRect($found, [ref]$r); $scale = [U]::GetDpiForSystem() / 96
+  function Click-Result($x) { $at = [IntPtr](([int](20 * $scale) -shl 16) -bor [int]$x); [void][U]::PostMessage($found, 0x201, [IntPtr]1, $at); [void][U]::PostMessage($found, 0x202, [IntPtr]0, $at); Start-Sleep -Milliseconds 500 }
+  Click-Result (60 * $scale); Check 'a click listens to a result' ((Peak 5) -gt 0); $got = Listed; Check 'without adding it' ($got -eq 2) $got
+  Click-Result ($r.Rt - $r.L - 20 * $scale); $got = Listed; Check 'the plus adds it' ($got -eq 3) $got
   # Reopened first: a click elsewhere on the desktop closes it, as it should.
   Command $main 11; Start-Sleep -Milliseconds 400
+  Screenshot $search search
   $panel = [U]::Find($app.Id, 'RadioletPanel'); $was = [U]::IsWindowVisible($search); Command $search 2; Start-Sleep -Milliseconds 600
   Check 'back returns from search to the panel' ($was -and -not [U]::IsWindowVisible($search) -and [U]::IsWindowVisible($panel))
 
