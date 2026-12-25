@@ -14,6 +14,8 @@ English: [README.md](README.md)
 2. Dosya imzalı olmadığı için Windows uyarabilir. İstersen önce özetini sürüm sayfasındakiyle karşılaştır: `Get-FileHash radiolet.exe`.
 3. Güncelleme: ⋮ > ⓘ (Hakkında) > Sürüm satırı.
 
+Android (telefon veya TV, Android 6 ve üstü): aynı sürümden `radiolet.apk` dosyasını indirip aç; Android o kaynaktan kuruluma izin vermeni ister. Yeni sürümü uygulama kendisi önerir (ayrıca ⋮ > "Güncellemeyi denetle").
+
 Kaldırmak için "Windows ile başlat" ayarını kapat, çık, exe'yi ve `%APPDATA%\radiolet` klasörünü sil.
 
 ## Kullanım

@@ -14,6 +14,8 @@ Türkçe: [README.tr.md](README.tr.md)
 2. The file is not signed, so Windows may warn. You can compare its hash with the release page first: `Get-FileHash radiolet.exe`.
 3. To update: ⋮ > ⓘ (About), click the version row.
 
+Android (phone or TV, Android 6 or later): download `radiolet.apk` from the same release and open it; Android asks you to allow installs from that source. The app offers newer releases by itself (also ⋮ > "Güncellemeyi denetle").
+
 The interface is in Turkish. To remove it, turn off "Windows ile başlat", quit, then delete the exe and `%APPDATA%\radiolet`.
 
 ## Usage

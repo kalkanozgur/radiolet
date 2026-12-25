@@ -11,12 +11,25 @@ android {
         applicationId = "io.github.kalkanozgur.radiolet"
         minSdk = 23
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+    }
+
+    // The same key every time, or an installed app cannot be updated. It lives outside the repository;
+    // without it the release build stays unsigned.
+    val keystore = System.getenv("RADIOLET_KEYSTORE")
+    if (!keystore.isNullOrEmpty()) {
+        signingConfigs.create("release") {
+            storeFile = file(keystore)
+            storePassword = System.getenv("RADIOLET_KEY_PASSWORD")
+            keyAlias = "radiolet"
+            keyPassword = storePassword
+        }
     }
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))

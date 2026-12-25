@@ -99,6 +99,7 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
         findViewById<View>(R.id.like).setOnClickListener { controller?.sendCustomCommand(LIKE, Bundle.EMPTY) }
         findViewById<View>(R.id.find).setOnClickListener { song()?.let { Settings.searchSong(this, it) } }
         findViewById<View>(R.id.service).setOnClickListener { openServices(it) }
+        Update.check(this, asked = false)
         // With nothing loaded the service starts the last station.
         toggle.setOnClickListener { controller?.run { if (playWhenReady) pause() else play() } }
         list = findViewById(R.id.list)
@@ -362,6 +363,10 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
             item(R.string.covers, Settings.COVERS)
             item(R.string.keep_songs, Settings.SONG_HISTORY) { History.clear(this@MainActivity) }
             item(R.string.keep_listening, Settings.LISTENING) { Suggest.forget(this@MainActivity) }
+            menu.add(R.string.check_update).setOnMenuItemClickListener {
+                Update.check(this@MainActivity, asked = true)
+                true
+            }
             show()
         }
     }
