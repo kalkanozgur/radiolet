@@ -9,6 +9,7 @@ Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 - Windows: yayın kulesi simgesi (tepsi, panel ve exe); bağlantı kurulamayınca veya kopunca kırmızı
 - Windows: isteğe bağlı "Sana göre" önerileri (dinleme süresi ve istasyon türü; geçmiş yalnız bilgisayarda, varsayılan kapalı)
 - Windows: ayrı bir anahtarla dinlenen şarkıcıların türü de öneriye katılır (MusicBrainz; varsayılan kapalı)
+- Windows: boş arama sayfasında "Sana göre" ve "Popüler" ayrı sekmeler; öneriler yabancı istasyonları da kapsar, Türkçe ve İngilizce önde
 - Windows: yazarken arama; sonuca tıklayınca listeye eklemeden dinleme, artı ile ekleme; ülke kodu, tür ve bit hızı; kutu boşken ülkende en çok dinlenenler
 
 ### Değişti

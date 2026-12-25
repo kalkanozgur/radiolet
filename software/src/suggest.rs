@@ -248,15 +248,32 @@ pub fn profile(favourites: &[(&str, f64)], info: &HashMap<String, Info>) -> Vec<
     all
 }
 
-/// Mostly how well the genres fit, a little how popular the station is.
-pub fn score(info: &Info, profile: &[(String, f64)], clicks: u32, most: u32) -> f64 {
+/// Turkish and English come first; a station that names no language is often music for anyone.
+fn tongue(language: &str) -> f64 {
+    if language.contains("turkish") || language.contains("english") {
+        1.0
+    } else if language.is_empty() {
+        0.5
+    } else {
+        0.0
+    }
+}
+
+/// Mostly how well the genres fit, a little the language and how popular the station is.
+pub fn score(
+    info: &Info,
+    profile: &[(String, f64)],
+    language: &str,
+    clicks: u32,
+    most: u32,
+) -> f64 {
     let fits: f64 = profile
         .iter()
         .filter(|(tag, _)| info.tags.contains(tag))
         .map(|(_, share)| share)
         .sum();
     let popular = (1.0 + clicks as f64).ln() / (2.0 + most as f64).ln();
-    0.8 * fits.min(1.0) + 0.2 * popular
+    0.7 * fits.min(1.0) + 0.15 * tongue(language) + 0.15 * popular
 }
 
 /// Stations to try, with the line that says why.
@@ -283,8 +300,9 @@ fn look_up(url: &str, listed: &[Station], country: &str) -> Result<Option<Info>>
         .map(|f| f.info))
 }
 
-/// Asks the directory for stations of the favourite genres that are not in the list yet.
-/// None when the history is too short or no genre is known.
+/// Asks the directory, at home and abroad, for stations of the favourite genres that are not in
+/// the list yet. Until enough was listened to, the list itself says what is liked.
+/// None when no genre is known.
 pub fn picks(
     mut info: HashMap<String, Info>,
     listed: &[Station],
@@ -292,10 +310,12 @@ pub fn picks(
     artists: bool,
 ) -> Result<Option<Picks>> {
     let log = load();
-    if log.iter().map(|h| h.minutes).sum::<u32>() < ENOUGH_MINUTES {
-        return Ok(None);
-    }
-    let heard = favourites(&log, today());
+    let short = log.iter().map(|h| h.minutes).sum::<u32>() < ENOUGH_MINUTES;
+    let heard = if short {
+        listed.iter().map(|s| (s.url.as_str(), 1.0)).collect()
+    } else {
+        favourites(&log, today())
+    };
     let mut learned = Vec::new();
     // Stations typed in by hand have no genres yet; ask for the ones heard the most.
     for (url, _) in heard.iter().take(5) {
@@ -309,8 +329,16 @@ pub fn picks(
     let songs = if artists { artist_genres() } else { Vec::new() };
     let profile = blend(songs, profile(&heard, &info));
     let mut found: Vec<Found> = Vec::new();
-    for (tag, _) in profile.iter().take(3) {
-        for f in net::tagged(tag, country)? {
+    for (i, (tag, _)) in profile.iter().take(3).enumerate() {
+        let mut answers = net::tagged_english(tag)?;
+        if !country.is_empty() {
+            answers.extend(net::tagged(tag, country)?);
+        }
+        // Stations that name no language are only in the unfiltered answer.
+        if i == 0 {
+            answers.extend(net::tagged(tag, "")?);
+        }
+        for f in answers {
             let name = f.station.name.to_lowercase();
             let known = |s: &Station| s.url == f.station.url || s.name.to_lowercase() == name;
             if !listed.iter().any(known) && !found.iter().any(|x| known(&x.station)) {
@@ -322,13 +350,28 @@ pub fn picks(
         return Ok(None);
     }
     let most = found.iter().map(|f| f.clicks).max().unwrap_or(0);
-    let value = |f: &Found| score(&f.info, &profile, f.clicks, most);
+    let value = |f: &Found| score(&f.info, &profile, &f.language, f.clicks, most);
     found.sort_by(|a, b| value(b).total_cmp(&value(a)));
+    // Neither home nor the rest of the world fills the whole page.
+    let (mut home, mut abroad) = (0, 0);
+    found.retain(|f| {
+        let count = if f.info.country == country {
+            &mut home
+        } else {
+            &mut abroad
+        };
+        *count += 1;
+        *count <= 4
+    });
     found.truncate(7);
     let liked: Vec<_> = profile.iter().take(2).map(|p| p.0.as_str()).collect();
     Ok(Some(Picks {
         found,
-        reason: format!("Sana göre: {} dinliyorsun", liked.join(", ")),
+        reason: if short {
+            format!("Listendeki istasyonlara göre: {}", liked.join(", "))
+        } else {
+            format!("Sana göre: {} dinliyorsun", liked.join(", "))
+        },
         learned,
     }))
 }
@@ -385,8 +428,11 @@ mod tests {
         assert_eq!(profile[0].0, "pop");
         assert!((profile.iter().map(|p| p.1).sum::<f64>() - 1.0).abs() < 1e-9);
         // A fitting station beats a popular one that does not fit.
-        let pop = score(&Info::new("TR", "pop"), &profile, 1, 1000);
-        let jazz = score(&Info::new("TR", "jazz"), &profile, 1000, 1000);
+        let pop = score(&Info::new("TR", "pop"), &profile, "turkish", 1, 1000);
+        let jazz = score(&Info::new("TR", "jazz"), &profile, "turkish", 1000, 1000);
         assert!(pop > jazz);
+        // Of two alike, the one in English or Turkish comes first.
+        let of = |language| score(&Info::new("", "pop"), &profile, language, 10, 1000);
+        assert!(of("english") > of("") && of("") > of("german"));
     }
 }
