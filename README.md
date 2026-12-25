@@ -22,13 +22,14 @@ The interface is in Turkish. To remove it, turn off "Windows ile başlat", quit,
 - Previous and next, in the panel or on a headset or keyboard: play the station above or below in the list.
 - Icon (a radio tower): grey without waves is stopped, green is playing, blinking green and orange is connecting, red is no connection.
 - Search uses [radio-browser.info](https://www.radio-browser.info). Results come while you type; with an empty box it lists the most played stations of your country. A click listens to a station, the plus at its right adds it (keyboard: Enter listens, `+` or Insert adds). Each row shows the country code, genres and bit rate; they are kept in `%APPDATA%\radiolet\info.txt`.
+- Suggestions are off until you press "Önerileri aç" on the search page. Then the minutes heard per station and day are kept for 90 days in `%APPDATA%\radiolet\listen.txt`, on this computer only; after 30 minutes the empty search page shows stations of the genres you hear most. Turning "Öneri için geçmiş tut" off in the settings deletes the history.
 - Stations live in `%APPDATA%\radiolet\stations.txt`, one `Name | URL` per line. The pencil button edits, reorders and deletes them.
 - Every station keeps its own volume.
 - The magnifier next to the song looks it up on the chosen service; click it again to try the next one. With Spotify, Apple Music or Qobuz it first asks Deezer's open catalogue whether the song exists, and opens YouTube if not.
 - The gear button opens the settings: start with Windows, play on open, tray clicks, song pop-up, buffer, song search service, about. Switches flip on a click; the other rows open a list of choices. They are saved in `%APPDATA%\radiolet\settings.txt`.
 
 ## Network
-It connects only to the station you play, radio-browser.info (while the search page is open: what you type, or your country), Deezer (asked for the song when you click the magnifier) and GitHub (a daily version check; "Yeni sürümü haber ver" turns it off).
+It connects only to the station you play, radio-browser.info (while the search page is open: what you type, your country, and with suggestions on the genres you hear and the addresses of stations without a genre), Deezer (asked for the song when you click the magnifier) and GitHub (a daily version check; "Yeni sürümü haber ver" turns it off).
 
 ## Folder structure
 ```

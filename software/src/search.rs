@@ -2,7 +2,7 @@
 //! a click listens to one, the plus at its right puts it in the list.
 use crate::{
     SEARCH_ID, app, control, last_message, last_mouse_x, lock, net, net::Found, panel, play, post,
-    stations,
+    settings, stations, suggest,
 };
 use std::{
     cell::Cell,
@@ -25,13 +25,22 @@ const ID_ADD: usize = 22;
 pub const ID_STATUS: usize = 23;
 const ID_ALL: usize = 24;
 const ID_HOME: usize = 25;
+const ID_SUGGEST: usize = 26;
 
 const QUERY_CARD: [i32; 4] = [12, 52, 308, 84];
 const ROW: i32 = 44;
 /// Pause in typing before the search goes out.
 const PAUSE_MS: u32 = 400;
 
-static FOUND: Mutex<Option<std::result::Result<Vec<Found>, String>>> = Mutex::new(None);
+/// What a search brought back.
+struct Answer {
+    found: Vec<Found>,
+    /// Said above suggested stations; empty for plain results.
+    reason: String,
+    learned: Vec<(String, stations::Info)>,
+}
+
+static FOUND: Mutex<Option<std::result::Result<Answer, String>>> = Mutex::new(None);
 
 thread_local! {
     /// Only stations of the country chosen in Windows.
@@ -48,7 +57,9 @@ pub fn open() {
     );
     panel::send(control(search, ID_QUERY), EM_SETSEL, 0, -1);
     panel::hide(panel);
-    if app(|a| a.results.is_empty()) {
+    offer_suggestions(search);
+    // The empty page is rebuilt, since history and settings may have changed.
+    if query(search).is_empty() || app(|a| a.results.is_empty()) {
         start_search(search);
     }
 }
@@ -79,10 +90,29 @@ fn start_search(hwnd: HWND) {
         String::new()
     };
     set_status(hwnd, "Aranıyor...");
+    let suggesting = query.is_empty() && app(|a| a.settings.suggest);
+    let (info, listed) = app(|a| (a.info.clone(), a.stations.clone()));
+    offer_suggestions(hwnd);
     let id = SEARCH_ID.fetch_add(1, SeqCst) + 1;
     let target = hwnd.0 as isize;
     thread::spawn(move || {
-        let found = net::search(&query, &country).map_err(|e| e.message().to_string());
+        let search = || {
+            // Without enough history, or when that fails, the popular stations still show.
+            if suggesting && let Ok(Some(picks)) = suggest::picks(info, &listed, &country) {
+                return Ok(Answer {
+                    found: picks.found,
+                    reason: picks.reason,
+                    learned: picks.learned,
+                });
+            }
+            let found = net::search(&query, &country)?;
+            Ok::<_, windows::core::Error>(Answer {
+                found,
+                reason: String::new(),
+                learned: Vec::new(),
+            })
+        };
+        let found = search().map_err(|e| e.message().to_string());
         let mut slot = lock(&FOUND);
         if SEARCH_ID.load(SeqCst) == id {
             *slot = Some(found);
@@ -96,19 +126,15 @@ fn show_found(hwnd: HWND) {
         return;
     };
     let (items, status) = match found {
-        Ok(v) if v.is_empty() => (v, "Sonuç yok.".into()),
-        Ok(v) if query(hwnd).is_empty() => {
-            let home = net::home_country();
-            let status = if home.is_empty() {
-                "Çok dinlenenler".into()
-            } else {
-                format!("Çok dinlenenler: {}", net::country_name(&home))
-            };
-            (v, status)
-        }
-        Ok(v) => {
-            let n = v.len();
-            (v, format!("{n} istasyon \u{b7} tıkla: dinle, +: ekle"))
+        Ok(answer) => {
+            let status = status_of(hwnd, &answer);
+            app(|a| {
+                if !answer.learned.is_empty() {
+                    a.info.extend(answer.learned);
+                    stations::save_info(&a.info);
+                }
+            });
+            (answer.found, status)
         }
         Err(e) => (Vec::new(), format!("Arama başarısız: {e}")),
     };
@@ -120,6 +146,40 @@ fn show_found(hwnd: HWND) {
     app(|a| a.results = items);
     panel::set_rows(control(hwnd, ID_LIST), &labels);
     set_status(hwnd, &status);
+}
+
+fn status_of(hwnd: HWND, answer: &Answer) -> String {
+    if !answer.reason.is_empty() {
+        return answer.reason.clone();
+    }
+    if answer.found.is_empty() {
+        return "Sonuç yok.".into();
+    }
+    if !query(hwnd).is_empty() {
+        let n = answer.found.len();
+        return format!("{n} istasyon \u{b7} tıkla: dinle, +: ekle");
+    }
+    let home = net::home_country();
+    if app(|a| a.settings.suggest) {
+        "Dinledikçe öneriler burada çıkar.".into()
+    } else if home.is_empty() {
+        "Çok dinlenenler".into()
+    } else {
+        format!("Çok dinlenenler: {}", net::country_name(&home))
+    }
+}
+
+/// The button that turns suggestions on is there only while they are off.
+fn offer_suggestions(hwnd: HWND) {
+    let show = if app(|a| a.settings.suggest) {
+        SW_HIDE
+    } else {
+        SW_SHOWNA
+    };
+    // SAFETY: shows or hides our own control.
+    unsafe {
+        let _ = ShowWindow(control(hwnd, ID_SUGGEST), show);
+    }
 }
 
 fn selected(hwnd: HWND) -> Option<(stations::Station, stations::Info)> {
@@ -196,6 +256,7 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
         }
         ID_ALL => panel::draw_button(item, "", true, panel::Look::Choice(!HOME_ONLY.get())),
         ID_HOME => panel::draw_button(item, "", true, panel::Look::Choice(HOME_ONLY.get())),
+        ID_SUGGEST => panel::draw_button(item, "", true, panel::Look::Choice(false)),
         _ => panel::draw_button(item, "\u{E72B}", false, panel::Look::Plain),
     }
 }
@@ -207,7 +268,7 @@ extern "system" fn search_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             // SAFETY: plain query of this thread's focus.
             let focus = unsafe { GetFocus() };
             let list = control(hwnd, ID_LIST);
-            let buttons = [ID_BACK, ID_ALL, ID_HOME];
+            let buttons = [ID_BACK, ID_ALL, ID_HOME, ID_SUGGEST];
             match id {
                 // Enter lands here too: act on whatever has the focus.
                 ID_ENTER if focus == list => listen(hwnd),
@@ -237,6 +298,10 @@ extern "system" fn search_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                     }
                 }
                 ID_ADD => add(hwnd),
+                ID_SUGGEST if code == BN_CLICKED => {
+                    settings::allow_suggestions();
+                    start_search(hwnd);
+                }
                 ID_BACK if code == BN_CLICKED => panel::open(),
                 _ => {}
             }
@@ -291,6 +356,13 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 ID_HOME,
                 panel::BUTTON,
                 [82, 92, 182, 118],
+            ),
+            (
+                w!("BUTTON"),
+                w!("Önerileri aç"),
+                ID_SUGGEST,
+                panel::BUTTON,
+                [190, 92, 308, 118],
             ),
             (
                 w!("STATIC"),

@@ -7,6 +7,7 @@ Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 - Android uygulaması (telefon ve TV, henüz yayımlanmadı): istasyon listesi, arama, arka planda çalma, şarkı adı, yeniden bağlanma, uyku zamanlayıcısı, kumandayla kullanım
 - Windows: önceki ve sonraki istasyon; panelde düğme, kulaklıkta ve klavyede tuş
 - Windows: yayın kulesi simgesi (tepsi, panel ve exe); bağlantı kurulamayınca veya kopunca kırmızı
+- Windows: isteğe bağlı "Sana göre" önerileri (dinleme süresi ve istasyon türü; geçmiş yalnız bilgisayarda, varsayılan kapalı)
 - Windows: yazarken arama; sonuca tıklayınca listeye eklemeden dinleme, artı ile ekleme; ülke kodu, tür ve bit hızı; kutu boşken ülkende en çok dinlenenler
 
 ### Değişti

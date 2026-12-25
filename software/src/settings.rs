@@ -2,7 +2,7 @@
 use crate::{
     APP, CMD_PANEL, CMD_TOGGLE, app, command, control, lock, net, panel,
     panel::{Setting, Value},
-    popup, post, stations, stream, update,
+    popup, post, stations, stream, suggest, update,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -87,6 +87,8 @@ pub struct Settings {
     pub popup: bool,
     /// Say when a new version is out.
     pub updates: bool,
+    /// Keep what is listened to and suggest stations from it.
+    pub suggest: bool,
 }
 
 impl Default for Settings {
@@ -99,6 +101,7 @@ impl Default for Settings {
             autoplay: false,
             popup: true,
             updates: true,
+            suggest: false,
         }
     }
 }
@@ -119,6 +122,7 @@ impl Settings {
                 "play_on_open" => s.autoplay = value == 1,
                 "song_popup" => s.popup = value == 1,
                 "update_check" => s.updates = value == 1,
+                "suggestions" => s.suggest = value == 1,
                 _ => {}
             }
         }
@@ -128,14 +132,15 @@ impl Settings {
 
     fn text(&self) -> String {
         format!(
-            "left_click={}\nright_click={}\nbuffer={}\nsong_search={}\nplay_on_open={}\nsong_popup={}\nupdate_check={}\n",
+            "left_click={}\nright_click={}\nbuffer={}\nsong_search={}\nplay_on_open={}\nsong_popup={}\nupdate_check={}\nsuggestions={}\n",
             self.left,
             self.right,
             self.buffer,
             self.service,
             self.autoplay as u8,
             self.popup as u8,
-            self.updates as u8
+            self.updates as u8,
+            self.suggest as u8
         )
     }
 
@@ -299,7 +304,7 @@ thread_local! {
 }
 
 /// Row heights in 96 dpi pixels: the row itself, and a group's name above its first row.
-const ROW: i32 = 36;
+const ROW: i32 = 34;
 const HEADING: i32 = 24;
 const GAP: i32 = 10;
 
@@ -379,6 +384,15 @@ fn rows() -> Vec<Setting> {
         row(
             "Şarkıyı ara",
             pick(SERVICES[s.service].0),
+            0,
+            "",
+            false,
+            false,
+        ),
+        // Turning it off also deletes the history, and the label says what is kept.
+        row(
+            "Öneri için geçmiş tut",
+            Switch(s.suggest),
             0,
             "",
             false,
@@ -497,14 +511,31 @@ fn activate(hwnd: HWND) {
             Some(picked) => s.service = picked,
             None => return,
         },
-        8 => return show_page(hwnd, true),
+        8 => {
+            s.suggest = !s.suggest;
+            if !s.suggest {
+                suggest::forget();
+            }
+        }
+        9 => return show_page(hwnd, true),
         _ => return,
     }
     stream::BUFFER_MS.store(BUFFERS[s.buffer].1, SeqCst);
+    store(s);
+    fill(hwnd, row);
+}
+
+fn store(s: Settings) {
     app(|a| a.settings = s);
     // Losing a setting is harmless, so a failed write is ignored.
     let _ = fs::write(path(), s.text());
-    fill(hwnd, row);
+}
+
+/// Asked for on the search page.
+pub fn allow_suggestions() {
+    let mut s = app(|a| a.settings);
+    s.suggest = true;
+    store(s);
 }
 
 extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
@@ -639,6 +670,7 @@ mod tests {
             autoplay: true,
             popup: false,
             updates: false,
+            suggest: true,
         };
         assert_eq!(Settings::parse(&s.text()), s);
         assert!(!s.searches());
