@@ -43,8 +43,10 @@ struct Answer {
 static FOUND: Mutex<Option<std::result::Result<Answer, String>>> = Mutex::new(None);
 
 thread_local! {
-    /// Only stations of the country chosen in Windows.
+    /// For typed searches: only stations of the home country.
     static HOME_ONLY: Cell<bool> = const { Cell::new(false) };
+    /// For the empty box: the popular stations at home instead of the suggested ones.
+    static POPULAR: Cell<bool> = const { Cell::new(false) };
 }
 
 pub fn open() {
@@ -57,7 +59,6 @@ pub fn open() {
     );
     panel::send(control(search, ID_QUERY), EM_SETSEL, 0, -1);
     panel::hide(panel);
-    offer_suggestions(search);
     // The empty page is rebuilt, since history and settings may have changed.
     if query(search).is_empty() || app(|a| a.results.is_empty()) {
         start_search(search);
@@ -74,7 +75,33 @@ fn query(hwnd: HWND) -> String {
         .to_owned()
 }
 
-/// Searches for what is typed; with nothing typed, lists what is popular at home.
+/// The two buttons under the box are tabs while it is empty, and a country filter for a search.
+fn show_tabs(hwnd: HWND) {
+    let empty = query(hwnd).is_empty();
+    let home = net::home_country();
+    let name = net::country_name(&home);
+    let (first, second) = match (empty, home.is_empty()) {
+        (true, true) => ("Sana göre", "Popüler".into()),
+        (true, false) => ("Sana göre", format!("Popüler: {name}")),
+        (false, _) => ("Tümü", name),
+    };
+    panel::set_text(control(hwnd, ID_ALL), first);
+    panel::set_text(control(hwnd, ID_HOME), &second);
+    for button in [ID_ALL, ID_HOME] {
+        panel::repaint(control(hwnd, button), None);
+    }
+    // Suggestions are asked for where they would show, in place of the list.
+    let ask = empty && !POPULAR.get() && !app(|a| a.settings.suggest);
+    let shown = |on: bool| if on { SW_SHOWNA } else { SW_HIDE };
+    // SAFETY: shows or hides our own controls.
+    unsafe {
+        let _ = ShowWindow(control(hwnd, ID_SUGGEST), shown(ask));
+        let _ = ShowWindow(control(hwnd, ID_LIST), shown(!ask));
+        let _ = ShowWindow(control(hwnd, ID_HOME), shown(empty || !home.is_empty()));
+    }
+}
+
+/// Searches for what is typed; with nothing typed, fills the chosen tab.
 fn start_search(hwnd: HWND) {
     // SAFETY: stops our own timer; there may be none.
     unsafe {
@@ -89,22 +116,34 @@ fn start_search(hwnd: HWND) {
     } else {
         String::new()
     };
-    set_status(hwnd, "Aranıyor...");
-    let suggesting = query.is_empty() && app(|a| a.settings.suggest);
-    let artists = app(|a| a.settings.artists);
+    show_tabs(hwnd);
+    let suggesting = query.is_empty() && !POPULAR.get();
+    let settings = app(|a| a.settings);
     let (info, listed) = app(|a| (a.info.clone(), a.stations.clone()));
-    offer_suggestions(hwnd);
+    // Also drops the answer of a search that is still on its way.
     let id = SEARCH_ID.fetch_add(1, SeqCst) + 1;
+    if suggesting && !settings.suggest {
+        app(|a| a.results.clear());
+        panel::set_rows(control(hwnd, ID_LIST), &[]);
+        return set_status(hwnd, "Dinlediklerine göre öneri kapalı.");
+    }
+    set_status(hwnd, "Aranıyor...");
     let target = hwnd.0 as isize;
     thread::spawn(move || {
         let search = || {
-            // Without enough history, or when that fails, the popular stations still show.
-            if suggesting && let Ok(Some(picks)) = suggest::picks(info, &listed, &country, artists)
-            {
-                return Ok(Answer {
-                    found: picks.found,
-                    reason: picks.reason,
-                    learned: picks.learned,
+            if suggesting {
+                let picks = suggest::picks(info, &listed, &country, settings.artists)?;
+                return Ok(match picks {
+                    Some(picks) => Answer {
+                        found: picks.found,
+                        reason: picks.reason,
+                        learned: picks.learned,
+                    },
+                    None => Answer {
+                        found: Vec::new(),
+                        reason: "Henüz öneri çıkmadı; biraz dinle.".into(),
+                        learned: Vec::new(),
+                    },
                 });
             }
             let found = net::search(&query, &country)?;
@@ -161,27 +200,7 @@ fn status_of(hwnd: HWND, answer: &Answer) -> String {
         let n = answer.found.len();
         return format!("{n} istasyon \u{b7} tıkla: dinle, +: ekle");
     }
-    let home = net::home_country();
-    if app(|a| a.settings.suggest) {
-        "Dinledikçe öneriler burada çıkar.".into()
-    } else if home.is_empty() {
-        "Çok dinlenenler".into()
-    } else {
-        format!("Çok dinlenenler: {}", net::country_name(&home))
-    }
-}
-
-/// The button that turns suggestions on is there only while they are off.
-fn offer_suggestions(hwnd: HWND) {
-    let show = if app(|a| a.settings.suggest) {
-        SW_HIDE
-    } else {
-        SW_SHOWNA
-    };
-    // SAFETY: shows or hides our own control.
-    unsafe {
-        let _ = ShowWindow(control(hwnd, ID_SUGGEST), show);
-    }
+    "En çok dinlenenler".into()
 }
 
 fn selected(hwnd: HWND) -> Option<(stations::Station, stations::Info)> {
@@ -256,8 +275,17 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
             let selected = item.itemState.0 & ODS_SELECTED.0 != 0;
             panel::draw_row(item, row, selected);
         }
-        ID_ALL => panel::draw_button(item, "", true, panel::Look::Choice(!HOME_ONLY.get())),
-        ID_HOME => panel::draw_button(item, "", true, panel::Look::Choice(HOME_ONLY.get())),
+        ID_ALL | ID_HOME => {
+            // SAFETY: the item's own window; its parent is the search page.
+            let page = unsafe { GetParent(item.hwndItem) }.unwrap_or_default();
+            let chosen = if query(page).is_empty() {
+                &POPULAR
+            } else {
+                &HOME_ONLY
+            };
+            let on = chosen.get() == (item.CtlID as usize == ID_HOME);
+            panel::draw_button(item, "", true, panel::Look::Choice(on));
+        }
         ID_SUGGEST => panel::draw_button(item, "", true, panel::Look::Choice(false)),
         _ => panel::draw_button(item, "\u{E72B}", false, panel::Look::Plain),
     }
@@ -285,10 +313,12 @@ extern "system" fn search_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                     }
                 }
                 ID_ALL | ID_HOME if code == BN_CLICKED => {
-                    HOME_ONLY.set(id == ID_HOME);
-                    for button in [ID_ALL, ID_HOME] {
-                        panel::repaint(control(hwnd, button), None);
-                    }
+                    let chosen = if query(hwnd).is_empty() {
+                        &POPULAR
+                    } else {
+                        &HOME_ONLY
+                    };
+                    chosen.set(id == ID_HOME);
                     start_search(hwnd);
                 }
                 // Arrow keys also change the selection; only a mouse click should act.
@@ -336,8 +366,6 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
     let [l, t, r, b] = QUERY_CARD;
     let query = [l + 10, t + 6, r - 10, b - 6];
     let list = panel::LIST | LBS_WANTKEYBOARDINPUT as u32;
-    let home = net::home_country();
-    let home_name = HSTRING::from(net::country_name(&home));
     let hwnd = panel::create_flyout(
         instance,
         w!("RadioletSearch"),
@@ -347,24 +375,24 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
             (w!("EDIT"), w!(""), ID_QUERY, edit, query),
             (
                 w!("BUTTON"),
-                w!("Tümü"),
+                w!("Sana göre"),
                 ID_ALL,
                 panel::BUTTON,
-                [12, 92, 76, 118],
+                [12, 92, 112, 118],
             ),
             (
                 w!("BUTTON"),
                 w!(""),
                 ID_HOME,
                 panel::BUTTON,
-                [82, 92, 182, 118],
+                [118, 92, 268, 118],
             ),
             (
                 w!("BUTTON"),
                 w!("Önerileri aç"),
                 ID_SUGGEST,
                 panel::BUTTON,
-                [190, 92, 308, 118],
+                [90, 240, 230, 272],
             ),
             (
                 w!("STATIC"),
@@ -395,13 +423,6 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
         0,
         panel::px(ROW) as isize,
     );
-    panel::set_text(control(hwnd, ID_HOME), &home_name.to_string_lossy());
-    if home.is_empty() {
-        // SAFETY: hides our own control.
-        unsafe {
-            let _ = ShowWindow(control(hwnd, ID_HOME), SW_HIDE);
-        }
-    }
     // Shown while the box is empty, and read out as its name.
     let hint = w!("İstasyon adı");
     panel::send(

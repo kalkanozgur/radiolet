@@ -34,6 +34,8 @@ pub struct Found {
     /// The line under the name: country, genres and bit rate.
     pub detail: String,
     pub clicks: u32,
+    /// As the directory has it: "turkish", "english,german", or empty.
+    pub language: String,
 }
 
 fn geo_name(code: &str) -> Option<String> {
@@ -128,6 +130,7 @@ fn stations_at(url: String) -> Result<Vec<Found>> {
             info,
             detail,
             clicks: o.GetNamedNumber(h!("clickcount")).unwrap_or(0.0) as u32,
+            language: text(h!("language")).to_lowercase(),
         });
     }
     Ok(found)
@@ -196,6 +199,14 @@ pub fn artist_tags(artist: &str) -> Result<Vec<String>> {
         }
     }
     Ok(tags)
+}
+
+/// The most played English-language stations of one genre, anywhere.
+pub fn tagged_english(tag: &str) -> Result<Vec<Found>> {
+    stations_at(format!(
+        "{API}&tag={}&tagExact=true&language=english",
+        escape(tag)?
+    ))
 }
 
 /// What the directory knows about an address; none when it is not listed there.
