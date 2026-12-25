@@ -690,7 +690,6 @@ extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
         }
         WM_LOGOS => {
             let panel = app(|a| a.panel);
-            panel::refresh_lists();
             panel::refresh_logo(panel);
             panel::repaint(panel, None);
         }

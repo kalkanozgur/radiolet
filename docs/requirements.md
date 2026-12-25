@@ -13,7 +13,7 @@ Windows tepsisinden, Android telefondan ve televizyondan radyo dinlemek; çok az
 | F5 | radio-browser.info üzerinden yazarken arama, eklemeden dinleme, ekleme | Var |
 | F15 | İsteğe bağlı istasyon önerisi; dinleme geçmişi yalnız bilgisayarda, kapatınca silinir | Var |
 | F16 | Dinleme geçmişi (istasyon, şarkı): son 200 kayıt, yalnız bilgisayarda, kapatınca silinir | Var |
-| F18 | Şarkı kapağı, tarzı ve yılı (Deezer, kapatılabilir); istasyon logoları | Var |
+| F18 | Şarkı kapağı, tarzı ve yılı (Deezer, kapatılabilir); kartta istasyon logosu | Var |
 | F17 | Koyu/açık/sistem teması; Türkçe, İngilizce ve sistem dili | Var |
 | F6 | Çalan şarkı adı (ICY gönderen istasyonlarda) | Var |
 | F7 | Bağlanırken simgenin turuncu dalgaları dışa yayılır; bağlantı yokken kırmızı ve çarpılıdır | Var |
