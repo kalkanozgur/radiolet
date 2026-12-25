@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layout_marginLeft="@dimen/edge_x"
+    android:layout_marginTop="@dimen/edge_y"
+    android:layout_marginRight="@dimen/edge_x"
+    android:layout_marginBottom="@dimen/edge_y"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp">
+
+        <Button
+            android:id="@+id/all"
+            style="@style/Tab"
+            android:text="@string/all_songs" />
+
+        <Button
+            android:id="@+id/favorites"
+            style="@style/Tab"
+            android:text="@string/favorites" />
+
+        <Button
+            android:id="@+id/clear"
+            style="@style/Tab"
+            android:text="@string/clear_history" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <ListView
+            android:id="@+id/list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:divider="@null"
+            android:listSelector="@drawable/focus" />
+
+        <TextView
+            android:id="@+id/empty"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:padding="32dp" />
+    </FrameLayout>
+</LinearLayout>

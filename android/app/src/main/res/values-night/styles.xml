@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="accent">#6FD08C</color>
-    <color name="background">#121412</color>
-    <color name="bar">#1F231F</color>
+    <color name="background">#202020</color>
+    <color name="bar">#2B2B2B</color>
     <color name="focus">#406FD08C</color>
 
     <style name="AppTheme" parent="android:Theme.Material.NoActionBar">

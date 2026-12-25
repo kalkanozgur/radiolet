@@ -324,3 +324,42 @@ mod tests {
         );
     }
 }
+
+/// Whether a title only repeats the station's name: no dash, and every word of it is in the name.
+pub fn is_name(title: &str, station: &str) -> bool {
+    fn words(text: &str) -> Vec<String> {
+        let plain: String = text
+            .to_lowercase()
+            .chars()
+            .filter(|&c| c != '\u{307}')
+            .map(|c| match c {
+                'ç' => 'c',
+                'ğ' => 'g',
+                'ı' => 'i',
+                'ö' => 'o',
+                'ş' => 's',
+                'ü' => 'u',
+                other => other,
+            })
+            .collect();
+        let parts = plain.split(|c: char| !c.is_alphanumeric());
+        parts.filter(|w| !w.is_empty()).map(String::from).collect()
+    }
+    let (title_words, name) = (words(title), words(station));
+    !title.contains(" - ")
+        && !title_words.is_empty()
+        && title_words.iter().all(|w| name.contains(w))
+}
+
+#[cfg(test)]
+mod name_tests {
+    #[test]
+    fn a_station_naming_itself_is_not_a_song() {
+        use super::is_name;
+        assert!(is_name("CGTN TURK", "CGTN Türk Radyo"));
+        assert!(is_name("SÜPER FM", "Süper FM"));
+        assert!(!is_name("Sanatçı - CGTN Türk", "CGTN Türk Radyo"));
+        assert!(!is_name("Nostalgia", "CGTN Türk Radyo"));
+        assert!(!is_name("", "CGTN Türk Radyo"));
+    }
+}

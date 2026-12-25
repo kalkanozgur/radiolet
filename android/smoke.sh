@@ -47,7 +47,7 @@ picture 3-menu
 expect PopupWindow
 key BACK
 expect MainActivity
-key DPAD_UP; key DPAD_UP; key DPAD_RIGHT; key DPAD_CENTER # past the sleep timer
+key DPAD_UP; key DPAD_UP; key DPAD_CENTER # from the first row up to the search button
 picture 4-search
 expect SearchActivity
 
@@ -55,7 +55,7 @@ expect SearchActivity
 adb shell am force-stop "$app"
 adb shell am start -W -n "$screen"
 sleep 2
-adb shell input swipe 960 222 960 222 1000
+adb shell input swipe 960 430 960 430 1000
 picture 5-long-press
 expect PopupWindow
 key BACK

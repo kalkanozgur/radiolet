@@ -662,6 +662,13 @@ extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
             _ => {}
         },
         WM_SONG if wp.0 as u32 == PLAY_ID.load(SeqCst) => {
+            // Between songs some stations send their own name; that is not a song.
+            if let Some(name) = app(|a| a.current.as_ref().map(|s| s.name.clone())) {
+                let mut song = lock(&SONG);
+                if stations::is_name(&song, &name) {
+                    song.clear();
+                }
+            }
             let (details, hwnd) = app(|a| {
                 a.note_song();
                 a.tell_windows();

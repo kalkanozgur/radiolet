@@ -4,6 +4,9 @@ Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 ## [Unreleased]
 
 ### Eklendi
+- Android: açık geçmiş kendini yeniler; kartta istasyon logosu; şarkı araması varsayılan olarak Spotify uygulamasında açılır
+- Yayın yalnız istasyon adını gönderince bu şarkı sayılmaz (Windows ve Android)
+- Android: üstte şarkı kartı, ülke kodu rozetleri, altta önceki/çal/sonraki, dalgalı anten simgesi; şarkıyı serviste arama, geçmiş ve favoriler (bildirimde +), şarkı kapağı/tarz/yıl ve istasyon logosu, "Önerilen" ve "Popüler"
 - Android uygulaması (telefon ve TV, henüz yayımlanmadı): istasyon listesi, arama, arka planda çalma, şarkı adı, yeniden bağlanma, uyku zamanlayıcısı, kumandayla kullanım
 - Windows: önceki ve sonraki istasyon; panelde düğme, kulaklıkta ve klavyede tuş
 - Windows: yayın kulesi simgesi (tepsi, panel ve exe); bağlantı kurulamayınca veya kopunca kırmızı

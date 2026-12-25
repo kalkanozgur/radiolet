@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One wave after another while the station is being connected to. -->
+<animation-list xmlns:android="http://schemas.android.com/apk/res/android"
+    android:oneshot="false">
+    <item
+        android:drawable="@drawable/ic_antenna_1"
+        android:duration="260" />
+    <item
+        android:drawable="@drawable/ic_antenna_2"
+        android:duration="260" />
+    <item
+        android:drawable="@drawable/ic_antenna_3"
+        android:duration="260" />
+</animation-list>

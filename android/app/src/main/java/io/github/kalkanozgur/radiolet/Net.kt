@@ -1,41 +1,93 @@
 package io.github.kalkanozgur.radiolet
 
 import org.json.JSONArray
-import java.net.HttpURLConnection
-import java.net.URL
+import org.json.JSONException
+import java.io.IOException
 import java.net.URLEncoder
+import java.util.Locale
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.Charset
 
 const val USER_AGENT = "radiolet/0.1"
 
-private const val API =
-    "https://all.api.radio-browser.info/json/stations/search" +
-        "?hidebroken=true&order=clickcount&reverse=true&limit=100&name="
+private const val DIRECTORY = "https://all.api.radio-browser.info/json/stations/"
+private const val SEARCH = DIRECTORY + "search?hidebroken=true&order=clickcount&reverse=true&limit="
+private const val MOST_ANSWER = 2_000_000
 
-class Found(val station: Station, val detail: String) {
-    override fun toString() = if (detail.isEmpty()) station.name else "${station.name}  ($detail)"
+/** A station as the directory describes it. */
+class Found(
+    val station: Station,
+    val info: Info,
+    /** As the directory has it: "turkish", "english,german", or empty. */
+    val language: String = "",
+    /** All its tags, before [Info] keeps the first few. */
+    val tags: String = "",
+    /** Bit rate in kbit/s; 0 when the directory does not know. */
+    val rate: Int = 0,
+    val clicks: Int = 0,
+) {
+    val detail = listOf(info.country, info.tags.take(3).joinToString(", "), if (rate > 0) "$rate kbps" else "")
+        .filter(String::isNotEmpty).joinToString(" · ")
 }
 
+private fun encode(text: String) = URLEncoder.encode(text, "UTF-8")
+
 /** Asks radio-browser.info; blocks, so not for the main thread. */
-fun searchStations(query: String): List<Found> {
-    val connection = URL(API + URLEncoder.encode(query, "UTF-8")).openConnection() as HttpURLConnection
-    connection.connectTimeout = 10_000
-    connection.readTimeout = 10_000
-    connection.setRequestProperty("User-Agent", USER_AGENT)
-    val answer = try {
-        JSONArray(connection.inputStream.use { it.readBytes() }.decodeToString())
-    } finally {
-        connection.disconnect()
-    }
+private fun ask(url: String): JSONArray = JSONArray(download(url, MOST_ANSWER).decodeToString())
+
+private fun found(url: String): List<Found> {
+    val answer = ask(url)
     return (0 until answer.length()).mapNotNull { i ->
         val item = answer.getJSONObject(i)
-        Stations.fromInput(item.optString("name"), item.optString("url_resolved"))?.let {
-            val detail = listOf("countrycode", "codec", "bitrate").map(item::optString)
-            Found(it, detail.filter { text -> text !in setOf("", "0", "UNKNOWN") }.joinToString(" "))
+        val station = Stations.fromInput(item.optString("name"), item.optString("url_resolved"))
+        station?.let {
+            val tags = item.optString("tags")
+            Found(
+                it,
+                Info.of(item.optString("countrycode"), tags),
+                item.optString("language"),
+                tags,
+                item.optInt("bitrate"),
+                item.optInt("clickcount"),
+            )
         }
     }.distinctBy { it.station.url }
+}
+
+private fun inCountry(country: String) = if (country.isEmpty()) "" else "&countrycode=" + encode(country)
+
+fun searchStations(query: String): List<Found> = found(SEARCH + "100&name=" + encode(query))
+
+/** The most played stations of a country. */
+fun popularStations(country: String): List<Found> = found(SEARCH + "40" + inCountry(country))
+
+/** The most played stations of a genre, in a country or in English anywhere. */
+fun taggedStations(tag: String, country: String?): List<Found> {
+    val where = if (country == null) "&language=english" else inCountry(country)
+    return found(SEARCH + "40&tagExact=true&tag=" + encode(tag) + where)
+}
+
+/** What the directory knows of a station of the list: by its address, or else by its name. */
+fun describeStation(station: Station, country: String): Info? {
+    fun best(all: List<Found>) = (all.firstOrNull { it.info.tags.isNotEmpty() } ?: all.firstOrNull())?.info
+    return best(found(DIRECTORY + "byurl?url=" + encode(station.url)))
+        ?: best(
+            found(SEARCH + "40&name=" + encode(station.name) + inCountry(country))
+                .filter { it.station.name.equals(station.name, true) },
+        )
+}
+
+/** The address of the station's logo: by its stream address, or else by its exact name. */
+@Throws(IOException::class, JSONException::class)
+fun logoAddress(station: Station): String? {
+    fun first(url: String): String? {
+        val answer = ask(url)
+        return (0 until answer.length()).map { answer.getJSONObject(it).optString("favicon") }
+            .firstOrNull { it.startsWith("http://") || it.startsWith("https://") }
+    }
+    return first(DIRECTORY + "byurl?url=" + encode(station.url))
+        ?: first(SEARCH + "10&nameExact=true&name=" + encode(station.name))
 }
 
 /** Song name out of an ICY block; empty when it has none. UTF-8 or, on older Turkish servers, Windows-1254. */
@@ -49,4 +101,13 @@ fun songTitle(icy: ByteArray): String {
     val title = rest.substringBefore("';", rest.trimEnd('\u0000', '\'')).trim()
     // Some stations put a tab between artist and song.
     return if (title == "-") "" else title.replace("\t", " - ")
+}
+
+/** Whether a title only repeats the station's name: no dash, and every word of it is in the name. */
+fun isStationName(title: String, station: String): Boolean {
+    fun words(text: String) = text.lowercase(Locale.ROOT).replace("\u0307", "")
+        .map { "cgiosu".getOrNull("çğıöşü".indexOf(it)) ?: it }.joinToString("")
+        .split(Regex("[^\\p{L}\\p{N}]+")).filter(String::isNotEmpty)
+    val own = words(title)
+    return " - " !in title && own.isNotEmpty() && words(station).containsAll(own)
 }

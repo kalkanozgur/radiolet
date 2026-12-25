@@ -27,6 +27,7 @@ import androidx.media3.exoplayer.metadata.MetadataRenderer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.extractor.metadata.icy.IcyInfo
+import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSession.ConnectionResult
@@ -36,17 +37,29 @@ import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionCommands
 import androidx.media3.session.SessionResult
+import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.concurrent.thread
 
 private const val AFTER_END_MS = 1_000L
 private const val AFTER_ERROR_MS = 5_000L
 private const val GIVE_UP_MS = 30 * 60_000L
+private const val MINUTE_MS = 60_000L
 
 /** Stops the radio after [SLEEP_MINUTES], 0 turns that off; the session extras tell the time as [SLEEP_AT]. */
 val SLEEP = SessionCommand("radiolet.sleep", Bundle.EMPTY)
 const val SLEEP_MINUTES = "minutes"
 const val SLEEP_AT = "sleep_at"
+
+/** Adds the song heard to the favorites, or takes it out. */
+val LIKE = SessionCommand("radiolet.like", Bundle.EMPTY)
+
+/** The station's name, the song and its genre and year travel in the metadata. */
+const val FACTS = "facts"
 
 /** Plays the stations; the screens, the notification, headsets and remotes all control it from outside. */
 @OptIn(UnstableApi::class)
@@ -65,6 +78,20 @@ class RadioService : MediaSessionService() {
     private var silent = false
     private val sleep = Runnable { player.pause() }
     private lateinit var wakeLock: PowerManager.WakeLock
+
+    /** The song on air, as the station sends it. */
+    private var song = ""
+
+    /** Counts the minutes heard, for the suggestions. */
+    private val minute = object : Runnable {
+        override fun run() {
+            val url = player.currentMediaItem?.mediaId
+            if (url != null && player.isPlaying && Settings.on(this@RadioService, Settings.LISTENING)) {
+                Suggest.record(this@RadioService, url)
+            }
+            handler.postDelayed(this, MINUTE_MS)
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -94,6 +121,7 @@ class RadioService : MediaSessionService() {
             .setCallback(Requests())
             .setSessionActivity(PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE))
             .build()
+        handler.postDelayed(minute, MINUTE_MS)
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider(this).apply { setSmallIcon(R.drawable.ic_radio) },
         )
@@ -106,6 +134,47 @@ class RadioService : MediaSessionService() {
         session.release()
         player.release()
         super.onDestroy()
+    }
+
+    /** The plus on the notification and the lock screen; a check once the song is a favorite. */
+    private fun offerLike() {
+        if (song.isEmpty()) {
+            session.setMediaButtonPreferences(ImmutableList.of())
+            return
+        }
+        val on = History.isFavorite(this, song)
+        val button = CommandButton.Builder(if (on) CommandButton.ICON_CHECK_CIRCLE_FILLED else CommandButton.ICON_PLUS)
+            .setSessionCommand(LIKE)
+            .setDisplayName(getString(if (on) R.string.unlike_song else R.string.like_song))
+            .build()
+        session.setMediaButtonPreferences(ImmutableList.of(button))
+    }
+
+    /** Puts the picture, genre and year on the song, if it is still the one on air. */
+    private fun decorate(url: String, name: String, picture: ByteArray?, facts: String) {
+        val item = player.currentMediaItem ?: return
+        if (item.mediaId != url || song != name) return
+        val metadata = item.mediaMetadata.buildUpon()
+            .setArtworkData(picture, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+            .setExtras(Bundle().apply { putString(FACTS, facts) })
+            .build()
+        val named = item.buildUpon().setMediaMetadata(metadata).build()
+        if (named != item) player.replaceMediaItem(player.currentMediaItemIndex, named)
+    }
+
+    /** Fetches the cover of the song, or else the station's logo, off the main thread. */
+    private fun dress(url: String, name: String) {
+        val station = Stations.load(this).find { it.url == url } ?: return
+        val covers = Settings.on(this, Settings.COVERS) && " - " in name
+        thread {
+            val track = if (covers) findTrack(Settings.searchWords(name)) else null
+            val picture = track?.cover ?: stationLogo(this, station)
+            handler.post {
+                val facts = track?.facts.orEmpty()
+                if (facts.isNotEmpty() && Settings.on(this, Settings.SONG_HISTORY)) History.describe(this, name, facts)
+                decorate(url, name, picture, facts)
+            }
+        }
     }
 
     private fun sleepIn(minutes: Int) {
@@ -161,6 +230,12 @@ class RadioService : MediaSessionService() {
             handler.removeCallbacks(giveUp)
             silent = false
             if (item == null) return
+            // Only a newly chosen station has no artist line; a new song of the same one has.
+            if (item.mediaMetadata.artist == null) {
+                song = ""
+                offerLike()
+                dress(item.mediaId, "")
+            }
             Stations.saveLast(this@RadioService, item.mediaId)
             // The address was corrected after an error: the reconnect removed above was the only one on its way.
             val over = player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED
@@ -171,12 +246,24 @@ class RadioService : MediaSessionService() {
             for (i in 0 until metadata.length()) (metadata[i] as? IcyInfo)?.let { showSong(songTitle(it.rawMetadata)) }
         }
 
-        private fun showSong(song: String) {
+        private fun showSong(new: String) {
             val item = player.currentMediaItem ?: return
-            val named = item.buildUpon()
-                .setMediaMetadata(describe(item.mediaMetadata.station.toString(), song))
+            // Between songs some stations send their own name; that is not a song.
+            val own = item.mediaMetadata.station.toString()
+            val name = History.clean(new).takeUnless { isStationName(it, own) }.orEmpty()
+            if (name == song) return
+            song = name
+            offerLike()
+            val station = item.mediaMetadata.station.toString()
+            val metadata = describe(station, name).buildUpon()
+                .setArtworkData(item.mediaMetadata.artworkData, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
                 .build()
-            if (named != item) player.replaceMediaItem(player.currentMediaItemIndex, named)
+            player.replaceMediaItem(player.currentMediaItemIndex, item.buildUpon().setMediaMetadata(metadata).build())
+            if (name.isEmpty()) return
+            if (Settings.on(this@RadioService, Settings.SONG_HISTORY)) {
+                History.add(this@RadioService, Heard(now(), History.clean(station), name))
+            }
+            dress(item.mediaId, name)
         }
     }
 
@@ -211,7 +298,7 @@ class RadioService : MediaSessionService() {
         override fun onConnect(session: MediaSession, controller: ControllerInfo): ConnectionResult {
             val result = ConnectionResult.AcceptedResultBuilder(session, controller)
             if (controller.packageName == packageName) {
-                result.setAvailableSessionCommands(SessionCommands.Builder().add(SLEEP).build())
+                result.setAvailableSessionCommands(SessionCommands.Builder().add(SLEEP).add(LIKE).build())
             }
             return result.build()
         }
@@ -223,6 +310,11 @@ class RadioService : MediaSessionService() {
             args: Bundle,
         ): ListenableFuture<SessionResult> {
             if (command == SLEEP && player.playWhenReady) sleepIn(args.getInt(SLEEP_MINUTES))
+            val station = player.currentMediaItem?.mediaMetadata?.station
+            if (command == LIKE && song.isNotEmpty() && station != null) {
+                History.toggle(this@RadioService, Heard(now(), History.clean(station.toString()), song))
+                offerLike()
+            }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
 
@@ -251,6 +343,8 @@ class RadioService : MediaSessionService() {
     }
 
     private companion object {
+        fun now(): String = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date())
+
         val NEXT = intArrayOf(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
         val PREVIOUS = intArrayOf(Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
 
