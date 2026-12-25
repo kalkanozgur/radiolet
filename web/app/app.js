@@ -81,11 +81,15 @@ const badgeOf = (station, what = known()) => what[station.url]?.country || [...s
 /** The country codes of the list, for the stations typed in by hand. */
 async function learnCountries() {
   const what = known();
+  let learned = false;
   for (const station of stations().filter((s) => !what[s.url]?.country)) {
     const found = await net.describe(station, country).catch(() => null);
-    if (found) learn(station.url, found);
+    if (!found) continue;
+    learn(station.url, found);
+    learned = true;
   }
-  renderList();
+  // Drawn again only for news: it would drop a held key.
+  if (learned) renderList();
 }
 
 // --- player ---
@@ -227,7 +231,8 @@ async function newSong({ station, song, cover }) {
     }
   }
   if (player.state.song !== song || !settings.notify || globalThis.Notification?.permission !== 'granted') return;
-  const worker = await navigator.serviceWorker.ready;
+  const worker = await navigator.serviceWorker?.ready;
+  if (!worker || player.state.song !== song) return;
   await worker.showNotification(song, {
     body: station.name,
     icon: cover || more.cover || logos[station.url] || 'icon.svg',
@@ -573,7 +578,8 @@ async function importList(file) {
 function exportList() {
   const link = element('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/plain' })), download: 'stations.txt' });
   link.click();
-  URL.revokeObjectURL(link.href);
+  // Some browsers start the download later.
+  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
 }
 
 // --- wiring ---
