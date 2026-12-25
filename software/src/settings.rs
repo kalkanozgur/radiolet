@@ -27,6 +27,8 @@ const ROWS: u32 = panel::LIST & !(LBS_OWNERDRAWFIXED as u32) | LBS_OWNERDRAWVARI
 const ID_OPEN: usize = 1; // IDOK, so Enter triggers it
 const ID_BACK: usize = 2; // IDCANCEL, so Esc triggers it
 pub const ID_LIST: usize = 50;
+const ID_ABOUT: usize = 51;
+const ID_QUIT: usize = 52;
 
 pub const CMD_NEXT: usize = 17;
 pub const CMD_MUTE: usize = 18;
@@ -324,7 +326,6 @@ thread_local! {
 /// Row heights in 96 dpi pixels: the row itself, and a group's name above its first row.
 const ROW: i32 = 32;
 const HEADING: i32 = 22;
-const GAP: i32 = 8;
 
 fn rows() -> Vec<Setting> {
     let row = |name: &str, value, above, heading, first, last| Setting {
@@ -347,7 +348,6 @@ fn rows() -> Vec<Setting> {
     }
     let s = app(|a| a.settings);
     let pick = |v: &str| Value::Choice(v.into());
-    let about = update::available().map_or("\u{203A}".into(), |tag| format!("{tag} çıktı"));
     use Value::Switch;
     vec![
         row(
@@ -425,7 +425,6 @@ fn rows() -> Vec<Setting> {
             false,
             true,
         ),
-        row("Hakkında", Value::Text(about), GAP, "", true, true),
     ]
 }
 
@@ -449,8 +448,22 @@ fn fill(hwnd: HWND, row: usize) {
 
 fn show_page(hwnd: HWND, about: bool) {
     IN_ABOUT.set(about);
+    // SAFETY: shows or hides our own button; the about page needs none to reach itself.
+    unsafe {
+        let shown = if about { SW_HIDE } else { SW_SHOWNA };
+        let _ = ShowWindow(control(hwnd, ID_ABOUT), shown);
+    }
+    name_about(hwnd);
     fill(hwnd, 0);
     panel::repaint(hwnd, None);
+}
+
+/// The button's name is what a screen reader says, so it tells of a new version too.
+fn name_about(hwnd: HWND) {
+    let name =
+        update::available().map_or("Hakkında".into(), |tag| format!("Hakkında: {tag} çıktı"));
+    panel::set_text(control(hwnd, ID_ABOUT), &name);
+    panel::repaint(control(hwnd, ID_ABOUT), None);
 }
 
 pub fn open() {
@@ -558,7 +571,6 @@ fn activate(hwnd: HWND) {
                 suggest::forget_artists();
             }
         }
-        10 => return show_page(hwnd, true),
         _ => return,
     }
     stream::BUFFER_MS.store(BUFFERS[s.buffer].1, SeqCst);
@@ -586,7 +598,11 @@ extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -
             // SAFETY: plain query of this thread's focus.
             let focus = unsafe { GetFocus() };
             match id {
-                ID_OPEN if focus == control(hwnd, ID_BACK) => {
+                ID_OPEN
+                    if [ID_BACK, ID_ABOUT, ID_QUIT]
+                        .iter()
+                        .any(|b| focus == control(hwnd, *b)) =>
+                {
                     panel::send(focus, BM_CLICK, 0, 0);
                 }
                 ID_OPEN => activate(hwnd),
@@ -599,10 +615,13 @@ extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -
                 ID_LIST if code == LBN_DBLCLK => activate(hwnd),
                 ID_BACK if code == BN_CLICKED && IN_ABOUT.get() => show_page(hwnd, false),
                 ID_BACK if code == BN_CLICKED => panel::open(),
+                ID_ABOUT if code == BN_CLICKED => show_page(hwnd, true),
+                ID_QUIT if code == BN_CLICKED => command(crate::CMD_QUIT),
                 _ => {}
             }
         }
         update::WM_UPDATE => {
+            name_about(hwnd);
             if IN_ABOUT.get() {
                 fill(hwnd, 0);
             }
@@ -631,7 +650,16 @@ extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -
             item if item.CtlID as usize == ID_LIST => {
                 panel::draw_setting(item, rows().get(item.itemID as usize))
             }
-            item => panel::draw_button(item, "\u{E72B}", false, panel::Look::Plain),
+            item => {
+                // A newer version lights the button up.
+                let (glyph, look) = match item.CtlID as usize {
+                    ID_ABOUT if update::available().is_some() => ("\u{E946}", panel::Look::Accent),
+                    ID_ABOUT => ("\u{E946}", panel::Look::Plain),
+                    ID_QUIT => ("\u{E7E8}", panel::Look::Plain),
+                    _ => ("\u{E72B}", panel::Look::Plain),
+                };
+                panel::draw_button(item, glyph, false, look)
+            }
         },
         WM_PAINT => panel::paint(hwnd, |dc| {
             let title = if IN_ABOUT.get() {
@@ -639,7 +667,7 @@ extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -
             } else {
                 "Ayarlar"
             };
-            panel::draw_title(dc, title, [52, 8, 300, 44]);
+            panel::draw_title(dc, title, [52, 8, 232, 44]);
         }),
         _ => return panel::flyout_proc(hwnd, msg, wp, lp),
     }
@@ -666,6 +694,20 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 ID_BACK,
                 panel::BUTTON,
                 [12, 8, 44, 44],
+            ),
+            (
+                w!("BUTTON"),
+                w!("Hakkında"),
+                ID_ABOUT,
+                panel::BUTTON,
+                [240, 8, 272, 40],
+            ),
+            (
+                w!("BUTTON"),
+                w!("Çıkış"),
+                ID_QUIT,
+                panel::BUTTON,
+                [276, 8, 308, 40],
             ),
         ],
     )

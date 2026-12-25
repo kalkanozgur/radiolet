@@ -33,6 +33,7 @@ const CARD: [i32; 4] = [12, 324, 308, 378];
 const SPEAKER: [i32; 4] = [12, 386, 40, 414];
 pub const LOGO_SIZE: i32 = 28;
 const LOGO: [i32; 4] = [12, 10, 12 + LOGO_SIZE, 10 + LOGO_SIZE];
+const NAME: [i32; 4] = [46, 6, 146, 42];
 
 #[derive(Clone, Copy, Default)]
 struct Theme {
@@ -798,6 +799,25 @@ pub fn draw_button(item: &DRAWITEMSTRUCT, glyph: &str, labelled: bool, look: Loo
     }
 }
 
+/// Three dots, one above the other; the icon font has them only side by side.
+fn draw_more(item: &DRAWITEMSTRUCT) {
+    draw_button(item, " ", false, Look::Plain);
+    let (theme, r) = (THEME.get(), item.rcItem);
+    let (x, y) = ((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+    let hot = HOVER.get().0 == item.hwndItem || item.itemState.0 & ODS_FOCUS.0 != 0;
+    let back = if hot { theme.hover } else { theme.back };
+    for step in [-1, 0, 1] {
+        let middle = y + step * px(6);
+        let dot = RECT {
+            left: x - px(2),
+            top: middle - px(2),
+            right: x + px(2),
+            bottom: middle + px(2),
+        };
+        fill_smooth(item.hDC, &dot, theme.text, back, px(4), None);
+    }
+}
+
 fn draw_item(item: &DRAWITEMSTRUCT) {
     match item.CtlID as usize {
         ID_LIST => {
@@ -820,8 +840,7 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
         }
         CMD_SEARCH => draw_button(item, "\u{E721}", true, Look::Pill),
         CMD_EDIT => draw_button(item, "\u{E70F}", false, Look::OnCard),
-        CMD_SETTINGS => draw_button(item, "\u{E713}", false, Look::Plain),
-        CMD_QUIT => draw_button(item, "\u{E7E8}", false, Look::Plain),
+        CMD_SETTINGS => draw_more(item),
         CMD_SONG => draw_button(item, "\u{E721}", false, Look::OnCard),
         settings::CMD_SERVICE => draw_button(item, "\u{E70D}", false, Look::OnCard),
         settings::CMD_PREVIOUS => {
@@ -969,8 +988,7 @@ fn paint_panel(dc: HDC) {
         let size = px(LOGO_SIZE);
         let _ = DrawIconEx(dc, r.left, r.top, logo, size, size, 0, None, DI_NORMAL);
     }
-    let name = rect([12, 44, 164, 80]);
-    text(dc, "Radiolet", name, fonts.big, theme.text, DT_LEFT);
+    text(dc, "RadioLet", rect(NAME), fonts.big, theme.text, DT_LEFT);
     draw_card(dc, CARD);
     let muted = app(|a| a.muted || a.volume == 0);
     let speaker = if muted { "\u{E74F}" } else { "\u{E767}" };
@@ -1274,7 +1292,7 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 w!("Ara ve ekle"),
                 CMD_SEARCH,
                 BUTTON,
-                [172, 46, 308, 78],
+                [148, 8, 272, 40],
             ),
             (
                 w!("BUTTON"),
@@ -1287,13 +1305,6 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 w!("BUTTON"),
                 w!("Ayarlar"),
                 CMD_SETTINGS,
-                BUTTON,
-                [240, 8, 272, 40],
-            ),
-            (
-                w!("BUTTON"),
-                w!("Çıkış"),
-                CMD_QUIT,
                 BUTTON,
                 [276, 8, 308, 40],
             ),
@@ -1316,7 +1327,7 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 w!("İstasyonlar"),
                 ID_LIST,
                 LIST,
-                [12, 84, 308, 320],
+                [12, 48, 308, 320],
             ),
             (
                 w!("STATIC"),

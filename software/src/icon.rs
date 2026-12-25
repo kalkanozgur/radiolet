@@ -77,10 +77,11 @@ fn colour_at(p: (f32, f32), small: bool, style: Style) -> Option<[u8; 3]> {
 }
 
 /// Top-down BGRA pixels of a `size` x `size` picture, smoothed with 4 x 4 samples a pixel.
-/// Below 24 pixels the shape loses its crossbar and second wave.
+/// The exe's badge below 24 pixels loses its crossbar and second wave; the tray icon keeps the
+/// shape the panel shows.
 pub fn draw(size: usize, style: Style) -> Vec<u8> {
     const N: usize = 4;
-    let small = size < 24;
+    let small = size < 24 && matches!(style, Style::Badge);
     let step = 32.0 / (size * N) as f32;
     let mut pixels = Vec::with_capacity(size * size * 4);
     for y in 0..size {
@@ -127,5 +128,9 @@ mod tests {
         assert_eq!((alpha(&stopped, 28, 10), alpha(&playing, 28, 10)), (0, 255));
         assert_eq!(alpha(&playing, 3, 10), 255);
         assert_eq!(draw(16, Style::Badge).len(), 16 * 16 * 4);
+        // The tray's 16 pixels have both waves too.
+        let tray = draw(16, Style::State { color, waves: true });
+        let at = |x: usize| tray[(5 * 16 + x) * 4 + 3];
+        assert!(at(14) > 0 && at(11) > 0);
     }
 }

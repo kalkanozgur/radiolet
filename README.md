@@ -12,12 +12,12 @@ Türkçe: [README.tr.md](README.tr.md)
 ## Install
 1. Download `radiolet.exe` from the [latest release](https://github.com/kalkanozgur/radiolet/releases/latest), put it in a folder you can write to and run it. Needs 64-bit Windows 10/11; tested on Windows 11.
 2. The file is not signed, so Windows may warn. You can compare its hash with the release page first: `Get-FileHash radiolet.exe`.
-3. To update: Settings > About (Ayarlar > Hakkında), click the version row.
+3. To update: ⋮ > ⓘ (About), click the version row.
 
 The interface is in Turkish. To remove it, turn off "Windows ile başlat", quit, then delete the exe and `%APPDATA%\radiolet`.
 
 ## Usage
-- Left-click the tray icon: open the panel (stations, song, volume, search, quit).
+- Left-click the tray icon: open the panel (stations, song, volume, search, and ⋮ for settings).
 - Right-click: play or stop the last station. The play/pause button of a headset or keyboard does the same.
 - Previous and next, in the panel or on a headset or keyboard: play the station above or below in the list.
 - Icon (a radio tower): grey without waves is stopped, green is playing, blinking green and orange is connecting, red is no connection.
@@ -26,7 +26,7 @@ The interface is in Turkish. To remove it, turn off "Windows ile başlat", quit,
 - Stations live in `%APPDATA%\radiolet\stations.txt`, one `Name | URL` per line. The pencil button edits, reorders and deletes them.
 - Every station keeps its own volume.
 - The magnifier next to the song looks it up on the chosen service; the arrow beside it opens the list of services, and a pick searches there and is remembered. With Spotify, Apple Music or Qobuz it first asks Deezer's open catalogue whether the song exists, and opens YouTube if not.
-- The gear button opens the settings: start with Windows, play on open, tray clicks, song pop-up, buffer, song search button, suggestion history, about. Switches flip on a click; the other rows open a list of choices. They are saved in `%APPDATA%\radiolet\settings.txt`.
+- The ⋮ button opens the settings, with about (ⓘ) and quit at the top: start with Windows, play on open, tray clicks, song pop-up, buffer, song search button, suggestion history. Switches flip on a click; the other rows open a list of choices. They are saved in `%APPDATA%\radiolet\settings.txt`.
 
 ## Network
 It connects only to the station you play, radio-browser.info (while the search page is open: what you type, your country, and with suggestions on the genres you hear and the addresses of stations without a genre), Deezer (asked for the song when you click the magnifier), MusicBrainz (artist names, only with its switch on) and GitHub (a daily version check; "Yeni sürümü haber ver" turns it off).
