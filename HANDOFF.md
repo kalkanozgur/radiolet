@@ -1,10 +1,11 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-25 14:50 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-25 15:20 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
 Windows sürümü v0.1.0 olarak yayımlandı. Android uygulaması (telefon + TV) telefonda (Galaxy M21, Android 12) ve TV'de (Vestel, Android 14) çalışıyor; `main`'de, yayımlanmadı. iOS başlamadı.
 
 ## Son yapılanlar
+- Windows: tek satır başlık (RadioLet, arama, ⋮), ⓘ ve çıkış ayarlarda, tepsi simgesi paneldeki şekilde; yayında yok
 - Windows: öneri elemeleri ve yeni puan; boş aramada "Sana göre" / "Popüler" sekmeleri; bekleme çizgisi ve iskelet satırlar; yayında yok
 - Windows: şarkıcıdan öneri (MusicBrainz, varsayılan kapalı) ve büyüteç + ⌄ servis menüsü; yayında yok
 - Windows: "Sana göre" önerisi (`suggest.rs`, `listen.txt`, varsayılan kapalı); yayında yok

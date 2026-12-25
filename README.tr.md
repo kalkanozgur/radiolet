@@ -12,12 +12,12 @@ English: [README.md](README.md)
 ## Kurulum
 1. [Son sürümden](https://github.com/kalkanozgur/radiolet/releases/latest) `radiolet.exe` dosyasını indir, yazabildiğin bir klasöre koy ve çalıştır. 64 bit Windows 10/11 gerekir; Windows 11'de denendi.
 2. Dosya imzalı olmadığı için Windows uyarabilir. İstersen önce özetini sürüm sayfasındakiyle karşılaştır: `Get-FileHash radiolet.exe`.
-3. Güncelleme: Ayarlar > Hakkında > Sürüm satırı.
+3. Güncelleme: ⋮ > ⓘ (Hakkında) > Sürüm satırı.
 
 Kaldırmak için "Windows ile başlat" ayarını kapat, çık, exe'yi ve `%APPDATA%\radiolet` klasörünü sil.
 
 ## Kullanım
-- Tepsi simgesine sol tık: paneli açar (istasyonlar, şarkı, ses, arama, çıkış).
+- Tepsi simgesine sol tık: paneli açar (istasyonlar, şarkı, ses, arama ve ayarlar için ⋮).
 - Sağ tık: son istasyonu çalar veya durdurur. Kulaklıktaki veya klavyedeki oynat/duraklat tuşu da aynısını yapar.
 - Önceki ve sonraki (panelde, kulaklıkta veya klavyede): listede bir üstteki veya alttaki istasyonu çalar.
 - Simge (yayın kulesi): gri ve dalgasız durdu, yeşil çalıyor, yeşil-turuncu yanıp sönme bağlanıyor, kırmızı bağlantı yok.
@@ -26,7 +26,7 @@ Kaldırmak için "Windows ile başlat" ayarını kapat, çık, exe'yi ve `%APPDA
 - İstasyonlar `%APPDATA%\radiolet\stations.txt` dosyasında, her satırda bir `İsim | adres`. Kalem düğmesiyle düzenlenir, sıralanır, silinir.
 - Her istasyon kendi ses düzeyini hatırlar.
 - Şarkının yanındaki büyüteç şarkıyı seçili serviste arar; yanındaki ok servis listesini açar, seçilen serviste hemen aranır ve seçim hatırlanır. Spotify, Apple Music veya Qobuz seçiliyse önce Deezer'ın açık kataloğuna şarkıyı sorar, yoksa YouTube'u açar.
-- Dişli düğmesi ayarları açar: Windows ile başlat, açılınca çal, simge tıklamaları, şarkı bildirimi, tampon, şarkı arama düğmesi, öneri geçmişi, hakkında. Anahtarlar tıklayınca açılıp kapanır, diğer satırlar seçenek listesi açar. Ayarlar `%APPDATA%\radiolet\settings.txt` dosyasında durur.
+- ⋮ düğmesi ayarları açar; üstte hakkında (ⓘ) ve çıkış bulunur. Ayarlar: Windows ile başlat, açılınca çal, simge tıklamaları, şarkı bildirimi, tampon, şarkı arama düğmesi, öneri geçmişi. Anahtarlar tıklayınca açılıp kapanır, diğer satırlar seçenek listesi açar. Ayarlar `%APPDATA%\radiolet\settings.txt` dosyasında durur.
 
 ## Ağ bağlantıları
 Yalnız şunlara bağlanır: çaldığın istasyon, radio-browser.info (arama sayfası açıkken: yazdığın metin, ülken; öneriler açıksa dinlediğin türler ve türü bilinmeyen istasyonların adresi), Deezer (büyütece basınca şarkı adını sorar), MusicBrainz (sanatçı adları, yalnız anahtarı açıkken), GitHub (günde bir sürüm denetimi; "Yeni sürümü haber ver" ile kapanır).
