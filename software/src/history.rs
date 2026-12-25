@@ -1,6 +1,6 @@
 //! What was heard: songs and their stations, kept on this computer, and the page that lists them.
 use crate::{app, control, lang, panel, settings, stations};
-use std::fs;
+use std::{cell::RefCell, fs};
 use windows::{
     Win32::{
         Foundation::*,
@@ -90,6 +90,11 @@ fn newest_first() -> Vec<Heard> {
     all
 }
 
+thread_local! {
+    /// The rows of the page as it was filled: a song that starts meanwhile must not shift them.
+    static SHOWN: RefCell<Vec<Heard>> = const { RefCell::new(Vec::new()) };
+}
+
 fn fill(hwnd: HWND) {
     let all = newest_first();
     let status = if !app(|a| a.settings.history) {
@@ -104,6 +109,7 @@ fn fill(hwnd: HWND) {
         .iter()
         .map(|h| HSTRING::from(format!("{}, {}, {}", h.song, h.station, h.when)))
         .collect();
+    SHOWN.set(all);
     panel::set_rows(control(hwnd, ID_LIST), &labels);
 }
 
@@ -128,26 +134,27 @@ pub fn relabel(hwnd: HWND) {
 /// Looks the chosen song up, as the button on the panel does for the one playing.
 fn look_up(hwnd: HWND) {
     let row = panel::send(control(hwnd, ID_LIST), LB_GETCURSEL, 0, 0);
-    if let Some(heard) = newest_first().get(row as usize) {
-        settings::search_for(heard.song.clone());
+    let song = SHOWN.with_borrow(|all| all.get(row as usize).map(|h| h.song.clone()));
+    if let Some(song) = song {
+        settings::search_for(song);
     }
 }
 
 fn draw_item(item: &DRAWITEMSTRUCT) {
     match item.CtlID as usize {
         ID_LIST => {
-            let row = newest_first().get(item.itemID as usize).map(|h| {
-                panel::Row {
+            let row = SHOWN.with_borrow(|all| {
+                all.get(item.itemID as usize).map(|h| panel::Row {
                     name: h.song.clone(),
                     badge: h.station.chars().take(1).collect(),
                     current: false,
                     // The day without the year, then the time.
                     result: Some((
                         format!("{} \u{b7} {}", h.station, h.when.get(5..).unwrap_or("")),
-                        None,
+                        panel::Mark::Find,
                     )),
                     faded: false,
-                }
+                })
             });
             panel::draw_row(item, row, item.itemState.0 & ODS_SELECTED.0 != 0);
         }

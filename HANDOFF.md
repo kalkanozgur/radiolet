@@ -1,10 +1,11 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-25 16:00 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-25 17:15 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
 Windows sürümü v0.1.0 olarak yayımlandı. Android uygulaması (telefon + TV) telefonda (Galaxy M21, Android 12) ve TV'de (Vestel, Android 14) çalışıyor; `main`'de, yayımlanmadı. iOS başlamadı.
 
 ## Son yapılanlar
+- Windows: şarkı kartı üstte, kayan ad (`marquee.rs`), medya kartında şarkı, geçmişte büyüteç, toast bildirimi (`popup.rs`), simgeyi saatin yanına koyma (`tray.rs`); yayında yok
 - Windows (yayında yok, sonraki sürüme girecek): dalga animasyonlu simge, açık tema, dil ayarı (`lang.rs`), dinleme geçmişi (`history.rs`), servis sırası
 - Windows (yayında yok): tek satır başlık, "Sana göre" / "Popüler" önerileri (`suggest.rs`), canlı arama (`search.rs`), önceki/sonraki ve medya tuşu
 - Android uygulaması (`android/`), kararlar ADR-0002'de
@@ -19,7 +20,8 @@ Windows sürümü v0.1.0 olarak yayımlandı. Android uygulaması (telefon + TV)
 - Android imza anahtarı nerede duracak? Kaybolursa güncelleme yayımlanamaz
 
 ## Yapılacaklar
-- Gözle bakılacaklar: koyu açılır menüler, tepside bağlanma animasyonu, gri simgenin açık görev çubuğunda görünüşü
+- Kullanıcının istekleri Todoist'te (İş › radiolet): bildirimde parça resmi, arama simgesi, istasyon logosu, geçmişte şarkı bilgisi
+- Gözle bakılacaklar: koyu açılır menüler, tepside bağlanma animasyonu, Windows medya kartı, toast tıklaması ve düğmesi, simgenin ilk çalıştırmada görünmesi, animasyon kapalıyken ad ipucu, gri simgenin açık görev çubuğunda görünüşü
 - Yeni diller ve çeviri ayrıca yürütülecek (`software/src/lang.rs`)
 - Android'i Mi Stick'te dene; TV'de kalanlar: afiş, gerçek kumandada kanal +/−, sesi duyarak kontrol
 - Telefonda kalanlar: Bluetooth kulaklık, görüşme sırasında susma, uyku zamanlayıcısı, şarkı kopyalama, TalkBack, büyük yazı, 30 dk sonra durma

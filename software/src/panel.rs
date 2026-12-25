@@ -2,7 +2,7 @@
 //! so keyboard use, scrolling and screen reader names come from Windows.
 use crate::{
     App, CMD_EDIT, CMD_HISTORY, CMD_QUIT, CMD_SEARCH, CMD_SETTINGS, CMD_SONG, CMD_STATION,
-    CMD_TOGGLE, app, command, control, edit, history, lang, search, settings, stations,
+    CMD_TOGGLE, app, command, control, edit, history, lang, marquee, search, settings, stations,
 };
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::{cell::Cell, mem::size_of};
@@ -20,10 +20,11 @@ use windows::{
 };
 
 const ID_LIST: usize = 30;
-const ID_STATUS: usize = 31;
+pub const ID_STATUS: usize = 31;
 const ID_VOLUME: usize = 32;
 const ID_PERCENT: usize = 33;
 const ID_STATE: usize = 34;
+pub const ID_ARTIST: usize = 39;
 // Missing from the `windows` crate modules in use.
 const TBM_GETPOS: u32 = WM_USER;
 const SS_RIGHT: u32 = 0x2;
@@ -33,7 +34,9 @@ const SS_ENDELLIPSIS: u32 = 0x4000;
 
 const WIDTH: i32 = 320;
 const HEIGHT: i32 = 480;
-const CARD: [i32; 4] = [12, 324, 308, 378];
+/// What is playing, above the list: a tile for the station, then title, artist and station.
+const CARD: [i32; 4] = [12, 48, 308, 124];
+const TILE: [i32; 4] = [22, 60, 74, 112];
 const SPEAKER: [i32; 4] = [12, 386, 40, 414];
 pub const LOGO_SIZE: i32 = 28;
 const LOGO: [i32; 4] = [12, 10, 12 + LOGO_SIZE, 10 + LOGO_SIZE];
@@ -193,7 +196,7 @@ pub fn px(v: i32) -> i32 {
     }
 }
 
-fn rect([left, top, right, bottom]: [i32; 4]) -> RECT {
+pub fn rect([left, top, right, bottom]: [i32; 4]) -> RECT {
     RECT {
         left: px(left),
         top: px(top),
@@ -365,20 +368,61 @@ pub fn refresh(panel: HWND) {
             a.settings.service_name(),
         )
     });
-    let song = playing && button && !crate::lock(&crate::SONG).is_empty();
+    // Screen readers say which service the button goes to.
+    set_text(
+        control(panel, CMD_SONG),
+        &lang::with(lang::SEARCH_SONG, service),
+    );
+    // Most stations send "Artist - Title".
+    let heard = {
+        let song = crate::lock(&crate::SONG);
+        playing && !song.is_empty() && line == *song
+    };
+    // The buttons belong to the song on the card: muted or reconnecting, it shows none.
+    let song = heard && button;
     // SAFETY: shows or hides our own control.
     unsafe {
         let show = if song { SW_SHOWNA } else { SW_HIDE };
         let _ = ShowWindow(control(panel, CMD_SONG), show);
         let _ = ShowWindow(control(panel, settings::CMD_SERVICE), show);
     }
-    // Screen readers say which service the button goes to.
-    set_text(
-        control(panel, CMD_SONG),
-        &lang::with(lang::SEARCH_SONG, service),
-    );
-    set_text(control(panel, ID_STATUS), &line);
+    let (artist, title) = match line.split_once(" - ") {
+        Some((artist, title)) if heard => (artist, title),
+        _ => ("", line.as_str()),
+    };
+    let renamed = window_text(control(panel, ID_STATUS)) != title
+        || window_text(control(panel, ID_ARTIST)) != artist;
+    let changed = renamed || window_text(control(panel, ID_STATE)) != state;
+    set_text(control(panel, ID_STATUS), title);
+    set_text(control(panel, ID_ARTIST), artist);
     set_text(control(panel, ID_STATE), &state);
+    if changed {
+        repaint(panel, Some(&rect(TILE)));
+    }
+    // Without an artist the state moves up under the title.
+    let top = if artist.is_empty() { 82 } else { 98 };
+    if renamed {
+        marquee::start(panel);
+    }
+    // SAFETY: moves and hides our own controls.
+    unsafe {
+        // Empty, it would still paint over the state that moved into its place.
+        let show = if artist.is_empty() {
+            SW_HIDE
+        } else {
+            SW_SHOWNA
+        };
+        let _ = ShowWindow(control(panel, ID_ARTIST), show);
+        let _ = SetWindowPos(
+            control(panel, ID_STATE),
+            None,
+            px(84),
+            px(top),
+            px(152),
+            px(18),
+            SWP_NOZORDER | SWP_NOACTIVATE,
+        );
+    }
     set_text(
         control(panel, CMD_TOGGLE),
         lang::t(if playing { lang::STOP } else { lang::PLAY }),
@@ -468,13 +512,13 @@ pub fn open() {
     refresh(panel);
     let list = control(panel, ID_LIST);
     show(owner, panel, list, list);
+    marquee::start(panel);
     others.into_iter().for_each(hide);
 }
 
 /// Shows a flyout above the tray icon in the current Windows theme.
 pub fn show(owner: HWND, panel: HWND, list: HWND, focus: HWND) {
     HOVER.set((HWND::default(), -1));
-    hide(app(|a| a.popup));
     apply_theme(panel, Some(list));
     place(owner, panel, HEIGHT, SWP_SHOWWINDOW);
     repaint(panel, None);
@@ -569,10 +613,18 @@ pub struct Row {
     /// The country code, or the first letter of the name.
     pub badge: String,
     pub current: bool,
-    /// A second line, and for a search result whether the station is in the list.
-    pub result: Option<(String, Option<bool>)>,
+    /// A second line, and what stands at the right end.
+    pub result: Option<(String, Mark)>,
     /// Drawn pale: an old result while the new ones are on their way.
     pub faded: bool,
+}
+
+pub enum Mark {
+    /// A station of the search results: not in the list yet, or already there.
+    Add,
+    Added,
+    /// A song of the history, to look up.
+    Find,
 }
 
 /// One station row, of the list or of the search results.
@@ -613,7 +665,7 @@ pub fn draw_row(item: &DRAWITEMSTRUCT, row: Option<Row>, marked: bool) {
     text(dc, &row.badge, badge, fonts.small, color, DT_CENTER);
     r.left += px(44);
     r.right -= px(8);
-    let Some((detail, listed)) = row.result else {
+    let Some((detail, mark)) = row.result else {
         return text(dc, &row.name, r, fonts.text, theme.text, DT_LEFT);
     };
     let ink = if row.faded { theme.dim } else { theme.text };
@@ -621,15 +673,13 @@ pub fn draw_row(item: &DRAWITEMSTRUCT, row: Option<Row>, marked: bool) {
         left: r.right - px(24),
         ..r
     };
-    if let Some(listed) = listed {
-        let (glyph, color) = if listed {
-            ("\u{E73E}", theme.accent)
-        } else {
-            ("\u{E710}", ink)
-        };
-        text(dc, glyph, add, fonts.icon, color, DT_CENTER);
-        r.right -= px(30);
-    }
+    let (glyph, color) = match mark {
+        Mark::Added => ("\u{E73E}", theme.accent),
+        Mark::Add => ("\u{E710}", ink),
+        Mark::Find => ("\u{E721}", theme.dim),
+    };
+    text(dc, glyph, add, fonts.icon, color, DT_CENTER);
+    r.right -= px(30);
     let name = RECT {
         top: r.top + px(2),
         bottom: middle + px(1),
@@ -745,34 +795,6 @@ pub fn draw_setting(item: &DRAWITEMSTRUCT, row: Option<&Setting>) {
 }
 
 /// The two lines of the "now playing" note.
-pub fn draw_note(dc: HDC, song: &str, station: &str) {
-    let (theme, fonts) = (THEME.get(), FONTS.get());
-    text(
-        dc,
-        "\u{E8D6}",
-        rect([12, 8, 44, 64]),
-        fonts.icon,
-        theme.accent,
-        DT_CENTER,
-    );
-    text(
-        dc,
-        song,
-        rect([52, 12, 308, 36]),
-        fonts.text,
-        theme.text,
-        DT_LEFT,
-    );
-    text(
-        dc,
-        station,
-        rect([52, 36, 308, 58]),
-        fonts.small,
-        theme.dim,
-        DT_LEFT,
-    );
-}
-
 pub enum Look {
     /// On the card that shows the song.
     OnCard,
@@ -963,6 +985,14 @@ pub fn draw_card(dc: HDC, r: [i32; 4]) {
     fill_round(dc, &rect(r), THEME.get().card, px(8));
 }
 
+/// The card's background and the colour of one of its lines.
+pub fn card_inks(line: HWND) -> (COLORREF, COLORREF) {
+    let theme = THEME.get();
+    // SAFETY: plain query about our own control.
+    let title = unsafe { GetDlgCtrlID(line) } as usize == ID_STATUS;
+    (theme.card, if title { theme.text } else { theme.dim })
+}
+
 /// Whether Windows is set to show animations.
 pub fn animates() -> bool {
     let mut on = BOOL(1);
@@ -1048,6 +1078,13 @@ fn paint_panel(dc: HDC) {
     }
     text(dc, "RadioLet", rect(NAME), fonts.big, theme.text, DT_LEFT);
     draw_card(dc, CARD);
+    let badge = app(|a| {
+        let station = a.current.as_ref().or_else(|| a.stations.first());
+        station.map_or_else(String::new, |s| a.badge(s))
+    });
+    let tile = rect(TILE);
+    fill_round(dc, &tile, theme.back, px(6));
+    text(dc, &badge, tile, fonts.big, theme.dim, DT_CENTER);
     let muted = app(|a| a.muted || a.volume == 0);
     let speaker = if muted { "\u{E74F}" } else { "\u{E767}" };
     text(dc, speaker, rect(SPEAKER), icon, theme.text, DT_CENTER);
@@ -1133,6 +1170,11 @@ extern "system" fn volume_proc(
 
 extern "system" fn panel_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
+        WM_TIMER if wp.0 == marquee::TIMER => marquee::tick(hwnd),
+        WM_SETCURSOR => {
+            marquee::hover(hwnd);
+            return flyout_proc(hwnd, msg, wp, lp);
+        }
         WM_COMMAND => {
             let (id, code) = (wp.0 & 0xffff, (wp.0 >> 16) as u32);
             // SAFETY: plain query of this thread's focus.
@@ -1215,11 +1257,12 @@ pub fn flyout_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
                 .contains(&id);
             let back = if in_card { theme.card } else { theme.back };
             // SAFETY: the DC is valid for this message; the returned brush is a stock object.
-            let color = if [ID_STATE, search::ID_STATUS, history::ID_STATUS].contains(&id) {
-                theme.dim
-            } else {
-                theme.text
-            };
+            let color =
+                if [ID_ARTIST, ID_STATE, search::ID_STATUS, history::ID_STATUS].contains(&id) {
+                    theme.dim
+                } else {
+                    theme.text
+                };
             return unsafe {
                 SetTextColor(dc, color);
                 SetBkColor(dc, back);
@@ -1360,13 +1403,7 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
         panel_proc,
         &[
             (w!("BUTTON"), w!(""), CMD_SEARCH, BUTTON, [148, 8, 272, 40]),
-            (
-                w!("BUTTON"),
-                w!(""),
-                CMD_EDIT,
-                BUTTON,
-                [268, CARD[1] + 11, 300, CARD[3] - 11],
-            ),
+            (w!("BUTTON"), w!(""), CMD_EDIT, BUTTON, [268, 56, 300, 88]),
             (
                 w!("BUTTON"),
                 w!(""),
@@ -1374,35 +1411,18 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 BUTTON,
                 [276, 8, 308, 40],
             ),
-            (
-                w!("BUTTON"),
-                w!(""),
-                CMD_SONG,
-                BUTTON,
-                [212, CARD[1] + 11, 242, CARD[3] - 11],
-            ),
+            (w!("BUTTON"), w!(""), CMD_SONG, BUTTON, [242, 90, 272, 116]),
             (
                 w!("BUTTON"),
                 w!(""),
                 settings::CMD_SERVICE,
                 BUTTON,
-                [242, CARD[1] + 11, 262, CARD[3] - 11],
+                [272, 90, 292, 116],
             ),
-            (w!("LISTBOX"), w!(""), ID_LIST, LIST, [12, 48, 308, 320]),
-            (
-                w!("STATIC"),
-                w!(""),
-                ID_STATUS,
-                LABEL,
-                [CARD[0] + 12, CARD[1] + 6, CARD[2] - 100, CARD[1] + 28],
-            ),
-            (
-                w!("STATIC"),
-                w!(""),
-                ID_STATE,
-                LABEL,
-                [CARD[0] + 12, CARD[1] + 28, CARD[2] - 100, CARD[1] + 48],
-            ),
+            (w!("LISTBOX"), w!(""), ID_LIST, LIST, [12, 132, 308, 378]),
+            (w!("STATIC"), w!(""), ID_STATUS, LABEL, [84, 58, 262, 80]),
+            (w!("STATIC"), w!(""), ID_ARTIST, LABEL, [84, 80, 236, 98]),
+            (w!("STATIC"), w!(""), ID_STATE, LABEL, [84, 98, 236, 116]),
             (
                 w!("msctls_trackbar32"),
                 w!(""),
@@ -1453,6 +1473,7 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
         fonts.text.0 as usize,
         0,
     );
+    marquee::attach(panel)?;
     let bar = control(panel, ID_VOLUME);
     // SAFETY: the procedure is a plain function that lives as long as the program.
     unsafe {
