@@ -525,6 +525,7 @@ fn command(cmd: usize) {
         CMD_EDIT => edit::open(),
         CMD_SETTINGS => settings::open(),
         CMD_SONG => settings::search_song(),
+        settings::CMD_SERVICE => settings::pick_service(),
         settings::CMD_NEXT | settings::CMD_PREVIOUS => {
             app(|a| a.step(if cmd == settings::CMD_NEXT { 1 } else { -1 }));
             refresh();

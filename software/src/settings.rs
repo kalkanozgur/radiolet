@@ -31,6 +31,8 @@ pub const ID_LIST: usize = 50;
 pub const CMD_NEXT: usize = 17;
 pub const CMD_MUTE: usize = 18;
 pub const CMD_PREVIOUS: usize = 19;
+/// The arrow beside the song button.
+pub const CMD_SERVICE: usize = 20;
 /// What a click on the tray icon can do.
 const CLICKS: [(&str, usize); 5] = [
     ("Paneli aç", CMD_PANEL),
@@ -47,7 +49,7 @@ const BUFFERS: [(&str, u32); 5] = [
     ("8 sn", 8000),
 ];
 /// Where the song button searches; the song name goes at the end.
-const SERVICES: [(&str, &str); 8] = [
+const SERVICES: [(&str, &str); 7] = [
     ("YouTube Music", "https://music.youtube.com/search?q="),
     ("YouTube", "https://www.youtube.com/results?search_query="),
     ("Spotify", "https://open.spotify.com/search/"),
@@ -55,7 +57,6 @@ const SERVICES: [(&str, &str); 8] = [
     ("Bandcamp", "https://bandcamp.com/search?q="),
     ("Discogs", "https://www.discogs.com/search/?q="),
     ("Qobuz", "https://www.qobuz.com/us-en/search/tracks/"),
-    ("Kapalı", ""),
 ];
 /// These sell or stream releases only, so what no shop knows is not worth looking up there.
 const SHOPS: [usize; 3] = [2, 3, 6];
@@ -83,6 +84,8 @@ pub struct Settings {
     right: usize,
     buffer: usize,
     service: usize,
+    /// Whether the panel has the song button at all.
+    pub song_button: bool,
     pub autoplay: bool,
     pub popup: bool,
     /// Say when a new version is out.
@@ -98,6 +101,7 @@ impl Default for Settings {
             right: 1,
             buffer: 2,
             service: 0,
+            song_button: true,
             autoplay: false,
             popup: true,
             updates: true,
@@ -119,6 +123,9 @@ impl Settings {
                 "right_click" if value < CLICKS.len() => s.right = value,
                 "buffer" if value < BUFFERS.len() => s.buffer = value,
                 "song_search" if value < SERVICES.len() => s.service = value,
+                // Older files said "off" as one more service.
+                "song_search" if value == SERVICES.len() => s.song_button = false,
+                "song_button" => s.song_button = value == 1,
                 "play_on_open" => s.autoplay = value == 1,
                 "song_popup" => s.popup = value == 1,
                 "update_check" => s.updates = value == 1,
@@ -132,7 +139,7 @@ impl Settings {
 
     fn text(&self) -> String {
         format!(
-            "left_click={}\nright_click={}\nbuffer={}\nsong_search={}\nplay_on_open={}\nsong_popup={}\nupdate_check={}\nsuggestions={}\n",
+            "left_click={}\nright_click={}\nbuffer={}\nsong_search={}\nplay_on_open={}\nsong_popup={}\nupdate_check={}\nsuggestions={}\nsong_button={}\n",
             self.left,
             self.right,
             self.buffer,
@@ -140,7 +147,8 @@ impl Settings {
             self.autoplay as u8,
             self.popup as u8,
             self.updates as u8,
-            self.suggest as u8
+            self.suggest as u8,
+            self.song_button as u8
         )
     }
 
@@ -165,8 +173,8 @@ impl Settings {
         CLICKS[if right { self.right } else { self.left }].1
     }
 
-    pub fn searches(&self) -> bool {
-        !SERVICES[self.service].1.is_empty()
+    pub fn service_name(&self) -> &'static str {
+        SERVICES[self.service].0
     }
 }
 
@@ -244,49 +252,34 @@ fn search_words(song: &str) -> String {
         .unwrap_or_else(|| words(song))
 }
 
-/// The service after this one. The last entry of the table means "off".
-fn next_service(service: usize) -> usize {
-    (service + 1) % (SERVICES.len() - 1)
-}
-
 /// Looks the current song up on the chosen service, or on YouTube when record shops do not know
-/// it. Asked again for the same song, goes on to the next service.
+/// it.
 pub fn search_song() {
-    let (song, chosen, hwnd) = (
+    let (song, settings, hwnd) = (
         lock(&crate::SONG).clone(),
-        app(|a| a.settings.service),
+        app(|a| a.settings),
         app(|a| a.options.0 as isize),
     );
-    if song.is_empty() || SERVICES[chosen].1.is_empty() {
+    let asking = ASKED.with_borrow(Option::is_some);
+    if song.is_empty() || !settings.song_button || asking {
         return;
     }
-    let last = SEARCHED.with_borrow(|l| (l.0 == song && l.1 == chosen).then_some(l.2));
-    match last {
-        Some(None) => {} // still asking
-        Some(Some(opened)) => open_search(next_service(opened)),
-        None => {
-            let words = search_words(&song);
-            SEARCHED.set((song, chosen, None));
-            if !SHOPS.contains(&chosen) {
-                return open_search(chosen);
-            }
-            thread::spawn(move || {
-                let (answer, asked) = channel();
-                thread::spawn(move || answer.send(net::is_released(&words)));
-                // Slow or failed: go by the user's choice.
-                let known = asked.recv_timeout(Duration::from_secs(3));
-                let missing = matches!(known, Ok(Ok(false)));
-                post(hwnd, WM_ASKED, missing as u32);
-            });
-        }
+    let (words, chosen) = (search_words(&song), settings.service);
+    if !SHOPS.contains(&chosen) {
+        return open_search(chosen, &words);
     }
+    ASKED.set(Some((words.clone(), chosen)));
+    thread::spawn(move || {
+        let (answer, asked) = channel();
+        thread::spawn(move || answer.send(net::is_released(&words)));
+        // Slow or failed: go by the user's choice.
+        let known = asked.recv_timeout(Duration::from_secs(3));
+        let missing = matches!(known, Ok(Ok(false)));
+        post(hwnd, WM_ASKED, missing as u32);
+    });
 }
 
-fn open_search(service: usize) {
-    let words = SEARCHED.with_borrow_mut(|last| {
-        last.2 = Some(service);
-        search_words(&last.0)
-    });
+fn open_search(service: usize, words: &str) {
     if let Ok(words) = Uri::EscapeComponent(&HSTRING::from(words)) {
         open_web(&format!(
             "{}{}",
@@ -296,10 +289,30 @@ fn open_search(service: usize) {
     }
 }
 
+/// The menu of services under the arrow. A pick searches there and is remembered.
+pub fn pick_service() {
+    let (panel, mut s) = app(|a| (a.panel, a.settings));
+    let mut r = RECT::default();
+    // SAFETY: `r` is a local that outlives the call.
+    unsafe {
+        let _ = GetWindowRect(control(panel, CMD_SERVICE), &mut r);
+    }
+    let at = POINT {
+        x: r.right,
+        y: r.bottom,
+    };
+    let Some(picked) = menu(panel, at, &SERVICES.map(|x| x.0), s.service) else {
+        return;
+    };
+    s.service = picked;
+    store(s);
+    panel::refresh(panel);
+    search_song();
+}
+
 thread_local! {
-    /// Song, chosen service and the service opened last; none while still asking.
-    static SEARCHED: RefCell<(String, usize, Option<usize>)> =
-        const { RefCell::new((String::new(), 0, None)) };
+    /// Words and service of a search that waits for the catalogue's answer.
+    static ASKED: RefCell<Option<(String, usize)>> = const { RefCell::new(None) };
     static IN_ABOUT: Cell<bool> = const { Cell::new(false) };
 }
 
@@ -382,8 +395,8 @@ fn rows() -> Vec<Setting> {
             false,
         ),
         row(
-            "Şarkıyı ara",
-            pick(SERVICES[s.service].0),
+            "Şarkı arama düğmesi",
+            Switch(s.song_button),
             0,
             "",
             false,
@@ -447,9 +460,17 @@ fn choose(hwnd: HWND, row: usize, names: &[&str], current: usize) -> Option<usiz
         x: r.right,
         y: r.bottom,
     };
-    // SAFETY: the menu is destroyed before returning; `at` and the names outlive their calls.
-    let picked = unsafe {
+    // SAFETY: `at` is a local that outlives the call.
+    unsafe {
         let _ = ClientToScreen(list, &mut at);
+    }
+    menu(hwnd, at, names, current)
+}
+
+/// A menu with its top right corner at `at`.
+fn menu(hwnd: HWND, at: POINT, names: &[&str], current: usize) -> Option<usize> {
+    // SAFETY: the menu is destroyed before returning; the names outlive their calls.
+    let picked = unsafe {
         let menu = CreatePopupMenu().ok()?;
         for (i, name) in names.iter().enumerate() {
             let _ = AppendMenuW(menu, MF_STRING, i + 1, &HSTRING::from(*name));
@@ -507,10 +528,7 @@ fn activate(hwnd: HWND) {
             Some(picked) => s.buffer = picked,
             None => return,
         },
-        7 => match choose(hwnd, row, &SERVICES.map(|x| x.0), s.service) {
-            Some(picked) => s.service = picked,
-            None => return,
-        },
+        7 => s.song_button = !s.song_button,
         8 => {
             s.suggest = !s.suggest;
             if !s.suggest {
@@ -575,9 +593,8 @@ extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -
             }
         }
         WM_ASKED => {
-            let (chosen, opened) = SEARCHED.with_borrow(|last| (last.1, last.2));
-            if opened.is_none() {
-                open_search(if wp.0 == 1 { YOUTUBE } else { chosen });
+            if let Some((words, chosen)) = ASKED.take() {
+                open_search(if wp.0 == 1 { YOUTUBE } else { chosen }, &words);
             }
         }
         WM_MEASUREITEM => {
@@ -647,12 +664,6 @@ mod tests {
         );
         assert_eq!(search_words("Jay-Z\tEncore) [Live"), "Jay-Z Encore)");
         assert_eq!(search_words("(Intro)"), "(Intro)");
-        // Asking again goes through every service once, never "off", and starts over.
-        let order: Vec<_> = std::iter::successors(Some(6), |s| Some(next_service(*s)))
-            .take(8)
-            .collect();
-        assert_eq!(order, [6, 0, 1, 2, 3, 4, 5, 6]);
-        assert!(order.iter().all(|s| !SERVICES[*s].1.is_empty()));
         assert_eq!(
             SHOPS.map(|s| SERVICES[s].0),
             ["Spotify", "Apple Music", "Qobuz"]
@@ -666,14 +677,16 @@ mod tests {
             left: 3,
             right: 0,
             buffer: 4,
-            service: 7,
+            service: 6,
+            song_button: false,
             autoplay: true,
             popup: false,
             updates: false,
             suggest: true,
         };
         assert_eq!(Settings::parse(&s.text()), s);
-        assert!(!s.searches());
+        let old = Settings::parse("song_search=7");
+        assert_eq!((old.song_button, old.service), (false, 0));
         let bad = Settings::parse("left_click=99\nbuffer=-1\nsong_search=x\nyok\n=\n");
         assert_eq!(bad, Settings::default());
         // Never both clicks without the panel.

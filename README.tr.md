@@ -25,8 +25,8 @@ Kaldırmak için "Windows ile başlat" ayarını kapat, çık, exe'yi ve `%APPDA
 - Öneriler, arama sayfasında "Önerileri aç"a basana kadar kapalıdır. Açınca istasyon başına günlük dinleme dakikası 90 gün boyunca yalnız bu bilgisayarda, `%APPDATA%\radiolet\listen.txt` dosyasında tutulur; 30 dakikadan sonra boş arama sayfası en çok dinlediğin türlerdeki istasyonları gösterir. Ayarlarda "Öneri için geçmiş tut" kapatılınca geçmiş silinir.
 - İstasyonlar `%APPDATA%\radiolet\stations.txt` dosyasında, her satırda bir `İsim | adres`. Kalem düğmesiyle düzenlenir, sıralanır, silinir.
 - Her istasyon kendi ses düzeyini hatırlar.
-- Şarkının yanındaki büyüteç şarkıyı seçilen serviste arar; bulunamadıysa tekrar basınca sıradaki serviste arar. Spotify, Apple Music veya Qobuz seçiliyse önce Deezer'ın açık kataloğuna şarkıyı sorar, yoksa YouTube'u açar.
-- Dişli düğmesi ayarları açar: Windows ile başlat, açılınca çal, simge tıklamaları, şarkı bildirimi, tampon, şarkı arama servisi, hakkında. Anahtarlar tıklayınca açılıp kapanır, diğer satırlar seçenek listesi açar. Ayarlar `%APPDATA%\radiolet\settings.txt` dosyasında durur.
+- Şarkının yanındaki büyüteç şarkıyı seçili serviste arar; yanındaki ok servis listesini açar, seçilen serviste hemen aranır ve seçim hatırlanır. Spotify, Apple Music veya Qobuz seçiliyse önce Deezer'ın açık kataloğuna şarkıyı sorar, yoksa YouTube'u açar.
+- Dişli düğmesi ayarları açar: Windows ile başlat, açılınca çal, simge tıklamaları, şarkı bildirimi, tampon, şarkı arama düğmesi, öneri geçmişi, hakkında. Anahtarlar tıklayınca açılıp kapanır, diğer satırlar seçenek listesi açar. Ayarlar `%APPDATA%\radiolet\settings.txt` dosyasında durur.
 
 ## Ağ bağlantıları
 Yalnız şunlara bağlanır: çaldığın istasyon, radio-browser.info (arama sayfası açıkken: yazdığın metin, ülken; öneriler açıksa dinlediğin türler ve türü bilinmeyen istasyonların adresi), Deezer (büyütece basınca şarkı adını sorar), GitHub (günde bir sürüm denetimi; "Yeni sürümü haber ver" ile kapanır).
