@@ -382,6 +382,15 @@ impl App {
         }
     }
 
+    fn note_song(&self) {
+        if !self.settings.artists || self.muted || self.volume == 0 {
+            return;
+        }
+        if let Some(s) = self.current.as_ref().filter(|_| self.playing) {
+            suggest::record_song(&lock(&SONG), &s.name);
+        }
+    }
+
     fn status(&self) -> String {
         let Some(s) = self.current.as_ref().filter(|_| self.playing) else {
             return "Durdu".into();
@@ -607,6 +616,7 @@ extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
             _ => {}
         },
         WM_SONG if wp.0 as u32 == PLAY_ID.load(SeqCst) => {
+            app(|a| a.note_song());
             refresh();
             popup::song_changed();
         }

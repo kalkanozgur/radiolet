@@ -91,6 +91,7 @@ fn start_search(hwnd: HWND) {
     };
     set_status(hwnd, "Aranıyor...");
     let suggesting = query.is_empty() && app(|a| a.settings.suggest);
+    let artists = app(|a| a.settings.artists);
     let (info, listed) = app(|a| (a.info.clone(), a.stations.clone()));
     offer_suggestions(hwnd);
     let id = SEARCH_ID.fetch_add(1, SeqCst) + 1;
@@ -98,7 +99,8 @@ fn start_search(hwnd: HWND) {
     thread::spawn(move || {
         let search = || {
             // Without enough history, or when that fails, the popular stations still show.
-            if suggesting && let Ok(Some(picks)) = suggest::picks(info, &listed, &country) {
+            if suggesting && let Ok(Some(picks)) = suggest::picks(info, &listed, &country, artists)
+            {
                 return Ok(Answer {
                     found: picks.found,
                     reason: picks.reason,
