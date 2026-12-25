@@ -93,6 +93,8 @@ pub struct Settings {
     pub song_button: bool,
     pub autoplay: bool,
     pub popup: bool,
+    /// Ask Deezer for the cover, genre and year of each song.
+    pub details: bool,
     /// Say when a new version is out.
     pub updates: bool,
     /// Keep what is listened to and suggest stations from it.
@@ -117,6 +119,7 @@ impl Default for Settings {
             song_button: true,
             autoplay: false,
             popup: true,
+            details: true,
             updates: true,
             suggest: false,
             artists: false,
@@ -145,6 +148,7 @@ impl Settings {
                 "song_button" => s.song_button = value == 1,
                 "play_on_open" => s.autoplay = value == 1,
                 "song_popup" => s.popup = value == 1,
+                "song_details" => s.details = value == 1,
                 "update_check" => s.updates = value == 1,
                 "suggestions" => s.suggest = value == 1,
                 "artist_genres" => s.artists = value == 1,
@@ -160,7 +164,7 @@ impl Settings {
 
     fn text(&self) -> String {
         format!(
-            "left_click={}\nright_click={}\nbuffer={}\nsong_search={}\nplay_on_open={}\nsong_popup={}\nupdate_check={}\nsuggestions={}\nsong_button={}\nartist_genres={}\nsong_history={}\ntheme={}\nlanguage={}\n",
+            "left_click={}\nright_click={}\nbuffer={}\nsong_search={}\nplay_on_open={}\nsong_popup={}\nupdate_check={}\nsuggestions={}\nsong_button={}\nartist_genres={}\nsong_history={}\ntheme={}\nlanguage={}\nsong_details={}\n",
             self.left,
             self.right,
             self.buffer,
@@ -173,7 +177,8 @@ impl Settings {
             self.artists as u8,
             self.history as u8,
             self.theme,
-            self.language
+            self.language,
+            self.details as u8
         )
     }
 
@@ -262,7 +267,7 @@ fn open_web(url: &str) {
 }
 
 /// The song without what keeps a search from finding it: "(Official Video)", "[HD]", the dash.
-fn search_words(song: &str) -> String {
+pub fn search_words(song: &str) -> String {
     let mut depth = 0;
     let kept: String = song
         .chars()
@@ -353,7 +358,7 @@ thread_local! {
 }
 
 /// Row heights in 96 dpi pixels: the row itself, and a group's name above its first row.
-const ROW: i32 = 28;
+const ROW: i32 = 26;
 const HEADING: i32 = 18;
 
 fn rows() -> Vec<Setting> {
@@ -441,7 +446,8 @@ fn rows() -> Vec<Setting> {
         row(lang::KEEP_SONGS, Switch(s.history), 0, "", false, false),
         row(lang::KEEP_LISTENING, Switch(s.suggest), 0, "", false, false),
         // Names where the artists go, because they leave the computer.
-        row(lang::ASK_ARTISTS, Switch(s.artists), 0, "", false, true),
+        row(lang::ASK_ARTISTS, Switch(s.artists), 0, "", false, false),
+        row(lang::SONG_DETAILS, Switch(s.details), 0, "", false, true),
     ]
 }
 
@@ -615,6 +621,7 @@ fn activate(hwnd: HWND) {
                 suggest::forget_artists();
             }
         }
+        13 => s.details = !s.details,
         _ => return,
     }
     s.apply();
@@ -798,6 +805,7 @@ mod tests {
             history: false,
             theme: 2,
             language: 1,
+            details: false,
         };
         assert_eq!(Settings::parse(&s.text()), s);
         let old = Settings::parse("song_search=7");

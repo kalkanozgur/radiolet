@@ -226,6 +226,113 @@ pub fn info_of(url: &str) -> Result<Option<Info>> {
         .find(|i| !i.tags.is_empty()))
 }
 
+/// The address of the logo the directory has for a station: by its stream address, or else by
+/// its exact name, because the directory often knows another address.
+pub fn logo_of(url: &str, name: &str) -> Result<Option<String>> {
+    if let Some(logo) = logo_in(format!("{BY_URL}{}", escape(url)?))? {
+        return Ok(Some(logo));
+    }
+    logo_in(format!("{API}&nameExact=true&name={}", escape(name)?))
+}
+
+fn logo_in(url: String) -> Result<Option<String>> {
+    let list = get_array(url)?;
+    for i in 0..list.Size()? {
+        let logo = list.GetObjectAt(i)?.GetNamedString(h!("favicon"));
+        let logo = logo.map(|s| s.to_string_lossy()).unwrap_or_default();
+        if logo.starts_with("https://") || logo.starts_with("http://") {
+            return Ok(Some(logo));
+        }
+    }
+    Ok(None)
+}
+
+/// A whole small file; more than `most` bytes is an error, so is nothing.
+pub fn bytes(url: &str, most: usize) -> Result<Vec<u8>> {
+    let client = client()?;
+    client
+        .DefaultRequestHeaders()?
+        .UserAgent()?
+        .TryParseAdd(h!("radiolet/0.1"))?;
+    let uri = Uri::CreateUri(&url.into())?;
+    let response = client
+        .GetWithOptionAsync(&uri, HttpCompletionOption::ResponseHeadersRead)?
+        .join()?;
+    response.EnsureSuccessStatusCode()?;
+    let stream = response.Content()?.ReadAsInputStreamAsync()?.join()?;
+    let mut all = Vec::new();
+    loop {
+        let part = read(&stream, 16384)?;
+        if part.is_empty() && !all.is_empty() {
+            return Ok(all);
+        }
+        if part.is_empty() || all.len() + part.len() > most {
+            return Err(windows::core::Error::from_hresult(
+                windows::Win32::Foundation::E_FAIL,
+            ));
+        }
+        all.extend(part);
+    }
+}
+
+/// What Deezer knows of the first song found for `words`.
+pub struct Track {
+    pub facts: String,
+    pub cover: Option<Vec<u8>>,
+}
+
+fn deezer(path: &str) -> Result<JsonObject> {
+    let url = format!("https://api.deezer.com/{path}");
+    let response = client()?.GetAsync(&Uri::CreateUri(&url.into())?)?.join()?;
+    response.EnsureSuccessStatusCode()?;
+    JsonObject::Parse(&response.Content()?.ReadAsStringAsync()?.join()?)
+}
+
+pub fn track(words: &str) -> Result<Option<Track>> {
+    let found = deezer(&format!("search?limit=1&q={}", escape(words)?))?;
+    let songs = found.GetNamedArray(h!("data"))?;
+    if songs.Size()? == 0 {
+        return Ok(None);
+    }
+    let album = songs.GetObjectAt(0)?.GetNamedObject(h!("album"))?;
+    let picture = album.GetNamedString(h!("cover_medium"));
+    let cover = picture
+        .ok()
+        .map(|s| s.to_string_lossy())
+        .filter(|s| s.starts_with("https://"))
+        .and_then(|s| bytes(&s, 200_000).ok());
+    // Genre and year are the album's; without them the cover still counts.
+    let facts = deezer(&format!("album/{}", album.GetNamedNumber(h!("id"))? as u64))
+        .map(|album| {
+            let genre = album
+                .GetNamedObject(h!("genres"))
+                .and_then(|g| g.GetNamedArray(h!("data")))
+                .and_then(|g| g.GetObjectAt(0))
+                .and_then(|g| g.GetNamedString(h!("name")))
+                .map(|s| s.to_string_lossy())
+                .unwrap_or_default();
+            let date = album.GetNamedString(h!("release_date"));
+            let date = date.map(|s| s.to_string_lossy()).unwrap_or_default();
+            facts(&genre, &date)
+        })
+        .unwrap_or_default();
+    Ok(Some(Track { facts, cover }))
+}
+
+/// Both come from the network: a short genre without control characters and a four-digit year.
+fn facts(genre: &str, date: &str) -> String {
+    let genre: String = genre.chars().filter(|c| !c.is_control()).take(24).collect();
+    let year = date
+        .get(..4)
+        .filter(|y| y.bytes().all(|b| b.is_ascii_digit()) && *y != "0000");
+    let parts = [Some(genre.trim()).filter(|g| !g.is_empty()), year];
+    parts
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" \u{b7} ")
+}
+
 fn read(stream: &IInputStream, count: u32) -> Result<Vec<u8>> {
     let buffer = Buffer::Create(count)?;
     let got = stream
@@ -316,6 +423,31 @@ pub fn parse_title(meta: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn song_facts_keep_only_what_reads_well() {
+        assert_eq!(facts("Pop", "2001-07-05"), "Pop \u{b7} 2001");
+        assert_eq!(facts("", "0000-00-00"), "");
+        assert_eq!(facts("Po\tp", "soon"), "Pop");
+    }
+
+    #[test]
+    #[ignore = "network"]
+    fn the_starting_stations_have_logos() {
+        for s in crate::stations::parse(crate::stations::DEFAULTS) {
+            let logo = logo_of(&s.url, &s.name).unwrap();
+            let size = logo.as_ref().map(|a| bytes(a, 200_000).map(|b| b.len()));
+            println!("{} {logo:?} {size:?}", s.name);
+        }
+    }
+
+    #[test]
+    #[ignore = "network"]
+    fn deezer_knows_a_song_and_its_album() {
+        let track = track("Coldplay Yellow").unwrap().unwrap();
+        println!("{}", track.facts);
+        assert!(track.facts.contains("20") && track.cover.is_some());
+    }
 
     #[test]
     fn titles() {

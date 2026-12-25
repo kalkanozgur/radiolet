@@ -2,7 +2,8 @@
 //! so keyboard use, scrolling and screen reader names come from Windows.
 use crate::{
     App, CMD_EDIT, CMD_HISTORY, CMD_QUIT, CMD_SEARCH, CMD_SETTINGS, CMD_SONG, CMD_STATION,
-    CMD_TOGGLE, app, command, control, edit, history, lang, marquee, search, settings, stations,
+    CMD_TOGGLE, app, command, control, edit, history, lang, logos, marquee, search, settings,
+    stations,
 };
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::{cell::Cell, mem::size_of};
@@ -473,6 +474,8 @@ pub fn reload_names() -> Vec<HSTRING> {
 fn fill_list(panel: HWND) {
     let names = reload_names();
     set_rows(control(panel, ID_LIST), &names);
+    let (stations, hwnd) = app(|a| (a.stations.clone(), a.hwnd.0 as isize));
+    logos::fetch_missing(stations, hwnd);
     select_current();
 }
 
@@ -612,6 +615,8 @@ pub struct Row {
     pub name: String,
     /// The country code, or the first letter of the name.
     pub badge: String,
+    /// The station's address, to show its logo instead of the badge once there is one.
+    pub logo: Option<String>,
     pub current: bool,
     /// A second line, and what stands at the right end.
     pub result: Option<(String, Mark)>,
@@ -660,9 +665,12 @@ pub fn draw_row(item: &DRAWITEMSTRUCT, row: Option<Row>, marked: bool) {
         right: r.left + px(34),
         bottom: middle + px(13),
     };
-    fill_round(dc, &badge, theme.card, px(6));
-    let color = if current { theme.accent } else { theme.dim };
-    text(dc, &row.badge, badge, fonts.small, color, DT_CENTER);
+    let logo = row.logo.as_deref();
+    if !logo.is_some_and(|url| logos::draw(dc, url, &badge)) {
+        fill_round(dc, &badge, theme.card, px(6));
+        let color = if current { theme.accent } else { theme.dim };
+        text(dc, &row.badge, badge, fonts.small, color, DT_CENTER);
+    }
     r.left += px(44);
     r.right -= px(8);
     let Some((detail, mark)) = row.result else {
@@ -905,6 +913,7 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
                 Some(Row {
                     name: station.name.clone(),
                     badge: a.badge(station),
+                    logo: Some(station.url.clone()),
                     current: a.is_current(station),
                     result: None,
                     faded: false,
@@ -1078,13 +1087,15 @@ fn paint_panel(dc: HDC) {
     }
     text(dc, "RadioLet", rect(NAME), fonts.big, theme.text, DT_LEFT);
     draw_card(dc, CARD);
-    let badge = app(|a| {
+    let (url, badge) = app(|a| {
         let station = a.current.as_ref().or_else(|| a.stations.first());
-        station.map_or_else(String::new, |s| a.badge(s))
+        station.map_or_else(Default::default, |s| (s.url.clone(), a.badge(s)))
     });
     let tile = rect(TILE);
-    fill_round(dc, &tile, theme.back, px(6));
-    text(dc, &badge, tile, fonts.big, theme.dim, DT_CENTER);
+    if !logos::draw(dc, &url, &tile) {
+        fill_round(dc, &tile, theme.back, px(6));
+        text(dc, &badge, tile, fonts.big, theme.dim, DT_CENTER);
+    }
     let muted = app(|a| a.muted || a.volume == 0);
     let speaker = if muted { "\u{E74F}" } else { "\u{E767}" };
     text(dc, speaker, rect(SPEAKER), icon, theme.text, DT_CENTER);

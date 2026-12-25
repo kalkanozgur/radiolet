@@ -70,6 +70,8 @@ function Headset($button) {
 }
 # The notifications Windows holds for the app, as XML.
 function Toasts {
+  # Or the parent reads the UTF-8 below in the OEM code page and no Turkish letter matches.
+  [Console]::OutputEncoding = [Text.Encoding]::UTF8
   powershell.exe -NoProfile -Command @"
     [Console]::OutputEncoding = [Text.Encoding]::UTF8
     [void][Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]

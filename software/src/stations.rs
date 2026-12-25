@@ -7,7 +7,7 @@ pub struct Station {
     pub url: String,
 }
 
-const DEFAULTS: &str = "\
+pub const DEFAULTS: &str = "\
 # Her satır: İsim | yayın adresi
 Metro FM | http://22193.live.streamtheworld.com/METRO_FMAAC_SC
 Virgin Radio Türkiye | http://29103.live.streamtheworld.com/VIRGIN_RADIO_SC

@@ -23,6 +23,8 @@ struct Heard {
     when: String,
     station: String,
     song: String,
+    /// Genre and year, once they are known.
+    facts: String,
 }
 
 fn path() -> std::path::PathBuf {
@@ -31,11 +33,12 @@ fn path() -> std::path::PathBuf {
 
 fn parse(text: &str) -> Vec<Heard> {
     let line = |line: &str| {
-        let mut parts = line.splitn(3, '\t');
+        let mut parts = line.splitn(4, '\t');
         Some(Heard {
             when: parts.next()?.into(),
             station: parts.next()?.into(),
             song: parts.next()?.into(),
+            facts: parts.next().unwrap_or_default().into(),
         })
     };
     text.lines().filter_map(line).collect()
@@ -56,14 +59,35 @@ fn added(text: &str, when: &str, station: &str, song: &str) -> Option<String> {
         when: when.into(),
         station,
         song,
+        facts: String::new(),
     });
     let skip = all.len().saturating_sub(KEPT);
-    Some(
-        all[skip..]
-            .iter()
-            .map(|h| format!("{}\t{}\t{}\n", h.when, h.station, h.song))
-            .collect(),
-    )
+    Some(written(&all[skip..]))
+}
+
+fn written(all: &[Heard]) -> String {
+    let line = |h: &Heard| match h.facts.as_str() {
+        "" => format!("{}\t{}\t{}\n", h.when, h.station, h.song),
+        facts => format!("{}\t{}\t{}\t{facts}\n", h.when, h.station, h.song),
+    };
+    all.iter().map(line).collect()
+}
+
+/// Adds genre and year to the last time the song was heard.
+fn described(text: &str, song: &str, facts: &str) -> Option<String> {
+    let mut all = parse(text);
+    let heard = all.iter_mut().rev().find(|h| h.song == song)?;
+    heard.facts = facts.replace(char::is_control, " ");
+    Some(written(&all))
+}
+
+pub fn describe(song: &str, facts: &str) {
+    let old = fs::read_to_string(path()).unwrap_or_default();
+    // The history keeps the song with its control characters turned into spaces.
+    let song = song.replace(char::is_control, " ");
+    if let Some(text) = described(&old, &song, facts) {
+        let _ = fs::write(path(), text);
+    }
 }
 
 pub fn add(station: &str, song: &str) {
@@ -149,8 +173,13 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
                     badge: h.station.chars().take(1).collect(),
                     current: false,
                     // The day without the year, then the time.
+                    logo: None,
                     result: Some((
-                        format!("{} \u{b7} {}", h.station, h.when.get(5..).unwrap_or("")),
+                        [&h.station, &h.facts, h.when.get(5..).unwrap_or("")]
+                            .into_iter()
+                            .filter(|part| !part.is_empty())
+                            .collect::<Vec<_>>()
+                            .join(" \u{b7} "),
                         panel::Mark::Find,
                     )),
                     faded: false,
@@ -252,6 +281,14 @@ mod tests {
         assert_eq!(added(&text, "b", "S", "One"), None);
         let text = added(&text, "c", "S", "Two\tand\nmore").unwrap();
         assert_eq!(parse(&text)[1].song, "Two and more");
+        let told = described(&text, "One", "Pop").unwrap();
+        assert_eq!(
+            (
+                parse(&told)[0].facts.as_str(),
+                parse(&told)[1].facts.as_str()
+            ),
+            ("Pop", "")
+        );
         let mut full = String::new();
         for i in 0..KEPT + 5 {
             full = added(&full, "d", "S", &i.to_string()).unwrap();
