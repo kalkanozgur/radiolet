@@ -1,13 +1,11 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-25 22:50 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-25 23:15 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
-Windows sürümü v0.1.0 olarak yayımlandı. Android uygulaması (telefon + TV) telefonda (Galaxy M21, Android 12) ve TV'de (Vestel, Android 14) çalışıyor; `main`'de, yayımlanmadı. iOS başlamadı.
+v0.2.x yayında (`radiolet.exe` + imzalı `radiolet.apk`, uygulamalar kendini günceller). Sıradaki iş: **iPhone uygulaması** (yeni oturum); kod henüz yok.
 
 ## Son yapılanlar
-- Windows: şarkı kartı üstte, kayan ad (`marquee.rs`), medya kartında şarkı, geçmişte büyüteç, toast bildirimi (`popup.rs`), simgeyi saatin yanına koyma (`tray.rs`); yayında yok
-- Windows (yayında yok, sonraki sürüme girecek): dalga animasyonlu simge, açık tema, dil ayarı (`lang.rs`), dinleme geçmişi (`history.rs`), servis sırası
-- Windows (yayında yok): tek satır başlık, "Sana göre" / "Popüler" önerileri (`suggest.rs`), canlı arama (`search.rs`), önceki/sonraki ve medya tuşu
+- 0.2.0: Windows yenilikleri Android'de (#30), Android uygulama içi güncelleme (#31, ADR-0003); 0.2.1: yeni Android simgesi
 - Android uygulaması (`android/`), kararlar ADR-0002'de
 - GitHub'dan güncelleme (`update.rs`), yayın iş akışı (`.github/workflows/release.yml`)
 - Temel parçalar: okuyucu ve tampon `stream.rs`, panel `panel.rs`, ayarlar `settings.rs`, liste düzenleme `edit.rs`, testler + `software/tests/e2e.ps1`
@@ -16,11 +14,11 @@ Windows sürümü v0.1.0 olarak yayımlandı. Android uygulaması (telefon + TV)
 - Yok
 
 ## Açık sorular
-- iOS: Mac yok; derleme (macOS CI) ve iPhone'a imzalı kurulum nasıl olacak?
+- iOS kurulumu: karar Sideloadly (ücretsiz, arkadaşın kendi Apple kimliği, 7 günde bir yenileme); ilk eşleştirme kabloyla, sonrası aynı Wi-Fi. TestFlight (99 USD/yıl) seçilmedi
 
 ## Yapılacaklar
 - Todoist'teki 4 istek `claude/art-and-logos` dalında uygulandı (kapak, büyüteç, logo, tarz/yıl); denenince kapatılacak, radiolet#27 ile birleşti; panel konumu düzeltildi (kullanıcı denedi); favoriler ve bildirimde ara/+ düğmeleri (PR ile birleşti, kullanıcı denedi)
-- Android: Windows yenilikleri birleşti, M21'e kuruldu; gözle doğrulanacak: açık geçmişin yenilenmesi, kartta logo, Spotify araması; TV denenecek, bellek ölçülecek
+- Android: M21'de imzalı sürüm; kullanıcının 3 istasyonu yeniden eklenecek (yedek: `~\radiolet-signing\phone-backup-2026-12-25`); gözle: geçmiş yenilenmesi, kartta logo, Spotify araması; TV, bellek
 - Gözle bakılacaklar: koyu açılır menüler, tepside bağlanma animasyonu, Windows medya kartı, toast tıklaması ve düğmesi, simgenin ilk çalıştırmada görünmesi, animasyon kapalıyken ad ipucu, gri simgenin açık görev çubuğunda görünüşü
 - Yeni diller ve çeviri ayrıca yürütülecek (`software/src/lang.rs`)
 - Android'i Mi Stick'te dene; TV'de kalanlar: afiş, gerçek kumandada kanal +/−, sesi duyarak kontrol
@@ -30,10 +28,11 @@ Windows sürümü v0.1.0 olarak yayımlandı. Android uygulaması (telefon + TV)
 - Başka DPI ölçekleri denenmedi; arama ve düzenleme sayfaları açık temada gözle bakılmadı
 
 ## Sıradaki adımlar (sırayla)
-1. Birkaç gün gerçek kullanım; eksikleri not et
-2. Önerileri birkaç gün gerçek dinlemeyle dene, alakasız çıkanları not et (eşikler `suggest.rs` > `allowed`)
-3. 0.2.0: `android/make-signing-key.ps1` → `v0.2.0` etiketi; güncellemeyi 0.2.1 ile telefonda dene, sonra arkadaşlara gönder (ADR-0003)
-4. Marka tescili taraması (ilk yayından önce yapılmadı)
+1. iOS ilk sürüm (`ios/`, SwiftUI + AVPlayer, bağımlılıksız): istasyon listesi, arka planda çalma (`UIBackgroundModes: audio`), ICY şarkı adı, kilit ekranı; önce ADR-0004
+2. iOS CI: GitHub macOS runner'ında imzasız IPA (depo public, ücretsiz); sonra `release.yml`'e `radiolet.ipa`. Kaynak davranış: `android/` (`Stations.kt`, `Net.kt`: varsayılanlar, temizlik, istasyon adı filtresi)
+3. Sideloadly ile bir iPhone'a kur; ağdan gelen ad/adres güvenilmez, `http` yayınlar için ATS istisnası gerekir
+4. 0.2.1 güncellemesini telefonda uygulama içinden doğrula, sonra arkadaşlara gönder; önerileri gerçek dinlemeyle dene
+5. Marka tescili taraması (ilk yayından önce yapılmadı)
 
 ## Dokunma
 - `docs/rules/` (kopya; kaynağı ai-skill deposunda)
@@ -48,7 +47,8 @@ Windows sürümü v0.1.0 olarak yayımlandı. Android uygulaması (telefon + TV)
 - `android/` içinde: `./gradlew testDebugUnitTest lintDebug assembleRelease` (bu makinede araçlar `E:\Android`: `JAVA_HOME=E:\Android\jdk`, `GRADLE_USER_HOME=E:\Android\gradle-home`)
 
 ## Kısıtlar / kararlar
-- Yeni sürüm: `software/Cargo.toml` sürümü + `CHANGELOG.md` başlığı → PR → `v*` etiketi. Güncelleyici yalnız `radiolet.exe` adlı dosyayı arar, adı değiştirme.
+- Yeni sürüm: `Cargo.toml` + `Cargo.lock` + `build.gradle.kts` (versionName/Code) + `CHANGELOG.md` → PR → `v*` etiketi (onayla). Güncelleyiciler `radiolet.exe` / `radiolet.apk` adlarını arar.
+- APK imza anahtarı: `~\radiolet-signing` (yedeklenmeli) ve depo gizlileri; kaybolursa güncelleme biter
 - MP3 ve AAC (ADTS) yayını `stream.rs` okur, şarkı adı aynı bağlantıdan gelir; HLS ve diğerlerini Windows açar (tampon ayarı onlarda geçmez, ad için ikinci bağlantı)
 - `MediaPlayer` yalnız kendi iş parçacığında çağrılır (`App::player`): arayüzde çağrılırsa araya mesaj girer ve uygulama çöker
 - Android'de `selector` içinde `?android:attr/...` çizimi kullanma: açılışta çöker

@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.kalkanozgur.radiolet"
         minSdk = 23
         targetSdk = 37
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.2.1"
     }
 
     // The same key every time, or an installed app cannot be updated. It lives outside the repository;
