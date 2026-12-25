@@ -1,6 +1,7 @@
 import AVFoundation
 import Combine
 import MediaPlayer
+import UIKit
 
 /// Plays one station at a time; keeps the lock screen and the song name up to date.
 final class Player: ObservableObject {
@@ -14,6 +15,8 @@ final class Player: ObservableObject {
     private var wanted = false          // the user asked for sound and has not stopped it
     private var retry: DispatchWorkItem?
     private var lostSince: Date?
+    private var interrupted = false     // a call or another app has the audio
+    private var background = UIBackgroundTaskIdentifier.invalid
 
     // The same waits as on Android.
     private static let afterEnd = 1.0
@@ -40,7 +43,9 @@ final class Player: ObservableObject {
         current = station
         song = ""    // the previous station's song must not stay on screen
         lostSince = nil
+        interrupted = false
         connect(url)
+        reconnect(after: Self.afterStall)    // a connect that hangs says nothing
     }
 
     /** Always a new item: a live stream does not go on from old audio. */
@@ -60,12 +65,13 @@ final class Player: ObservableObject {
         retry?.cancel()
         retry = nil
         lostSince = nil
+        endBackgroundTask()
         avPlayer.pause()
         statusChanged()
     }
 
     private func reconnect(after delay: Double) {
-        guard wanted else { return }
+        guard wanted, !interrupted, avPlayer.timeControlStatus != .playing else { return }
         let since = lostSince ?? Date()
         lostSince = since
         if Date().timeIntervalSince(since) >= Self.giveUp { return stop() }
@@ -77,6 +83,21 @@ final class Player: ObservableObject {
         }
         retry = work
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+        beginBackgroundTask()
+        statusChanged()
+    }
+
+    // Without sound iOS soon suspends the app, and the retry with it. This buys a short while;
+    // a longer outage is retried once the app is opened again.
+    private func beginBackgroundTask() {
+        guard background == .invalid else { return }
+        background = UIApplication.shared.beginBackgroundTask { [weak self] in self?.endBackgroundTask() }
+    }
+
+    private func endBackgroundTask() {
+        guard background != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(background)
+        background = .invalid
     }
 
     private func watchForLosses() {
@@ -96,8 +117,22 @@ final class Player: ObservableObject {
         // A call or an assistant is over: go on live.
         watch(AVAudioSession.interruptionNotification) { player, note in
             let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
-            guard raw.flatMap(AVAudioSession.InterruptionType.init) == .ended else { return }
-            player.reconnect(after: 0)
+            switch raw.flatMap(AVAudioSession.InterruptionType.init) {
+            case .began:
+                player.interrupted = true
+                player.retry?.cancel()
+                player.retry = nil
+                player.lostSince = nil
+                player.statusChanged()
+            case .ended:
+                player.interrupted = false
+                let options = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+                if AVAudioSession.InterruptionOptions(rawValue: options).contains(.shouldResume) {
+                    player.reconnect(after: 0)
+                }
+            default:
+                break
+            }
         }
         // Headphones pulled out: stay quiet.
         watch(AVAudioSession.routeChangeNotification) { player, note in
@@ -129,6 +164,7 @@ final class Player: ObservableObject {
             retry?.cancel()
             retry = nil
             lostSince = nil
+            endBackgroundTask()
         }
         let paused = avPlayer.timeControlStatus == .paused
         // While a reconnect is on its way the button still says stop.
