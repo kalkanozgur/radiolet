@@ -5,6 +5,7 @@ Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 
 ### Eklendi
 - Android uygulaması (telefon ve TV, henüz yayımlanmadı): istasyon listesi, arama, arka planda çalma, şarkı adı, yeniden bağlanma, uyku zamanlayıcısı, kumandayla kullanım
+- Windows: önceki ve sonraki istasyon; panelde düğme, kulaklıkta ve klavyede tuş
 
 ### Düzeltildi
 - Windows: kulaklıktaki ve klavyedeki oynat/duraklat tuşu radyoyu başlatıp durdurur

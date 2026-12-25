@@ -26,6 +26,7 @@ pub const ID_LIST: usize = 50;
 
 pub const CMD_NEXT: usize = 17;
 pub const CMD_MUTE: usize = 18;
+pub const CMD_PREVIOUS: usize = 19;
 /// What a click on the tray icon can do.
 const CLICKS: [(&str, usize); 5] = [
     ("Paneli aç", CMD_PANEL),

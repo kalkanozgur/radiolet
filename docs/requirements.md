@@ -19,7 +19,7 @@ Windows tepsisinden, Android telefondan ve televizyondan radyo dinlemek; çok az
 | F11 | Ayarlar ve hakkında sayfası | Var |
 | F12 | Şarkı değişince bildirim, şarkıyı müzik servisinde arama | Var |
 | F13 | GitHub'dan güncelleme (doğrulanmış indirme, kullanıcı onayıyla) | Var |
-| F14 | Kulaklık ve klavyedeki oynat/duraklat tuşu | Var |
+| F14 | Önceki, oynat/duraklat, sonraki: panelde düğme, kulaklıkta ve klavyede tuş | Var |
 
 Kapsam dışı: cihaza yansıtma, Last.fm, yerel müzik, beyaz gürültü, mini oynatıcı, çoklu dil.
 
