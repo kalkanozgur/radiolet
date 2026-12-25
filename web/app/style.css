@@ -1,0 +1,33 @@
+:root { color-scheme: light dark; --accent: light-dark(#0a7a45, #3ddc84); --line: color-mix(in srgb, CanvasText 15%, transparent); }
+:root[data-theme="dark"] { color-scheme: dark; }
+:root[data-theme="light"] { color-scheme: light; }
+* { box-sizing: border-box; }
+body { font: 16px system-ui, sans-serif; background: Canvas; color: CanvasText; margin: 0 auto; max-width: 48rem; padding: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left)); }
+header { position: sticky; top: 0; background: Canvas; border-bottom: 1px solid var(--line); padding-bottom: .5rem; z-index: 1; }
+button, input, select { font: inherit; color: inherit; }
+button, select, input:not([type="range"], [type="checkbox"]) { background: Canvas; border: 1px solid var(--line); border-radius: .5rem; padding: .5rem .75rem; min-height: 2.75rem; }
+button { cursor: pointer; }
+button:disabled { opacity: .4; cursor: default; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+input[type="range"], input[type="checkbox"] { accent-color: var(--accent); }
+#now { display: flex; gap: .75rem; align-items: center; }
+#now div { min-width: 0; }
+#now p { margin: .1rem 0; overflow-wrap: anywhere; }
+#art { border-radius: .5rem; object-fit: cover; flex: none; }
+#song { font-size: 1.2rem; font-weight: 600; }
+#status { font-size: .85rem; opacity: .7; }
+#controls { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
+#toggle { min-width: 5rem; border-color: var(--accent); }
+#volume-row { display: flex; gap: .5rem; align-items: center; }
+#volume { flex: 1; }
+nav { display: flex; flex-wrap: wrap; gap: .25rem; margin: .5rem 0; }
+[aria-current="page"], [aria-pressed="true"] { border-color: var(--accent); font-weight: 600; }
+ul { list-style: none; padding: 0; margin: 0; }
+li { display: flex; gap: .25rem; margin: .25rem 0; }
+li > .main { flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; }
+li small { display: block; opacity: .7; }
+#query { width: 100%; }
+#settings label, dialog label { display: block; margin: .75rem 0; }
+dialog { background: Canvas; color: CanvasText; border: 1px solid var(--line); border-radius: .75rem; width: min(28rem, 92vw); }
+dialog input { width: 100%; }
+a { color: var(--accent); }

@@ -153,22 +153,30 @@ pub fn save_info(info: &HashMap<String, Info>) {
     let _ = fs::write(dir().join("info.txt"), text);
 }
 
-/// Appends only, so hand-made edits and comments in the file survive.
-pub fn add(s: &Station) -> io::Result<()> {
-    if load()?.iter().any(|x| x.url == s.url) {
-        return Ok(());
+/// What to append to the list's text for a new station; none when its address is there already.
+pub fn appended(text: &str, s: &Station) -> Option<String> {
+    if parse(text).iter().any(|x| x.url == s.url) {
+        return None;
     }
-    let ends_clean = fs::read(list_path())?.last().is_none_or(|b| *b == b'\n');
     let line = to_line(s);
-    let text = if ends_clean {
+    Some(if text.is_empty() || text.ends_with('\n') {
         line
     } else {
         format!("\n{line}")
+    })
+}
+
+/// Appends only, so hand-made edits and comments in the file survive.
+pub fn add(s: &Station) -> io::Result<()> {
+    load()?;
+    let text = fs::read(list_path())?;
+    let Some(more) = appended(&String::from_utf8_lossy(&text), s) else {
+        return Ok(());
     };
     fs::OpenOptions::new()
         .append(true)
         .open(list_path())?
-        .write_all(text.as_bytes())
+        .write_all(more.as_bytes())
 }
 
 #[derive(Clone, Copy)]
@@ -180,7 +188,7 @@ pub enum Change<'a> {
 }
 
 /// Touches only the lines involved, so comments and hand-made edits survive.
-fn edit_text(text: &str, station: &Station, change: Change) -> Option<String> {
+pub fn edit_text(text: &str, station: &Station, change: Change) -> Option<String> {
     let body = text.trim_start_matches('\u{feff}');
     let mut lines: Vec<String> = body.split_inclusive('\n').map(Into::into).collect();
     if let Some(last) = lines.last_mut().filter(|l| !l.ends_with('\n')) {

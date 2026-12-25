@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' https:; media-src https: http: blob:; connect-src 'self' https: http:">
+<title>Radiolet</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <section id="now">
+    <img id="art" src="icon.svg" alt="" width="96" height="96">
+    <div aria-live="polite">
+      <p id="song"></p>
+      <p id="station"></p>
+      <p id="status"></p>
+    </div>
+  </section>
+  <div id="controls">
+    <button id="previous" aria-label="Önceki istasyon" title="Önceki istasyon">⏮</button>
+    <button id="toggle" aria-label="Çal" title="Çal / durdur">▶</button>
+    <button id="next" aria-label="Sonraki istasyon" title="Sonraki istasyon">⏭</button>
+    <button id="look" aria-label="Şarkıyı ara" title="Şarkıyı ara" disabled>🔍</button>
+    <button id="like" aria-label="Favorilere ekle" title="Favorilere ekle" disabled>☆</button>
+    <button id="full" aria-label="Tam ekran" title="Tam ekran">⛶</button>
+  </div>
+  <label id="volume-row">Ses <input id="volume" type="range" min="0" max="100"></label>
+</header>
+<nav>
+  <button data-page="stations" aria-current="page">İstasyonlar</button>
+  <button data-page="search">Ara</button>
+  <button data-page="history">Geçmiş</button>
+  <button data-page="favorites">Favoriler</button>
+  <button data-page="settings">Ayarlar</button>
+</nav>
+<main>
+  <section id="stations">
+    <p><button id="edit" aria-pressed="false">Düzenle</button> <button id="new">Adresle ekle</button></p>
+    <ul id="list"></ul>
+  </section>
+  <section id="search" hidden>
+    <input id="query" type="search" placeholder="İstasyon adı" aria-label="İstasyon adı">
+    <p id="search-status" aria-live="polite"></p>
+    <ul id="results"></ul>
+  </section>
+  <section id="history" hidden>
+    <p><button id="clear">Geçmişi temizle</button></p>
+    <ul id="heard"></ul>
+  </section>
+  <section id="favorites" hidden><ul id="liked"></ul></section>
+  <section id="settings" hidden>
+    <label>Tema <select id="theme"><option value="">Sistem</option><option value="dark">Koyu</option><option value="light">Açık</option></select></label>
+    <label>Şarkı arama <select id="service"></select></label>
+    <label><input id="cover" type="checkbox"> Kapak ve şarkı bilgisi (iTunes)</label>
+    <label><input id="keep" type="checkbox"> Dinleme geçmişi tut</label>
+    <label><input id="notify" type="checkbox"> Şarkı bildirimi</label>
+    <p><button id="import">stations.txt içe aktar</button> <button id="export">Dışa aktar</button></p>
+    <input id="file" type="file" accept=".txt,text/plain" hidden>
+    <p><small>Liste, geçmiş ve ayarlar yalnız bu tarayıcıda durur. <a href="https://github.com/kalkanozgur/radiolet" rel="noreferrer">Kaynak (MIT)</a> · İstasyon verisi: <a href="https://www.radio-browser.info" rel="noreferrer">radio-browser.info</a></small></p>
+  </section>
+</main>
+<dialog id="form">
+  <form method="dialog">
+    <label>Ad <input id="name" required></label>
+    <label>Yayın adresi <input id="url" type="url" required></label>
+    <p id="form-error" role="alert"></p>
+    <p><button id="save" value="save">Kaydet</button> <button value="cancel" formnovalidate>Vazgeç</button></p>
+  </form>
+</dialog>
+<audio id="audio" preload="none"></audio>
+</body>
+</html>

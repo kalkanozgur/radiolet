@@ -1,0 +1,41 @@
+// node --test web/app/ (core.test.mjs needs web/build first)
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { heard, playable, playlist, searchWords, streamTitle, toggled, tritonMount } from './logic.js';
+
+test('http becomes https, port 80 dropped, other ports kept', () => {
+  assert.equal(playable('http://a.example/x'), 'https://a.example/x');
+  assert.equal(playable('http://a.example:80/x'), 'https://a.example/x');
+  assert.equal(playable('http://a.example:8000/x'), 'https://a.example:8000/x');
+  assert.equal(playable('http://a.example:8080'), 'https://a.example:8080');
+  assert.equal(playable('https://a.example/x'), 'https://a.example/x');
+});
+
+test('triton mount', () => {
+  const host = 'https://22193.live.streamtheworld.com/';
+  assert.equal(tritonMount(host + 'METRO_FMAAC_SC'), 'METRO_FM');
+  assert.equal(tritonMount(host + 'VIRGIN_RADIO_SC'), 'VIRGIN_RADIO');
+  assert.equal(tritonMount('https://example.com/METRO_FM'), null);
+});
+
+test('icy title', () => {
+  const block = (s) => new TextEncoder().encode(s + '\0\0');
+  assert.equal(streamTitle(block("StreamTitle='Guns N' Roses - Don't Cry';StreamUrl='';")), "Guns N' Roses - Don't Cry");
+  assert.equal(streamTitle(block("StreamTitle=' - ';")), '');
+  assert.equal(streamTitle(new Uint8Array([...block("StreamTitle='"), ...[0xfe], ...block("';")].filter(Boolean))), 'ş');
+});
+
+test('playlist', () => {
+  const base = 'https://a.example/x/list.m3u8';
+  assert.equal(playlist('#EXTM3U\r\n#EXT-X-STREAM-INF:BANDWIDTH=1\r\nv.m3u8\r\n', base).variant, 'https://a.example/x/v.m3u8');
+  assert.deepEqual(playlist('#EXT-X-MEDIA-SEQUENCE:7\n#EXTINF:8,\na.aac\n', base).segments, [{ url: 'https://a.example/x/a.aac', number: 7 }]);
+});
+
+test('search words, history and favorites', () => {
+  assert.equal(searchWords('A - B (Radio Edit) [x]'), 'A B');
+  const a = { song: 'x', station: 's' };
+  assert.deepEqual(heard([a], { ...a }), [a]);
+  assert.equal(heard(Array(200).fill(a), { song: 'y', station: 's' }).length, 200);
+  assert.deepEqual(toggled([a], a), []);
+  assert.deepEqual(toggled([], a), [a]);
+});

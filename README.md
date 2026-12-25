@@ -36,6 +36,12 @@ The interface is in Turkish. To remove it, turn off "Windows ile başlat", quit,
 - On Windows 11 the icon is put beside the clock on the first run; if you move it to the hidden list, it stays there.
 - The clock button beside next opens the history: station and song, the last 200, kept only on this computer in `%APPDATA%\radiolet\history.txt`. Click a song (the magnifier) to look it up; the bin clears it, and turning the history off in the settings deletes it.
 
+## Web app
+`web/` is the same radio as an installable page, with no server and no packages: the station list code is the Windows app's, compiled to WebAssembly. Not published yet; run it with `sh web/build.sh` (needs `rustup target add wasm32-unknown-unknown`) and `python -m http.server --directory web/app`.
+- It reads and writes the same `stations.txt` by import and export; the two do not sync by themselves.
+- Song names show only where the server lets a page read them (StreamTheWorld stations and some others).
+- No tray, start with Windows or buffer setting. Turkish interface only. It connects to the station, radio-browser.info, Triton (StreamTheWorld song names) and, if on, Apple's iTunes search (cover and genre).
+
 ## Network
 It connects only to the station you play, radio-browser.info (while the search page is open: what you type, your country, and with suggestions on the genres you hear and the addresses of stations without a genre), the station logos' addresses (radio-browser.info is asked once for each station in your list, by its address and else its name, then the picture is fetched from the address it gives), Deezer (the song name at every change, for the cover, genre and year; "Cover and song facts (Deezer)" turns it off; and when you click the magnifier), MusicBrainz (artist names, only with its switch on) and GitHub (a daily version check; "Yeni sürümü haber ver" turns it off).
 
@@ -45,6 +51,7 @@ The Android app connects to the station you play, radio-browser.info (search, po
 ```
 radiolet/
 ├─ software/     Windows app (Rust): src, tests
+├─ web/          web app: page (app), list code as WebAssembly (core)
 ├─ android/      Android phone and TV app (Kotlin, Media3)
 ├─ research/     notes, experiments, measurements
 └─ docs/         requirements, rules, devlog, decisions

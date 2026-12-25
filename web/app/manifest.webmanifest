@@ -1,0 +1,7 @@
+{
+  "name": "Radiolet",
+  "short_name": "Radiolet",
+  "start_url": "./",
+  "display": "standalone",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

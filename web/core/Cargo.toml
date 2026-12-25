@@ -1,0 +1,15 @@
+[package]
+name = "radiolet-core"
+version = "0.2.1"
+edition = "2024"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
