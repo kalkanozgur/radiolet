@@ -635,8 +635,8 @@ pub enum Mark {
     /// A station of the search results: not in the list yet, or already there.
     Add,
     Added,
-    /// A song of the history, to look up.
-    Find,
+    /// A song of the history: look up, and whether it is a favorite.
+    Song(bool),
 }
 
 /// One station row, of the list or of the search results.
@@ -688,10 +688,19 @@ pub fn draw_row(item: &DRAWITEMSTRUCT, row: Option<Row>, marked: bool) {
     let (glyph, color) = match mark {
         Mark::Added => ("\u{E73E}", theme.accent),
         Mark::Add => ("\u{E710}", ink),
-        Mark::Find => ("\u{E721}", theme.dim),
+        Mark::Song(true) => ("\u{E73E}", theme.accent),
+        Mark::Song(false) => ("\u{E710}", ink),
     };
     text(dc, glyph, add, fonts.icon, color, DT_CENTER);
     r.right -= px(30);
+    if matches!(mark, Mark::Song(_)) {
+        let find = RECT {
+            left: r.right - px(24),
+            ..r
+        };
+        text(dc, "\u{E721}", find, fonts.icon, theme.dim, DT_CENTER);
+        r.right -= px(30);
+    }
     let name = RECT {
         top: r.top + px(2),
         bottom: middle + px(1),

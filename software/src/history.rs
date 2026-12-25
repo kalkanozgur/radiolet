@@ -1,9 +1,14 @@
 //! What was heard: songs and their stations, kept on this computer, and the page that lists them.
 use crate::{app, control, lang, panel, settings, stations};
-use std::{cell::RefCell, fs};
+use std::{
+    cell::{Cell, RefCell},
+    collections::HashSet,
+    fs,
+};
 use windows::{
     Win32::{
         Foundation::*,
+        Graphics::Gdi::ScreenToClient,
         System::SystemInformation::GetLocalTime,
         UI::{Controls::*, Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
     },
@@ -13,11 +18,13 @@ use windows::{
 const ID_OPEN: usize = 1; // IDOK, so Enter triggers it
 const ID_BACK: usize = 2; // IDCANCEL, so Esc triggers it
 const ID_CLEAR: usize = 61;
+const ID_ALL: usize = 63;
+const ID_LIKED: usize = 64;
 pub const ID_LIST: usize = 60;
 pub const ID_STATUS: usize = 62;
 const KEPT: usize = 200;
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 struct Heard {
     /// Local time, "2026-12-25 15:04".
     when: String,
@@ -90,13 +97,17 @@ pub fn describe(song: &str, facts: &str) {
     }
 }
 
-pub fn add(station: &str, song: &str) {
+fn now() -> String {
     // SAFETY: only returns the time.
     let t = unsafe { GetLocalTime() };
-    let when = format!(
+    format!(
         "{}-{:02}-{:02} {:02}:{:02}",
         t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute
-    );
+    )
+}
+
+pub fn add(station: &str, song: &str) {
+    let when = now();
     let old = fs::read_to_string(path()).unwrap_or_default();
     if let Some(text) = added(&old, &when, station, song) {
         // A lost line does no harm, so a failed write is ignored.
@@ -108,21 +119,71 @@ pub fn forget() {
     let _ = fs::remove_file(path());
 }
 
-fn newest_first() -> Vec<Heard> {
-    let mut all = parse(&fs::read_to_string(path()).unwrap_or_default());
-    all.reverse();
+fn read(file: std::path::PathBuf) -> Vec<Heard> {
+    parse(&fs::read_to_string(file).unwrap_or_default())
+}
+
+/// Favorites are kept apart, so they outlive the history's limit and its switch.
+fn liked_path() -> std::path::PathBuf {
+    stations::dir().join("favorites.txt")
+}
+
+/// Station and song of each favorite.
+pub fn liked_songs() -> Vec<(String, String)> {
+    let all = read(liked_path()).into_iter();
+    all.map(|h| (h.station, h.song)).collect()
+}
+
+/// The favorites with the song added, or taken out; a song is in them once.
+fn toggled(mut all: Vec<Heard>, entry: Heard) -> Vec<Heard> {
+    let before = all.len();
+    all.retain(|h| h.song != entry.song);
+    if all.len() == before {
+        all.push(entry);
+    }
     all
+}
+
+fn toggle(entry: Heard) {
+    let all = toggled(read(liked_path()), entry);
+    // A lost favorite can be added again, so a failed write is ignored.
+    let _ = fs::write(liked_path(), written(&all));
+    crate::suggest::drop_remembered();
+}
+
+/// From the notification: adds, never takes out.
+pub fn like(station: &str, song: &str) {
+    let clean = |s: &str| s.replace(char::is_control, " ");
+    let entry = Heard {
+        when: now(),
+        station: clean(station),
+        song: clean(song),
+        facts: String::new(),
+    };
+    if !read(liked_path()).iter().any(|h| h.song == entry.song) {
+        toggle(entry);
+    }
 }
 
 thread_local! {
     /// The rows of the page as it was filled: a song that starts meanwhile must not shift them.
     static SHOWN: RefCell<Vec<Heard>> = const { RefCell::new(Vec::new()) };
+    /// The songs of the favorites, for the mark on each row.
+    static LIKED: RefCell<HashSet<String>> = RefCell::default();
+    /// Whether the page lists the favorites instead of everything heard.
+    static FAVORITES: Cell<bool> = const { Cell::new(false) };
 }
 
 fn fill(hwnd: HWND) {
-    let all = newest_first();
-    let status = if !app(|a| a.settings.history) {
+    let favorites = FAVORITES.get();
+    let liked = read(liked_path());
+    LIKED.set(liked.iter().map(|h| h.song.clone()).collect());
+    let mut all = if favorites { liked } else { read(path()) };
+    all.reverse();
+    let status = if !favorites && !app(|a| a.settings.history) {
         lang::HISTORY_OFF
+    } else if all.is_empty() && favorites {
+        lang::NO_FAVORITES
     } else if all.is_empty() {
         lang::NO_SONGS
     } else {
@@ -135,6 +196,14 @@ fn fill(hwnd: HWND) {
         .collect();
     SHOWN.set(all);
     panel::set_rows(control(hwnd, ID_LIST), &labels);
+    // SAFETY: shows or hides our own button; clearing the history leaves the favorites alone.
+    unsafe {
+        let show = if favorites { SW_HIDE } else { SW_SHOWNA };
+        let _ = ShowWindow(control(hwnd, ID_CLEAR), show);
+    }
+    for tab in [ID_ALL, ID_LIKED] {
+        panel::repaint(control(hwnd, tab), None);
+    }
 }
 
 pub fn open() {
@@ -150,6 +219,8 @@ pub fn relabel(hwnd: HWND) {
         (ID_BACK, lang::BACK),
         (ID_CLEAR, lang::CLEAR),
         (ID_LIST, lang::HISTORY),
+        (ID_ALL, lang::ALL_SONGS),
+        (ID_LIKED, lang::FAVORITES),
     ] {
         panel::set_text(control(hwnd, id), lang::t(text));
     }
@@ -157,10 +228,40 @@ pub fn relabel(hwnd: HWND) {
 
 /// Looks the chosen song up, as the button on the panel does for the one playing.
 fn look_up(hwnd: HWND) {
+    if let Some(heard) = selected(hwnd) {
+        settings::search_for(heard.song);
+    }
+}
+
+fn selected(hwnd: HWND) -> Option<Heard> {
     let row = panel::send(control(hwnd, ID_LIST), LB_GETCURSEL, 0, 0);
-    let song = SHOWN.with_borrow(|all| all.get(row as usize).map(|h| h.song.clone()));
-    if let Some(song) = song {
-        settings::search_for(song);
+    SHOWN.with_borrow(|all| all.get(row as usize).cloned())
+}
+
+/// Adds or takes out the chosen song, keeping the list where it is scrolled.
+fn favorite(hwnd: HWND) {
+    let Some(heard) = selected(hwnd) else { return };
+    let list = control(hwnd, ID_LIST);
+    let top = panel::send(list, LB_GETTOPINDEX, 0, 0);
+    toggle(heard);
+    fill(hwnd);
+    panel::send(list, LB_SETTOPINDEX, top as usize, 0);
+}
+
+/// A click: the plus at the right end of the row, or anywhere else on it.
+fn clicked(hwnd: HWND) {
+    let list = control(hwnd, ID_LIST);
+    let (mut at, mut area) = (POINT::default(), RECT::default());
+    // SAFETY: the pointers are to locals that outlive each call.
+    unsafe {
+        let _ = GetCursorPos(&mut at);
+        let _ = ScreenToClient(list, &mut at);
+        let _ = GetClientRect(list, &mut area);
+    }
+    if at.x >= area.right - panel::px(35) {
+        favorite(hwnd);
+    } else {
+        look_up(hwnd);
     }
 }
 
@@ -179,7 +280,7 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
                             .filter(|part| !part.is_empty())
                             .collect::<Vec<_>>()
                             .join(" \u{b7} "),
-                        panel::Mark::Find,
+                        panel::Mark::Song(LIKED.with_borrow(|l| l.contains(&h.song))),
                     )),
                     faded: false,
                 })
@@ -187,6 +288,10 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
             panel::draw_row(item, row, item.itemState.0 & ODS_SELECTED.0 != 0);
         }
         ID_CLEAR => panel::draw_button(item, "\u{E74D}", false, panel::Look::Plain),
+        ID_ALL | ID_LIKED => {
+            let on = FAVORITES.get() == (item.CtlID as usize == ID_LIKED);
+            panel::draw_button(item, "", true, panel::Look::Choice(on));
+        }
         _ => panel::draw_button(item, "\u{E72B}", false, panel::Look::Plain),
     }
 }
@@ -198,13 +303,25 @@ extern "system" fn history_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
             // SAFETY: plain query of this thread's focus.
             let focus = unsafe { GetFocus() };
             match id {
+                // Ctrl+Enter is the plus, for the keyboard.
+                // SAFETY: plain query of the key's state.
+                ID_OPEN
+                    if focus == control(hwnd, ID_LIST)
+                        && unsafe { GetKeyState(VK_CONTROL.0 as i32) } < 0 =>
+                {
+                    favorite(hwnd)
+                }
                 ID_OPEN if focus == control(hwnd, ID_LIST) => look_up(hwnd),
+                ID_ALL | ID_LIKED if code == BN_CLICKED => {
+                    FAVORITES.set(id == ID_LIKED);
+                    fill(hwnd);
+                }
                 ID_OPEN => {
                     panel::send(focus, BM_CLICK, 0, 0);
                 }
                 // Arrow keys also change the selection; only a mouse click should act.
                 ID_LIST if code == LBN_SELCHANGE && crate::last_message() == WM_LBUTTONUP => {
-                    look_up(hwnd)
+                    clicked(hwnd)
                 }
                 ID_CLEAR if code == BN_CLICKED => {
                     forget();
@@ -236,14 +353,14 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 w!(""),
                 ID_STATUS,
                 panel::LABEL,
-                [14, 50, 308, 72],
+                [14, 82, 308, 102],
             ),
             (
                 w!("LISTBOX"),
                 w!(""),
                 ID_LIST,
                 panel::LIST,
-                [12, 76, 308, 472],
+                [12, 106, 308, 472],
             ),
             (
                 w!("BUTTON"),
@@ -259,6 +376,20 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 panel::BUTTON,
                 [276, 8, 308, 40],
             ),
+            (
+                w!("BUTTON"),
+                w!(""),
+                ID_ALL,
+                panel::BUTTON,
+                [12, 50, 158, 78],
+            ),
+            (
+                w!("BUTTON"),
+                w!(""),
+                ID_LIKED,
+                panel::BUTTON,
+                [162, 50, 308, 78],
+            ),
         ],
     )?;
     panel::send(
@@ -273,6 +404,14 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_favorite_is_in_once_and_the_plus_takes_it_out_again() {
+        let song = |name: &str| parse(&format!("d\tS\t{name}")).remove(0);
+        let one = toggled(Vec::new(), song("One"));
+        let two = toggled(one, song("Two"));
+        assert_eq!(toggled(two, song("One")), vec![song("Two")]);
+    }
 
     #[test]
     fn songs_are_kept_once_in_order_and_not_forever() {

@@ -1,6 +1,6 @@
 //! The Windows notification: the song changed, or a new version is out. Windows draws it, keeps
 //! it while the mouse is over it and gives it its close button.
-use crate::{app, art, lang, lock, panel, settings, stations};
+use crate::{app, art, history, lang, lock, panel, settings, stations};
 use std::{
     cell::RefCell,
     path::{Path, PathBuf},
@@ -22,26 +22,32 @@ const APP_ID: &HSTRING = h!("Radiolet");
 /// Gone from the notification centre after this long, in FILETIME's 100 ns.
 const KEPT: i64 = 3 * 60 * 10_000_000;
 
-/// The magnifier on the song's button.
-const MAGNIFIER: &[u8] = include_bytes!("search.png");
+/// The pictures on the two buttons.
+const PICTURES: [(&str, &[u8]); 2] = [
+    ("search.png", include_bytes!("search.png")),
+    ("plus.png", include_bytes!("plus.png")),
+];
 
 /// What a click asks for.
 const PANEL: &str = "panel";
 const SEARCH: &str = "search";
 const UPDATE: &str = "update";
-const CLICKS: [&str; 3] = [PANEL, SEARCH, UPDATE];
+const LIKE: &str = "like";
+const CLICKS: [&str; 4] = [PANEL, SEARCH, UPDATE, LIKE];
 
 thread_local! {
     /// The one shown: its events are only heard while it lives.
     static SHOWN: RefCell<Option<ToastNotification>> = const { RefCell::new(None) };
     /// The song it told about.
-    static SONG: RefCell<String> = const { RefCell::new(String::new()) };
+    static SONG: RefCell<(String, String)> = const { RefCell::new((String::new(), String::new())) };
 }
 
 /// Windows shows a notification only for a name it has been told.
 pub fn register() {
     let _ = std::fs::create_dir_all(stations::dir());
-    let _ = std::fs::write(stations::dir().join("search.png"), MAGNIFIER);
+    for (name, picture) in PICTURES {
+        let _ = std::fs::write(stations::dir().join(name), picture);
+    }
     let name = w!("RadioLet");
     // SAFETY: static strings; the size covers the characters and the closing zero.
     unsafe {
@@ -72,29 +78,28 @@ pub fn song_changed(cover: bool) {
         Some((artist, title)) => (title, format!("{artist} \u{b7} {station}")),
         None => (song.as_str(), station),
     };
-    let button = app(|a| a.settings.song_button).then(|| lang::t(lang::SEARCH_BUTTON));
-    SONG.set(song.clone());
+    let search = app(|a| a.settings.song_button);
+    let search = search.then(|| (lang::t(lang::SEARCH_BUTTON), SEARCH, "search.png"));
+    let like = Some((lang::t(lang::ADD_FAVORITE), LIKE, "plus.png"));
+    let buttons: Vec<_> = [search, like].into_iter().flatten().collect();
+    let heard_on = app(|a| a.current.as_ref().map(|s| s.name.clone())).unwrap_or_default();
+    SONG.set((heard_on, song.clone()));
     // Notifications switched off are not worth a word.
     let cover = cover.then(art::cover);
-    let _ = show(
-        title,
-        &under,
-        PANEL,
-        button.map(|label| (label, SEARCH)),
-        cover,
-    );
+    let _ = show(title, &under, PANEL, &buttons, cover);
 }
 
 /// Must not be called from inside `app()`.
 pub fn new_version(tag: &str) {
     let title = lang::with(lang::IS_OUT, tag);
-    let _ = show(&title, lang::t(lang::CLICK_TO_INSTALL), UPDATE, None, None);
+    let _ = show(&title, lang::t(lang::CLICK_TO_INSTALL), UPDATE, &[], None);
 }
 
 /// A click on the notification, passed on from the thread Windows told.
 pub fn clicked(what: usize) {
     match CLICKS.get(what) {
-        Some(&SEARCH) => settings::search_for(SONG.with_borrow(Clone::clone)),
+        Some(&SEARCH) => settings::search_for(SONG.with_borrow(|s| s.1.clone())),
+        Some(&LIKE) => SONG.with_borrow(|(station, song)| history::like(station, song)),
         Some(&UPDATE) => settings::open_page(true),
         _ => panel::open(),
     }
@@ -117,7 +122,7 @@ fn document(
     title: &str,
     under: &str,
     click: &str,
-    button: Option<(&str, &str)>,
+    buttons: &[(&str, &str, &str)],
     cover: Option<PathBuf>,
 ) -> Result<XmlDocument> {
     let xml = XmlDocument::new()?;
@@ -136,18 +141,20 @@ fn document(
     }
     let toast = xml.DocumentElement()?;
     toast.SetAttribute(h!("launch"), &HSTRING::from(click))?;
-    if let Some((label, argument)) = button {
-        let action = xml.CreateElement(h!("action"))?;
-        // Only the picture; the words are its tooltip and what a screen reader says.
-        action.SetAttribute(h!("content"), h!(""))?;
-        action.SetAttribute(
-            h!("imageUri"),
-            &address(&stations::dir().join("search.png")),
-        )?;
-        action.SetAttribute(h!("hint-toolTip"), &HSTRING::from(label))?;
-        action.SetAttribute(h!("arguments"), &HSTRING::from(argument))?;
+    // About 25 seconds on screen instead of 5.
+    toast.SetAttribute(h!("duration"), h!("long"))?;
+    if !buttons.is_empty() {
         let actions = xml.CreateElement(h!("actions"))?;
-        actions.AppendChild(&action)?;
+        for (label, argument, picture) in buttons {
+            let action = xml.CreateElement(h!("action"))?;
+            // Only the picture; the words are its tooltip and what a screen reader says.
+            action.SetAttribute(h!("content"), h!(""))?;
+            let picture = address(&stations::dir().join(picture));
+            action.SetAttribute(h!("imageUri"), &picture)?;
+            action.SetAttribute(h!("hint-toolTip"), &HSTRING::from(*label))?;
+            action.SetAttribute(h!("arguments"), &HSTRING::from(*argument))?;
+            actions.AppendChild(&action)?;
+        }
         toast.AppendChild(&actions)?;
     }
     Ok(xml)
@@ -157,7 +164,7 @@ fn show(
     title: &str,
     under: &str,
     click: &str,
-    button: Option<(&str, &str)>,
+    buttons: &[(&str, &str, &str)],
     cover: Option<PathBuf>,
 ) -> Result<()> {
     let (owner, flyouts) = app(|a| (a.hwnd.0 as isize, a.flyouts()));
@@ -167,8 +174,9 @@ fn show(
     if busy {
         return Ok(());
     }
-    let toast =
-        ToastNotification::CreateToastNotification(&document(title, under, click, button, cover)?)?;
+    let toast = ToastNotification::CreateToastNotification(&document(
+        title, under, click, buttons, cover,
+    )?)?;
     toast.SetTag(APP_ID)?;
     toast.SetGroup(APP_ID)?;
     // SAFETY: only returns the time.
