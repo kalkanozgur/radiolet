@@ -4,7 +4,7 @@
 - **Bağlam:** Arkadaşa iPhone'da hemen kurulacak. Mac yok; Apple Developer üyeliği yok (99 USD/yıl, seçilmedi). Hafiflik ana gereksinim; bağımlılık yok.
 - **Karar:**
   - SwiftUI + AVPlayer, dış Swift paketi yok. Varsayılan istasyonlar ve ağ kuralları Android ile aynı (`Stations.kt`, `Net.kt`).
-  - Arka plan: `UIBackgroundModes: audio`; kilit ekranı için `MPNowPlayingInfoCenter` ve `MPRemoteCommandCenter` (çal/durdur).
+  - Arka plan: `UIBackgroundModes: audio`; kilit ekranı için `MPNowPlayingInfoCenter` ve `MPRemoteCommandCenter` (çal/durdur, sonraki/önceki istasyon).
   - ICY şarkı adı ikinci bir bağlantıyla okunur (`Icy-MetaData: 1`); Android'deki gibi `StreamTitle` UTF-8, yoksa Windows-1254. "İstasyon adı şarkı değildir" kuralı aynı.
   - Proje dosyası XcodeGen (`ios/project.yml`) ile üretilir; `.xcodeproj` depoya girmez. XcodeGen yalnız derleme aracı, uygulamaya girmez.
   - CI (`.github/workflows/ios.yml`, macOS runner): simülatörde birim testleri, sonra imzasız `radiolet.ipa` artifact'ı. Sideloadly IPA'yı kullanıcının Apple kimliğiyle yeniden imzalar.
