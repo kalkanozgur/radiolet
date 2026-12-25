@@ -29,8 +29,21 @@ const read = (key, fallback) => {
     return fallback;
   }
 };
-const write = (key, value) => localStorage.setItem(`radiolet.${key}`, JSON.stringify(value));
-const forget = (key) => localStorage.removeItem(`radiolet.${key}`);
+// Blocked or full storage loses what was to be kept, not the radio.
+const write = (key, value) => {
+  try {
+    localStorage.setItem(`radiolet.${key}`, JSON.stringify(value));
+  } catch (error) {
+    console.warn(error);
+  }
+};
+const forget = (key) => {
+  try {
+    localStorage.removeItem(`radiolet.${key}`);
+  } catch (error) {
+    console.warn(error);
+  }
+};
 
 // `?tv=1` lays the screens out for a television and is remembered; `?tv=0` forgets it.
 const asked = new URLSearchParams(location.search).get('tv');
@@ -114,15 +127,21 @@ function setVolume(volume, keep = true) {
   write('state', saved);
 }
 
+const fetching = new Set();
+
 async function logo(station) {
-  if (station.url in logos) return;
-  logos[station.url] = '';
+  if (station.url in logos) return player.setLogo(station.url, logos[station.url]);
+  if (fetching.has(station.url)) return;
+  fetching.add(station.url);
   try {
     logos[station.url] = await net.logo(station);
     write('logos', logos);
+    player.setLogo(station.url, logos[station.url]);
     showPlayer();
   } catch {
-    delete logos[station.url]; // Asked again next time.
+    // Asked again next time.
+  } finally {
+    fetching.delete(station.url);
   }
 }
 
@@ -151,7 +170,8 @@ function showPlayer() {
   $('antenna').dataset.state = status === 'connecting' && noAnswer ? 'lost' : status;
 
   $('badge').textContent = station ? badgeOf(station) : '';
-  const picture = player.state.cover || (logos[station?.url] ?? '');
+  // The card shows the station, as on Android; the song's cover is for the media card.
+  const picture = logos[station?.url] ?? '';
   if (($('logo').getAttribute('src') ?? '') !== picture) {
     $('logo').hidden = !picture;
     if (picture) $('logo').src = picture;
@@ -162,7 +182,10 @@ function showPlayer() {
   const on = song && isFavorite(song);
   setIcon($('like'), on ? 'check' : 'add', on ? 'Favorilerden çıkar' : 'Favorilere ekle');
   $('like').classList.toggle('liked', Boolean(on));
-  $('now').classList.toggle('copies', Boolean(song) && !tv);
+  const copies = Boolean(song) && !tv;
+  $('now').classList.toggle('copies', copies);
+  if (copies) $('now').setAttribute('tabindex', '0');
+  else $('now').removeAttribute('tabindex');
   $('sleep').hidden = !playing();
   setIcon($('toggle'), playing() ? 'stop' : 'play', playing() ? 'Durdur' : 'Çal');
   document.title = song ? `${song} · RadioLet` : 'RadioLet';
@@ -213,7 +236,7 @@ async function newSong({ station, song, cover }) {
     data: { song, station: station.name, search: searchUrl(song) },
     actions: [
       { action: 'search', title: 'Şarkıyı ara' },
-      { action: 'like', title: 'Favorilere ekle' },
+      { action: 'like', title: isFavorite(song) ? 'Favorilerden çıkar' : 'Favorilere ekle' },
     ],
   });
 }
@@ -437,9 +460,10 @@ function close() {
   else location.hash = '';
 }
 
-function route() {
+function route(event) {
+  const inside = event !== undefined;
   const screen = ['search', 'history'].find((s) => location.hash === `#${s}`) ?? 'main';
-  if (screen !== 'main') history.replaceState({ inside: true }, '');
+  if (screen !== 'main' && inside) history.replaceState({ inside: true }, '');
   for (const id of ['main', 'search', 'history']) $(id).hidden = id !== screen;
   document.querySelector('dialog[open]')?.close();
   if (screen === 'search') {
@@ -569,6 +593,7 @@ $('open-history').onclick = () => {
 };
 for (const back of document.querySelectorAll('.back')) back.onclick = close;
 $('add').onclick = () => edit(null);
+$('cancel').onclick = () => $('form').close();
 $('menu').onclick = settingsMenu;
 $('sleep').onclick = sleepMenu;
 $('service').onclick = serviceMenu;
@@ -578,6 +603,7 @@ $('now').onclick = () => {
   if (!player.state.song || tv) return;
   navigator.clipboard.writeText(player.state.song).then(() => toast('Şarkı adı kopyalandı'), () => {});
 };
+$('now').onkeydown = (event) => event.key === 'Enter' && $('now').click();
 $('logo').onerror = () => ($('logo').hidden = true);
 $('suggested').onclick = () => browse(true);
 $('popular').onclick = () => browse(false);
@@ -608,6 +634,8 @@ addEventListener('hashchange', route);
 
 document.addEventListener('keydown', (event) => {
   if (arrows(event)) return;
+  const leave = event.key === 'GoBack' || (event.key === 'Escape' && !event.target.value);
+  if (leave && event.target.id === 'query') return close();
   if (event.target.tagName === 'INPUT' || event.ctrlKey || event.altKey || event.metaKey) return;
   const onScreen = !document.querySelector('dialog[open]');
   if (event.key === 'ChannelUp') step(1);
@@ -622,23 +650,28 @@ document.addEventListener('keydown', (event) => {
 
 // OK held down on a station opens its menu, as on the television app.
 let held = null;
+let opened = false;
 document.addEventListener(
   'keydown',
   (event) => {
-    const row = event.target.closest?.('#list .row');
-    if (event.key !== 'Enter' || !row) return;
+    if (event.key !== 'Enter') return;
+    if (event.repeat && held) event.preventDefault();
+    const row = event.target.closest?.('#list .row') ?? (event.repeat ? held : null);
+    if (!row) return;
     event.preventDefault();
     if (!event.repeat) held = row;
-    else if (held === row) {
-      held = null;
+    else if (held === row && event.target === row) {
+      opened = true;
       row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     }
   },
   true,
 );
 document.addEventListener('keyup', (event) => {
-  if (event.key === 'Enter' && held && event.target === held) held.click();
-  if (event.key === 'Enter') held = null;
+  if (event.key !== 'Enter') return;
+  if (held && !opened && event.target === held) held.click();
+  held = null;
+  opened = false;
 });
 
 // Another tab of the app changed the list.

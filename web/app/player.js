@@ -18,7 +18,7 @@ async function triton(mount) {
   const cover = of('track_cover_url');
   return {
     title: [of('track_artist_name'), of('cue_title')].filter(Boolean).join(' - '),
-    cover: cover.startsWith('https://') ? cover : '',
+    cover: cover.startsWith('https://') && URL.canParse(cover) ? cover : '',
   };
 }
 
@@ -58,6 +58,7 @@ export function createPlayer(audio, { changed, heard, minute, isName, step }) {
   let retry = 0;
   let tries = 0;
   let stall = 0;
+  let buffering = false;
   let asked = 0;
   let silent = ''; // address whose titles the page may not read
   let since = 0; // when sound was last expected but missing
@@ -76,7 +77,7 @@ export function createPlayer(audio, { changed, heard, minute, isName, step }) {
     navigator.mediaSession.metadata = new MediaMetadata({
       title: title || state.song || state.station.name,
       artist: title ? artist : state.song ? state.station.name : '',
-      artwork: state.cover ? [{ src: state.cover }] : [],
+      artwork: state.cover || state.logo ? [{ src: state.cover || state.logo }] : [],
     });
     navigator.mediaSession.playbackState = state.status === 'stopped' ? 'paused' : 'playing';
   }
@@ -84,6 +85,7 @@ export function createPlayer(audio, { changed, heard, minute, isName, step }) {
   function reset() {
     clearTimeout(retry);
     clearTimeout(stall);
+    buffering = false;
     feed?.abort();
     feed = null;
   }
@@ -99,7 +101,7 @@ export function createPlayer(audio, { changed, heard, minute, isName, step }) {
   }
 
   function play(station) {
-    Object.assign(state, { station, song: '', cover: '', noAnswer: false });
+    Object.assign(state, { station, song: '', cover: '', logo: '', noAnswer: false });
     since = 0;
     tries = 0;
     asked = 0;
@@ -168,10 +170,10 @@ export function createPlayer(audio, { changed, heard, minute, isName, step }) {
   // Chromium refuses HLS made of bare AAC pieces, but takes the pieces one by one.
   async function feedHls(url, signal) {
     const source = new MediaSource();
-    const text = async (from) => {
+    const get = async (from) => {
       const response = await fetch(from, { cache: 'no-store', signal });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      return response.text();
+      return response;
     };
     audio.src = URL.createObjectURL(source);
     await once(source, 'sourceopen');
@@ -183,13 +185,15 @@ export function createPlayer(audio, { changed, heard, minute, isName, step }) {
     let media = url;
     let next = 0;
     while (!signal.aborted) {
-      const list = playlist(await text(media), media);
+      const response = await get(media);
+      // Entries are relative to where a redirect ended up.
+      const list = playlist(await response.text(), response.url);
       if (list.variant) {
         media = list.variant;
         continue;
       }
       for (const piece of list.segments.filter((s) => s.number >= next)) {
-        const bytes = await (await fetch(piece.url, { signal })).arrayBuffer();
+        const bytes = await (await get(piece.url)).arrayBuffer();
         signal.throwIfAborted();
         buffer.appendBuffer(bytes);
         await once(buffer, 'updateend');
@@ -233,6 +237,7 @@ export function createPlayer(audio, { changed, heard, minute, isName, step }) {
     clearTimeout(stall);
     tries = 0;
     since = 0;
+    buffering = false;
     if (state.status === 'stopped') return;
     state.status = 'playing';
     state.noAnswer = false;
@@ -240,11 +245,19 @@ export function createPlayer(audio, { changed, heard, minute, isName, step }) {
   });
   audio.addEventListener('waiting', () => {
     clearTimeout(stall);
+    if (state.status === 'stopped') return;
     stall = setTimeout(lost, STALL);
+    if (state.status !== 'playing') return;
+    state.status = 'connecting';
+    buffering = true;
+    since ||= Date.now();
+    show();
   });
   // The system or a headset paused it; a live stream does not go on from old audio, so it stops.
   audio.addEventListener('pause', () => {
-    if (!audio.paused || audio.ended || audio.error || state.status !== 'playing') return;
+    if (!audio.paused || audio.ended || audio.error || state.status === 'stopped') return;
+    // Our own HLS reader is paused until its source opens.
+    if (feed && state.status !== 'playing' && !buffering) return;
     stop();
   });
   audio.addEventListener('ended', lost);
@@ -278,6 +291,11 @@ export function createPlayer(audio, { changed, heard, minute, isName, step }) {
     stop,
     clear,
     sleep,
+    setLogo(url, logo) {
+      if (state.station?.url !== url || state.logo === logo) return;
+      state.logo = logo;
+      show();
+    },
     /** A cover found elsewhere for the current song. */
     setCover(song, cover) {
       if (state.song !== song || state.cover) return;

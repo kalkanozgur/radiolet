@@ -74,7 +74,7 @@ export function toast(text) {
 // A click beside a menu closes it.
 $('popup').addEventListener('click', (event) => event.target === $('popup') && $('popup').close());
 
-const focusable = 'button, input, a[href]';
+const focusable = 'button, input, a[href], [tabindex="0"]';
 const ARROWS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 
 /** Arrow keys walk to the nearest control that way, as a remote does on Android. */
@@ -90,6 +90,10 @@ export function arrows(event) {
   event.preventDefault();
   if (!all.includes(from)) {
     all[0].focus();
+    return true;
+  }
+  if (way[1] < 0 && from.matches('#list li:first-child *')) {
+    document.getElementById('open-search').focus();
     return true;
   }
   const a = from.getBoundingClientRect();
