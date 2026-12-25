@@ -1,10 +1,12 @@
-// The page: station list, search, history, favorites and settings.
+// The screens of the Android app: main (MainActivity), search and history, with its texts.
 import { load as loadCore } from './core.js';
 import { heard as addHeard, searchWords, toggled } from './logic.js';
+import { directory, facts } from './net.js';
 import { createPlayer } from './player.js';
+import { best, DEFAULT_TAGS, ENOUGH_MINUTES, info, liked, profile, record, today } from './suggest.js';
+import { arrows, ask, element, icon, menu, toast } from './ui.js';
 
-const API = 'https://all.api.radio-browser.info/json/stations/';
-// Same order as the Windows app.
+// Same order as the Windows app; `settings.service` is a position in this list.
 const SERVICES = [
   ['Spotify', 'https://open.spotify.com/search/'],
   ['YouTube', 'https://www.youtube.com/results?search_query='],
@@ -17,6 +19,7 @@ const SERVICES = [
 
 const $ = (id) => document.getElementById(id);
 const audio = $('audio');
+const country = new Intl.Locale(navigator.language).maximize().region ?? '';
 
 // Everything stays in this browser.
 const read = (key, fallback) => {
@@ -27,45 +30,60 @@ const read = (key, fallback) => {
   }
 };
 const write = (key, value) => localStorage.setItem(`radiolet.${key}`, JSON.stringify(value));
+const forget = (key) => localStorage.removeItem(`radiolet.${key}`);
+
+// `?tv=1` lays the screens out for a television and is remembered; `?tv=0` forgets it.
+const asked = new URLSearchParams(location.search).get('tv');
+if (asked !== null) write('tv', asked === '1');
+const tv = read('tv', false) === true;
+if (tv) {
+  document.documentElement.dataset.tv = '';
+  $('hint').textContent = 'Düzenlemek için OK’e uzun bas';
+}
 
 const core = await loadCore(fetch('core.wasm').then((r) => r.arrayBuffer()));
 let text = read('list', null) ?? core.defaults();
-const settings = { theme: '', service: 0, cover: true, keep: true, notify: false, ...read('settings', {}) };
-const saved = { last: '', volume: 50, volumes: {}, ...read('state', {}) };
+const settings = { theme: '', service: 0, cover: true, keep: true, listening: true, notify: false, ...read('settings', {}) };
+const saved = { last: '', volume: 100, volumes: {}, ...read('state', {}) };
 const logos = read('logos', {});
 
 const stations = () => core.parse(text);
+/** The station as the list would store it, or null when it could not be loaded again. */
+const clean = (name, url) => {
+  const added = core.add('', name, url);
+  return added === null ? null : core.parse(added)[0];
+};
+const net = directory(clean);
 
-function setList(changed) {
-  if (changed === null) return false;
-  text = changed;
-  write('list', text);
-  renderStations();
-  return true;
+// --- what is known of the stations ---
+
+function known() {
+  // The stations every new list starts with are all Turkish.
+  const defaults = core.parse(core.defaults()).map((s, i) => [s.url, info('TR', DEFAULT_TAGS[i])]);
+  return { ...Object.fromEntries(defaults), ...read('info', {}) };
 }
+const learn = (url, what) => write('info', { ...read('info', {}), [url]: what });
+const badgeOf = (station, what = known()) => what[station.url]?.country || [...station.name][0]?.toUpperCase() || '';
 
-function element(tag, properties = {}, ...children) {
-  const made = Object.assign(document.createElement(tag), properties);
-  made.append(...children);
-  return made;
-}
-
-/** A list row: the main button, then small ones. */
-function row(title, detail, open, ...extra) {
-  const main = element('button', { className: 'main', onclick: open }, title);
-  if (detail) main.append(element('small', {}, detail));
-  return element('li', {}, main, ...extra);
-}
-
-function small(label, symbol, run, disabled = false) {
-  const button = element('button', { onclick: run, title: label, disabled }, symbol);
-  button.setAttribute('aria-label', label);
-  return button;
+/** The country codes of the list, for the stations typed in by hand. */
+async function learnCountries() {
+  const what = known();
+  for (const station of stations().filter((s) => !what[s.url]?.country)) {
+    const found = await net.describe(station, country).catch(() => null);
+    if (found) learn(station.url, found);
+  }
+  renderList();
 }
 
 // --- player ---
 
-const player = createPlayer(audio, { changed: render, heard: newSong, isName: core.isName, step });
+const player = createPlayer(audio, {
+  changed: showPlayer,
+  heard: newSong,
+  minute: (url) => settings.listening && write('listened', record(read('listened', []), url)),
+  isName: core.isName,
+  step,
+});
 
 function play(station) {
   saved.last = station.url;
@@ -75,19 +93,14 @@ function play(station) {
   logo(station);
 }
 
+const current = () => player.state.station ?? stations().find((s) => s.url === saved.last) ?? stations()[0] ?? null;
+const playing = () => player.state.status !== 'stopped';
+
 function step(by) {
   const all = stations();
   if (!all.length) return;
-  const at = all.findIndex((s) => s.url === player.state.station?.url);
+  const at = all.findIndex((s) => s.url === current()?.url);
   play(all[at < 0 ? 0 : (at + by + all.length) % all.length]);
-}
-
-function toggle() {
-  const { station, status } = player.state;
-  if (status !== 'stopped') return player.stop();
-  const all = stations();
-  const next = station ?? all.find((s) => s.url === saved.last) ?? all[0];
-  if (next) play(next);
 }
 
 /** Every station keeps its own volume. */
@@ -101,64 +114,105 @@ function setVolume(volume, keep = true) {
   write('state', saved);
 }
 
-function render({ station, status, song, cover }) {
-  const shown = station ?? stations().find((s) => s.url === saved.last);
-  const picture = cover || logos[shown?.url] || 'icon.svg';
-  if ($('art').getAttribute('src') !== picture) $('art').src = picture;
-  $('song').textContent = song || shown?.name || 'Radiolet';
-  $('station').textContent = song ? shown.name : '';
-  $('status').textContent = { stopped: 'Durdu', connecting: 'Bağlanıyor', playing: 'Çalıyor', lost: 'Bağlantı yok, yeniden deneniyor' }[status];
-  const on = status !== 'stopped';
-  $('toggle').textContent = on ? '⏹' : '▶';
-  $('toggle').setAttribute('aria-label', on ? 'Durdur' : 'Çal');
-  $('look').disabled = !song;
-  $('like').disabled = !song;
-  const liked = read('favorites', []).some((f) => f.song === song);
-  $('like').textContent = liked ? '★' : '☆';
-  $('like').setAttribute('aria-pressed', liked);
-  document.title = song ? `${song} · Radiolet` : 'Radiolet';
-  for (const button of $('list').querySelectorAll('.main')) {
-    button.setAttribute('aria-pressed', button.dataset.url === station?.url);
+async function logo(station) {
+  if (station.url in logos) return;
+  logos[station.url] = '';
+  try {
+    logos[station.url] = await net.logo(station);
+    write('logos', logos);
+    showPlayer();
+  } catch {
+    delete logos[station.url]; // Asked again next time.
   }
 }
 
-// --- song: history, cover, notification ---
+// --- card ---
+
+const isFavorite = (song) => read('favorites', []).some((f) => f.song === song);
+const setIcon = (button, name, label) => {
+  button.firstElementChild.firstElementChild.setAttribute('href', `#i-${name}`);
+  if (label) button.setAttribute('aria-label', label);
+};
+
+function showPlayer() {
+  const { status, noAnswer, song, sleepAt } = player.state;
+  const station = current();
+  const [first, ...rest] = song.split(' - ');
+  const heading = (rest.length ? rest.join(' - ') : song) || station?.name || 'RadioLet';
+  // Setting it again would start the sliding of a long name over.
+  if ($('title').textContent !== heading) slide(heading);
+  $('artist').textContent = rest.length ? first : '';
+  $('artist').hidden = !rest.length;
+  const state = status === 'stopped' ? 'Durdu' : status === 'playing' ? 'Çalıyor' : noAnswer ? 'Yayın yanıt vermiyor, yeniden deneniyor…' : 'Bağlanıyor…';
+  const until = sleepAt ? `uyku ${new Date(sleepAt).toLocaleTimeString('tr', { hour: '2-digit', minute: '2-digit' })}` : '';
+  const line = [song ? station.name : '', state, until].filter(Boolean).join(' · ');
+  // A screen reader says this line every time it is set.
+  if ($('status').textContent !== line) $('status').textContent = line;
+  $('antenna').dataset.state = status === 'connecting' && noAnswer ? 'lost' : status;
+
+  $('badge').textContent = station ? badgeOf(station) : '';
+  const picture = player.state.cover || (logos[station?.url] ?? '');
+  if (($('logo').getAttribute('src') ?? '') !== picture) {
+    $('logo').hidden = !picture;
+    if (picture) $('logo').src = picture;
+    else $('logo').removeAttribute('src');
+  }
+
+  $('like').hidden = $('find').hidden = $('service').hidden = !song;
+  const on = song && isFavorite(song);
+  setIcon($('like'), on ? 'check' : 'add', on ? 'Favorilerden çıkar' : 'Favorilere ekle');
+  $('like').classList.toggle('liked', Boolean(on));
+  $('now').classList.toggle('copies', Boolean(song) && !tv);
+  $('sleep').hidden = !playing();
+  setIcon($('toggle'), playing() ? 'stop' : 'play', playing() ? 'Durdur' : 'Çal');
+  document.title = song ? `${song} · RadioLet` : 'RadioLet';
+  for (const row of $('list').querySelectorAll('.row')) {
+    const active = playing() && row.dataset.url === player.state.station?.url;
+    row.setAttribute('aria-current', active);
+    row.setAttribute('aria-label', active ? `${row.dataset.name}, çalıyor` : row.dataset.name);
+  }
+}
+
+function slide(heading) {
+  const title = $('title');
+  title.classList.remove('slides');
+  const words = element('span', {}, heading);
+  title.replaceChildren(words);
+  const over = words.offsetWidth - title.clientWidth;
+  if (over <= 0) return;
+  title.style.setProperty('--by', `${-over}px`);
+  title.style.setProperty('--time', `${over / 30}s`);
+  title.classList.add('slides');
+}
+
+// --- songs: history, cover, notification ---
 
 const now = () => new Date().toLocaleString('sv').slice(0, 16); // "2026-12-25 15:04"
-
-async function facts(song) {
-  const url = `https://itunes.apple.com/search?media=music&entity=song&limit=1&term=${encodeURIComponent(searchWords(song))}`;
-  const [found] = (await (await fetch(url, { signal: AbortSignal.timeout(4000) })).json()).results;
-  if (!found) return {};
-  const year = found.releaseDate?.slice(0, 4);
-  return {
-    cover: found.artworkUrl100?.replace('100x100', '300x300'),
-    facts: [found.primaryGenreName, year].filter(Boolean).join(' · '),
-  };
-}
 
 async function newSong({ station, song, cover }) {
   if (settings.keep) write('history', addHeard(read('history', []), { when: now(), station: station.name, song }));
   renderSongs();
-  const more = settings.cover ? await facts(song).catch(() => ({})) : {};
+  const more = settings.cover && song.includes(' - ') ? await facts(song).catch(() => ({})) : {};
   if (more.cover) player.setCover(song, more.cover);
   if (more.facts && settings.keep) {
     const all = read('history', []);
     const last = all.findLast((h) => h.song === song);
-    if (last) last.facts = more.facts;
-    write('history', all);
-    renderSongs();
+    if (last) {
+      last.facts = more.facts;
+      write('history', all);
+      renderSongs();
+    }
   }
   if (player.state.song !== song || !settings.notify || globalThis.Notification?.permission !== 'granted') return;
   const worker = await navigator.serviceWorker.ready;
   await worker.showNotification(song, {
     body: station.name,
-    icon: cover || more.cover || 'icon.svg',
+    icon: cover || more.cover || logos[station.url] || 'icon.svg',
     tag: 'song',
     silent: true,
     data: { song, station: station.name, search: searchUrl(song) },
     actions: [
-      { action: 'search', title: 'Ara' },
+      { action: 'search', title: 'Şarkıyı ara' },
       { action: 'like', title: 'Favorilere ekle' },
     ],
   });
@@ -170,57 +224,92 @@ const look = (song) => window.open(searchUrl(song), '_blank', 'noopener');
 function like(station, song) {
   write('favorites', toggled(read('favorites', []), { when: now(), station, song }));
   renderSongs();
-  render(player.state);
-}
-
-async function logo({ url }) {
-  if (url in logos) return;
-  try {
-    const found = await (await fetch(`${API}byurl?url=${encodeURIComponent(url)}`)).json();
-    logos[url] = found.map((s) => s.favicon).find((f) => f?.startsWith('https://')) ?? '';
-    write('logos', logos);
-    render(player.state);
-  } catch {
-    // Without a logo the app's own icon stays.
-  }
+  showPlayer();
 }
 
 // --- station list ---
 
-function renderStations() {
-  const editing = $('edit').getAttribute('aria-pressed') === 'true';
-  const all = stations();
-  $('list').replaceChildren(
-    ...all.map((s, i) => {
-      const extra = editing
-        ? [
-            small('Yukarı taşı', '↑', () => setList(core.up(text, s)), i === 0),
-            small('Aşağı taşı', '↓', () => setList(core.down(text, s)), i === all.length - 1),
-            small('Düzenle', '✎', () => openForm(s)),
-            small('Sil', '🗑', () => confirm(`"${s.name}" silinsin mi?`) && setList(core.remove(text, s))),
-          ]
-        : [];
-      const item = row(s.name, '', () => play(s), ...extra);
-      item.firstChild.dataset.url = s.url;
-      return item;
-    }),
-  );
-  if (!all.length) $('list').append(element('li', {}, 'İstasyon yok. "Ara" sayfasından ekle.'));
-  render(player.state);
+function setList(changed) {
+  if (changed === null) return false;
+  text = changed;
+  write('list', text);
+  renderList();
+  return true;
 }
 
-function openForm(station) {
-  $('name').value = station?.name ?? '';
-  $('url').value = station?.url ?? '';
+function renderList() {
+  const focused = document.activeElement?.dataset?.url;
+  const all = stations();
+  const what = known();
+  $('list').replaceChildren(
+    ...all.map((station) => {
+      const row = element('button', { className: 'row', type: 'button' }, element('span', { className: 'mark' }, badgeOf(station, what)), station.name);
+      row.dataset.url = station.url;
+      row.dataset.name = station.name;
+      // The playing station stops; any other one plays.
+      row.onclick = () => (playing() && player.state.station?.url === station.url ? player.stop() : play(station));
+      const more = element('button', { className: 'icon more', type: 'button' }, icon('more'));
+      more.setAttribute('aria-label', `${station.name}: seçenekler`);
+      more.setAttribute('aria-haspopup', 'menu');
+      more.onclick = () => stationMenu(more, station);
+      // A long press, a right click or the menu key.
+      row.oncontextmenu = (event) => {
+        event.preventDefault();
+        stationMenu(row, station);
+      };
+      return element('li', {}, row, more);
+    }),
+  );
+  $('empty').hidden = all.length > 0;
+  if (focused) focusStation(focused);
+  showPlayer();
+}
+
+const focusStation = (url) => [...$('list').querySelectorAll('.row')].find((r) => r.dataset.url === url)?.focus();
+
+function stationMenu(anchor, station) {
+  const all = stations();
+  const at = all.findIndex((s) => s.url === station.url && s.name === station.name);
+  const move = (changed) => {
+    setList(changed);
+    focusStation(station.url);
+  };
+  menu(anchor, [
+    { text: 'Düzenle', run: () => edit(station) },
+    ...(at > 0 ? [{ text: 'Yukarı taşı', run: () => move(core.up(text, station)) }] : []),
+    ...(at < all.length - 1 ? [{ text: 'Aşağı taşı', run: () => move(core.down(text, station)) }] : []),
+    { text: 'Sil', run: () => remove(station) },
+  ]);
+}
+
+async function remove(station) {
+  if ((await ask(`${station.name} silinsin mi?`, ['Vazgeç', 'Sil'])) !== 'Sil') return;
+  const loaded = player.state.station?.url === station.url;
+  if (setList(core.remove(text, station)) && loaded) player.clear();
+}
+
+/** Changes `old`, or adds a new station when there is none. */
+function edit(old) {
+  $('form-title').textContent = old ? 'İstasyonu düzenle' : 'Yeni istasyon';
+  $('name').value = old?.name ?? '';
+  $('url').value = old?.url ?? '';
   $('form-error').textContent = '';
   $('save').onclick = (event) => {
-    const name = $('name').value;
-    const url = $('url').value;
-    if (!$('name').checkValidity() || !$('url').checkValidity()) return;
-    const changed = station ? core.replace(text, station, name, url) : core.add(text, name, url);
-    if (setList(changed)) return;
-    event.preventDefault();
-    $('form-error').textContent = 'Kaydedilemedi: ad boş, adres geçersiz ya da listede zaten var.';
+    const fail = (message) => {
+      event.preventDefault();
+      $('form-error').textContent = message;
+    };
+    const station = clean($('name').value, $('url').value);
+    if (!station) return fail('Ad boş olamaz; adres http:// veya https:// ile başlamalı.');
+    if (stations().some((s) => s.url === station.url && s.url !== old?.url)) return fail('Bu adres listede var.');
+    const loaded = old && playing() && player.state.station?.url === old.url;
+    if (!setList(old ? core.replace(text, old, station.name, station.url) : core.add(text, station.name, station.url))) {
+      return fail('Liste yazılamadı.');
+    }
+    // Goes on under the new name; another address is connected to at once.
+    if (loaded && station.url !== old.url) play(station);
+    else if (loaded) player.state.station = station;
+    showPlayer();
   };
   $('form').showModal();
 }
@@ -228,50 +317,215 @@ function openForm(station) {
 // --- search ---
 
 let searching = new AbortController();
+let suggesting = true;
 
-async function search() {
+async function load(ask, focus = false) {
   searching.abort();
   searching = new AbortController();
   const { signal } = searching;
-  const query = $('query').value.trim();
-  const country = new Intl.Locale(navigator.language).maximize().region ?? '';
-  const filter = query ? `&name=${encodeURIComponent(query)}` : `&countrycode=${encodeURIComponent(country)}`;
-  $('search-status').textContent = 'Aranıyor...';
+  const mine = !$('query').value;
+  $('search-tabs').hidden = !mine;
+  $('suggested').setAttribute('aria-pressed', suggesting);
+  $('popular').setAttribute('aria-pressed', !suggesting);
+  $('search-status').textContent = 'Aranıyor…';
+  $('results').replaceChildren();
+  let found = [];
+  let message;
   try {
-    const answer = await fetch(`${API}search?hidebroken=true&order=clickcount&reverse=true&limit=40${filter}`, { signal });
-    const found = (await answer.json()).filter((f) => f.name?.trim() && /^https?:\/\//.test(f.url_resolved));
-    $('search-status').textContent = found.length ? (query ? 'Sonuçlar' : `Popüler: ${country}`) : 'Sonuç yok.';
-    $('results').replaceChildren(
-      ...found.map((f) => {
-        const station = { name: f.name.trim(), url: f.url_resolved };
-        const detail = [f.countrycode, f.tags?.split(',').slice(0, 5).join(', '), f.bitrate && `${f.bitrate} kbps`];
-        const add = small('Listeye ekle', '+', () => {
-          add.textContent = setList(core.add(text, station.name, station.url)) ? '✓' : '=';
-        });
-        return row(station.name, detail.filter(Boolean).join(' · '), () => play(station), add);
-      }),
-    );
+    found = await ask(AbortSignal.any([signal, AbortSignal.timeout(20_000)]));
+    message = found.length ? '' : 'Sonuç yok.';
   } catch {
-    if (!signal.aborted) $('search-status').textContent = 'Yanıt yok. Enter ile yeniden dene.';
+    message = 'Arama yapılamadı. İnternet bağlantını kontrol edip yeniden dene.';
   }
+  if (signal.aborted) return;
+  $('search-status').textContent = message;
+  const listed = new Set(stations().map((s) => s.url));
+  $('results').replaceChildren(
+    ...found.map((f) => {
+      const detail = [f.detail, listed.has(f.station.url) ? 'listede' : ''].filter(Boolean).join(' · ');
+      const row = element('button', { className: 'row', type: 'button' }, element('span', {}, f.station.name, element('small', {}, detail)));
+      row.onclick = () => pick(f);
+      return element('li', {}, row);
+    }),
+  );
+  // With a remote the next press has to land on the results, not in the text box.
+  if (focus && found.length) $('results').querySelector('.row').focus();
+}
+
+/** The suggestions from what was heard, or the most played stations here. */
+function browse(suggestions) {
+  suggesting = suggestions;
+  load((signal) => (suggestions ? picks(signal) : net.popular(country, signal)));
+}
+
+async function picks(signal) {
+  const listed = stations();
+  const log = read('listened', []);
+  // The station a favorite was heard on counts as listened to.
+  for (const favorite of read('favorites', [])) {
+    const station = listed.find((s) => s.name === favorite.station);
+    if (station) log.push({ day: today(), url: station.url, minutes: ENOUGH_MINUTES });
+  }
+  // Until enough was heard, the list itself says what is liked.
+  const enough = log.reduce((sum, l) => sum + l.minutes, 0) >= ENOUGH_MINUTES;
+  const heard = enough ? liked(log) : listed.map((s) => [s.url, 1]);
+  const what = known();
+  for (const [url] of heard.slice(0, 5)) {
+    const station = listed.find((s) => s.url === url);
+    if (!station || what[url]?.tags.length) continue;
+    const found = await net.describe(station, country);
+    if (found) learn(url, (what[url] = found));
+  }
+  const shares = profile(heard, what);
+  const asked = shares.slice(0, 3).flatMap(([tag]) => [net.tagged(tag, null, signal), ...(country ? [net.tagged(tag, country, signal)] : [])]);
+  return best((await Promise.all(asked)).flat(), shares, listed, country);
+}
+
+/** Added, played and back to the main screen. */
+function pick({ station, info: what }) {
+  learn(station.url, what);
+  if (!stations().some((s) => s.url === station.url)) setList(core.add(text, station.name, station.url));
+  close();
+  play(station);
 }
 
 // --- history and favorites ---
 
-function songRows(all, ...extra) {
-  if (!all.length) return [element('li', {}, 'Henüz bir şey yok.')];
-  return all.toReversed().map((h) =>
-    row(h.song, [h.when, h.station, h.facts].filter(Boolean).join(' · '), () => look(h.song), ...extra.map((f) => f(h))),
+let favorites = false;
+
+function renderSongs() {
+  if ($('history').hidden) return;
+  const kept = read('favorites', []);
+  const likedSongs = new Set(kept.map((f) => f.song));
+  const shown = (favorites ? kept : read('history', [])).toReversed();
+  const at = [...$('songs').children].findIndex((li) => li.contains(document.activeElement));
+  const column = document.activeElement?.classList.contains('row') ? 0 : 1;
+  $('all').setAttribute('aria-pressed', !favorites);
+  $('favorites').setAttribute('aria-pressed', favorites);
+  // Clearing the history leaves the favorites alone.
+  $('clear').style.visibility = favorites ? 'hidden' : 'visible';
+  $('no-songs').hidden = shown.length > 0;
+  $('no-songs').textContent = favorites ? 'Henüz favori yok.' : settings.keep ? 'Henüz şarkı yok.' : 'Şarkı geçmişi kapalı.';
+  $('songs').replaceChildren(
+    ...shown.map((h) => {
+      const detail = [h.station, h.facts, h.when.slice(5)].filter(Boolean).join(' · ');
+      const row = element('button', { className: 'row', type: 'button' }, element('span', {}, h.song, element('small', {}, detail)));
+      // A television has nothing to search with.
+      row.onclick = () => (tv ? like(h.station, h.song) : look(h.song));
+      const on = likedSongs.has(h.song);
+      const mark = element('button', { className: `icon${on ? ' liked' : ''}`, type: 'button' }, icon(on ? 'check' : 'add'));
+      mark.setAttribute('aria-label', `${h.song}: ${on ? 'favorilerden çıkar' : 'favorilere ekle'}`);
+      mark.onclick = () => like(h.station, h.song);
+      return element('li', {}, row, mark);
+    }),
+  );
+  if (at >= 0) $('songs').children[Math.min(at, shown.length - 1)]?.children[column].focus();
+}
+
+// --- screens: the address says which one, so the browser's back button works ---
+
+let opener = null;
+
+function open(screen) {
+  opener = document.activeElement;
+  location.hash = screen;
+}
+
+function close() {
+  // Opened by a link from outside there is nothing to go back to.
+  if (history.state?.inside) history.back();
+  else location.hash = '';
+}
+
+function route() {
+  const screen = ['search', 'history'].find((s) => location.hash === `#${s}`) ?? 'main';
+  if (screen !== 'main') history.replaceState({ inside: true }, '');
+  for (const id of ['main', 'search', 'history']) $(id).hidden = id !== screen;
+  document.querySelector('dialog[open]')?.close();
+  if (screen === 'search') {
+    $('query').value = '';
+    browse(true);
+    $('query').focus();
+  } else if (screen === 'history') {
+    renderSongs();
+    $('songs').querySelector('.row')?.focus();
+  } else {
+    searching.abort();
+    showPlayer();
+    if (opener?.isConnected) opener.focus();
+  }
+}
+
+// --- menus ---
+
+function sleepMenu() {
+  menu(
+    $('sleep'),
+    [15, 30, 60, 0].map((minutes) => ({ text: minutes ? `${minutes} dakika` : 'Kapalı', run: () => player.sleep(minutes) })),
   );
 }
 
-function renderSongs() {
-  const liked = read('favorites', []);
-  const is = (song) => liked.some((f) => f.song === song);
-  $('heard').replaceChildren(
-    ...songRows(read('history', []), (h) => small('Favori', is(h.song) ? '★' : '☆', () => like(h.station, h.song))),
+function serviceMenu() {
+  menu(
+    $('service'),
+    SERVICES.map(([name], i) => ({
+      text: name,
+      checked: settings.service === i,
+      run: () => {
+        settings.service = i;
+        write('settings', settings);
+        if (player.state.song) look(player.state.song);
+      },
+    })),
   );
-  $('liked').replaceChildren(...songRows(liked, (h) => small('Favorilerden çıkar', '★', () => like(h.station, h.song))));
+}
+
+function applySettings() {
+  document.documentElement.dataset.theme = settings.theme;
+  write('settings', settings);
+}
+
+function settingsMenu() {
+  const flip = (key, off) => ({
+    checked: settings[key],
+    run: () => {
+      settings[key] = !settings[key];
+      // Switching a history off also deletes it.
+      if (!settings[key]) off?.();
+      applySettings();
+    },
+  });
+  const theme = { '': 'Sistem', dark: 'Koyu', light: 'Açık' };
+  menu($('menu'), [
+    { text: 'Kapak ve şarkı bilgisi (iTunes)', ...flip('cover') },
+    { text: 'Şarkı geçmişi tut', ...flip('keep', () => forget('history')) },
+    { text: 'Öneri için dinleme süresi tut', ...flip('listening', () => forget('listened')) },
+    {
+      text: 'Şarkı bildirimi',
+      checked: settings.notify,
+      run: async () => {
+        settings.notify = !settings.notify && (await globalThis.Notification?.requestPermission()) === 'granted';
+        applySettings();
+      },
+    },
+    {
+      text: `Tema: ${theme[settings.theme]}`,
+      run: () => menu($('menu'), Object.entries(theme).map(([value, name]) => ({
+        text: name,
+        checked: settings.theme === value,
+        run: () => {
+          settings.theme = value;
+          applySettings();
+        },
+      }))),
+    },
+    ...(document.documentElement.requestFullscreen
+      ? [{ text: 'Tam ekran', checked: Boolean(document.fullscreenElement), run: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()) }]
+      : []),
+    { text: 'Listeyi içe aktar (stations.txt)', run: () => $('file').click() },
+    { text: 'Listeyi dışa aktar', run: exportList },
+    { text: 'Kaynak kodu (MIT)', run: () => window.open('https://github.com/kalkanozgur/radiolet', '_blank', 'noopener') },
+  ]);
 }
 
 // --- stations.txt ---
@@ -280,18 +534,16 @@ async function importList(file) {
   if (!file) return;
   let content;
   try {
-    if (file.size > 1_000_000) throw new Error('çok büyük');
+    if (file.size > 1_000_000) throw new Error('too large');
     content = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
   } catch {
-    return alert('Dosya okunamadı: UTF-8 bir stations.txt olmalı.');
+    return ask('Dosya okunamadı: UTF-8 bir stations.txt olmalı.', ['Tamam']);
   }
   const found = core.parse(content);
-  if (!found.length) return alert('Dosyada istasyon bulunamadı.');
-  if (confirm(`${found.length} istasyon. Tamam: listenin yerine geçsin. İptal: eksik olanlar sona eklensin.`)) {
-    setList(content);
-  } else {
-    setList(found.reduce((all, s) => core.add(all, s.name, s.url) ?? all, text));
-  }
+  if (!found.length) return ask('Dosyada istasyon bulunamadı.', ['Tamam']);
+  const answer = await ask(`${found.length} istasyon bulundu.`, ['Vazgeç', 'Sona ekle', 'Listeyi değiştir']);
+  if (answer === 'Listeyi değiştir') setList(content);
+  if (answer === 'Sona ekle') setList(found.reduce((all, s) => core.add(all, s.name, s.url) ?? all, text));
 }
 
 function exportList() {
@@ -302,94 +554,98 @@ function exportList() {
 
 // --- wiring ---
 
-function applySettings() {
-  document.documentElement.dataset.theme = settings.theme;
-  write('settings', settings);
-}
-
-SERVICES.forEach(([name], i) => $('service').append(element('option', { value: i }, name)));
-for (const key of ['theme', 'service']) {
-  $(key).value = settings[key];
-  $(key).onchange = () => {
-    settings[key] = key === 'service' ? Number($(key).value) : $(key).value;
-    applySettings();
-  };
-}
-for (const key of ['cover', 'keep', 'notify']) {
-  $(key).checked = settings[key];
-  $(key).onchange = async () => {
-    settings[key] = $(key).checked;
-    if (key === 'notify' && settings.notify) {
-      settings.notify = (await globalThis.Notification?.requestPermission()) === 'granted';
-      $(key).checked = settings.notify;
-    }
-    // Turning the history off deletes it, as on Windows.
-    if (key === 'keep' && !settings.keep) localStorage.removeItem('radiolet.history');
-    applySettings();
-    renderSongs();
-  };
-}
-
-for (const button of document.querySelectorAll('nav button')) {
-  button.onclick = () => {
-    for (const other of document.querySelectorAll('nav button')) other.removeAttribute('aria-current');
-    button.setAttribute('aria-current', 'page');
-    for (const page of document.querySelectorAll('main > section')) page.hidden = page.id !== button.dataset.page;
-    if (button.dataset.page === 'search') {
-      $('query').focus();
-      if (!$('results').children.length) search();
-    }
-  };
-}
-
-let typing = 0;
-$('query').oninput = () => {
-  clearTimeout(typing);
-  typing = setTimeout(search, 400);
+$('toggle').onclick = () => {
+  if (playing()) return player.stop();
+  const station = current();
+  if (station) play(station);
 };
-$('query').onkeydown = (event) => event.key === 'Enter' && search();
-
-$('toggle').onclick = toggle;
 $('previous').onclick = () => step(-1);
 $('next').onclick = () => step(1);
 $('volume').oninput = () => setVolume(Number($('volume').value));
-$('look').onclick = () => look(player.state.song);
+$('open-search').onclick = () => open('search');
+$('open-history').onclick = () => {
+  favorites = false;
+  open('history');
+};
+for (const back of document.querySelectorAll('.back')) back.onclick = close;
+$('add').onclick = () => edit(null);
+$('menu').onclick = settingsMenu;
+$('sleep').onclick = sleepMenu;
+$('service').onclick = serviceMenu;
+$('find').onclick = () => look(player.state.song);
 $('like').onclick = () => like(player.state.station.name, player.state.song);
-$('full').onclick = () => {
-  if (document.fullscreenElement) return document.exitFullscreen();
-  document.documentElement.requestFullscreen?.();
+$('now').onclick = () => {
+  if (!player.state.song || tv) return;
+  navigator.clipboard.writeText(player.state.song).then(() => toast('Şarkı adı kopyalandı'), () => {});
 };
-$('full').hidden = !document.documentElement.requestFullscreen;
-$('edit').onclick = () => {
-  $('edit').setAttribute('aria-pressed', $('edit').getAttribute('aria-pressed') !== 'true');
-  renderStations();
+$('logo').onerror = () => ($('logo').hidden = true);
+$('suggested').onclick = () => browse(true);
+$('popular').onclick = () => browse(false);
+$('query').onkeydown = (event) => {
+  const words = $('query').value.trim();
+  if (event.key === 'Enter' && words) load((signal) => net.search(words, signal), true);
 };
-$('new').onclick = () => openForm();
-$('clear').onclick = () => {
-  if (!confirm('Dinleme geçmişi silinsin mi?')) return;
-  localStorage.removeItem('radiolet.history');
+// Emptying the box brings the two lists back.
+$('query').oninput = () => !$('query').value && browse(suggesting);
+$('all').onclick = () => {
+  favorites = false;
   renderSongs();
 };
-$('import').onclick = () => $('file').click();
+$('favorites').onclick = () => {
+  favorites = true;
+  renderSongs();
+};
+$('clear').onclick = () => {
+  forget('history');
+  renderSongs();
+};
 $('file').onchange = async () => {
   await importList($('file').files[0]);
   $('file').value = '';
 };
-$('export').onclick = exportList;
+
+addEventListener('hashchange', route);
 
 document.addEventListener('keydown', (event) => {
-  if (event.target !== document.body || event.ctrlKey || event.altKey || event.metaKey) return;
-  if (event.key === ' ') toggle();
+  if (arrows(event)) return;
+  if (event.target.tagName === 'INPUT' || event.ctrlKey || event.altKey || event.metaKey) return;
+  const onScreen = !document.querySelector('dialog[open]');
+  if (event.key === 'ChannelUp') step(1);
+  else if (event.key === 'ChannelDown') step(-1);
+  else if (event.key === 'Escape' && onScreen && !$('main').hidden) return;
+  else if ((event.key === 'Escape' || event.key === 'Backspace' || event.key === 'GoBack') && onScreen && $('main').hidden) close();
   else if (event.key === 'm') audio.muted = !audio.muted;
+  else if (event.key === ' ' && event.target === document.body) $('toggle').click();
   else return;
   event.preventDefault();
+});
+
+// OK held down on a station opens its menu, as on the television app.
+let held = null;
+document.addEventListener(
+  'keydown',
+  (event) => {
+    const row = event.target.closest?.('#list .row');
+    if (event.key !== 'Enter' || !row) return;
+    event.preventDefault();
+    if (!event.repeat) held = row;
+    else if (held === row) {
+      held = null;
+      row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    }
+  },
+  true,
+);
+document.addEventListener('keyup', (event) => {
+  if (event.key === 'Enter' && held && event.target === held) held.click();
+  if (event.key === 'Enter') held = null;
 });
 
 // Another tab of the app changed the list.
 addEventListener('storage', (event) => {
   if (event.key !== 'radiolet.list') return;
   text = read('list', text);
-  renderStations();
+  renderList();
 });
 
 navigator.serviceWorker?.register('sw.js');
@@ -397,6 +653,13 @@ navigator.serviceWorker?.addEventListener('message', ({ data }) => like(data.sta
 navigator.storage?.persist?.();
 
 applySettings();
+// Where the page cannot set the volume, as on iPhone, the slider would do nothing.
+audio.volume = 0.5;
+$('volume-row').hidden = audio.volume !== 0.5;
 setVolume(saved.volumes[saved.last] ?? saved.volume, false);
-renderStations();
-renderSongs();
+renderList();
+route();
+if (current()) logo(current());
+learnCountries();
+// With a remote one press then plays the last station.
+if (tv && !$('main').hidden) focusStation(current()?.url);

@@ -1,9 +1,12 @@
-// One <audio> element: playing, reconnecting, song titles and the system's media card.
+// One <audio> element: playing, reconnecting, sleep, song titles and the system's media card.
+// The rules are those of the Android app's RadioService.kt.
 import { playable, playlist, streamTitle, tritonMount } from './logic.js';
 
 const TITLE_EVERY = 15_000;
-const RETRY = [1, 2, 5, 10, 30]; // seconds
+const RETRY = [1, 2, 5]; // seconds; the last one repeats
 const STALL = 12_000;
+const NO_ANSWER = 20_000;
+const GIVE_UP = 30 * 60_000;
 
 const once = (target, name) => new Promise((done) => target.addEventListener(name, done, { once: true }));
 
@@ -45,20 +48,23 @@ async function icy(url) {
 }
 
 /**
- * `changed` is told after every change of station, state or song; `heard` once per new song.
+ * State: station, status ('stopped' | 'connecting' | 'playing'), noAnswer, song, cover, sleepAt.
+ * `changed` follows every change, `heard` every new song, `minute` every minute of sound.
  * `isName` says whether a title only repeats the station's name.
  */
-export function createPlayer(audio, { changed, heard, isName, step }) {
-  const state = { station: null, status: 'stopped', song: '', cover: '' };
+export function createPlayer(audio, { changed, heard, minute, isName, step }) {
+  const state = { station: null, status: 'stopped', noAnswer: false, song: '', cover: '', sleepAt: 0 };
   let feed = null; // stops our own HLS reader
   let retry = 0;
   let tries = 0;
   let stall = 0;
   let asked = 0;
   let silent = ''; // address whose titles the page may not read
+  let since = 0; // when sound was last expected but missing
+  let heardFor = 0; // milliseconds of sound not yet counted
+  let ticked = Date.now();
 
-  function show(status = state.status) {
-    state.status = status;
+  function show() {
     card();
     changed(state);
   }
@@ -72,6 +78,7 @@ export function createPlayer(audio, { changed, heard, isName, step }) {
       artist: title ? artist : state.song ? state.station.name : '',
       artwork: state.cover ? [{ src: state.cover }] : [],
     });
+    navigator.mediaSession.playbackState = state.status === 'stopped' ? 'paused' : 'playing';
   }
 
   function reset() {
@@ -83,15 +90,17 @@ export function createPlayer(audio, { changed, heard, isName, step }) {
 
   function connect() {
     reset();
-    show('connecting');
+    state.status = 'connecting';
+    since ||= Date.now();
+    show();
     audio.src = playable(state.station.url);
     // A failure arrives as an error event; a refused autoplay only here.
     audio.play().catch((error) => error.name === 'NotAllowedError' && stop());
   }
 
   function play(station) {
-    if (state.station?.url !== station.url) Object.assign(state, { song: '', cover: '' });
-    state.station = station;
+    Object.assign(state, { station, song: '', cover: '', noAnswer: false });
+    since = 0;
     tries = 0;
     asked = 0;
     silent = '';
@@ -103,15 +112,57 @@ export function createPlayer(audio, { changed, heard, isName, step }) {
   // reaches some other player. A live stream is loaded again on the next play.
   function stop() {
     reset();
+    since = 0;
+    Object.assign(state, { status: 'stopped', noAnswer: false, song: '', cover: '', sleepAt: 0 });
     audio.pause();
-    show('stopped');
+    show();
+  }
+
+  /** The station left the list. */
+  function clear() {
+    stop();
+    state.station = null;
+    if ('mediaSession' in navigator) navigator.mediaSession.metadata = null;
+    changed(state);
   }
 
   function lost() {
     if (state.status === 'stopped') return;
     reset();
-    show('lost');
+    state.status = 'connecting';
+    since ||= Date.now();
+    show();
     retry = setTimeout(connect, RETRY[Math.min(tries++, RETRY.length - 1)] * 1000);
+  }
+
+  function sleep(minutes) {
+    state.sleepAt = minutes && state.status !== 'stopped' ? Date.now() + minutes * 60_000 : 0;
+    show();
+  }
+
+  // Timers may be slowed in the background, so everything is measured by the clock and the
+  // playing audio also wakes us.
+  function tick() {
+    const now = Date.now();
+    const passed = now - ticked;
+    if (passed < 900) return;
+    ticked = now;
+    if (state.status === 'stopped') return;
+    if (state.sleepAt && now >= state.sleepAt) return stop();
+    if (state.status === 'playing') {
+      heardFor += Math.min(passed, 10_000);
+      if (heardFor >= 60_000) {
+        heardFor -= 60_000;
+        minute(state.station.url);
+      }
+    } else if (since) {
+      if (now - since >= GIVE_UP) return stop();
+      if (!state.noAnswer && now - since >= NO_ANSWER) {
+        state.noAnswer = true;
+        show();
+      }
+    }
+    refresh();
   }
 
   // Chromium refuses HLS made of bare AAC pieces, but takes the pieces one by one.
@@ -156,7 +207,7 @@ export function createPlayer(audio, { changed, heard, isName, step }) {
   async function refresh() {
     const { station, status } = state;
     if (!station || status === 'stopped' || silent === station.url) return;
-    if (Date.now() - asked < TITLE_EVERY - 1000) return;
+    if (Date.now() - asked < TITLE_EVERY) return;
     asked = Date.now();
     const mount = tritonMount(station.url);
     if (!mount && station.url.includes('.m3u8')) return; // HLS carries no ICY title
@@ -169,22 +220,32 @@ export function createPlayer(audio, { changed, heard, isName, step }) {
       return;
     }
     if (!found) silent = station.url;
-    if (state.station !== station || !found?.title || found.title === state.song) return;
-    if (isName(found.title, station.name)) return;
-    state.song = found.title;
-    state.cover = found.cover;
+    if (state.station !== station || state.status === 'stopped' || !found) return;
+    const title = found.title && !isName(found.title, station.name) ? found.title : '';
+    if (title === state.song) return;
+    state.song = title;
+    state.cover = title ? found.cover : '';
     show();
-    heard(state);
+    if (title) heard(state);
   }
 
   audio.addEventListener('playing', () => {
     clearTimeout(stall);
     tries = 0;
-    if (state.status !== 'stopped') show('playing');
+    since = 0;
+    if (state.status === 'stopped') return;
+    state.status = 'playing';
+    state.noAnswer = false;
+    show();
   });
   audio.addEventListener('waiting', () => {
     clearTimeout(stall);
     stall = setTimeout(lost, STALL);
+  });
+  // The system or a headset paused it; a live stream does not go on from old audio, so it stops.
+  audio.addEventListener('pause', () => {
+    if (!audio.paused || audio.ended || audio.error || state.status !== 'playing') return;
+    stop();
   });
   audio.addEventListener('ended', lost);
   audio.addEventListener('error', () => {
@@ -195,10 +256,10 @@ export function createPlayer(audio, { changed, heard, isName, step }) {
     const { signal } = feed;
     feedHls(playable(state.station.url), signal).catch(() => signal.aborted || lost());
   });
-  addEventListener('online', () => state.status === 'lost' && connect());
-  // Timers may be slowed in the background; the playing audio also wakes us.
-  setInterval(refresh, TITLE_EVERY);
-  audio.addEventListener('timeupdate', refresh);
+  addEventListener('online', () => state.status === 'connecting' && connect());
+  setInterval(tick, 1000);
+  audio.addEventListener('timeupdate', tick);
+  document.addEventListener('visibilitychange', tick);
 
   if ('mediaSession' in navigator) {
     const actions = {
@@ -215,6 +276,8 @@ export function createPlayer(audio, { changed, heard, isName, step }) {
     state,
     play,
     stop,
+    clear,
+    sleep,
     /** A cover found elsewhere for the current song. */
     setCover(song, cover) {
       if (state.song !== song || state.cover) return;
