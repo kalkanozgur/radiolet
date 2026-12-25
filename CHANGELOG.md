@@ -6,6 +6,10 @@ Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 ### Eklendi
 - Android uygulaması (telefon ve TV, henüz yayımlanmadı): istasyon listesi, arama, arka planda çalma, şarkı adı, yeniden bağlanma, uyku zamanlayıcısı, kumandayla kullanım
 - Windows: önceki ve sonraki istasyon; panelde düğme, kulaklıkta ve klavyede tuş
+- Windows: yayın kulesi simgesi (tepsi, panel ve exe); bağlantı kurulamayınca veya kopunca kırmızı
+
+### Değişti
+- Windows: yenilenen panel ve gruplu ayarlar sayfası (anahtarlar, seçenek listeleri); seçim yokken "Ekle ve çal", değişiklik yokken "Kaydet" pasif
 
 ### Düzeltildi
 - Windows: kulaklıktaki ve klavyedeki oynat/duraklat tuşu radyoyu başlatıp durdurur

@@ -1,10 +1,11 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-24 11:00 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-25 11:00 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
 Windows sürümü v0.1.0 olarak yayımlandı. Android uygulaması (telefon + TV) telefonda (Galaxy M21, Android 12) ve TV'de (Vestel, Android 14) çalışıyor; `main`'de, yayımlanmadı. iOS başlamadı.
 
 ## Son yapılanlar
+- Windows: yeni panel ve ayarlar, kule simgesi (`icon.rs`), kırmızı "Bağlantı yok" durumu; yayında yok
 - Windows: önceki, oynat/duraklat, sonraki; kulaklık ve klavye tuşu (`tell_windows`, `WM_MEDIA_KEY`), panelde düğme (`App::step`); yayında yok, sonraki sürüme girecek
 - Android uygulaması (`android/`), kararlar ADR-0002'de
 - GitHub'dan güncelleme (`update.rs`), yayın iş akışı (`.github/workflows/release.yml`)
@@ -23,8 +24,7 @@ Windows sürümü v0.1.0 olarak yayımlandı. Android uygulaması (telefon + TV)
 - Android imza anahtarı nerede duracak? Kaybolursa güncelleme yayımlanamaz
 
 ## Yapılacaklar
-- **2026-12-25, kullanıcı istedi:** simgeyi paneldeki logoya (yayın yapan radyo kulesi, `panel.rs` `U+EC05`) benzet; hem kısayol (exe) hem tepsi. Tepside bugün `make_icon` radyo çiziyor (gri/yeşil/turuncu durumlar kalsın); exe'nin simgesi yok, `build.rs` ile gömülmesi gerekir. Şekli kendimiz çizelim: Windows yazı tipinin simgesini kopyalamanın lisansı doğrulanmadı
-- **2026-12-25, kullanıcı istedi (konseyle):** Windows arayüzünü UI/UX açısından baştan düzenle, daha modern görünsün. "+ İstasyon" sağa kaysın ve "ara ve listeye ekle" olduğunu anlatan biçime dönsün; "Radiolet" adı alt satıra insin; ayarlar sayfası beğenilmedi, yeniden tasarlansın
+- Yeni arayüzde gözle bakılacaklar: açılır seçenek listesi (koyu temada açık renk olabilir), tepsideki simge
 - Android'i Mi Stick'te dene; TV'de kalanlar: afiş, gerçek kumandada kanal +/−, sesi duyarak kontrol
 - Telefonda kalanlar: Bluetooth kulaklık, görüşme sırasında susma, uyku zamanlayıcısı, şarkı kopyalama, TalkBack, büyük yazı, 30 dk sonra durma
 - Virgin Radio'nun varsayılan adresi (`29103...`) 2026-12-24'te 503 verdi: `stations.rs`, `Stations.kt` ve `net.rs` testinde birlikte değiştir (aday, uygulamada denenmedi: `http://playerservices.streamtheworld.com/api/livestream-redirect/VIRGIN_RADIO_SC`); sonra `e2e.ps1`

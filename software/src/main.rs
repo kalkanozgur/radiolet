@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 mod edit;
+mod icon;
 mod net;
 mod panel;
 mod popup;
@@ -98,19 +99,28 @@ struct App {
     /// Audio is really coming through, not just requested.
     connected: bool,
     blink: bool,
-    icons: [HICON; 3],
+    /// The sound broke off or the station did not answer; still trying.
+    lost: bool,
+    /// One per state, in the order of `panel::STATE_COLORS`: for the tray and for the panel.
+    icons: [HICON; 4],
+    logos: [HICON; 4],
 }
 
 thread_local! {
     static APP_STATE: RefCell<Option<App>> = const { RefCell::new(None) };
     /// It was playing when an update asked for a restart.
     static RESUME: Cell<bool> = const { Cell::new(false) };
-    static LAST_MESSAGE: Cell<u32> = const { Cell::new(0) };
+    static LAST_MESSAGE: Cell<(u32, isize)> = const { Cell::new((0, 0)) };
 }
 
 /// The message the main loop is dispatching right now.
 fn last_message() -> u32 {
-    LAST_MESSAGE.get()
+    LAST_MESSAGE.get().0
+}
+
+/// How far down in its window the mouse was, when that message is a mouse message.
+fn last_mouse_y() -> i32 {
+    (LAST_MESSAGE.get().1 >> 16) as i16 as i32
 }
 
 /// Keep closures short: a window message sent from inside one must not come back here.
@@ -176,6 +186,7 @@ impl App {
         self.set_volume(volume, false);
         self.current = Some(station);
         self.playing = true;
+        self.lost = false;
         self.connect();
         self.tell_windows();
         self.save();
@@ -312,12 +323,14 @@ impl App {
         self.playing && !self.connected
     }
 
-    /// Index into `icons` and `STATE_COLORS`: stopped, playing, or the orange blink phase.
+    /// Index into `icons` and `STATE_COLORS`: stopped, playing, the orange blink phase of a
+    /// first connection, or lost.
     fn icon_index(&self) -> usize {
-        match (self.playing, self.connecting() && self.blink) {
+        match (self.playing, self.connecting()) {
             (false, _) => 0,
-            (true, false) => 1,
-            (true, true) => 2,
+            (true, true) if self.lost => 3,
+            (true, true) if self.blink => 2,
+            _ => 1,
         }
     }
 
@@ -332,6 +345,7 @@ impl App {
             _ => self.waited += 2, // ended or failed: no point in waiting as long
         }
         if self.waited >= 3 {
+            self.lost = true;
             self.connect();
         }
     }
@@ -341,7 +355,12 @@ impl App {
             return "Durdu".into();
         };
         if !self.connected {
-            return format!("Bağlanıyor: {}", s.name);
+            let state = if self.lost {
+                "Bağlantı yok"
+            } else {
+                "Bağlanıyor"
+            };
+            return format!("{state}: {}", s.name);
         }
         let song = lock(&SONG);
         if self.muted {
@@ -351,6 +370,23 @@ impl App {
         } else {
             format!("{song}\n{}", s.name)
         }
+    }
+
+    /// The two lines of the panel's card: what is on, or what a press of play would start,
+    /// and how it is doing.
+    fn card(&self) -> (String, String) {
+        let next = self.current.as_ref().or_else(|| self.stations.first());
+        let name = next.map_or("İstasyon yok".into(), |s| s.name.clone());
+        let song = lock(&SONG);
+        let state = match (self.playing, self.connected) {
+            (false, _) => "Durdu",
+            (true, false) if self.lost => "Bağlantı yok",
+            (true, false) => "Bağlanıyor",
+            _ if self.muted => "Sessiz",
+            _ if !song.is_empty() => return (song.clone(), format!("{name} · Çalıyor")),
+            _ => "Çalıyor",
+        };
+        (name, state.into())
     }
 
     fn tray(&self) -> NOTIFYICONDATAW {
@@ -516,7 +552,12 @@ extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
             }
         }
         WM_STATE => {
-            app(|a| a.connected = a.state() == MediaPlaybackState::Playing);
+            app(|a| {
+                let now = a.state() == MediaPlaybackState::Playing;
+                // `connect` clears `connected` itself, so this is sound that broke off.
+                a.lost = !now && (a.lost || a.connected);
+                a.connected = now;
+            });
             refresh();
         }
         WM_SOURCE => {
@@ -555,29 +596,18 @@ fn control(parent: HWND, id: usize) -> HWND {
     unsafe { GetDlgItem(Some(parent), id as i32).unwrap_or_default() }
 }
 
-/// Draws a small radio, so no icon file or resource compiler is needed.
-fn make_icon(rgb: [u8; 3]) -> Result<HICON> {
-    let mut pixels = [0u8; 32 * 32 * 4];
-    for y in 0..32i32 {
-        for x in 0..32i32 {
-            let body = (1..31).contains(&x) && (10..30).contains(&y);
-            let antenna = y < 10 && (x - (26 - 2 * y)).abs() <= 1;
-            let speaker = (x - 11).pow(2) + (y - 20).pow(2) <= 36;
-            let dial = (20..28).contains(&x) && ((14..17).contains(&y) || (21..24).contains(&y));
-            let color = if body && (speaker || dial) {
-                [255; 3]
-            } else {
-                rgb
-            };
-            if body || antenna {
-                let i = ((y * 32 + x) * 4) as usize;
-                pixels[i..i + 4].copy_from_slice(&[color[2], color[1], color[0], 255]);
-            }
-        }
+/// The tower in each state's colour, `size` pixels square.
+fn state_icons(size: i32) -> Result<[HICON; 4]> {
+    let mask = vec![0u8; (size as usize).div_ceil(16) * 2 * size as usize];
+    let mut icons = [HICON::default(); 4];
+    for (i, (icon, color)) in icons.iter_mut().zip(panel::STATE_COLORS).enumerate() {
+        let waves = i > 0;
+        let pixels = icon::draw(size as usize, icon::Style::State { color, waves });
+        // SAFETY: the mask has a word-aligned row per line and `pixels` 4 bytes per point; both
+        // outlive the call.
+        *icon = unsafe { CreateIcon(None, size, size, 1, 32, mask.as_ptr(), pixels.as_ptr())? };
     }
-    let mask = [0u8; 32 * 4];
-    // SAFETY: both buffers match the 32x32 sizes passed and outlive the call.
-    unsafe { CreateIcon(None, 32, 32, 1, 32, mask.as_ptr(), pixels.as_ptr()) }
+    Ok(icons)
 }
 
 fn run() -> Result<()> {
@@ -600,12 +630,9 @@ fn run() -> Result<()> {
         let (last, volume, volumes) = stations::load_state();
 
         let instance: HINSTANCE = GetModuleHandleW(None)?.into();
-        let [stopped, playing, connecting] = panel::STATE_COLORS;
-        let icons = [
-            make_icon(stopped)?,
-            make_icon(playing)?,
-            make_icon(connecting)?,
-        ];
+        // The size the tray wants at this screen's scale.
+        let icons = state_icons(GetSystemMetrics(SM_CXSMICON))?;
+        let logos = state_icons(panel::px(panel::LOGO_SIZE))?;
         let class = w!("Radiolet");
         RegisterClassW(&WNDCLASSW {
             lpfnWndProc: Some(main_proc),
@@ -653,7 +680,9 @@ fn run() -> Result<()> {
             waited: 0,
             connected: false,
             blink: false,
+            lost: false,
             icons,
+            logos,
         }));
         update_tray(NIM_ADD);
         app(|a| a.tell_windows());
@@ -665,7 +694,7 @@ fn run() -> Result<()> {
 
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
-            LAST_MESSAGE.set(msg.message);
+            LAST_MESSAGE.set((msg.message, msg.lParam.0));
             if ![panel, search, edit, options]
                 .iter()
                 .any(|w| IsDialogMessageW(*w, &msg).as_bool())

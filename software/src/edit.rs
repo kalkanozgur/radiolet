@@ -20,8 +20,8 @@ const ID_NEW: usize = 45;
 pub const ID_STATUS: usize = 46;
 pub const ID_LIST: usize = 47;
 
-const NAME_CARD: [i32; 4] = [12, 344, 308, 376];
-const URL_CARD: [i32; 4] = [12, 384, 308, 416];
+const NAME_CARD: [i32; 4] = [12, 328, 308, 360];
+const URL_CARD: [i32; 4] = [12, 382, 308, 414];
 
 thread_local! {
     /// The station in the form; none while a new one is being typed.
@@ -64,6 +64,20 @@ fn select(hwnd: HWND, station: Option<Station>) {
     panel::set_text(control(hwnd, ID_URL), url);
     EDITING.set(station);
     fill_list(hwnd);
+    enable_save(hwnd);
+}
+
+/// "Save" looks and is off while the form says what the list already does.
+fn enable_save(hwnd: HWND) {
+    let [name, url] = [ID_NAME, ID_URL].map(|id| panel::window_text(control(hwnd, id)));
+    let changed = EDITING.with_borrow(|old| match old {
+        Some(s) => (&s.name, &s.url) != (&name, &url),
+        None => !name.is_empty() || !url.is_empty(),
+    });
+    // SAFETY: enables or disables our own control.
+    unsafe {
+        let _ = EnableWindow(control(hwnd, ID_SAVE), changed);
+    }
 }
 
 fn change(hwnd: HWND, change: Change) -> bool {
@@ -124,6 +138,7 @@ fn delete(hwnd: HWND) {
         // The form keeps the text, so a slip can be undone.
         EDITING.set(None);
         fill_list(hwnd);
+        enable_save(hwnd);
         set_status(hwnd, "Silindi. Kaydet geri ekler.");
     }
 }
@@ -160,6 +175,7 @@ extern "system" fn edit_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
                     panel::send(focus, BM_CLICK, 0, 0);
                 }
                 ID_SAVE => save(hwnd),
+                ID_NAME | ID_URL if code == EN_CHANGE => enable_save(hwnd),
                 ID_LIST if code == LBN_SELCHANGE => {
                     let row = panel::send(control(hwnd, ID_LIST), LB_GETCURSEL, 0, 0);
                     let picked = app(|a| a.stations.get(row as usize).cloned());
@@ -196,7 +212,9 @@ extern "system" fn edit_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
         // SAFETY: WM_DRAWITEM always carries a valid DRAWITEMSTRUCT.
         WM_DRAWITEM => draw_item(unsafe { &*(lp.0 as *const DRAWITEMSTRUCT) }),
         WM_PAINT => panel::paint(hwnd, |dc| {
-            panel::draw_title(dc, "Listeyi düzenle", [56, 42, 264, 74]);
+            panel::draw_title(dc, "Listeyi düzenle", [52, 8, 264, 44]);
+            panel::draw_label(dc, "Ad", [14, 310, 300, 326]);
+            panel::draw_label(dc, "Adres", [14, 364, 300, 380]);
             panel::draw_card(dc, NAME_CARD);
             panel::draw_card(dc, URL_CARD);
         }),
@@ -220,29 +238,29 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 w!("İstasyonlar"),
                 ID_LIST,
                 LIST,
-                [12, 82, 308, 296],
+                [12, 52, 308, 264],
             ),
             (
                 w!("BUTTON"),
                 w!("Yukarı taşı"),
                 ID_UP,
                 BUTTON,
-                [12, 304, 48, 336],
+                [12, 272, 48, 304],
             ),
             (
                 w!("BUTTON"),
                 w!("Aşağı taşı"),
                 ID_DOWN,
                 BUTTON,
-                [54, 304, 90, 336],
+                [54, 272, 90, 304],
             ),
-            (w!("STATIC"), w!(""), ID_STATUS, LABEL, [100, 304, 264, 336]),
+            (w!("STATIC"), w!(""), ID_STATUS, LABEL, [100, 272, 264, 304]),
             (
                 w!("BUTTON"),
                 w!("Sil"),
                 ID_DELETE,
                 BUTTON,
-                [272, 304, 308, 336],
+                [272, 272, 308, 304],
             ),
             (w!("EDIT"), w!(""), ID_NAME, text, name),
             (w!("EDIT"), w!(""), ID_URL, text, url),
@@ -253,13 +271,13 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 BUTTON,
                 [12, 432, 308, 466],
             ),
-            (w!("BUTTON"), w!("Geri"), ID_BACK, BUTTON, [12, 42, 48, 74]),
+            (w!("BUTTON"), w!("Geri"), ID_BACK, BUTTON, [12, 8, 44, 44]),
             (
                 w!("BUTTON"),
                 w!("Yeni istasyon"),
                 ID_NEW,
                 BUTTON,
-                [272, 42, 308, 74],
+                [276, 10, 308, 42],
             ),
         ],
     )?;
