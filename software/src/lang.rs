@@ -176,7 +176,11 @@ pub const CLICK_TO_INSTALL: Text = ["Yüklemek için tıkla", "Click to install"
 
 // History.
 pub const HISTORY_TITLE: Text = ["Geçmiş", "History"];
+pub const ADD_FAVORITE: Text = ["Favorilere ekle", "Add to favorites"];
+pub const ALL_SONGS: Text = ["Tümü", "All"];
+pub const FAVORITES: Text = ["Favoriler", "Favorites"];
+pub const NO_FAVORITES: Text = ["Henüz favori yok.", "No favorites yet."];
 pub const CLEAR: Text = ["Geçmişi sil", "Clear the history"];
-pub const CLICK_TO_SEARCH: Text = ["Tıkla: şarkıyı ara", "Click a song to look it up"];
+pub const CLICK_TO_SEARCH: Text = ["Tıkla: ara · +: favori", "Click: search · +: favorite"];
 pub const NO_SONGS: Text = ["Henüz şarkı yok.", "No songs yet."];
 pub const HISTORY_OFF: Text = ["Şarkı geçmişi kapalı.", "The song history is off."];

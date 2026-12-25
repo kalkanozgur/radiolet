@@ -15,7 +15,8 @@ Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 - Windows: panel başlığı tek satır (simge, RadioLet, arama, ⋮); çıkış ve hakkında ayarlar sayfasının üstünde; tepsi simgesi paneldekiyle aynı (iki yanda ikişer dalga)
 - Windows: şarkı ve sürüm bildirimi Windows toast'u (fare üstündeyken kalır, ×, "Şarkıyı ara", tıklayınca panel)
 - Windows 11: simge ilk çalıştırmada saatin yanında görünür (kullanıcı gizlediyse dokunulmaz)
-- Windows: bildirimde şarkı kapağı ve büyüteç düğmesi, geçmişte tarz ve yıl (Deezer; ayardan kapatılabilir)
+- Windows: bildirimde şarkı kapağı (ara ve favorilere ekle düğmeleri, ekranda ~25 sn), geçmişte tarz ve yıl (Deezer; ayardan kapatılabilir)
+- Windows: favori şarkılar (bildirimde ve geçmişte +, Favoriler sekmesi; önerilere katılır)
 - Windows: şarkı kartında istasyon logosu
 - Windows: farklı ölçekli bir ekran takılınca panel artık ekranın ortasında açılmaz
 - Windows: ilk şarkı adı ses beklenmeden, bağlanırken görünür

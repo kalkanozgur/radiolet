@@ -2,7 +2,7 @@
 //! Off until asked for; turning it off deletes the history. With a second switch the artists of
 //! the songs heard are counted too, and MusicBrainz is asked what kind of music they make.
 use crate::{
-    lang, lock,
+    history, lang, lock,
     net::{self, Found},
     stations::{self, Info, Station},
 };
@@ -211,8 +211,23 @@ fn genres_of(tags: &[String]) -> Vec<String> {
     found
 }
 
+/// A favorite says as much as half an hour of listening, and does not fade.
+fn liked(key: impl Fn(&str, &str) -> Option<String>) -> impl Iterator<Item = Heard> {
+    let songs = history::liked_songs().into_iter();
+    songs.filter_map(move |(station, song)| {
+        Some(Heard {
+            url: key(&station, &song)?,
+            day: today(),
+            minutes: ENOUGH_MINUTES,
+        })
+    })
+}
+
 fn artists_heard() -> Vec<Heard> {
-    parse(&fs::read_to_string(stations::dir().join("artists.txt")).unwrap_or_default())
+    let file = stations::dir().join("artists.txt");
+    let mut log = parse(&fs::read_to_string(file).unwrap_or_default());
+    log.extend(liked(|station, song| artist_of(song, station)));
+    log
 }
 
 fn saved<'a>(genres: &'a str, artist: &str) -> Option<&'a str> {
@@ -438,7 +453,12 @@ pub fn picks(
     country: &str,
     artists: bool,
 ) -> Result<Option<Picks>> {
-    let log = load();
+    let mut log = load();
+    // The station a favorite was heard on counts as listened to.
+    log.extend(liked(|station, _| {
+        let found = listed.iter().find(|s| s.name == station);
+        found.map(|s| s.url.clone())
+    }));
     let short = log.iter().map(|h| h.minutes).sum::<u32>() < ENOUGH_MINUTES;
     let heard = if short {
         listed.iter().map(|s| (s.url.as_str(), 1.0)).collect()
