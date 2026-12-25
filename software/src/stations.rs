@@ -81,6 +81,68 @@ pub fn load() -> io::Result<Vec<Station>> {
     }
 }
 
+/// What the search knew about a station. It lives in a file of its own, so the list file keeps
+/// its format for hand editing and for the other platforms.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Info {
+    /// Two capital letters, or empty.
+    pub country: String,
+    /// Lower case, at most five of them.
+    pub tags: Vec<String>,
+}
+
+impl Info {
+    /// Both come from the network, so only what has the expected shape is kept.
+    pub fn new(country: &str, tags: &str) -> Self {
+        let code = country.len() == 2 && country.bytes().all(|b| b.is_ascii_alphabetic());
+        let tags = tags
+            .split(',')
+            .map(|t| t.replace(char::is_control, " ").trim().to_lowercase())
+            .filter(|t| !t.is_empty() && t.chars().count() <= 32)
+            .take(5)
+            .collect();
+        Self {
+            country: if code {
+                country.to_ascii_uppercase()
+            } else {
+                String::new()
+            },
+            tags,
+        }
+    }
+}
+
+/// One station a line: address, country and tags, with tabs between.
+fn parse_info(text: &str) -> HashMap<String, Info> {
+    let line = |line: &str| {
+        let mut parts = line.split('\t');
+        let url = parts.next().filter(|u| is_stream_url(u))?;
+        let info = Info::new(parts.next()?, parts.next().unwrap_or_default());
+        Some((url.to_owned(), info))
+    };
+    text.lines().filter_map(line).collect()
+}
+
+pub fn load_info() -> HashMap<String, Info> {
+    // The stations every new list starts with are all Turkish.
+    let mut known: HashMap<_, _> = parse(DEFAULTS)
+        .into_iter()
+        .map(|s| (s.url, Info::new("TR", "")))
+        .collect();
+    let text = fs::read_to_string(dir().join("info.txt")).unwrap_or_default();
+    known.extend(parse_info(&text));
+    known
+}
+
+pub fn save_info(info: &HashMap<String, Info>) {
+    let text: String = info
+        .iter()
+        .map(|(url, i)| format!("{url}\t{}\t{}\n", i.country, i.tags.join(",")))
+        .collect();
+    // Without it a station only shows its first letter, so a failed write is ignored.
+    let _ = fs::write(dir().join("info.txt"), text);
+}
+
 /// Appends only, so hand-made edits and comments in the file survive.
 pub fn add(s: &Station) -> io::Result<()> {
     if load()?.iter().any(|x| x.url == s.url) {
@@ -223,6 +285,18 @@ mod tests {
         assert_eq!(Station::from_input("A", "file:///c:/x"), None);
         assert_eq!(Station::from_input("A", "http://a b"), None);
         assert_eq!(Station::from_input(" # ", "http://a"), None);
+    }
+
+    #[test]
+    fn info_keeps_only_what_has_the_right_shape() {
+        let got = Info::new("tr", " Pop ,, a\tb ,x,y,z,w");
+        assert_eq!(got.country, "TR");
+        assert_eq!(got.tags, ["pop", "a b", "x", "y", "z"]);
+        assert_eq!(Info::new("T1", "").country, "");
+        assert_eq!(Info::new("TUR", "").country, "");
+        let read = parse_info("http://a\tTR\tpop,rock\nfile:x\tTR\t\nhttp://b\n");
+        assert_eq!(read.len(), 1);
+        assert_eq!(read["http://a"], Info::new("TR", "pop,rock"));
     }
 
     #[test]

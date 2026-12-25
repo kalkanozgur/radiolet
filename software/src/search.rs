@@ -1,6 +1,11 @@
-//! Station search, drawn like the panel and opened in the same place.
-use crate::{SEARCH_ID, app, control, lock, net, net::Found, panel, play, post, stations};
+//! Station search, drawn like the panel and opened in the same place. Results come while typing;
+//! a click listens to one, the plus at its right puts it in the list.
+use crate::{
+    SEARCH_ID, app, control, last_message, last_mouse_x, lock, net, net::Found, panel, play, post,
+    stations,
+};
 use std::{
+    cell::Cell,
     sync::{Mutex, atomic::Ordering::SeqCst},
     thread,
 };
@@ -12,17 +17,26 @@ use windows::{
     core::{HSTRING, Result, w},
 };
 
-const ID_FIND: usize = 1; // IDOK, so Enter triggers it
+const ID_ENTER: usize = 1; // IDOK, so Enter triggers it
 const ID_BACK: usize = 2; // IDCANCEL, so Esc triggers it
 const ID_QUERY: usize = 20;
 pub const ID_LIST: usize = 21;
 const ID_ADD: usize = 22;
-const ID_STATUS: usize = 23;
+pub const ID_STATUS: usize = 23;
+const ID_ALL: usize = 24;
+const ID_HOME: usize = 25;
 
-const QUERY_CARD: [i32; 4] = [12, 52, 264, 84];
-const STATUS_CARD: [i32; 4] = [12, 388, 308, 420];
+const QUERY_CARD: [i32; 4] = [12, 52, 308, 84];
+const ROW: i32 = 44;
+/// Pause in typing before the search goes out.
+const PAUSE_MS: u32 = 400;
 
 static FOUND: Mutex<Option<std::result::Result<Vec<Found>, String>>> = Mutex::new(None);
+
+thread_local! {
+    /// Only stations of the country chosen in Windows.
+    static HOME_ONLY: Cell<bool> = const { Cell::new(false) };
+}
 
 pub fn open() {
     let (owner, panel, search) = app(|a| (a.hwnd, a.panel, a.search));
@@ -34,25 +48,41 @@ pub fn open() {
     );
     panel::send(control(search, ID_QUERY), EM_SETSEL, 0, -1);
     panel::hide(panel);
+    if app(|a| a.results.is_empty()) {
+        start_search(search);
+    }
 }
 
 fn set_status(hwnd: HWND, text: &str) {
     panel::set_text(control(hwnd, ID_STATUS), text);
 }
 
-fn start_search(hwnd: HWND) {
-    let query = panel::window_text(control(hwnd, ID_QUERY))
+fn query(hwnd: HWND) -> String {
+    panel::window_text(control(hwnd, ID_QUERY))
         .trim()
-        .to_owned();
-    if query.is_empty() {
+        .to_owned()
+}
+
+/// Searches for what is typed; with nothing typed, lists what is popular at home.
+fn start_search(hwnd: HWND) {
+    // SAFETY: stops our own timer; there may be none.
+    unsafe {
+        let _ = KillTimer(Some(hwnd), 1);
+    }
+    let query = query(hwnd);
+    if query.chars().count() == 1 {
         return;
     }
+    let country = if query.is_empty() || HOME_ONLY.get() {
+        net::home_country()
+    } else {
+        String::new()
+    };
     set_status(hwnd, "Aranıyor...");
-    enable_add(hwnd, false);
     let id = SEARCH_ID.fetch_add(1, SeqCst) + 1;
     let target = hwnd.0 as isize;
     thread::spawn(move || {
-        let found = net::search(&query).map_err(|e| e.message().to_string());
+        let found = net::search(&query, &country).map_err(|e| e.message().to_string());
         let mut slot = lock(&FOUND);
         if SEARCH_ID.load(SeqCst) == id {
             *slot = Some(found);
@@ -67,37 +97,81 @@ fn show_found(hwnd: HWND) {
     };
     let (items, status) = match found {
         Ok(v) if v.is_empty() => (v, "Sonuç yok.".into()),
+        Ok(v) if query(hwnd).is_empty() => {
+            let home = net::home_country();
+            let status = if home.is_empty() {
+                "Çok dinlenenler".into()
+            } else {
+                format!("Çok dinlenenler: {}", net::country_name(&home))
+            };
+            (v, status)
+        }
         Ok(v) => {
             let n = v.len();
-            (v, format!("{n} istasyon bulundu."))
+            (v, format!("{n} istasyon \u{b7} tıkla: dinle, +: ekle"))
         }
         Err(e) => (Vec::new(), format!("Arama başarısız: {e}")),
     };
-    let labels: Vec<_> = items.iter().map(|f| HSTRING::from(&f.label)).collect();
+    // Whole lines, because this is what a screen reader reads.
+    let labels: Vec<_> = items
+        .iter()
+        .map(|f| HSTRING::from(format!("{}, {}", f.station.name, f.detail)))
+        .collect();
     app(|a| a.results = items);
     panel::set_rows(control(hwnd, ID_LIST), &labels);
-    enable_add(hwnd, false);
     set_status(hwnd, &status);
 }
 
-/// "Add" looks and is off until a result is picked.
-fn enable_add(hwnd: HWND, on: bool) {
-    // SAFETY: enables or disables our own control.
-    unsafe {
-        let _ = EnableWindow(control(hwnd, ID_ADD), on);
+fn selected(hwnd: HWND) -> Option<(stations::Station, stations::Info)> {
+    let index = panel::send(control(hwnd, ID_LIST), LB_GETCURSEL, 0, 0);
+    app(|a| {
+        let found = a.results.get(index as usize)?;
+        Some((found.station.clone(), found.info.clone()))
+    })
+}
+
+/// Listens to the chosen station without putting it in the list.
+fn listen(hwnd: HWND) {
+    let Some((station, info)) = selected(hwnd) else {
+        return;
+    };
+    let on = app(|a| {
+        // Kept, so that its country is known if it is added later from elsewhere.
+        a.info.insert(station.url.clone(), info);
+        a.playing && a.is_current(&station)
+    });
+    if !on {
+        play(station);
+        panel::repaint(control(hwnd, ID_LIST), None);
     }
 }
 
-fn add_selected(hwnd: HWND) {
-    let index = panel::send(control(hwnd, ID_LIST), LB_GETCURSEL, 0, 0);
-    let Some(station) = app(|a| a.results.get(index as usize).map(|f| f.station.clone())) else {
+fn add(hwnd: HWND) {
+    let Some((station, info)) = selected(hwnd) else {
         return set_status(hwnd, "Önce listeden bir istasyon seç.");
     };
     match stations::add(&station) {
-        Ok(()) => set_status(hwnd, &format!("Listede, çalınıyor: {}", station.name)),
+        Ok(()) => {
+            set_status(hwnd, &format!("Listede: {}", station.name));
+            app(|a| {
+                a.info.insert(station.url.clone(), info);
+                stations::save_info(&a.info);
+            });
+            panel::reload_names();
+            panel::repaint(control(hwnd, ID_LIST), None);
+        }
         Err(e) => set_status(hwnd, &format!("Listeye yazılamadı: {e}")),
     }
-    play(station);
+}
+
+/// The right end of a row is its plus.
+fn on_plus(list: HWND) -> bool {
+    let mut r = RECT::default();
+    // SAFETY: `r` is a local that outlives the call.
+    unsafe {
+        let _ = GetClientRect(list, &mut r);
+    }
+    last_mouse_x() >= r.right - panel::px(40)
 }
 
 fn draw_item(item: &DRAWITEMSTRUCT) {
@@ -105,13 +179,23 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
         ID_LIST => {
             let row = app(|a| {
                 let found = a.results.get(item.itemID as usize)?;
-                Some((found.label.clone(), a.is_current(&found.station)))
+                let listed = a.stations.iter().any(|s| s.url == found.station.url);
+                let badge = match found.info.country.as_str() {
+                    "" => found.station.name.chars().take(1).collect(),
+                    code => code.into(),
+                };
+                Some(panel::Row {
+                    name: found.station.name.clone(),
+                    badge,
+                    current: a.playing && a.is_current(&found.station),
+                    result: Some((found.detail.clone(), listed)),
+                })
             });
             let selected = item.itemState.0 & ODS_SELECTED.0 != 0;
             panel::draw_row(item, row, selected);
         }
-        ID_FIND => panel::draw_button(item, "\u{E721}", false, panel::Look::Accent),
-        ID_ADD => panel::draw_button(item, "\u{E710}", true, panel::Look::Accent),
+        ID_ALL => panel::draw_button(item, "", true, panel::Look::Choice(!HOME_ONLY.get())),
+        ID_HOME => panel::draw_button(item, "", true, panel::Look::Choice(HOME_ONLY.get())),
         _ => panel::draw_button(item, "\u{E72B}", false, panel::Look::Plain),
     }
 }
@@ -122,19 +206,50 @@ extern "system" fn search_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             let (id, code) = (wp.0 & 0xffff, (wp.0 >> 16) as u32);
             // SAFETY: plain query of this thread's focus.
             let focus = unsafe { GetFocus() };
+            let list = control(hwnd, ID_LIST);
+            let buttons = [ID_BACK, ID_ALL, ID_HOME];
             match id {
                 // Enter lands here too: act on whatever has the focus.
-                ID_FIND if focus == control(hwnd, ID_LIST) => add_selected(hwnd),
-                ID_FIND if [ID_ADD, ID_BACK].iter().any(|b| focus == control(hwnd, *b)) => {
+                ID_ENTER if focus == list => listen(hwnd),
+                ID_ENTER if buttons.iter().any(|b| focus == control(hwnd, *b)) => {
                     panel::send(focus, BM_CLICK, 0, 0);
                 }
-                ID_FIND => start_search(hwnd),
-                ID_ADD if code == BN_CLICKED => add_selected(hwnd),
-                ID_LIST if code == LBN_DBLCLK => add_selected(hwnd),
-                ID_LIST if code == LBN_SELCHANGE => enable_add(hwnd, true),
+                ID_ENTER => start_search(hwnd),
+                ID_QUERY if code == EN_CHANGE => {
+                    // SAFETY: a timer on our own window; setting it again restarts the pause.
+                    unsafe {
+                        SetTimer(Some(hwnd), 1, PAUSE_MS, None);
+                    }
+                }
+                ID_ALL | ID_HOME if code == BN_CLICKED => {
+                    HOME_ONLY.set(id == ID_HOME);
+                    for button in [ID_ALL, ID_HOME] {
+                        panel::repaint(control(hwnd, button), None);
+                    }
+                    start_search(hwnd);
+                }
+                // Arrow keys also change the selection; only a mouse click should act.
+                ID_LIST if code == LBN_SELCHANGE && last_message() == WM_LBUTTONUP => {
+                    if on_plus(list) {
+                        add(hwnd)
+                    } else {
+                        listen(hwnd)
+                    }
+                }
+                ID_ADD => add(hwnd),
                 ID_BACK if code == BN_CLICKED => panel::open(),
                 _ => {}
             }
+        }
+        WM_TIMER => start_search(hwnd),
+        // The plus for the keyboard. -2: handled, -1: let the list do its usual.
+        WM_VKEYTOITEM => {
+            let key = VIRTUAL_KEY((wp.0 & 0xffff) as u16);
+            if [VK_ADD, VK_OEM_PLUS, VK_INSERT].contains(&key) {
+                add(hwnd);
+                return LRESULT(-2);
+            }
+            return LRESULT(-1);
         }
         crate::WM_FOUND => show_found(hwnd),
         // SAFETY: WM_DRAWITEM always carries a valid DRAWITEMSTRUCT.
@@ -142,7 +257,6 @@ extern "system" fn search_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         WM_PAINT => panel::paint(hwnd, |dc| {
             panel::draw_title(dc, "İstasyon ara", [52, 8, 300, 44]);
             panel::draw_card(dc, QUERY_CARD);
-            panel::draw_card(dc, STATUS_CARD);
         }),
         _ => return panel::flyout_proc(hwnd, msg, wp, lp),
     }
@@ -154,8 +268,9 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
     let edit = WS_TABSTOP.0 | ES_AUTOHSCROLL as u32;
     let [l, t, r, b] = QUERY_CARD;
     let query = [l + 10, t + 6, r - 10, b - 6];
-    let [l, t, r, b] = STATUS_CARD;
-    let status = [l + 10, t + 4, r - 10, b - 4];
+    let list = panel::LIST | LBS_WANTKEYBOARDINPUT as u32;
+    let home = net::home_country();
+    let home_name = HSTRING::from(net::country_name(&home));
     let hwnd = panel::create_flyout(
         instance,
         w!("RadioletSearch"),
@@ -165,31 +280,31 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
             (w!("EDIT"), w!(""), ID_QUERY, edit, query),
             (
                 w!("BUTTON"),
-                w!("Ara"),
-                ID_FIND,
+                w!("Tümü"),
+                ID_ALL,
                 panel::BUTTON,
-                [272, 52, 308, 84],
+                [12, 92, 76, 118],
+            ),
+            (
+                w!("BUTTON"),
+                w!(""),
+                ID_HOME,
+                panel::BUTTON,
+                [82, 92, 182, 118],
+            ),
+            (
+                w!("STATIC"),
+                w!(""),
+                ID_STATUS,
+                panel::LABEL,
+                [14, 124, 308, 144],
             ),
             (
                 w!("LISTBOX"),
                 w!("Sonuçlar"),
                 ID_LIST,
-                panel::LIST,
-                [12, 92, 308, 380],
-            ),
-            (
-                w!("STATIC"),
-                w!("Adı yaz, Enter'a bas."),
-                ID_STATUS,
-                panel::LABEL,
-                status,
-            ),
-            (
-                w!("BUTTON"),
-                w!("Ekle ve çal"),
-                ID_ADD,
-                panel::BUTTON,
-                [12, 432, 308, 466],
+                list,
+                [12, 148, 308, 472],
             ),
             (
                 w!("BUTTON"),
@@ -200,7 +315,19 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
             ),
         ],
     )?;
-    enable_add(hwnd, false);
+    panel::send(
+        control(hwnd, ID_LIST),
+        LB_SETITEMHEIGHT,
+        0,
+        panel::px(ROW) as isize,
+    );
+    panel::set_text(control(hwnd, ID_HOME), &home_name.to_string_lossy());
+    if home.is_empty() {
+        // SAFETY: hides our own control.
+        unsafe {
+            let _ = ShowWindow(control(hwnd, ID_HOME), SW_HIDE);
+        }
+    }
     // Shown while the box is empty, and read out as its name.
     let hint = w!("İstasyon adı");
     panel::send(

@@ -32,7 +32,14 @@ pub fn open() {
     let (owner, panel, edit) = app(|a| (a.hwnd, a.panel, a.edit));
     let typed = [ID_NAME, ID_URL].map(|id| panel::window_text(control(edit, id)));
     if EDITING.with_borrow(Option::is_none) && typed.iter().all(String::is_empty) {
-        let first = app(|a| a.current.clone().or_else(|| a.stations.first().cloned()));
+        // A station that only plays from the search is not in the list and cannot be edited.
+        let first = app(|a| {
+            let listed = a
+                .current
+                .clone()
+                .filter(|c| a.stations.iter().any(|s| s.url == c.url));
+            listed.or_else(|| a.stations.first().cloned())
+        });
         select(edit, first);
     } else {
         // Closed halfway, for example to copy an address: keep what was typed.
@@ -125,6 +132,10 @@ fn save(hwnd: HWND) {
             if let Some(volume) = a.volumes.remove(&old.url) {
                 a.volumes.insert(new.url.clone(), volume);
             }
+            if let Some(info) = a.info.remove(&old.url) {
+                a.info.insert(new.url.clone(), info);
+                stations::save_info(&a.info);
+            }
             a.save();
         });
         select(hwnd, Some(new));
@@ -148,7 +159,15 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
     match item.CtlID as usize {
         ID_LIST => {
             // The accent colour means "playing" elsewhere, so here only the marked row stands out.
-            let row = app(|a| Some((a.stations.get(item.itemID as usize)?.name.clone(), false)));
+            let row = app(|a| {
+                let station = a.stations.get(item.itemID as usize)?;
+                Some(panel::Row {
+                    name: station.name.clone(),
+                    badge: a.badge(station),
+                    current: false,
+                    result: None,
+                })
+            });
             panel::draw_row(item, row, item.itemState.0 & ODS_SELECTED.0 != 0);
         }
         ID_SAVE => panel::draw_button(item, "\u{E74E}", true, Accent),
