@@ -38,6 +38,7 @@ The interface is in Turkish. To remove it, turn off "Windows ile başlat", quit,
 
 ## Web app
 `web/` is the same radio as an installable page, with no server and no packages: the station list code is the Windows app's, compiled to WebAssembly. Not published yet; run it with `sh web/build.sh` (needs `rustup target add wasm32-unknown-unknown`) and `python -m http.server --directory web/app`.
+- The screens are the Android app's: the list, search with suggestions, history and favorites, sleep timer. `?tv=1` lays them out for a television, walked with the arrow keys.
 - It reads and writes the same `stations.txt` by import and export; the two do not sync by themselves.
 - Song names show only where the server lets a page read them (StreamTheWorld stations and some others).
 - No tray, start with Windows or buffer setting. Turkish interface only. It connects to the station, radio-browser.info, Triton (StreamTheWorld song names) and, if on, Apple's iTunes search (cover and genre).

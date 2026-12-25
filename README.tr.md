@@ -38,6 +38,7 @@ Kaldırmak için "Windows ile başlat" ayarını kapat, çık, exe'yi ve `%APPDA
 
 ## Web uygulaması
 `web/` aynı radyonun kurulabilir sayfa hâli; sunucusu ve paketi yok: istasyon listesi kodu Windows uygulamasınınki, WebAssembly'ye derlenir. Henüz yayında değil; `sh web/build.sh` (`rustup target add wasm32-unknown-unknown` gerekir) ve `python -m http.server --directory web/app` ile çalışır.
+- Ekranlar Android uygulamasınınkidir: liste, önerili arama, geçmiş ve favoriler, uyku zamanlayıcısı. `?tv=1` televizyon düzenini açar; ok tuşlarıyla gezilir.
 - Aynı `stations.txt` içe ve dışa aktarılır; ikisi kendiliğinden eşitlenmez.
 - Şarkı adı yalnız sunucusu sayfanın okumasına izin veren yayınlarda görünür (StreamTheWorld istasyonları ve bazı diğerleri).
 - Tepsi, Windows ile başlatma ve tampon ayarı yok. Arayüz yalnız Türkçe. İstasyona, radio-browser.info'ya, Triton'a (StreamTheWorld şarkı adları) ve açıksa Apple'ın iTunes aramasına (kapak, tarz) bağlanır.
