@@ -40,6 +40,7 @@ async function icy(url) {
       bytes.set(part, have);
       have += part.length;
     }
+    if (!(have > interval && have >= interval + 1 + bytes[interval] * 16)) return null;
     return { title: streamTitle(bytes.subarray(interval + 1, interval + 1 + bytes[interval] * 16)), cover: '' };
   } finally {
     clearTimeout(timer);
@@ -60,6 +61,7 @@ export function createPlayer(audio, { changed, heard, minute, isName, step }) {
   let stall = 0;
   let buffering = false;
   let asked = 0;
+  let round = 0; // one for every play and stop
   let silent = ''; // address whose titles the page may not read
   let since = 0; // when sound was last expected but missing
   let heardFor = 0; // milliseconds of sound not yet counted
@@ -102,6 +104,7 @@ export function createPlayer(audio, { changed, heard, minute, isName, step }) {
 
   function play(station) {
     Object.assign(state, { station, song: '', cover: '', logo: '', noAnswer: false });
+    round++;
     since = 0;
     tries = 0;
     asked = 0;
@@ -113,6 +116,7 @@ export function createPlayer(audio, { changed, heard, minute, isName, step }) {
   // The address stays loaded: without it the media card goes away and the next play key
   // reaches some other player. A live stream is loaded again on the next play.
   function stop() {
+    round++;
     reset();
     since = 0;
     Object.assign(state, { status: 'stopped', noAnswer: false, song: '', cover: '', sleepAt: 0 });
@@ -175,13 +179,15 @@ export function createPlayer(audio, { changed, heard, minute, isName, step }) {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return response;
     };
-    audio.src = URL.createObjectURL(source);
+    const address = URL.createObjectURL(source);
+    audio.src = address;
     await once(source, 'sourceopen');
-    URL.revokeObjectURL(audio.src);
+    URL.revokeObjectURL(address);
     signal.throwIfAborted();
     const buffer = source.addSourceBuffer('audio/aac');
     buffer.mode = 'sequence';
-    audio.play().catch(() => {});
+    audio.play().catch((error) => error.name === 'NotAllowedError' && stop());
+    let hops = 0;
     let media = url;
     let next = 0;
     while (!signal.aborted) {
@@ -189,9 +195,11 @@ export function createPlayer(audio, { changed, heard, minute, isName, step }) {
       // Entries are relative to where a redirect ended up.
       const list = playlist(await response.text(), response.url);
       if (list.variant) {
+        if (++hops > 5) throw new Error('too many variants');
         media = list.variant;
         continue;
       }
+      hops = 0;
       for (const piece of list.segments.filter((s) => s.number >= next)) {
         const bytes = await (await get(piece.url)).arrayBuffer();
         signal.throwIfAborted();
@@ -216,15 +224,18 @@ export function createPlayer(audio, { changed, heard, minute, isName, step }) {
     const mount = tritonMount(station.url);
     if (!mount && station.url.includes('.m3u8')) return; // HLS carries no ICY title
     let found;
+    const mine = round;
     try {
       found = await (mount ? triton(mount) : icy(playable(station.url)));
     } catch (error) {
+      if (mine !== round) return;
       // A TypeError while online means the server does not let pages read; asking again is noise.
       if (error instanceof TypeError && navigator.onLine && !mount) silent = station.url;
       return;
     }
+    if (mine !== round) return;
     if (!found) silent = station.url;
-    if (state.station !== station || state.status === 'stopped' || !found) return;
+    if (!found) return;
     const title = found.title && !isName(found.title, station.name) ? found.title : '';
     if (title === state.song) return;
     state.song = title;
@@ -282,7 +293,13 @@ export function createPlayer(audio, { changed, heard, minute, isName, step }) {
       previoustrack: () => step(-1),
       nexttrack: () => step(1),
     };
-    for (const [action, run] of Object.entries(actions)) navigator.mediaSession.setActionHandler(action, run);
+    for (const [action, run] of Object.entries(actions)) {
+      try {
+        navigator.mediaSession.setActionHandler(action, run);
+      } catch {
+        // This browser has no such button.
+      }
+    }
   }
 
   return {
