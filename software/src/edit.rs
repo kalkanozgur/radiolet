@@ -1,12 +1,12 @@
 //! Station list editor, drawn like the panel and opened in the same place.
-use crate::{app, control, panel, stations, stations::Change, stations::Station};
+use crate::{app, control, lang, panel, stations, stations::Change, stations::Station};
 use std::cell::RefCell;
 use windows::{
     Win32::{
         Foundation::*,
         UI::{Controls::*, Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
     },
-    core::{Result, w},
+    core::{HSTRING, Result, w},
 };
 
 const ID_SAVE: usize = 1; // IDOK, so Enter triggers it
@@ -89,7 +89,7 @@ fn enable_save(hwnd: HWND) {
 
 fn change(hwnd: HWND, change: Change) -> bool {
     let Some(station) = EDITING.with_borrow(Clone::clone) else {
-        set_status(hwnd, "Önce istasyon seç.");
+        set_status(hwnd, lang::t(lang::SELECT_FIRST));
         return false;
     };
     match stations::edit(&station, change) {
@@ -99,7 +99,7 @@ fn change(hwnd: HWND, change: Change) -> bool {
         }
         Err(e) => {
             fill_list(hwnd);
-            set_status(hwnd, &format!("Olmadı: {e}"));
+            set_status(hwnd, &lang::with(lang::FAILED, &e.to_string()));
             false
         }
     }
@@ -108,20 +108,20 @@ fn change(hwnd: HWND, change: Change) -> bool {
 fn save(hwnd: HWND) {
     let [name, url] = [ID_NAME, ID_URL].map(|id| panel::window_text(control(hwnd, id)));
     let Some(new) = Station::from_input(&name, &url) else {
-        return set_status(hwnd, "Ad ve http adresi yaz.");
+        return set_status(hwnd, lang::t(lang::NEED_BOTH));
     };
     let old = EDITING.with_borrow(Clone::clone);
     let taken = |s: &Station| s.url == new.url && Some(s) != old.as_ref();
     if stations::load().is_ok_and(|list| list.iter().any(taken)) {
-        return set_status(hwnd, "Bu adres listede var.");
+        return set_status(hwnd, lang::t(lang::TAKEN));
     }
     let Some(old) = old else {
         return match stations::add(&new) {
             Ok(()) => {
                 select(hwnd, Some(new));
-                set_status(hwnd, "Eklendi.");
+                set_status(hwnd, lang::t(lang::ADDED));
             }
-            Err(e) => set_status(hwnd, &format!("Olmadı: {e}")),
+            Err(e) => set_status(hwnd, &lang::with(lang::FAILED, &e.to_string())),
         };
     };
     if change(hwnd, Change::Replace(&new)) {
@@ -139,7 +139,7 @@ fn save(hwnd: HWND) {
             a.save();
         });
         select(hwnd, Some(new));
-        set_status(hwnd, "Kaydedildi.");
+        set_status(hwnd, lang::t(lang::SAVED));
         crate::refresh();
     }
 }
@@ -150,7 +150,7 @@ fn delete(hwnd: HWND) {
         EDITING.set(None);
         fill_list(hwnd);
         enable_save(hwnd);
-        set_status(hwnd, "Silindi. Kaydet geri ekler.");
+        set_status(hwnd, lang::t(lang::DELETED));
     }
 }
 
@@ -215,7 +215,7 @@ extern "system" fn edit_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
                 ID_DELETE if code == BN_CLICKED => delete(hwnd),
                 ID_NEW if code == BN_CLICKED => {
                     select(hwnd, None);
-                    set_status(hwnd, "Yeni istasyon");
+                    set_status(hwnd, lang::t(lang::NEW_STATION));
                     // SAFETY: focuses our own control.
                     unsafe {
                         let _ = SetFocus(Some(control(hwnd, ID_NAME)));
@@ -232,9 +232,9 @@ extern "system" fn edit_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
         // SAFETY: WM_DRAWITEM always carries a valid DRAWITEMSTRUCT.
         WM_DRAWITEM => draw_item(unsafe { &*(lp.0 as *const DRAWITEMSTRUCT) }),
         WM_PAINT => panel::paint(hwnd, |dc| {
-            panel::draw_title(dc, "Listeyi düzenle", [52, 8, 264, 44]);
-            panel::draw_label(dc, "Ad", [14, 310, 300, 326]);
-            panel::draw_label(dc, "Adres", [14, 364, 300, 380]);
+            panel::draw_title(dc, lang::t(lang::EDIT_LIST), [52, 8, 264, 44]);
+            panel::draw_label(dc, lang::t(lang::NAME), [14, 310, 300, 326]);
+            panel::draw_label(dc, lang::t(lang::ADDRESS), [14, 364, 300, 380]);
             panel::draw_card(dc, NAME_CARD);
             panel::draw_card(dc, URL_CARD);
         }),
@@ -253,60 +253,42 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
         w!("Radiolet: listeyi düzenle"),
         edit_proc,
         &[
-            (
-                w!("LISTBOX"),
-                w!("İstasyonlar"),
-                ID_LIST,
-                LIST,
-                [12, 52, 308, 264],
-            ),
-            (
-                w!("BUTTON"),
-                w!("Yukarı taşı"),
-                ID_UP,
-                BUTTON,
-                [12, 272, 48, 304],
-            ),
-            (
-                w!("BUTTON"),
-                w!("Aşağı taşı"),
-                ID_DOWN,
-                BUTTON,
-                [54, 272, 90, 304],
-            ),
+            (w!("LISTBOX"), w!(""), ID_LIST, LIST, [12, 52, 308, 264]),
+            (w!("BUTTON"), w!(""), ID_UP, BUTTON, [12, 272, 48, 304]),
+            (w!("BUTTON"), w!(""), ID_DOWN, BUTTON, [54, 272, 90, 304]),
             (w!("STATIC"), w!(""), ID_STATUS, LABEL, [100, 272, 264, 304]),
             (
                 w!("BUTTON"),
-                w!("Sil"),
+                w!(""),
                 ID_DELETE,
                 BUTTON,
                 [272, 272, 308, 304],
             ),
             (w!("EDIT"), w!(""), ID_NAME, text, name),
             (w!("EDIT"), w!(""), ID_URL, text, url),
-            (
-                w!("BUTTON"),
-                w!("Kaydet"),
-                ID_SAVE,
-                BUTTON,
-                [12, 432, 308, 466],
-            ),
-            (w!("BUTTON"), w!("Geri"), ID_BACK, BUTTON, [12, 8, 44, 44]),
-            (
-                w!("BUTTON"),
-                w!("Yeni istasyon"),
-                ID_NEW,
-                BUTTON,
-                [276, 10, 308, 42],
-            ),
+            (w!("BUTTON"), w!(""), ID_SAVE, BUTTON, [12, 432, 308, 466]),
+            (w!("BUTTON"), w!(""), ID_BACK, BUTTON, [12, 8, 44, 44]),
+            (w!("BUTTON"), w!(""), ID_NEW, BUTTON, [276, 10, 308, 42]),
         ],
     )?;
+    Ok(hwnd)
+}
+
+pub fn relabel(hwnd: HWND) {
+    for (id, text) in [
+        (ID_LIST, lang::STATIONS),
+        (ID_UP, lang::MOVE_UP),
+        (ID_DOWN, lang::MOVE_DOWN),
+        (ID_DELETE, lang::DELETE),
+        (ID_SAVE, lang::SAVE),
+        (ID_BACK, lang::BACK),
+        (ID_NEW, lang::NEW_STATION),
+    ] {
+        panel::set_text(control(hwnd, id), lang::t(text));
+    }
     // Shown while a box is empty, and read out as its name.
-    let hints = [
-        (ID_NAME, w!("İstasyon adı")),
-        (ID_URL, w!("Yayın adresi (http...)")),
-    ];
-    for (id, hint) in hints {
+    for (id, hint) in [(ID_NAME, lang::STATION_NAME), (ID_URL, lang::STREAM_URL)] {
+        let hint = HSTRING::from(lang::t(hint));
         panel::send(
             control(hwnd, id),
             EM_SETCUEBANNER,
@@ -314,5 +296,4 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
             hint.as_ptr() as isize,
         );
     }
-    Ok(hwnd)
 }

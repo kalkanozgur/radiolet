@@ -1,5 +1,5 @@
 //! The small note above the tray icon: the song changed, or a new version is out.
-use crate::{app, lock, panel, settings};
+use crate::{app, lang, lock, panel, settings};
 use std::cell::RefCell;
 use windows::{
     Win32::{Foundation::*, Graphics::Gdi::*, UI::WindowsAndMessaging::*},
@@ -60,8 +60,8 @@ extern "system" fn popup_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
         WM_PAINT => {
             let (first, second) = match VERSION.with_borrow(Clone::clone) {
                 Some(tag) => (
-                    format!("Radiolet {tag} çıktı"),
-                    "Yüklemek için tıkla".into(),
+                    lang::with(lang::IS_OUT, &tag),
+                    lang::t(lang::CLICK_TO_INSTALL).into(),
                 ),
                 None => {
                     let station = app(|a| a.current.as_ref().map(|s| s.name.clone()));

@@ -2,7 +2,7 @@
 //! Off until asked for; turning it off deletes the history. With a second switch the artists of
 //! the songs heard are counted too, and MusicBrainz is asked what kind of music they make.
 use crate::{
-    lock,
+    lang, lock,
     net::{self, Found},
     stations::{self, Info, Station},
 };
@@ -512,9 +512,9 @@ pub fn picks(
     Ok(Some(Picks {
         found,
         reason: if short {
-            format!("Listendeki istasyonlara göre: {}", liked.join(", "))
+            lang::with(lang::BY_LIST, &liked.join(", "))
         } else {
-            format!("Sana göre: {} dinliyorsun", liked.join(", "))
+            lang::with(lang::BY_HISTORY, &liked.join(", "))
         },
         learned,
     }))

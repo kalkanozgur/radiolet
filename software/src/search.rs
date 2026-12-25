@@ -1,8 +1,8 @@
 //! Station search, drawn like the panel and opened in the same place. Results come while typing;
 //! a click listens to one, the plus at its right puts it in the list.
 use crate::{
-    SEARCH_ID, app, control, last_message, last_mouse_x, lock, net, net::Found, panel, play, post,
-    settings, stations, suggest,
+    SEARCH_ID, app, control, lang, last_message, last_mouse_x, lock, net, net::Found, panel, play,
+    post, settings, stations, suggest,
 };
 use std::{
     cell::Cell,
@@ -127,10 +127,10 @@ fn tick(hwnd: HWND) {
     if ms >= GIVE_UP_MS {
         SEARCH_ID.fetch_add(1, SeqCst);
         end_wait(hwnd);
-        return set_status(hwnd, "Yanıt yok. Enter ile yeniden dene.");
+        return set_status(hwnd, lang::t(lang::NO_ANSWER));
     }
     if ms >= SLOW_AFTER_MS {
-        set_status(hwnd, "Biraz uzun sürüyor...");
+        set_status(hwnd, lang::t(lang::SLOW));
     }
     let first = ms < SHOW_AFTER_MS + u128::from(TICK_MS);
     if first {
@@ -176,9 +176,9 @@ fn show_tabs(hwnd: HWND) {
     let home = net::home_country();
     let name = net::country_name(&home);
     let (first, second) = match (empty, home.is_empty()) {
-        (true, true) => ("Sana göre", "Popüler".into()),
-        (true, false) => ("Sana göre", format!("Popüler: {name}")),
-        (false, _) => ("Tümü", name),
+        (true, true) => (lang::t(lang::FOR_YOU), lang::t(lang::POPULAR).into()),
+        (true, false) => (lang::t(lang::FOR_YOU), lang::with(lang::POPULAR_IN, &name)),
+        (false, _) => (lang::t(lang::ALL), name),
     };
     panel::set_text(control(hwnd, ID_ALL), first);
     panel::set_text(control(hwnd, ID_HOME), &second);
@@ -221,12 +221,17 @@ fn start_search(hwnd: HWND) {
         app(|a| a.results.clear());
         panel::set_rows(control(hwnd, ID_LIST), &[]);
         end_wait(hwnd);
-        return set_status(hwnd, "Dinlediklerine göre öneri kapalı.");
+        return set_status(hwnd, lang::t(lang::SUGGESTIONS_OFF));
     }
-    set_status(hwnd, "Aranıyor...");
+    set_status(hwnd, lang::t(lang::SEARCHING));
     // What the last suggestions were made from, so that a change asks anew.
     let urls: Vec<_> = listed.iter().map(|s| s.url.as_str()).collect();
-    let key = format!("{country} {} {}", settings.artists, urls.join(" "));
+    let key = format!(
+        "{country} {} {} {}",
+        settings.artists,
+        lang::t(lang::BY_LIST),
+        urls.join(" ")
+    );
     if suggesting && let Some((found, reason)) = suggest::remembered(&key) {
         *lock(&FOUND) = Some(Ok(Answer {
             found,
@@ -252,7 +257,7 @@ fn start_search(hwnd: HWND) {
                     }
                     None => Answer {
                         found: Vec::new(),
-                        reason: "Henüz öneri çıkmadı; biraz dinle.".into(),
+                        reason: lang::t(lang::NOTHING_YET).into(),
                         learned: Vec::new(),
                     },
                 });
@@ -294,7 +299,7 @@ fn show_found(hwnd: HWND) {
             });
             (answer.found, status)
         }
-        Err(e) => (Vec::new(), format!("Arama başarısız: {e}")),
+        Err(e) => (Vec::new(), lang::with(lang::SEARCH_FAILED, &e)),
     };
     // Whole lines, because this is what a screen reader reads.
     let labels: Vec<_> = items
@@ -312,13 +317,13 @@ fn status_of(hwnd: HWND, answer: &Answer) -> String {
         return answer.reason.clone();
     }
     if answer.found.is_empty() {
-        return "Sonuç yok.".into();
+        return lang::t(lang::NO_RESULTS).into();
     }
     if !query(hwnd).is_empty() {
         let n = answer.found.len();
-        return format!("{n} istasyon \u{b7} tıkla: dinle, +: ekle");
+        return lang::with(lang::FOUND, &n.to_string());
     }
-    "En çok dinlenenler".into()
+    lang::t(lang::MOST_PLAYED).into()
 }
 
 fn selected(hwnd: HWND) -> Option<(stations::Station, stations::Info)> {
@@ -347,11 +352,11 @@ fn listen(hwnd: HWND) {
 
 fn add(hwnd: HWND) {
     let Some((station, info)) = selected(hwnd) else {
-        return set_status(hwnd, "Önce listeden bir istasyon seç.");
+        return set_status(hwnd, lang::t(lang::PICK_FIRST));
     };
     match stations::add(&station) {
         Ok(()) => {
-            set_status(hwnd, &format!("Listede: {}", station.name));
+            set_status(hwnd, &lang::with(lang::LISTED, &station.name));
             app(|a| {
                 a.info.insert(station.url.clone(), info);
                 stations::save_info(&a.info);
@@ -359,7 +364,7 @@ fn add(hwnd: HWND) {
             panel::reload_names();
             panel::repaint(control(hwnd, ID_LIST), None);
         }
-        Err(e) => set_status(hwnd, &format!("Listeye yazılamadı: {e}")),
+        Err(e) => set_status(hwnd, &lang::with(lang::NOT_WRITTEN, &e.to_string())),
     }
 }
 
@@ -387,7 +392,7 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
                     name: found.station.name.clone(),
                     badge,
                     current: a.playing && a.is_current(&found.station),
-                    result: Some((found.detail.clone(), listed)),
+                    result: Some((found.detail.clone(), Some(listed))),
                     faded: waiting().is_some(),
                 })
             });
@@ -475,13 +480,29 @@ extern "system" fn search_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         // SAFETY: WM_DRAWITEM always carries a valid DRAWITEMSTRUCT.
         WM_DRAWITEM => draw_item(unsafe { &*(lp.0 as *const DRAWITEMSTRUCT) }),
         WM_PAINT => panel::paint(hwnd, |dc| {
-            panel::draw_title(dc, "İstasyon ara", [52, 8, 300, 44]);
+            panel::draw_title(dc, lang::t(lang::FIND_TITLE), [52, 8, 300, 44]);
             panel::draw_card(dc, QUERY_CARD);
             paint_waiting(dc);
         }),
         _ => return panel::flyout_proc(hwnd, msg, wp, lp),
     }
     LRESULT(0)
+}
+
+pub fn relabel(hwnd: HWND) {
+    for (id, text) in [
+        (ID_SUGGEST, lang::ALLOW_SUGGESTIONS),
+        (ID_LIST, lang::RESULTS),
+        (ID_BACK, lang::BACK),
+    ] {
+        panel::set_text(control(hwnd, id), lang::t(text));
+    }
+    // Shown while the box is empty, and read out as its name.
+    let hint = HSTRING::from(lang::t(lang::STATION_NAME));
+    let query = control(hwnd, ID_QUERY);
+    panel::send(query, EM_SETCUEBANNER, 1, hint.as_ptr() as isize);
+    // Old texts would stay until the next search.
+    app(|a| a.results.clear());
 }
 
 pub fn create(instance: HINSTANCE) -> Result<HWND> {
@@ -499,7 +520,7 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
             (w!("EDIT"), w!(""), ID_QUERY, edit, query),
             (
                 w!("BUTTON"),
-                w!("Sana göre"),
+                w!(""),
                 ID_ALL,
                 panel::BUTTON,
                 [12, 92, 112, 118],
@@ -513,7 +534,7 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
             ),
             (
                 w!("BUTTON"),
-                w!("Önerileri aç"),
+                w!(""),
                 ID_SUGGEST,
                 panel::BUTTON,
                 [90, 240, 230, 272],
@@ -528,7 +549,7 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
             (w!("LISTBOX"), w!("Sonuçlar"), ID_LIST, list, LIST_AREA),
             (
                 w!("BUTTON"),
-                w!("Geri"),
+                w!(""),
                 ID_BACK,
                 panel::BUTTON,
                 [12, 8, 44, 44],
@@ -540,14 +561,6 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
         LB_SETITEMHEIGHT,
         0,
         panel::px(ROW) as isize,
-    );
-    // Shown while the box is empty, and read out as its name.
-    let hint = w!("İstasyon adı");
-    panel::send(
-        control(hwnd, ID_QUERY),
-        EM_SETCUEBANNER,
-        1,
-        hint.as_ptr() as isize,
     );
     Ok(hwnd)
 }

@@ -1,6 +1,8 @@
 #![windows_subsystem = "windows"]
 mod edit;
+mod history;
 mod icon;
+mod lang;
 mod net;
 mod panel;
 mod popup;
@@ -65,6 +67,7 @@ const CMD_QUIT: usize = 13;
 const CMD_PANEL: usize = 14;
 const CMD_SETTINGS: usize = 15;
 const CMD_SONG: usize = 16;
+const CMD_HISTORY: usize = 21;
 const CMD_VOLUME: usize = 100; // + 0..=100
 const CMD_STATION: usize = 1000; // + index
 
@@ -84,6 +87,7 @@ struct App {
     search: HWND,
     edit: HWND,
     options: HWND,
+    history: HWND,
     popup: HWND,
     settings: Settings,
     panel: HWND,
@@ -103,12 +107,13 @@ struct App {
     heard: u32,
     /// Audio is really coming through, not just requested.
     connected: bool,
-    blink: bool,
+    /// The step of the connecting animation.
+    frame: u8,
     /// The sound broke off or the station did not answer; still trying.
     lost: bool,
-    /// One per state, in the order of `panel::STATE_COLORS`: for the tray and for the panel.
-    icons: [HICON; 4],
-    logos: [HICON; 4],
+    /// As in `ICONS`: for the tray and for the panel.
+    icons: [HICON; ICONS.len()],
+    logos: [HICON; ICONS.len()],
 }
 
 thread_local! {
@@ -340,13 +345,12 @@ impl App {
         self.playing && !self.connected
     }
 
-    /// Index into `icons` and `STATE_COLORS`: stopped, playing, the orange blink phase of a
-    /// first connection, or lost.
+    /// Index into `ICONS`.
     fn icon_index(&self) -> usize {
         match (self.playing, self.connecting()) {
             (false, _) => 0,
-            (true, true) if self.lost => 3,
-            (true, true) if self.blink => 2,
+            (true, true) if self.lost => 2,
+            (true, true) => 3 + self.frame as usize,
             _ => 1,
         }
     }
@@ -383,31 +387,38 @@ impl App {
     }
 
     fn note_song(&self) {
-        if !self.settings.artists || self.muted || self.volume == 0 {
+        if self.muted || self.volume == 0 {
             return;
         }
-        if let Some(s) = self.current.as_ref().filter(|_| self.playing) {
-            suggest::record_song(&lock(&SONG), &s.name);
+        let Some(s) = self.current.as_ref().filter(|_| self.playing) else {
+            return;
+        };
+        let song = lock(&SONG);
+        if self.settings.history && !song.is_empty() {
+            history::add(&s.name, &song);
+        }
+        if self.settings.artists {
+            suggest::record_song(&song, &s.name);
         }
     }
 
     fn status(&self) -> String {
         let Some(s) = self.current.as_ref().filter(|_| self.playing) else {
-            return "Durdu".into();
+            return lang::t(lang::STOPPED).into();
         };
         if !self.connected {
-            let state = if self.lost {
-                "Bağlantı yok"
+            let state = lang::t(if self.lost {
+                lang::LOST
             } else {
-                "Bağlanıyor"
-            };
+                lang::CONNECTING
+            });
             return format!("{state}: {}", s.name);
         }
         let song = lock(&SONG);
         if self.muted {
-            format!("Sessiz: {}", s.name)
+            format!("{}: {}", lang::t(lang::MUTED), s.name)
         } else if song.is_empty() {
-            format!("Çalıyor: {}", s.name)
+            format!("{}: {}", lang::t(lang::PLAYING), s.name)
         } else {
             format!("{song}\n{}", s.name)
         }
@@ -417,17 +428,20 @@ impl App {
     /// and how it is doing.
     fn card(&self) -> (String, String) {
         let next = self.current.as_ref().or_else(|| self.stations.first());
-        let name = next.map_or("İstasyon yok".into(), |s| s.name.clone());
+        let name = next.map_or_else(|| lang::t(lang::NO_STATION).into(), |s| s.name.clone());
         let song = lock(&SONG);
         let state = match (self.playing, self.connected) {
-            (false, _) => "Durdu",
-            (true, false) if self.lost => "Bağlantı yok",
-            (true, false) => "Bağlanıyor",
-            _ if self.muted => "Sessiz",
-            _ if !song.is_empty() => return (song.clone(), format!("{name} · Çalıyor")),
-            _ => "Çalıyor",
+            (false, _) => lang::STOPPED,
+            (true, false) if self.lost => lang::LOST,
+            (true, false) => lang::CONNECTING,
+            _ if self.muted => lang::MUTED,
+            _ if !song.is_empty() => {
+                let playing = lang::t(lang::PLAYING);
+                return (song.clone(), format!("{name} \u{b7} {playing}"));
+            }
+            _ => lang::PLAYING,
         };
-        (name, state.into())
+        (name, lang::t(state).into())
     }
 
     fn tray(&self) -> NOTIFYICONDATAW {
@@ -494,14 +508,30 @@ fn error_box(text: &str) {
 
 /// Shows the player state in the tray and the panel, and blinks while there is no sound yet.
 /// Must not be called from inside `app()`.
+/// Gives every control its text in the chosen language; it is also their name to a screen reader.
+fn relabel() {
+    let [panel, search, edit, options, history] = app(|a| a.flyouts());
+    panel::relabel(panel);
+    search::relabel(search);
+    edit::relabel(edit);
+    settings::relabel(options);
+    history::relabel(history);
+    refresh();
+}
+
 fn refresh() {
+    if !panel::animates() {
+        app(|a| a.frame = STILL);
+    }
     update_tray(NIM_MODIFY);
     let (hwnd, panel, flyouts, connecting) =
         app(|a| (a.hwnd, a.panel, a.flyouts(), a.connecting()));
     // SAFETY: Win32 calls on the UI thread without pointers.
     unsafe {
         if connecting {
-            SetTimer(Some(hwnd), TIMER_BLINK, 500, None);
+            if panel::animates() {
+                SetTimer(Some(hwnd), TIMER_BLINK, 300, None);
+            }
         } else {
             let _ = KillTimer(Some(hwnd), TIMER_BLINK);
         }
@@ -533,6 +563,7 @@ fn command(cmd: usize) {
         CMD_SEARCH => search::open(),
         CMD_EDIT => edit::open(),
         CMD_SETTINGS => settings::open(),
+        CMD_HISTORY => history::open(),
         CMD_SONG => settings::search_song(),
         settings::CMD_SERVICE => settings::pick_service(),
         settings::CMD_NEXT | settings::CMD_PREVIOUS => {
@@ -584,7 +615,7 @@ extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
             }
         }
         WM_TIMER if wp.0 == TIMER_BLINK => {
-            app(|a| a.blink = !a.blink);
+            app(|a| a.frame = (a.frame + 1) % STEPS);
             refresh();
         }
         WM_TIMER => {
@@ -640,12 +671,33 @@ fn control(parent: HWND, id: usize) -> HWND {
 }
 
 /// The tower in each state's colour, `size` pixels square.
-fn state_icons(size: i32) -> Result<[HICON; 4]> {
+/// A wave that is not there yet, or is quiet.
+const DIM: u8 = 100;
+/// Colour, the strength of the inner and outer wave, and the cross: stopped, playing, lost, then
+/// the three steps of connecting, in which the sound spreads outward.
+const ICONS: [(usize, u8, u8, bool); 6] = [
+    (0, DIM, DIM, false),
+    (1, 255, 255, false),
+    (3, DIM, DIM, true),
+    (2, DIM, DIM, false),
+    (2, 255, DIM, false),
+    (2, 255, 255, false),
+];
+/// The step shown when Windows is set to show no animations: one that no other state has.
+const STILL: u8 = 1;
+const STEPS: u8 = 3;
+
+fn state_icons(size: i32) -> Result<[HICON; ICONS.len()]> {
     let mask = vec![0u8; (size as usize).div_ceil(16) * 2 * size as usize];
-    let mut icons = [HICON::default(); 4];
-    for (i, (icon, color)) in icons.iter_mut().zip(panel::STATE_COLORS).enumerate() {
-        let waves = i > 0;
-        let pixels = icon::draw(size as usize, icon::Style::State { color, waves });
+    let mut icons = [HICON::default(); ICONS.len()];
+    for (icon, (color, inner, outer, cross)) in icons.iter_mut().zip(ICONS) {
+        let style = icon::Style::State {
+            color: panel::STATE_COLORS[color],
+            inner,
+            outer,
+            cross,
+        };
+        let pixels = icon::draw(size as usize, style);
         // SAFETY: the mask has a word-aligned row per line and `pixels` 4 bytes per point; both
         // outlive the call.
         *icon = unsafe { CreateIcon(None, size, size, 1, 32, mask.as_ptr(), pixels.as_ptr())? };
@@ -662,12 +714,14 @@ fn run() -> Result<()> {
             .replace('\\', "/")
             .replacen('/', "\\", 1);
         update::start();
+        // First, for the language of anything said below.
+        let settings = Settings::load();
         let mutex = CreateMutexW(None, false, &HSTRING::from(mutex))?;
         if GetLastError() == ERROR_ALREADY_EXISTS {
             return Ok(());
         }
         let stations = stations::load().unwrap_or_else(|e| {
-            error_box(&format!("İstasyon listesi okunamadı: {e}"));
+            error_box(&lang::with(lang::LIST_UNREADABLE, &e.to_string()));
             Vec::new()
         });
         let (last, volume, volumes) = stations::load_state();
@@ -701,6 +755,7 @@ fn run() -> Result<()> {
         let search = search::create(instance)?;
         let edit = edit::create(instance)?;
         let options = settings::create(instance)?;
+        let history = history::create(instance)?;
         let popup = popup::create(instance)?;
         let player = start_player(volume, hwnd.0 as isize)?;
         let current = stations.iter().find(|s| s.url == last).cloned();
@@ -710,7 +765,8 @@ fn run() -> Result<()> {
             edit,
             options,
             popup,
-            settings: Settings::load(),
+            settings,
+            history,
             panel,
             player,
             stations,
@@ -724,11 +780,12 @@ fn run() -> Result<()> {
             waited: 0,
             heard: 0,
             connected: false,
-            blink: false,
+            frame: 0,
             lost: false,
             icons,
             logos,
         }));
+        relabel();
         update_tray(NIM_ADD);
         app(|a| a.tell_windows());
         if app(|a| a.settings.autoplay) || std::env::args().any(|a| a == "--play") {
@@ -740,7 +797,7 @@ fn run() -> Result<()> {
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
             LAST_MESSAGE.set((msg.message, msg.lParam.0));
-            if ![panel, search, edit, options]
+            if ![panel, search, edit, options, history]
                 .iter()
                 .any(|w| IsDialogMessageW(*w, &msg).as_bool())
             {
@@ -757,6 +814,6 @@ fn run() -> Result<()> {
 
 fn main() {
     if let Err(e) = run() {
-        error_box(&format!("Radiolet başlatılamadı: {}", e.message()));
+        error_box(&lang::with(lang::CANNOT_START, &e.message().to_string()));
     }
 }

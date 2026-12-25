@@ -1,25 +1,15 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-25 15:20 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-25 16:00 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
 Windows sürümü v0.1.0 olarak yayımlandı. Android uygulaması (telefon + TV) telefonda (Galaxy M21, Android 12) ve TV'de (Vestel, Android 14) çalışıyor; `main`'de, yayımlanmadı. iOS başlamadı.
 
 ## Son yapılanlar
-- Windows: tek satır başlık (RadioLet, arama, ⋮), ⓘ ve çıkış ayarlarda, tepsi simgesi paneldeki şekilde; yayında yok
-- Windows: öneri elemeleri ve yeni puan; boş aramada "Sana göre" / "Popüler" sekmeleri; bekleme çizgisi ve iskelet satırlar; yayında yok
-- Windows: şarkıcıdan öneri (MusicBrainz, varsayılan kapalı) ve büyüteç + ⌄ servis menüsü; yayında yok
-- Windows: "Sana göre" önerisi (`suggest.rs`, `listen.txt`, varsayılan kapalı); yayında yok
-- Windows: canlı arama, ülke rozeti, dinleyip artıyla ekleme (`search.rs`, `info.txt`); yayında yok
-- Windows: yeni panel ve ayarlar, kule simgesi (`icon.rs`), kırmızı "Bağlantı yok" durumu; yayında yok
-- Windows: önceki, oynat/duraklat, sonraki; kulaklık ve klavye tuşu (`tell_windows`, `WM_MEDIA_KEY`), panelde düğme (`App::step`); yayında yok, sonraki sürüme girecek
+- Windows (yayında yok, sonraki sürüme girecek): dalga animasyonlu simge, açık tema, dil ayarı (`lang.rs`), dinleme geçmişi (`history.rs`), servis sırası
+- Windows (yayında yok): tek satır başlık, "Sana göre" / "Popüler" önerileri (`suggest.rs`), canlı arama (`search.rs`), önceki/sonraki ve medya tuşu
 - Android uygulaması (`android/`), kararlar ADR-0002'de
 - GitHub'dan güncelleme (`update.rs`), yayın iş akışı (`.github/workflows/release.yml`)
-- Kesintiler giderildi: kendi okuyucumuz ve tamponumuz (`software/src/stream.rs`); oynatıcı kendi iş parçacığında
-- Ayarlar ve hakkında (`settings.rs`), şarkı bildirimi (`popup.rs`), istasyon başına ses
-- Liste düzenleme panelde (`software/src/edit.rs`); ses çubuğu Windows'unki gibi (tekerlek, tıklama)
-- İstasyon arama panel görünümüne geçti (`software/src/search.rs`)
-- Panel (`software/src/panel.rs`), bağlanıyor göstergesi, tıklama düzeni
-- İskelet, Windows uygulaması, birim testleri ve `software/tests/e2e.ps1`
+- Temel parçalar: okuyucu ve tampon `stream.rs`, panel `panel.rs`, ayarlar `settings.rs`, liste düzenleme `edit.rs`, testler + `software/tests/e2e.ps1`
 
 ## Açık sorun / blokaj
 - Yok
@@ -29,16 +19,17 @@ Windows sürümü v0.1.0 olarak yayımlandı. Android uygulaması (telefon + TV)
 - Android imza anahtarı nerede duracak? Kaybolursa güncelleme yayımlanamaz
 
 ## Yapılacaklar
-- Yeni arayüzde gözle bakılacaklar: açılır seçenek listesi (koyu temada açık renk olabilir), tepsideki simge
+- Gözle bakılacaklar: koyu açılır menüler, tepside bağlanma animasyonu, gri simgenin açık görev çubuğunda görünüşü
+- Yeni diller ve çeviri ayrıca yürütülecek (`software/src/lang.rs`)
 - Android'i Mi Stick'te dene; TV'de kalanlar: afiş, gerçek kumandada kanal +/−, sesi duyarak kontrol
 - Telefonda kalanlar: Bluetooth kulaklık, görüşme sırasında susma, uyku zamanlayıcısı, şarkı kopyalama, TalkBack, büyük yazı, 30 dk sonra durma
 - Virgin Radio'nun varsayılan adresi (`29103...`) 2026-12-24'te 503 verdi: `stations.rs`, `Stations.kt` ve `net.rs` testinde birlikte değiştir (aday, uygulamada denenmedi: `http://playerservices.streamtheworld.com/api/livestream-redirect/VIRGIN_RADIO_SC`); sonra `e2e.ps1`
 - Uzun süre ölçümü bitti ama radyo yalnız 1 sa 46 dk çaldı (en çok 11,7 MB, işlemci ~%2, çökme yok): `soak.ps1` yalnız çalan dakikaları saysın, sonra yinele
-- Panel ve arama açık temada ve başka DPI ölçeklerinde denenmedi
+- Başka DPI ölçekleri denenmedi; arama ve düzenleme sayfaları açık temada gözle bakılmadı
 
 ## Sıradaki adımlar (sırayla)
 1. Birkaç gün gerçek kullanım; eksikleri not et
-2. Önerileri birkaç gün gerçek dinlemeyle dene, alakasız çıkanları not et (eşikler `suggest.rs` > `allowed`); ⌄ menüsüne gözle bak (koyu temada açık renk olabilir)
+2. Önerileri birkaç gün gerçek dinlemeyle dene, alakasız çıkanları not et (eşikler `suggest.rs` > `allowed`)
 3. Mi Stick denemesi; sonra imza anahtarı ve `release.yml`'e APK (Windows sürümüyle aynı yayına)
 4. Marka tescili taraması (ilk yayından önce yapılmadı)
 

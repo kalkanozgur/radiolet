@@ -1,10 +1,14 @@
 //! The flyout above the tray icon. Native controls, owner-drawn to match the Windows theme,
 //! so keyboard use, scrolling and screen reader names come from Windows.
 use crate::{
-    App, CMD_EDIT, CMD_QUIT, CMD_SEARCH, CMD_SETTINGS, CMD_SONG, CMD_STATION, CMD_TOGGLE, app,
-    command, control, edit, search, settings, stations,
+    App, CMD_EDIT, CMD_HISTORY, CMD_QUIT, CMD_SEARCH, CMD_SETTINGS, CMD_SONG, CMD_STATION,
+    CMD_TOGGLE, app, command, control, edit, history, lang, search, settings, stations,
 };
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::{cell::Cell, mem::size_of};
+use windows::Win32::System::LibraryLoader::{
+    GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
+};
 use windows::{
     Win32::{
         Foundation::*,
@@ -12,7 +16,7 @@ use windows::{
         System::{Registry::*, SystemInformation::GetTickCount64},
         UI::{Controls::*, Input::KeyboardAndMouse::*, Shell::*, WindowsAndMessaging::*},
     },
-    core::{BOOL, HSTRING, PCWSTR, Result, w},
+    core::{BOOL, HSTRING, PCSTR, PCWSTR, Result, w},
 };
 
 const ID_LIST: usize = 30;
@@ -94,9 +98,56 @@ fn registry_dword(key: PCWSTR, name: PCWSTR) -> Option<u32> {
     status.is_ok().then_some(value)
 }
 
+/// 0: as Windows has it, 1: dark, 2: light.
+static THEME_CHOICE: AtomicUsize = AtomicUsize::new(0);
+
+pub fn set_theme(choice: usize) {
+    THEME_CHOICE.store(choice, Relaxed);
+}
+
+/// The menus Windows draws stay light unless asked. There is no documented way to ask: these two
+/// functions of uxtheme.dll have only numbers, the same since Windows 10 1903. Without them the
+/// menus just stay light.
+fn menu_theme(dark: bool) {
+    // SAFETY: the library is a system one, loaded from System32 and never freed; the functions
+    // behind these numbers take an int and nothing.
+    unsafe {
+        let flags = LOAD_LIBRARY_SEARCH_SYSTEM32;
+        let Ok(uxtheme) = LoadLibraryExW(w!("uxtheme.dll"), None, flags) else {
+            return;
+        };
+        let Some(set) = GetProcAddress(uxtheme, PCSTR(135 as *const u8)) else {
+            return;
+        };
+        let set: unsafe extern "system" fn(i32) -> i32 = std::mem::transmute(set);
+        set(if dark { 2 } else { 3 });
+        if let Some(flush) = GetProcAddress(uxtheme, PCSTR(136 as *const u8)) {
+            let flush: unsafe extern "system" fn() = std::mem::transmute(flush);
+            flush();
+        }
+    }
+}
+
+/// The window and everything on it, after the colours or the texts changed.
+pub fn repaint_all(hwnd: HWND) {
+    // SAFETY: asks for a repaint of our own window and its children.
+    unsafe {
+        let _ = RedrawWindow(
+            Some(hwnd),
+            None,
+            None,
+            RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN,
+        );
+    }
+}
+
 fn read_theme() -> (Theme, bool) {
     let key = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
-    let dark = registry_dword(key, w!("AppsUseLightTheme")) == Some(0);
+    let dark = match THEME_CHOICE.load(Relaxed) {
+        1 => true,
+        2 => false,
+        _ => registry_dword(key, w!("AppsUseLightTheme")) == Some(0),
+    };
     let accent = registry_dword(w!("Software\\Microsoft\\Windows\\DWM"), w!("AccentColor"));
     let accent = accent.unwrap_or(0xD47800) & 0xFF_FFFF;
     let luma = (accent & 255) * 299 + (accent >> 8 & 255) * 587 + (accent >> 16) * 114;
@@ -322,15 +373,18 @@ pub fn refresh(panel: HWND) {
         let _ = ShowWindow(control(panel, settings::CMD_SERVICE), show);
     }
     // Screen readers say which service the button goes to.
-    set_text(control(panel, CMD_SONG), &format!("Şarkıyı ara: {service}"));
+    set_text(
+        control(panel, CMD_SONG),
+        &lang::with(lang::SEARCH_SONG, service),
+    );
     set_text(control(panel, ID_STATUS), &line);
     set_text(control(panel, ID_STATE), &state);
     set_text(
         control(panel, CMD_TOGGLE),
-        if playing { "Durdur" } else { "Çal" },
+        lang::t(if playing { lang::STOP } else { lang::PLAY }),
     );
     let percent = if muted {
-        "Sessiz".into()
+        lang::t(lang::MUTED).into()
     } else {
         format!("%{volume}")
     };
@@ -436,6 +490,7 @@ pub fn apply_theme(panel: HWND, list: Option<HWND>) {
     unsafe {
         let (theme, dark) = read_theme();
         THEME.set(theme);
+        menu_theme(dark);
         let dark_flag = BOOL::from(dark);
         let size = size_of::<BOOL>() as u32;
         let _ = DwmSetWindowAttribute(
@@ -514,8 +569,8 @@ pub struct Row {
     /// The country code, or the first letter of the name.
     pub badge: String,
     pub current: bool,
-    /// A second line, and whether the station is in the list: only search results have them.
-    pub result: Option<(String, bool)>,
+    /// A second line, and for a search result whether the station is in the list.
+    pub result: Option<(String, Option<bool>)>,
     /// Drawn pale: an old result while the new ones are on their way.
     pub faded: bool,
 }
@@ -566,13 +621,15 @@ pub fn draw_row(item: &DRAWITEMSTRUCT, row: Option<Row>, marked: bool) {
         left: r.right - px(24),
         ..r
     };
-    let (glyph, color) = if listed {
-        ("\u{E73E}", theme.accent)
-    } else {
-        ("\u{E710}", ink)
-    };
-    text(dc, glyph, add, fonts.icon, color, DT_CENTER);
-    r.right -= px(30);
+    if let Some(listed) = listed {
+        let (glyph, color) = if listed {
+            ("\u{E73E}", theme.accent)
+        } else {
+            ("\u{E710}", ink)
+        };
+        text(dc, glyph, add, fonts.icon, color, DT_CENTER);
+        r.right -= px(30);
+    }
     let name = RECT {
         top: r.top + px(2),
         bottom: middle + px(1),
@@ -834,13 +891,14 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
             draw_row(item, row, false);
         }
         CMD_TOGGLE => {
-            let playing = window_text(item.hwndItem) == "Durdur";
+            let playing = window_text(item.hwndItem) == lang::t(lang::STOP);
             let glyph = if playing { "\u{E71A}" } else { "\u{E768}" };
             draw_button(item, glyph, false, Look::Circle { main: true });
         }
         CMD_SEARCH => draw_button(item, "\u{E721}", true, Look::Pill),
         CMD_EDIT => draw_button(item, "\u{E70F}", false, Look::OnCard),
         CMD_SETTINGS => draw_more(item),
+        CMD_HISTORY => draw_button(item, "\u{E81C}", false, Look::Plain),
         CMD_SONG => draw_button(item, "\u{E721}", false, Look::OnCard),
         settings::CMD_SERVICE => draw_button(item, "\u{E70D}", false, Look::OnCard),
         settings::CMD_PREVIOUS => {
@@ -999,8 +1057,14 @@ fn track_hover(child: HWND, panel: HWND) {
     let mut row = -1;
     // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
     unsafe {
-        if [ID_LIST, search::ID_LIST, edit::ID_LIST, settings::ID_LIST]
-            .contains(&(GetDlgCtrlID(child) as usize))
+        if [
+            ID_LIST,
+            search::ID_LIST,
+            edit::ID_LIST,
+            settings::ID_LIST,
+            history::ID_LIST,
+        ]
+        .contains(&(GetDlgCtrlID(child) as usize))
         {
             let mut p = POINT::default();
             let _ = GetCursorPos(&mut p);
@@ -1093,6 +1157,7 @@ extern "system" fn panel_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
                 | settings::CMD_SERVICE
                 | settings::CMD_NEXT
                 | settings::CMD_PREVIOUS
+                | CMD_HISTORY
                     if code == BN_CLICKED =>
                 {
                     command(id)
@@ -1140,10 +1205,17 @@ pub fn flyout_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             // SAFETY: plain query about the control that sent the message.
             let id = unsafe { GetDlgCtrlID(HWND(lp.0 as _)) } as usize;
             let in_card = matches!(msg, WM_CTLCOLORSTATIC | WM_CTLCOLOREDIT)
-                && ![ID_PERCENT, ID_VOLUME, edit::ID_STATUS, search::ID_STATUS].contains(&id);
+                && ![
+                    ID_PERCENT,
+                    ID_VOLUME,
+                    edit::ID_STATUS,
+                    search::ID_STATUS,
+                    history::ID_STATUS,
+                ]
+                .contains(&id);
             let back = if in_card { theme.card } else { theme.back };
             // SAFETY: the DC is valid for this message; the returned brush is a stock object.
-            let color = if id == ID_STATE || id == search::ID_STATUS {
+            let color = if [ID_STATE, search::ID_STATUS, history::ID_STATUS].contains(&id) {
                 theme.dim
             } else {
                 theme.text
@@ -1287,48 +1359,36 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
         w!("Radiolet"),
         panel_proc,
         &[
+            (w!("BUTTON"), w!(""), CMD_SEARCH, BUTTON, [148, 8, 272, 40]),
             (
                 w!("BUTTON"),
-                w!("Ara ve ekle"),
-                CMD_SEARCH,
-                BUTTON,
-                [148, 8, 272, 40],
-            ),
-            (
-                w!("BUTTON"),
-                w!("Listeyi düzenle"),
+                w!(""),
                 CMD_EDIT,
                 BUTTON,
                 [268, CARD[1] + 11, 300, CARD[3] - 11],
             ),
             (
                 w!("BUTTON"),
-                w!("Ayarlar"),
+                w!(""),
                 CMD_SETTINGS,
                 BUTTON,
                 [276, 8, 308, 40],
             ),
             (
                 w!("BUTTON"),
-                w!("Şarkıyı ara"),
+                w!(""),
                 CMD_SONG,
                 BUTTON,
                 [212, CARD[1] + 11, 242, CARD[3] - 11],
             ),
             (
                 w!("BUTTON"),
-                w!("Arama servisini seç"),
+                w!(""),
                 settings::CMD_SERVICE,
                 BUTTON,
                 [242, CARD[1] + 11, 262, CARD[3] - 11],
             ),
-            (
-                w!("LISTBOX"),
-                w!("İstasyonlar"),
-                ID_LIST,
-                LIST,
-                [12, 48, 308, 320],
-            ),
+            (w!("LISTBOX"), w!(""), ID_LIST, LIST, [12, 48, 308, 320]),
             (
                 w!("STATIC"),
                 w!(""),
@@ -1345,7 +1405,7 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
             ),
             (
                 w!("msctls_trackbar32"),
-                w!("Ses"),
+                w!(""),
                 ID_VOLUME,
                 bar,
                 [42, 388, 262, 412],
@@ -1359,24 +1419,31 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
             ),
             (
                 w!("BUTTON"),
-                w!("Önceki istasyon"),
+                w!(""),
                 settings::CMD_PREVIOUS,
                 BUTTON,
                 [78, 426, 118, 466],
             ),
             (
                 w!("BUTTON"),
-                w!("Çal"),
+                w!(""),
                 CMD_TOGGLE,
                 BUTTON,
                 [134, 420, 186, 472],
             ),
             (
                 w!("BUTTON"),
-                w!("Sonraki istasyon"),
+                w!(""),
                 settings::CMD_NEXT,
                 BUTTON,
                 [202, 426, 242, 466],
+            ),
+            (
+                w!("BUTTON"),
+                w!(""),
+                CMD_HISTORY,
+                BUTTON,
+                [262, 428, 298, 464],
             ),
         ],
     )?;
@@ -1398,9 +1465,31 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
     Ok(panel)
 }
 
+pub fn relabel(panel: HWND) {
+    for (id, text) in [
+        (CMD_SEARCH, lang::SEARCH_ADD),
+        (CMD_EDIT, lang::EDIT_LIST),
+        (CMD_SETTINGS, lang::SETTINGS),
+        (settings::CMD_SERVICE, lang::PICK_SERVICE),
+        (ID_LIST, lang::STATIONS),
+        (ID_VOLUME, lang::VOLUME),
+        (settings::CMD_PREVIOUS, lang::PREVIOUS),
+        (settings::CMD_NEXT, lang::NEXT),
+        (CMD_HISTORY, lang::HISTORY),
+    ] {
+        set_text(control(panel, id), lang::t(text));
+    }
+}
+
 impl App {
-    pub fn flyouts(&self) -> [HWND; 4] {
-        [self.panel, self.search, self.edit, self.options]
+    pub fn flyouts(&self) -> [HWND; 5] {
+        [
+            self.panel,
+            self.search,
+            self.edit,
+            self.options,
+            self.history,
+        ]
     }
 
     pub fn is_current(&self, s: &stations::Station) -> bool {
