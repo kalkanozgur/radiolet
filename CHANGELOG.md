@@ -3,6 +3,12 @@ Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-25
+
+### Değişti
+- Android: yeni uygulama simgesi ve TV afişi (dalgalı anten); bildirim simgesi de aynı
+
+
 ## [0.2.0] - 2026-12-25
 
 

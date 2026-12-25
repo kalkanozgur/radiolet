@@ -123,7 +123,7 @@ class RadioService : MediaSessionService() {
             .build()
         handler.postDelayed(minute, MINUTE_MS)
         setMediaNotificationProvider(
-            DefaultMediaNotificationProvider(this).apply { setSmallIcon(R.drawable.ic_radio) },
+            DefaultMediaNotificationProvider(this).apply { setSmallIcon(R.drawable.ic_antenna_3) },
         )
     }
 
