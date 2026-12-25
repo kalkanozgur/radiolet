@@ -42,6 +42,9 @@ Kaldırmak için "Windows ile başlat" ayarını kapat, çık, exe'yi ve `%APPDA
 - Şarkı adı yalnız sunucusu sayfanın okumasına izin veren yayınlarda görünür (StreamTheWorld istasyonları ve bazı diğerleri).
 - Tepsi, Windows ile başlatma ve tampon ayarı yok. Arayüz yalnız Türkçe. İstasyona, radio-browser.info'ya, Triton'a (StreamTheWorld şarkı adları) ve açıksa Apple'ın iTunes aramasına (kapak, tarz) bağlanır.
 
+## iPhone uygulaması
+`ios/` ilk sürüm: istasyon listesi, arka planda çalma, şarkı adı, kilit ekranı düğmeleri, kendiliğinden yeniden bağlanma. CI imzasız IPA üretir (`ios` iş akışı artifact'ı), Sideloadly ile kurulur; gerçek iPhone'da henüz denenmedi, sürümlere eklenmiyor.
+
 ## Ağ bağlantıları
 Yalnız şunlara bağlanır: çaldığın istasyon, radio-browser.info (arama sayfası açıkken: yazdığın metin, ülken; öneriler açıksa dinlediğin türler ve türü bilinmeyen istasyonların adresi), istasyon logoları (listendeki her istasyon için radio-browser.info'ya bir kez adresiyle, bulunamazsa adıyla sorulur, resim onun verdiği adresten alınır), Deezer (her şarkı değişiminde kapak, tarz ve yıl için şarkı adı; "Kapak ve şarkı bilgisi (Deezer)" ile kapanır; ayrıca büyütece basınca), MusicBrainz (sanatçı adları, yalnız anahtarı açıkken), GitHub (günde bir sürüm denetimi; "Yeni sürümü haber ver" ile kapanır).
 

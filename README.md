@@ -42,6 +42,9 @@ The interface is in Turkish. To remove it, turn off "Windows ile başlat", quit,
 - Song names show only where the server lets a page read them (StreamTheWorld stations and some others).
 - No tray, start with Windows or buffer setting. Turkish interface only. It connects to the station, radio-browser.info, Triton (StreamTheWorld song names) and, if on, Apple's iTunes search (cover and genre).
 
+## iPhone app
+`ios/` is a first version: station list, background playback, song names, lock screen buttons, reconnecting by itself. CI builds an unsigned IPA (`ios` workflow artifact) to install with Sideloadly; not yet tried on a real iPhone, and not attached to releases.
+
 ## Network
 It connects only to the station you play, radio-browser.info (while the search page is open: what you type, your country, and with suggestions on the genres you hear and the addresses of stations without a genre), the station logos' addresses (radio-browser.info is asked once for each station in your list, by its address and else its name, then the picture is fetched from the address it gives), Deezer (the song name at every change, for the cover, genre and year; "Cover and song facts (Deezer)" turns it off; and when you click the magnifier), MusicBrainz (artist names, only with its switch on) and GitHub (a daily version check; "Yeni sürümü haber ver" turns it off).
 
