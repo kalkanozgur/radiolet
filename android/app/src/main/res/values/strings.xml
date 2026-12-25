@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="tr">
-    <string name="app_name" translatable="false">Radiolet</string>
+    <string name="app_name" translatable="false">RadioLet</string>
     <string name="search_title">İstasyon ara</string>
     <string name="add_title">Yeni istasyon</string>
     <string name="edit_title">İstasyonu düzenle</string>
@@ -36,5 +36,27 @@
     <string name="searching">Aranıyor…</string>
     <string name="in_list">listede</string>
     <string name="no_result">Sonuç yok.</string>
+    <string name="history">Geçmiş</string>
+    <string name="all_songs">Tümü</string>
+    <string name="favorites">Favoriler</string>
+    <string name="clear_history">Sil</string>
+    <string name="no_songs">Henüz şarkı yok.</string>
+    <string name="no_favorites">Henüz favori yok.</string>
+    <string name="history_off">Şarkı geçmişi kapalı.</string>
+    <string name="like">%1$s: favorilere ekle</string>
+    <string name="unlike">%1$s: favorilerden çıkar</string>
+    <string name="like_song">Favorilere ekle</string>
+    <string name="unlike_song">Favorilerden çıkar</string>
+    <string name="search_song">Şarkıyı ara</string>
+    <string name="pick_service">Arama servisini seç</string>
+    <string name="no_browser">Aramayı açacak bir uygulama yok.</string>
+    <string name="previous">Önceki istasyon</string>
+    <string name="next">Sonraki istasyon</string>
+    <string name="menu">Ayarlar</string>
+    <string name="covers">Kapak ve şarkı bilgisi (Deezer)</string>
+    <string name="keep_songs">Şarkı geçmişi tut</string>
+    <string name="keep_listening">Öneri için dinleme süresi tut</string>
+    <string name="suggested">Önerilen</string>
+    <string name="popular">Popüler</string>
     <string name="search_failed">Arama yapılamadı. İnternet bağlantını kontrol edip yeniden dene.</string>
 </resources>

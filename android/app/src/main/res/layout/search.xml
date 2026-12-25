@@ -25,6 +25,24 @@
         <requestFocus />
     </EditText>
 
+    <LinearLayout
+        android:id="@+id/tabs"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp">
+
+        <Button
+            android:id="@+id/suggested"
+            style="@style/Tab"
+            android:text="@string/suggested" />
+
+        <Button
+            android:id="@+id/popular"
+            style="@style/Tab"
+            android:text="@string/popular" />
+    </LinearLayout>
+
     <TextView
         android:id="@+id/status"
         style="@android:style/TextAppearance.Material.Caption"

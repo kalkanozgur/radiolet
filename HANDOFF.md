@@ -1,5 +1,5 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-25 20:34 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-25 22:50 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
 Windows sürümü v0.1.0 olarak yayımlandı. Android uygulaması (telefon + TV) telefonda (Galaxy M21, Android 12) ve TV'de (Vestel, Android 14) çalışıyor; `main`'de, yayımlanmadı. iOS başlamadı.
@@ -21,7 +21,7 @@ Windows sürümü v0.1.0 olarak yayımlandı. Android uygulaması (telefon + TV)
 
 ## Yapılacaklar
 - Todoist'teki 4 istek `claude/art-and-logos` dalında uygulandı (kapak, büyüteç, logo, tarz/yıl); denenince kapatılacak, radiolet#27 ile birleşti; panel konumu düzeltildi (kullanıcı denedi); favoriler ve bildirimde ara/+ düğmeleri (PR ile birleşti, kullanıcı denedi)
-- Android: debug APK `android/app/build/outputs/apk/debug/`; telefonda denenecek
+- Android: Windows yenilikleri birleşti, M21'e kuruldu; gözle doğrulanacak: açık geçmişin yenilenmesi, kartta logo, Spotify araması; TV denenecek, bellek ölçülecek
 - Gözle bakılacaklar: koyu açılır menüler, tepside bağlanma animasyonu, Windows medya kartı, toast tıklaması ve düğmesi, simgenin ilk çalıştırmada görünmesi, animasyon kapalıyken ad ipucu, gri simgenin açık görev çubuğunda görünüşü
 - Yeni diller ve çeviri ayrıca yürütülecek (`software/src/lang.rs`)
 - Android'i Mi Stick'te dene; TV'de kalanlar: afiş, gerçek kumandada kanal +/−, sesi duyarak kontrol

@@ -10,6 +10,16 @@
     android:paddingEnd="4dp">
 
     <TextView
+        android:id="@+id/badge"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:layout_marginEnd="12dp"
+        android:background="@drawable/badge"
+        android:gravity="center"
+        android:importantForAccessibility="no"
+        android:textSize="12sp" />
+
+    <TextView
         android:id="@+id/name"
         style="@android:style/TextAppearance.Material.Subhead"
         android:layout_width="0dp"

@@ -1,0 +1,107 @@
+package io.github.kalkanozgur.radiolet
+
+import android.app.Activity
+import android.os.Bundle
+import android.view.View
+import android.view.ViewGroup
+import android.widget.BaseAdapter
+import android.widget.ImageButton
+import android.widget.ListView
+import android.widget.TextView
+
+/** The songs heard, and the favorite ones. */
+class HistoryActivity : Activity() {
+    private var favorites = false
+    private var shown = emptyList<Heard>()
+    private var liked = emptySet<String>()
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        setContentView(R.layout.history)
+        favorites = state?.getBoolean(TAB) == true
+        findViewById<View>(R.id.all).setOnClickListener { open(false) }
+        findViewById<View>(R.id.favorites).setOnClickListener { open(true) }
+        findViewById<View>(R.id.clear).setOnClickListener {
+            History.clear(this)
+            fill()
+        }
+        val list = findViewById<ListView>(R.id.list)
+        list.emptyView = findViewById(R.id.empty)
+        list.adapter = rows
+        val remote = resources.getBoolean(R.bool.remote)
+        // A remote has nothing to search with, and cannot reach the button inside a row.
+        list.setOnItemClickListener { _, _, position, _ ->
+            if (remote) toggle(shown[position]) else Settings.searchSong(this, shown[position].song)
+        }
+    }
+
+    /** Songs keep coming while the list is open. */
+    override fun onResume() {
+        super.onResume()
+        History.changed = { runOnUiThread(::fill) }
+        fill()
+    }
+
+    override fun onPause() {
+        History.changed = null
+        super.onPause()
+    }
+
+    override fun onSaveInstanceState(state: Bundle) {
+        super.onSaveInstanceState(state)
+        state.putBoolean(TAB, favorites)
+    }
+
+    private fun open(tab: Boolean) {
+        favorites = tab
+        fill()
+    }
+
+    private fun toggle(heard: Heard) {
+        History.toggle(this, heard)
+        fill()
+    }
+
+    private fun fill() {
+        val kept = History.favorites(this)
+        liked = kept.map { it.song }.toSet()
+        shown = (if (favorites) kept else History.songs(this)).asReversed()
+        findViewById<View>(R.id.all).isActivated = !favorites
+        findViewById<View>(R.id.favorites).isActivated = favorites
+        // Clearing the history leaves the favorites alone.
+        findViewById<View>(R.id.clear).visibility = if (favorites) View.INVISIBLE else View.VISIBLE
+        findViewById<TextView>(R.id.empty).setText(
+            when {
+                favorites -> R.string.no_favorites
+                !Settings.on(this, Settings.SONG_HISTORY) -> R.string.history_off
+                else -> R.string.no_songs
+            },
+        )
+        rows.notifyDataSetChanged()
+    }
+
+    private val rows = object : BaseAdapter() {
+        override fun getCount() = shown.size
+        override fun getItem(position: Int) = shown[position]
+        override fun getItemId(position: Int) = position.toLong()
+
+        override fun getView(position: Int, old: View?, parent: ViewGroup): View {
+            val row = old ?: layoutInflater.inflate(R.layout.row_song, parent, false)
+            val heard = shown[position]
+            row.findViewById<TextView>(R.id.name).text = heard.song
+            row.findViewById<TextView>(R.id.detail).text =
+                listOf(heard.station, heard.facts, heard.time.drop(5)).filter(String::isNotEmpty).joinToString(" · ")
+            row.findViewById<ImageButton>(R.id.like).apply {
+                val on = heard.song in liked
+                setImageResource(if (on) R.drawable.ic_check else R.drawable.ic_add)
+                contentDescription = getString(if (on) R.string.unlike else R.string.like, heard.song)
+                setOnClickListener { toggle(heard) }
+            }
+            return row
+        }
+    }
+
+    private companion object {
+        const val TAB = "favorites"
+    }
+}

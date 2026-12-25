@@ -37,6 +37,8 @@ Kaldırmak için "Windows ile başlat" ayarını kapat, çık, exe'yi ve `%APPDA
 ## Ağ bağlantıları
 Yalnız şunlara bağlanır: çaldığın istasyon, radio-browser.info (arama sayfası açıkken: yazdığın metin, ülken; öneriler açıksa dinlediğin türler ve türü bilinmeyen istasyonların adresi), istasyon logoları (listendeki her istasyon için radio-browser.info'ya bir kez adresiyle, bulunamazsa adıyla sorulur, resim onun verdiği adresten alınır), Deezer (her şarkı değişiminde kapak, tarz ve yıl için şarkı adı; "Kapak ve şarkı bilgisi (Deezer)" ile kapanır; ayrıca büyütece basınca), MusicBrainz (sanatçı adları, yalnız anahtarı açıkken), GitHub (günde bir sürüm denetimi; "Yeni sürümü haber ver" ile kapanır).
 
+Android uygulaması çaldığın istasyona, radio-browser.info'ya (arama, popüler ve önerilen istasyonlar, logolar), Deezer'a (kapak, tarz ve yıl için her şarkı değişiminde şarkı adı; ⋮ menüsünden kapanır) ve logo adreslerine bağlanır. Geçmiş, favoriler ve dinleme süresi cihazda kalır.
+
 ## Klasör yapısı
 ```
 radiolet/

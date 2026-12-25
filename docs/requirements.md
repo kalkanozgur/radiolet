@@ -40,8 +40,9 @@ Kapsam dışı: cihaza yansıtma, Last.fm, yerel müzik, beyaz gürültü, mini 
 | A7 | Aynı APK Android TV / Google TV ve TV çubuklarında kumandayla kullanılır | Bir TV'de denendi (Android 14); TV çubuğunda denenmedi |
 | A8 | Uyku zamanlayıcısı (15/30/60 dk), bitiş saati ekranda | Var |
 | A9 | Yanıt vermeyen yayını söyleme; 30 dk ses gelmezse durma | Var (30 dk durma cihazda denenmedi) |
+| A10 | Şarkıyı serviste arama, geçmiş ve favoriler (bildirimde +), kapak ve logo, öneri ve popüler | Yazıldı; cihazda denenmedi |
 
-Android'in ilk sürümünde yok: şarkıyı müzik servisinde arama, istasyon başına ses, tampon ayarı, uygulama içi güncelleme.
+Android'de yok: istasyon başına ses, tampon ayarı, uygulama içi güncelleme, sanatçı türü sorgusu (MusicBrainz).
 
 ## Çevre
 Android 6.0 (API 23) ve üstü hedeflenir; Android 12 telefonda (Galaxy M21) ve Android 14 TV'de (Vestel) denendi; Android 9 TV yalnız CI'daki emülatörde. Android 7.0 ve öncesinde istasyon arama ve Let's Encrypt sertifikalı https yayınların çalışmaması beklenir: ISRG Root X1 kökü o sürümlerde yok.

@@ -37,6 +37,8 @@ The interface is in Turkish. To remove it, turn off "Windows ile başlat", quit,
 ## Network
 It connects only to the station you play, radio-browser.info (while the search page is open: what you type, your country, and with suggestions on the genres you hear and the addresses of stations without a genre), the station logos' addresses (radio-browser.info is asked once for each station in your list, by its address and else its name, then the picture is fetched from the address it gives), Deezer (the song name at every change, for the cover, genre and year; "Cover and song facts (Deezer)" turns it off; and when you click the magnifier), MusicBrainz (artist names, only with its switch on) and GitHub (a daily version check; "Yeni sürümü haber ver" turns it off).
 
+The Android app connects to the station you play, radio-browser.info (search, popular and suggested stations, station logos), Deezer (the song name at every change for cover, genre and year; a switch in the ⋮ menu) and the addresses of the logos. History, favorites and listening time stay on the device.
+
 ## Folder structure
 ```
 radiolet/

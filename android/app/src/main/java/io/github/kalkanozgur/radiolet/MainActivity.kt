@@ -6,6 +6,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.BitmapFactory
+import android.graphics.drawable.Animatable
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
@@ -17,12 +20,19 @@ import android.view.ViewGroup
 import android.widget.BaseAdapter
 import android.widget.EditText
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.ListView
 import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
+import java.util.Locale
+import kotlin.concurrent.thread
+import org.json.JSONException
+import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
@@ -32,6 +42,9 @@ import java.util.Date
 private const val SEARCH = 1
 private const val NO_ANSWER_MS = 20_000L
 
+/** Stations already asked about, so that the directory is asked once a run. */
+private val asked = HashSet<String>()
+
 class MainActivity : Activity(), Player.Listener, MediaController.Listener {
     private lateinit var title: TextView
     private lateinit var status: TextView
@@ -39,6 +52,15 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
     private lateinit var toggle: ImageButton
     private lateinit var sleep: View
     private lateinit var list: ListView
+    private lateinit var artist: TextView
+    private lateinit var badge: TextView
+    private lateinit var picture: ImageView
+    private lateinit var antenna: ImageView
+    private var antennaState = 0
+    private var shownPicture: ByteArray? = null
+    private var info = emptyMap<String, Info>()
+    private val logos = HashMap<String, ByteArray?>()
+    private val remote by lazy { resources.getBoolean(R.bool.remote) }
     private var stations = emptyList<Station>()
     private var connection: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
@@ -64,6 +86,19 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
         findViewById<View>(R.id.add).setOnClickListener { edit(null) }
         sleep = findViewById(R.id.sleep)
         sleep.setOnClickListener { openSleepMenu() }
+        artist = findViewById(R.id.artist)
+        badge = findViewById(R.id.badge)
+        picture = findViewById(R.id.picture)
+        antenna = findViewById(R.id.antenna)
+        findViewById<View>(R.id.menu).setOnClickListener { openSettings(it) }
+        findViewById<View>(R.id.previous).setOnClickListener { controller?.seekToPrevious() }
+        findViewById<View>(R.id.next).setOnClickListener { controller?.seekToNext() }
+        findViewById<View>(R.id.history).setOnClickListener {
+            startActivity(Intent(this, HistoryActivity::class.java))
+        }
+        findViewById<View>(R.id.like).setOnClickListener { controller?.sendCustomCommand(LIKE, Bundle.EMPTY) }
+        findViewById<View>(R.id.find).setOnClickListener { song()?.let { Settings.searchSong(this, it) } }
+        findViewById<View>(R.id.service).setOnClickListener { openServices(it) }
         // With nothing loaded the service starts the last station.
         toggle.setOnClickListener { controller?.run { if (playWhenReady) pause() else play() } }
         list = findViewById(R.id.list)
@@ -82,7 +117,7 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
             Stations.last(this@MainActivity)?.let { setSelection(stations.indexOf(it)) }
             requestFocus()
         }
-        if (resources.getBoolean(R.bool.remote)) findViewById<TextView>(R.id.hint).setText(R.string.remote_hint)
+        if (remote) findViewById<TextView>(R.id.hint).setText(R.string.remote_hint)
     }
 
     /** Remote keys that do not reach the player on their own. */
@@ -105,6 +140,9 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
 
     override fun onStart() {
         super.onStart()
+        // The search may have learned new countries meanwhile.
+        info = Suggest.info(this)
+        learnCountries()
         val token = SessionToken(this, ComponentName(this, RadioService::class.java))
         val future = MediaController.Builder(this, token).setListener(this).buildAsync()
         connection = future
@@ -130,6 +168,9 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
         if (request != SEARCH || result != RESULT_OK || data == null) return
         val name = data.getStringExtra(SearchActivity.NAME).orEmpty()
         val station = Stations.fromInput(name, data.getStringExtra(SearchActivity.URL).orEmpty()) ?: return
+        val country = data.getStringExtra(SearchActivity.COUNTRY).orEmpty()
+        Suggest.learn(this, station.url, Info.of(country, data.getStringExtra(SearchActivity.TAGS).orEmpty()))
+        info = Suggest.info(this)
         if (stations.any { it.url == station.url } || save(stations + station)) play(station)
     }
 
@@ -156,6 +197,19 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
 
     override fun onExtrasChanged(controller: MediaController, extras: Bundle) = show()
 
+    /** The service changes the button when the song becomes a favorite. */
+    @OptIn(UnstableApi::class)
+    override fun onMediaButtonPreferencesChanged(controller: MediaController, preferences: List<CommandButton>) = show()
+
+    /** The song on air, if the station names it. */
+    private fun song(): String? {
+        val media = controller?.currentMediaItem?.mediaMetadata
+        return media?.title?.toString()?.takeIf { media.artist != null }
+    }
+
+    private fun badgeOf(station: Station) =
+        info[station.url]?.country?.takeIf(String::isNotEmpty) ?: station.name.take(1).uppercase(Locale.ROOT)
+
     private fun show() {
         val player = controller
         val media = player?.currentMediaItem?.mediaMetadata
@@ -168,12 +222,38 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
             connectingSince = time
             status.postDelayed(::show, NO_ANSWER_MS)
         }
-        title.text = media?.title ?: Stations.last(this)?.name ?: getString(R.string.app_name)
+        val shown = stations.find { it.url == player?.currentMediaItem?.mediaId } ?: Stations.last(this)
+        val song = song()
+        val words = song?.split(" - ", limit = 2)
+        val heading = words?.last() ?: media?.title?.toString() ?: shown?.name ?: getString(R.string.app_name)
+        // Setting it again would start the sliding of a long name over.
+        if (title.text.toString() != heading) title.text = heading
+        title.isSelected = true
+        artist.text = words?.takeIf { it.size > 1 }?.first().orEmpty()
+        artist.visibility = if (artist.text.isEmpty()) View.GONE else View.VISIBLE
+        badge.text = shown?.let(::badgeOf).orEmpty()
+        // The card shows the station, as on Windows; the song's cover is for the notification.
+        val data = shown?.let(::logoOf)
+        if (data !== shownPicture) {
+            shownPicture = data
+            picture.setImageBitmap(data?.let { BitmapFactory.decodeByteArray(it, 0, it.size) })
+        }
+        badge.visibility = if (data == null) View.VISIBLE else View.INVISIBLE
+        showSongButtons(song)
+        val lost = connecting && time - connectingSince >= NO_ANSWER_MS
+        showAntenna(
+            when {
+                !playing -> R.color.stopped
+                lost -> R.color.lost
+                connecting -> R.color.connecting
+                else -> R.color.playing
+            },
+        )
         val state = getString(
             when {
                 !playing -> R.string.stopped
                 player.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE -> R.string.waiting
-                connecting && time - connectingSince >= NO_ANSWER_MS -> R.string.no_answer
+                lost -> R.string.no_answer
                 connecting -> R.string.connecting
                 else -> R.string.playing
             },
@@ -181,7 +261,7 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
         // TalkBack reads this line out every time it is set.
         val sleepAt = player?.sessionExtras?.getLong(SLEEP_AT)?.takeIf { it > 0 }
         val end = sleepAt?.let { getString(R.string.sleep_at, DateFormat.getTimeFormat(this).format(Date(it))) }
-        val line = listOfNotNull(state, media?.artist, end).joinToString(" · ")
+        val line = listOfNotNull(media?.artist, state, end).joinToString(" · ")
         val spoken = listOfNotNull(state, media?.station, end).joinToString(" · ")
         if (line != status.text.toString() || spoken != status.contentDescription?.toString()) {
             status.text = line
@@ -190,13 +270,104 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
         toggle.setImageResource(if (playing) R.drawable.ic_stop else R.drawable.ic_play)
         toggle.contentDescription = getString(if (playing) R.string.stop else R.string.play)
         // Only a song has an artist line; on a TV the row would be a useless stop for the remote.
-        now.isClickable = media?.artist != null && !resources.getBoolean(R.bool.remote)
+        now.isClickable = song != null && !remote
         sleep.visibility = if (playing) View.VISIBLE else View.GONE
         rows.notifyDataSetChanged()
     }
 
+    /** The country codes of the list, for the stations typed in by hand. */
+    private fun learnCountries() {
+        val missing = stations.filter { info[it.url]?.country.isNullOrEmpty() && asked.add(it.url) }
+        if (missing.isEmpty()) return
+        val context = applicationContext
+        thread {
+            for (station in missing) {
+                val learned = try {
+                    describeStation(station, Locale.getDefault().country)
+                } catch (_: IOException) {
+                    null
+                } catch (_: JSONException) {
+                    null
+                } ?: continue
+                Suggest.learn(context, station.url, learned)
+            }
+            runOnUiThread {
+                info = Suggest.info(this)
+                rows.notifyDataSetChanged()
+            }
+        }
+    }
+
+    /** The logo, fetched off the main thread; null until it is there. */
+    private fun logoOf(station: Station): ByteArray? {
+        if (station.url !in logos) {
+            logos[station.url] = null
+            val context = applicationContext
+            thread {
+                val logo = stationLogo(context, station) ?: return@thread
+                runOnUiThread {
+                    logos[station.url] = logo
+                    show()
+                }
+            }
+        }
+        return logos[station.url]
+    }
+
+    private fun showSongButtons(song: String?) {
+        val like = findViewById<ImageButton>(R.id.like)
+        val on = song != null && History.isFavorite(this, song)
+        like.setImageResource(if (on) R.drawable.ic_check else R.drawable.ic_add)
+        like.contentDescription = getString(if (on) R.string.unlike_song else R.string.like_song)
+        like.visibility = if (song == null) View.GONE else View.VISIBLE
+        // A television rarely has anything to search with.
+        val find = if (song == null || remote) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.find).visibility = find
+        findViewById<View>(R.id.service).visibility = find
+    }
+
+    private fun showAntenna(color: Int) {
+        if (antennaState == color) return
+        antennaState = color
+        antenna.imageTintList = ColorStateList.valueOf(getColor(color))
+        val connecting = color == R.color.connecting
+        antenna.setImageResource(if (connecting) R.drawable.antenna_connecting else R.drawable.ic_antenna_3)
+        (antenna.drawable as? Animatable)?.start()
+    }
+
+    private fun openServices(anchor: View) {
+        PopupMenu(this, anchor).apply {
+            Settings.MENU.forEach { i ->
+                menu.add(Settings.SERVICES[i].first).setOnMenuItemClickListener {
+                    Settings.setService(this@MainActivity, i)
+                    song()?.let { Settings.searchSong(this@MainActivity, it, i) }
+                    true
+                }
+            }
+            show()
+        }
+    }
+
+    private fun openSettings(anchor: View) {
+        PopupMenu(this, anchor).apply {
+            fun item(text: Int, key: String, off: () -> Unit = {}) {
+                val added = menu.add(text).setCheckable(true).setChecked(Settings.on(this@MainActivity, key))
+                added.setOnMenuItemClickListener {
+                    Settings.set(this@MainActivity, key, !it.isChecked)
+                    // Switching a history off also deletes it.
+                    if (it.isChecked) off()
+                    true
+                }
+            }
+            item(R.string.covers, Settings.COVERS)
+            item(R.string.keep_songs, Settings.SONG_HISTORY) { History.clear(this@MainActivity) }
+            item(R.string.keep_listening, Settings.LISTENING) { Suggest.forget(this@MainActivity) }
+            show()
+        }
+    }
+
     private fun copySong() {
-        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, title.text))
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, song() ?: title.text))
         // Newer versions show it themselves.
         if (Build.VERSION.SDK_INT < 33) Toast.makeText(this, R.string.copied, Toast.LENGTH_SHORT).show()
     }
@@ -297,6 +468,7 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
         override fun getView(position: Int, old: View?, parent: ViewGroup): View {
             val row = old ?: layoutInflater.inflate(R.layout.row, parent, false)
             val station = stations[position]
+            row.findViewById<TextView>(R.id.badge).text = badgeOf(station)
             row.findViewById<TextView>(R.id.name).apply {
                 text = station.name
                 setTypeface(null, if (isPlaying(station)) Typeface.BOLD else Typeface.NORMAL)
@@ -307,7 +479,7 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
                 contentDescription = getString(R.string.more, station.name)
                 setOnClickListener { openMenu(it, position) }
                 // A remote cannot reach it inside a row; there a long press opens the menu.
-                if (resources.getBoolean(R.bool.remote)) visibility = View.GONE
+                if (remote) visibility = View.GONE
             }
             return row
         }

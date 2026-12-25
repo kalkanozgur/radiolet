@@ -40,6 +40,12 @@
             android:label="@string/search_title"
             android:windowSoftInputMode="stateVisible|adjustResize" />
 
+        <activity
+            android:name=".HistoryActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:exported="false"
+            android:label="@string/history" />
+
         <!-- Open to the system, headsets and remotes; it plays only stations from the list. -->
         <service
             android:name=".RadioService"
