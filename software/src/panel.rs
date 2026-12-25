@@ -515,6 +515,8 @@ pub struct Row {
     pub current: bool,
     /// A second line, and whether the station is in the list: only search results have them.
     pub result: Option<(String, bool)>,
+    /// Drawn pale: an old result while the new ones are on their way.
+    pub faded: bool,
 }
 
 /// One station row, of the list or of the search results.
@@ -558,6 +560,7 @@ pub fn draw_row(item: &DRAWITEMSTRUCT, row: Option<Row>, marked: bool) {
     let Some((detail, listed)) = row.result else {
         return text(dc, &row.name, r, fonts.text, theme.text, DT_LEFT);
     };
+    let ink = if row.faded { theme.dim } else { theme.text };
     let add = RECT {
         left: r.right - px(24),
         ..r
@@ -565,7 +568,7 @@ pub fn draw_row(item: &DRAWITEMSTRUCT, row: Option<Row>, marked: bool) {
     let (glyph, color) = if listed {
         ("\u{E73E}", theme.accent)
     } else {
-        ("\u{E710}", theme.text)
+        ("\u{E710}", ink)
     };
     text(dc, glyph, add, fonts.icon, color, DT_CENTER);
     r.right -= px(30);
@@ -574,7 +577,7 @@ pub fn draw_row(item: &DRAWITEMSTRUCT, row: Option<Row>, marked: bool) {
         bottom: middle + px(1),
         ..r
     };
-    text(dc, &row.name, name, fonts.text, theme.text, DT_LEFT);
+    text(dc, &row.name, name, fonts.text, ink, DT_LEFT);
     let under = RECT {
         top: middle + px(1),
         bottom: r.bottom - px(1),
@@ -805,6 +808,7 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
                     badge: a.badge(station),
                     current: a.is_current(station),
                     result: None,
+                    faded: false,
                 })
             });
             draw_row(item, row, false);
@@ -880,6 +884,57 @@ fn draw_slider(draw: &NMCUSTOMDRAW) -> u32 {
 
 pub fn draw_card(dc: HDC, r: [i32; 4]) {
     fill_round(dc, &rect(r), THEME.get().card, px(8));
+}
+
+/// Whether Windows is set to show animations.
+pub fn animates() -> bool {
+    let mut on = BOOL(1);
+    // SAFETY: the setting is written into a local BOOL, as this action asks.
+    unsafe {
+        let _ = SystemParametersInfoW(
+            SPI_GETCLIENTAREAANIMATION,
+            0,
+            Some(&raw mut on as _),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        );
+    }
+    on.as_bool()
+}
+
+/// A thin line saying work goes on: a piece of it travels as `at` goes from 0 to 1, or without
+/// `at` it stands still. Drawn over itself, so nothing flickers.
+pub fn draw_busy(dc: HDC, r: [i32; 4], at: Option<f32>) {
+    let theme = THEME.get();
+    let track = rect(r);
+    fill(dc, &track, theme.card);
+    let width = track.right - track.left;
+    let part = width / 3;
+    let left = match at {
+        Some(at) => track.left - part + ((width + part) as f32 * at) as i32,
+        None => track.left + part,
+    };
+    let piece = RECT {
+        left: left.max(track.left),
+        right: (left + part).min(track.right),
+        ..track
+    };
+    fill(dc, &piece, theme.accent);
+}
+
+/// Empty rows in the shape of results, while the first ones are fetched.
+pub fn draw_skeleton(dc: HDC, [left, top, right, _]: [i32; 4], row: i32) {
+    let color = THEME.get().card;
+    for i in 0..5 {
+        let y = top + i * row;
+        let parts = [
+            [left + 8, y + 7, left + 34, y + 33],
+            [left + 44, y + 9, right - 90, y + 18],
+            [left + 44, y + 24, right - 40, y + 31],
+        ];
+        for part in parts {
+            fill_round(dc, &rect(part), color, px(6));
+        }
+    }
 }
 
 /// The small dim name above a box.

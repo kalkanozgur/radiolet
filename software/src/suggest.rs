@@ -2,15 +2,20 @@
 //! Off until asked for; turning it off deletes the history. With a second switch the artists of
 //! the songs heard are counted too, and MusicBrainz is asked what kind of music they make.
 use crate::{
+    lock,
     net::{self, Found},
     stations::{self, Info, Station},
 };
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fs,
     path::PathBuf,
+    sync::{
+        Mutex,
+        atomic::{AtomicBool, Ordering::SeqCst},
+    },
     thread,
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use windows::core::Result;
 
@@ -23,6 +28,57 @@ pub const ENOUGH_MINUTES: u32 = 30;
 const EMPTY_TAGS: [&str; 10] = [
     "radio", "radyo", "fm", "music", "müzik", "turkey", "türkiye", "turkiye", "live", "online",
 ];
+
+/// Words of tags or names that mean talking, not music.
+const TALK: [&str; 15] = [
+    "news",
+    "talk",
+    "haber",
+    "haberler",
+    "sport",
+    "sports",
+    "spor",
+    "politics",
+    "podcast",
+    "religious",
+    "religion",
+    "quran",
+    "kuran",
+    "christian",
+    "gospel",
+];
+/// Suggestions this young are shown again without asking.
+const FRESH: Duration = Duration::from_secs(6 * 60 * 60);
+
+struct Last {
+    at: Instant,
+    key: String,
+    found: Vec<Found>,
+    reason: String,
+}
+
+static LAST: Mutex<Option<Last>> = Mutex::new(None);
+
+/// The last suggestions, if they were made from the same things not long ago.
+pub fn remembered(key: &str) -> Option<(Vec<Found>, String)> {
+    let last = lock(&LAST);
+    let last = last.as_ref()?;
+    (last.key == key && last.at.elapsed() < FRESH)
+        .then(|| (last.found.clone(), last.reason.clone()))
+}
+
+pub fn remember(key: String, found: &[Found], reason: &str) {
+    *lock(&LAST) = Some(Last {
+        at: Instant::now(),
+        key,
+        found: found.to_vec(),
+        reason: reason.into(),
+    });
+}
+
+pub fn drop_remembered() {
+    *lock(&LAST) = None;
+}
 
 /// Lines of artists kept at most.
 const ARTIST_LINES: usize = 500;
@@ -108,6 +164,7 @@ pub fn forget() {
 }
 
 pub fn forget_artists() {
+    drop_remembered();
     let _ = fs::remove_file(stations::dir().join("artists.txt"));
     let _ = fs::remove_file(stations::dir().join("genres.txt"));
 }
@@ -154,41 +211,61 @@ fn genres_of(tags: &[String]) -> Vec<String> {
     found
 }
 
-/// Genres of the most heard artists, asking about the ones not asked before. Stored as the
-/// station information is, with the artist in the place of the address.
+fn artists_heard() -> Vec<Heard> {
+    parse(&fs::read_to_string(stations::dir().join("artists.txt")).unwrap_or_default())
+}
+
+fn saved<'a>(genres: &'a str, artist: &str) -> Option<&'a str> {
+    genres
+        .lines()
+        .find_map(|l| l.strip_prefix(artist)?.strip_prefix('\t'))
+}
+
+/// Genres of the most heard artists, from what was already asked. Stored as the station
+/// information is, with the artist in the place of the address.
 fn artist_genres() -> Vec<(String, f64)> {
+    let text = fs::read_to_string(stations::dir().join("genres.txt")).unwrap_or_default();
+    let log = artists_heard();
+    let heard = favourites(&log, today());
+    let known: HashMap<_, _> = heard
+        .iter()
+        .take(8)
+        .filter_map(|(a, _)| Some(((*a).to_owned(), Info::new("", saved(&text, a)?))))
+        .collect();
+    profile(&heard, &known)
+}
+
+/// Asks about the most heard artists not asked about before. True when something was learned.
+pub fn learn_artists() -> bool {
+    static BUSY: AtomicBool = AtomicBool::new(false);
+    if BUSY.swap(true, SeqCst) {
+        return false;
+    }
     let file = stations::dir().join("genres.txt");
     let mut text = fs::read_to_string(&file).unwrap_or_default();
-    let log = parse(&fs::read_to_string(stations::dir().join("artists.txt")).unwrap_or_default());
-    let heard = favourites(&log, today());
-    let mut known = HashMap::new();
-    let mut asked = false;
-    for (artist, _) in heard.iter().take(8) {
-        let saved = text
-            .lines()
-            .find_map(|l| l.strip_prefix(artist)?.strip_prefix('\t'));
-        let tags = match saved {
-            Some(tags) => tags.to_owned(),
-            None => {
-                if asked {
-                    thread::sleep(Duration::from_millis(1100));
-                }
-                asked = true;
-                // A busy service is asked again another time.
-                let Ok(tags) = net::artist_tags(artist) else {
-                    continue;
-                };
-                let tags = genres_of(&tags).join(",");
-                text += &format!("{artist}\t{tags}\n");
-                tags
-            }
-        };
-        known.insert((*artist).to_owned(), Info::new("", &tags));
+    let log = artists_heard();
+    let unknown: Vec<_> = favourites(&log, today())
+        .into_iter()
+        .take(8)
+        .filter(|(artist, _)| saved(&text, artist).is_none())
+        .collect();
+    let mut learned = false;
+    for (i, (artist, _)) in unknown.iter().enumerate() {
+        if i > 0 {
+            thread::sleep(Duration::from_millis(1100));
+        }
+        // A busy service is asked again another time.
+        if let Ok(tags) = net::artist_tags(artist) {
+            text += &format!("{artist}\t{}\n", genres_of(&tags).join(","));
+            learned = true;
+        }
     }
-    if asked {
+    // Not written back when the history was deleted in the meantime.
+    if learned && stations::dir().join("artists.txt").exists() {
         let _ = fs::write(file, &text);
     }
-    profile(&heard, &known)
+    BUSY.store(false, SeqCst);
+    learned
 }
 
 /// Songs say more than the station they came from; either alone stands for both.
@@ -248,32 +325,84 @@ pub fn profile(favourites: &[(&str, f64)], info: &HashMap<String, Info>) -> Vec<
     all
 }
 
-/// Turkish and English come first; a station that names no language is often music for anyone.
-fn tongue(language: &str) -> f64 {
-    if language.contains("turkish") || language.contains("english") {
+fn words(text: &str) -> impl Iterator<Item = String> {
+    text.replace('İ', "i")
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_owned)
+        .collect::<Vec<_>>()
+        .into_iter()
+}
+
+fn talk(text: &str) -> bool {
+    words(text).any(|w| TALK.contains(&w.as_str()))
+}
+
+/// Turkish and English are understood here.
+fn spoken(language: &str) -> bool {
+    language.contains("turkish") || language.contains("english")
+}
+
+/// How much of what was heard is of this station's genres.
+fn fits(info: &Info, profile: &[(String, f64)]) -> f64 {
+    let shares = profile.iter().filter(|(tag, _)| info.tags.contains(tag));
+    shares.map(|(_, share)| share).sum::<f64>().min(1.0)
+}
+
+/// Whether a station may be suggested at all. Talk only to those who listen to it; no station
+/// tagged with everything, with a poor sound, abroad in a language not understood, or of a
+/// genre less liked than the favourite one by far.
+fn allowed(f: &Found, profile: &[(String, f64)], home: &str) -> bool {
+    let talked: f64 = profile.iter().filter(|p| talk(&p.0)).map(|p| p.1).sum();
+    let tags = f.raw_tags.split(',').filter(|t| !t.trim().is_empty());
+    let least = profile.first().map_or(0.0, |p| p.1.min(0.2));
+    (talked >= 0.1 || !(talk(&f.raw_tags) || talk(&f.station.name)))
+        && tags.count() <= 10
+        && !(1..48).contains(&f.rate)
+        && (f.info.country == home || spoken(&f.language))
+        && fits(&f.info, profile) >= least
+}
+
+/// Mostly how well the genres fit and how much of the station is about them, a little the
+/// language and how popular the station is.
+fn score(f: &Found, profile: &[(String, f64)], home: &str, most: u32) -> f64 {
+    let tags = f.raw_tags.split(',').map(str::trim);
+    let count = tags
+        .filter(|t| !t.is_empty() && !EMPTY_TAGS.contains(t))
+        .count();
+    let liked = profile
+        .iter()
+        .filter(|p| f.info.tags.contains(&p.0))
+        .count();
+    // Three at least, so one lucky tag does not count as a pure station.
+    let purity = liked as f64 / count.max(3) as f64;
+    let place = if f.info.country == home || spoken(&f.language) {
         1.0
-    } else if language.is_empty() {
+    } else if f.language.is_empty() {
         0.5
     } else {
         0.0
-    }
+    };
+    let popular = (1.0 + f.clicks as f64).ln() / (2.0 + most as f64).ln();
+    0.6 * fits(&f.info, profile) + 0.2 * purity.min(1.0) + 0.1 * place + 0.1 * popular
 }
 
-/// Mostly how well the genres fit, a little the language and how popular the station is.
-pub fn score(
-    info: &Info,
-    profile: &[(String, f64)],
-    language: &str,
-    clicks: u32,
-    most: u32,
-) -> f64 {
-    let fits: f64 = profile
-        .iter()
-        .filter(|(tag, _)| info.tags.contains(tag))
-        .map(|(_, share)| share)
-        .sum();
-    let popular = (1.0 + clicks as f64).ln() / (2.0 + most as f64).ln();
-    0.7 * fits.min(1.0) + 0.15 * tongue(language) + 0.15 * popular
+/// What makes two entries the same broadcast: the name without the words that only say it is a
+/// radio or how it is encoded.
+fn same_as(name: &str) -> String {
+    const NOISE: [&str; 13] = [
+        "radio", "radyo", "fm", "hd", "hq", "mp3", "aac", "kbps", "live", "64", "128", "192", "320",
+    ];
+    let bare = name.split('(').next().unwrap_or(name);
+    let kept: Vec<_> = words(bare)
+        .filter(|w| !NOISE.contains(&w.as_str()))
+        .collect();
+    if kept.is_empty() {
+        name.to_lowercase()
+    } else {
+        kept.join(" ")
+    }
 }
 
 /// Stations to try, with the line that says why.
@@ -328,30 +457,45 @@ pub fn picks(
     }
     let songs = if artists { artist_genres() } else { Vec::new() };
     let profile = blend(songs, profile(&heard, &info));
-    let mut found: Vec<Found> = Vec::new();
-    for (i, (tag, _)) in profile.iter().take(3).enumerate() {
-        let mut answers = net::tagged_english(tag)?;
-        if !country.is_empty() {
-            answers.extend(net::tagged(tag, country)?);
-        }
-        // Stations that name no language are only in the unfiltered answer.
-        if i == 0 {
-            answers.extend(net::tagged(tag, "")?);
-        }
-        for f in answers {
-            let name = f.station.name.to_lowercase();
-            let known = |s: &Station| s.url == f.station.url || s.name.to_lowercase() == name;
-            if !listed.iter().any(known) && !found.iter().any(|x| known(&x.station)) {
-                found.push(f);
+    // All at once: one after another they took many seconds.
+    let answers: Vec<Result<Vec<Found>>> = thread::scope(|scope| {
+        let mut asked = Vec::new();
+        for (tag, _) in profile.iter().take(3) {
+            asked.push(scope.spawn(move || net::tagged_english(tag)));
+            if !country.is_empty() {
+                asked.push(scope.spawn(move || net::tagged(tag, country)));
             }
         }
+        asked.into_iter().filter_map(|a| a.join().ok()).collect()
+    });
+    let mut found = Vec::new();
+    let mut failed = None;
+    for answer in answers {
+        match answer {
+            Ok(list) => found.extend(list),
+            Err(e) => failed = Some(e),
+        }
     }
+    // One failed question does no harm while the others answered.
+    if let Some(e) = failed
+        && found.is_empty()
+    {
+        return Err(e);
+    }
+    found.retain(|f| allowed(f, &profile, country));
+    let most = found.iter().map(|f| f.clicks).max().unwrap_or(0);
+    let value = |f: &Found| score(f, &profile, country, most);
+    found.sort_by(|a, b| value(b).total_cmp(&value(a)));
+    // The best of each broadcast, and none that the list already has.
+    let mut names: HashSet<_> = listed.iter().map(|s| same_as(&s.name)).collect();
+    let mut urls: HashSet<_> = listed.iter().map(|s| s.url.clone()).collect();
+    found.retain(|f| {
+        let new_name = names.insert(same_as(&f.station.name));
+        urls.insert(f.station.url.clone()) && new_name
+    });
     if found.is_empty() {
         return Ok(None);
     }
-    let most = found.iter().map(|f| f.clicks).max().unwrap_or(0);
-    let value = |f: &Found| score(&f.info, &profile, &f.language, f.clicks, most);
-    found.sort_by(|a, b| value(b).total_cmp(&value(a)));
     // Neither home nor the rest of the world fills the whole page.
     let (mut home, mut abroad) = (0, 0);
     found.retain(|f| {
@@ -428,11 +572,53 @@ mod tests {
         assert_eq!(profile[0].0, "pop");
         assert!((profile.iter().map(|p| p.1).sum::<f64>() - 1.0).abs() < 1e-9);
         // A fitting station beats a popular one that does not fit.
-        let pop = score(&Info::new("TR", "pop"), &profile, "turkish", 1, 1000);
-        let jazz = score(&Info::new("TR", "jazz"), &profile, "turkish", 1000, 1000);
-        assert!(pop > jazz);
-        // Of two alike, the one in English or Turkish comes first.
-        let of = |language| score(&Info::new("", "pop"), &profile, language, 10, 1000);
-        assert!(of("english") > of("") && of("") > of("german"));
+        let pop = score(&found("A", "pop", "turkish", "TR"), &profile, "TR", 1000);
+        let mut loud = found("B", "jazz", "turkish", "TR");
+        loud.clicks = 1000;
+        assert!(pop > score(&loud, &profile, "TR", 1000));
+        // A station of the genre alone beats one that has it among many.
+        let many = found("C", "pop,a,b,c,d,e", "turkish", "TR");
+        assert!(pop > score(&many, &profile, "TR", 1000));
+    }
+
+    fn found(name: &str, tags: &str, language: &str, country: &str) -> Found {
+        Found {
+            station: Station {
+                name: name.into(),
+                url: format!("http://{name}"),
+            },
+            info: Info::new(country, tags),
+            raw_tags: tags.into(),
+            language: language.into(),
+            rate: 128,
+            clicks: 0,
+            detail: String::new(),
+        }
+    }
+
+    #[test]
+    fn talk_spam_poor_sound_and_strange_tongues_are_not_suggested() {
+        let profile = vec![("pop".to_owned(), 0.6), ("rock".to_owned(), 0.4)];
+        let ok = |f: &Found| allowed(f, &profile, "TR");
+        assert!(ok(&found("A", "pop", "", "TR")));
+        assert!(ok(&found("A", "pop", "english", "GB")));
+        assert!(!ok(&found("A", "pop", "", "RS")));
+        assert!(!ok(&found("A", "pop", "serbian", "RS")));
+        assert!(!ok(&found("A", "pop,a,b,c,d,e,news", "turkish", "TR")));
+        assert!(!ok(&found("Spor FM", "pop", "turkish", "TR")));
+        assert!(!ok(&found("A", "pop,a,b,c,d,e,f,g,h,i,j", "turkish", "TR")));
+        assert!(!ok(&found("A", "jazz", "turkish", "TR")));
+        let mut poor = found("A", "pop", "turkish", "TR");
+        poor.rate = 32;
+        assert!(!ok(&poor));
+        // Those who listen to news may be offered more of it.
+        let news = vec![("news".to_owned(), 0.5), ("pop".to_owned(), 0.5)];
+        assert!(allowed(
+            &found("A", "news,pop", "turkish", "TR"),
+            &news,
+            "TR"
+        ));
+        assert_eq!(same_as("Metro FM 128 kbps"), same_as("METRO (HD)"));
+        assert_ne!(same_as("Radyo 7"), same_as("Radyo 45"));
     }
 }

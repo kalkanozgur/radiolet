@@ -8,10 +8,12 @@ use std::{
     cell::Cell,
     sync::{Mutex, atomic::Ordering::SeqCst},
     thread,
+    time::Instant,
 };
 use windows::{
     Win32::{
         Foundation::*,
+        Graphics::Gdi::{HDC, InvalidateRect},
         UI::{Controls::*, Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
     },
     core::{HSTRING, Result, w},
@@ -31,6 +33,15 @@ const QUERY_CARD: [i32; 4] = [12, 52, 308, 84];
 const ROW: i32 = 44;
 /// Pause in typing before the search goes out.
 const PAUSE_MS: u32 = 400;
+const TIMER_TYPED: usize = 1;
+const TIMER_WAIT: usize = 2;
+const TICK_MS: u32 = 50;
+/// An answer this quick shows no sign of waiting, which would only flicker.
+const SHOW_AFTER_MS: u128 = 300;
+const SLOW_AFTER_MS: u128 = 3_000;
+const GIVE_UP_MS: u128 = 15_000;
+const BUSY_LINE: [i32; 4] = [12, 87, 308, 89];
+const LIST_AREA: [i32; 4] = [12, 148, 308, 472];
 
 /// What a search brought back.
 struct Answer {
@@ -47,6 +58,8 @@ thread_local! {
     static HOME_ONLY: Cell<bool> = const { Cell::new(false) };
     /// For the empty box: the popular stations at home instead of the suggested ones.
     static POPULAR: Cell<bool> = const { Cell::new(false) };
+    /// Since when an answer is awaited.
+    static WAIT: Cell<Option<Instant>> = const { Cell::new(None) };
 }
 
 pub fn open() {
@@ -73,6 +86,88 @@ fn query(hwnd: HWND) -> String {
     panel::window_text(control(hwnd, ID_QUERY))
         .trim()
         .to_owned()
+}
+
+/// How long the answer has been awaited, once that is long enough to be shown.
+fn waiting() -> Option<u128> {
+    let ms = WAIT.get()?.elapsed().as_millis();
+    (ms >= SHOW_AFTER_MS).then_some(ms)
+}
+
+fn begin_wait(hwnd: HWND) {
+    WAIT.set(Some(Instant::now()));
+    // SAFETY: a timer on our own window.
+    unsafe {
+        SetTimer(Some(hwnd), TIMER_WAIT, TICK_MS, None);
+    }
+}
+
+fn end_wait(hwnd: HWND) {
+    if WAIT.take().is_none() {
+        return;
+    }
+    // SAFETY: stops our own timer and shows our own list again.
+    unsafe {
+        let _ = KillTimer(Some(hwnd), TIMER_WAIT);
+        if IsWindowVisible(control(hwnd, ID_SUGGEST)).as_bool() {
+            let _ = ShowWindow(control(hwnd, ID_LIST), SW_HIDE);
+        } else {
+            let _ = ShowWindow(control(hwnd, ID_LIST), SW_SHOWNA);
+        }
+    }
+    panel::repaint(hwnd, None);
+    panel::repaint(control(hwnd, ID_LIST), None);
+}
+
+/// Animates the line, and gives up on an answer that does not come.
+fn tick(hwnd: HWND) {
+    let Some(ms) = waiting() else {
+        return;
+    };
+    if ms >= GIVE_UP_MS {
+        SEARCH_ID.fetch_add(1, SeqCst);
+        end_wait(hwnd);
+        return set_status(hwnd, "Yanıt yok. Enter ile yeniden dene.");
+    }
+    if ms >= SLOW_AFTER_MS {
+        set_status(hwnd, "Biraz uzun sürüyor...");
+    }
+    let first = ms < SHOW_AFTER_MS + u128::from(TICK_MS);
+    if first {
+        // Old results turn pale; with none, the empty rows take the list's place.
+        if app(|a| a.results.is_empty()) {
+            // SAFETY: hides our own list.
+            unsafe {
+                let _ = ShowWindow(control(hwnd, ID_LIST), SW_HIDE);
+            }
+            panel::repaint(hwnd, None);
+        }
+        panel::repaint(control(hwnd, ID_LIST), None);
+    }
+    if first || panel::animates() {
+        let [l, t, r, b] = BUSY_LINE.map(panel::px);
+        let line = RECT {
+            left: l,
+            top: t,
+            right: r,
+            bottom: b,
+        };
+        // SAFETY: asks for a repaint of this rectangle only, without erasing it.
+        unsafe {
+            let _ = InvalidateRect(Some(hwnd), Some(&line), false);
+        }
+    }
+}
+
+fn paint_waiting(dc: HDC) {
+    let Some(ms) = waiting() else {
+        return;
+    };
+    let at = panel::animates().then_some((ms % 1200) as f32 / 1200.0);
+    panel::draw_busy(dc, BUSY_LINE, at);
+    if app(|a| a.results.is_empty()) {
+        panel::draw_skeleton(dc, LIST_AREA, ROW);
+    }
 }
 
 /// The two buttons under the box are tabs while it is empty, and a country filter for a search.
@@ -105,7 +200,7 @@ fn show_tabs(hwnd: HWND) {
 fn start_search(hwnd: HWND) {
     // SAFETY: stops our own timer; there may be none.
     unsafe {
-        let _ = KillTimer(Some(hwnd), 1);
+        let _ = KillTimer(Some(hwnd), TIMER_TYPED);
     }
     let query = query(hwnd);
     if query.chars().count() == 1 {
@@ -125,20 +220,36 @@ fn start_search(hwnd: HWND) {
     if suggesting && !settings.suggest {
         app(|a| a.results.clear());
         panel::set_rows(control(hwnd, ID_LIST), &[]);
+        end_wait(hwnd);
         return set_status(hwnd, "Dinlediklerine göre öneri kapalı.");
     }
     set_status(hwnd, "Aranıyor...");
+    // What the last suggestions were made from, so that a change asks anew.
+    let urls: Vec<_> = listed.iter().map(|s| s.url.as_str()).collect();
+    let key = format!("{country} {} {}", settings.artists, urls.join(" "));
+    if suggesting && let Some((found, reason)) = suggest::remembered(&key) {
+        *lock(&FOUND) = Some(Ok(Answer {
+            found,
+            reason,
+            learned: Vec::new(),
+        }));
+        return show_found(hwnd);
+    }
+    begin_wait(hwnd);
     let target = hwnd.0 as isize;
     thread::spawn(move || {
         let search = || {
             if suggesting {
                 let picks = suggest::picks(info, &listed, &country, settings.artists)?;
                 return Ok(match picks {
-                    Some(picks) => Answer {
-                        found: picks.found,
-                        reason: picks.reason,
-                        learned: picks.learned,
-                    },
+                    Some(picks) => {
+                        suggest::remember(key, &picks.found, &picks.reason);
+                        Answer {
+                            found: picks.found,
+                            reason: picks.reason,
+                            learned: picks.learned,
+                        }
+                    }
                     None => Answer {
                         found: Vec::new(),
                         reason: "Henüz öneri çıkmadı; biraz dinle.".into(),
@@ -154,10 +265,16 @@ fn start_search(hwnd: HWND) {
             })
         };
         let found = search().map_err(|e| e.message().to_string());
-        let mut slot = lock(&FOUND);
-        if SEARCH_ID.load(SeqCst) == id {
-            *slot = Some(found);
-            post(target, crate::WM_FOUND, id);
+        {
+            let mut slot = lock(&FOUND);
+            if SEARCH_ID.load(SeqCst) == id {
+                *slot = Some(found);
+                post(target, crate::WM_FOUND, id);
+            }
+        }
+        // Asked after the answer, one a second; the next suggestions use it.
+        if suggesting && settings.artists && suggest::learn_artists() {
+            suggest::drop_remembered();
         }
     });
 }
@@ -186,6 +303,7 @@ fn show_found(hwnd: HWND) {
         .collect();
     app(|a| a.results = items);
     panel::set_rows(control(hwnd, ID_LIST), &labels);
+    end_wait(hwnd);
     set_status(hwnd, &status);
 }
 
@@ -270,6 +388,7 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
                     badge,
                     current: a.playing && a.is_current(&found.station),
                     result: Some((found.detail.clone(), listed)),
+                    faded: waiting().is_some(),
                 })
             });
             let selected = item.itemState.0 & ODS_SELECTED.0 != 0;
@@ -309,7 +428,7 @@ extern "system" fn search_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                 ID_QUERY if code == EN_CHANGE => {
                     // SAFETY: a timer on our own window; setting it again restarts the pause.
                     unsafe {
-                        SetTimer(Some(hwnd), 1, PAUSE_MS, None);
+                        SetTimer(Some(hwnd), TIMER_TYPED, PAUSE_MS, None);
                     }
                 }
                 ID_ALL | ID_HOME if code == BN_CLICKED => {
@@ -319,6 +438,9 @@ extern "system" fn search_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                         &HOME_ONLY
                     };
                     chosen.set(id == ID_HOME);
+                    // Another tab's rows would look like this one's.
+                    app(|a| a.results.clear());
+                    panel::set_rows(list, &[]);
                     start_search(hwnd);
                 }
                 // Arrow keys also change the selection; only a mouse click should act.
@@ -338,6 +460,7 @@ extern "system" fn search_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                 _ => {}
             }
         }
+        WM_TIMER if wp.0 == TIMER_WAIT => tick(hwnd),
         WM_TIMER => start_search(hwnd),
         // The plus for the keyboard. -2: handled, -1: let the list do its usual.
         WM_VKEYTOITEM => {
@@ -354,6 +477,7 @@ extern "system" fn search_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         WM_PAINT => panel::paint(hwnd, |dc| {
             panel::draw_title(dc, "İstasyon ara", [52, 8, 300, 44]);
             panel::draw_card(dc, QUERY_CARD);
+            paint_waiting(dc);
         }),
         _ => return panel::flyout_proc(hwnd, msg, wp, lp),
     }
@@ -401,13 +525,7 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 panel::LABEL,
                 [14, 124, 308, 144],
             ),
-            (
-                w!("LISTBOX"),
-                w!("Sonuçlar"),
-                ID_LIST,
-                list,
-                [12, 148, 308, 472],
-            ),
+            (w!("LISTBOX"), w!("Sonuçlar"), ID_LIST, list, LIST_AREA),
             (
                 w!("BUTTON"),
                 w!("Geri"),
