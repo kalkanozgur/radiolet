@@ -168,7 +168,7 @@ $seen = foreach ($i in 1..10) {
   Start-Sleep 13; Check 'then says there is no connection' ((Status) -eq 'Bağlantı yok: Dead') (Status); Screenshot $panel panel-lost
   Command $main 101; $popup = [U]::Find($app.Id, 'RadioletPopup')
   Command $main 1015; Start-Sleep 5; Check 'song title shows in the panel' ((Status) -eq 'Şarkı & 1') (Status)
-  Check 'song button shows' ([U]::IsWindowVisible([U]::GetDlgItem($panel, 16))); Screenshot $panel panel-song
+  Check 'song button and its service arrow show' ([U]::IsWindowVisible([U]::GetDlgItem($panel, 16)) -and [U]::IsWindowVisible([U]::GetDlgItem($panel, 20))); Screenshot $panel panel-song
   Command $panel 2; Start-Sleep 1; $seen = $false; foreach ($i in 1..60) { if ([U]::IsWindowVisible($popup)) { $seen = $true; break }; Start-Sleep -Milliseconds 200 }
   Screenshot $popup popup; Check 'a new song pops up' $seen
   Start-Sleep -Milliseconds 5600; Check 'the pop-up goes away' (-not [U]::IsWindowVisible($popup))

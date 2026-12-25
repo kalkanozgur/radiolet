@@ -11,6 +11,7 @@ Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 - Windows: yazarken arama; sonuca tıklayınca listeye eklemeden dinleme, artı ile ekleme; ülke kodu, tür ve bit hızı; kutu boşken ülkende en çok dinlenenler
 
 ### Değişti
+- Windows: şarkı aramada sırayla servis deneme yerine büyütecin yanında servis menüsü; ayarda yalnız aç/kapa
 - Windows: kalem düğmesi çalan istasyonun kartında
 - Windows: yenilenen panel ve gruplu ayarlar sayfası (anahtarlar, seçenek listeleri); seçim yokken "Ekle ve çal", değişiklik yokken "Kaydet" pasif
 

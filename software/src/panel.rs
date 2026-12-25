@@ -303,21 +303,25 @@ pub fn repaint(hwnd: HWND, r: Option<&RECT>) {
 
 /// Brings the panel in line with the player. Must not be called from inside `app()`.
 pub fn refresh(panel: HWND) {
-    let ((line, state), playing, volume, muted, searches) = app(|a| {
+    let ((line, state), playing, volume, muted, button, service) = app(|a| {
         (
             a.card(),
             a.playing,
             a.volume,
             a.muted,
-            a.settings.searches(),
+            a.settings.song_button,
+            a.settings.service_name(),
         )
     });
-    let song = playing && searches && !crate::lock(&crate::SONG).is_empty();
+    let song = playing && button && !crate::lock(&crate::SONG).is_empty();
     // SAFETY: shows or hides our own control.
     unsafe {
         let show = if song { SW_SHOWNA } else { SW_HIDE };
         let _ = ShowWindow(control(panel, CMD_SONG), show);
+        let _ = ShowWindow(control(panel, settings::CMD_SERVICE), show);
     }
+    // Screen readers say which service the button goes to.
+    set_text(control(panel, CMD_SONG), &format!("Şarkıyı ara: {service}"));
     set_text(control(panel, ID_STATUS), &line);
     set_text(control(panel, ID_STATE), &state);
     set_text(
@@ -815,6 +819,7 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
         CMD_SETTINGS => draw_button(item, "\u{E713}", false, Look::Plain),
         CMD_QUIT => draw_button(item, "\u{E7E8}", false, Look::Plain),
         CMD_SONG => draw_button(item, "\u{E721}", false, Look::OnCard),
+        settings::CMD_SERVICE => draw_button(item, "\u{E70D}", false, Look::OnCard),
         settings::CMD_PREVIOUS => {
             draw_button(item, "\u{E892}", false, Look::Circle { main: false })
         }
@@ -1012,6 +1017,7 @@ extern "system" fn panel_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
                 CMD_TOGGLE..=CMD_QUIT
                 | CMD_SETTINGS
                 | CMD_SONG
+                | settings::CMD_SERVICE
                 | settings::CMD_NEXT
                 | settings::CMD_PREVIOUS
                     if code == BN_CLICKED =>
@@ -1241,7 +1247,14 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 w!("Şarkıyı ara"),
                 CMD_SONG,
                 BUTTON,
-                [232, CARD[1] + 11, 264, CARD[3] - 11],
+                [212, CARD[1] + 11, 242, CARD[3] - 11],
+            ),
+            (
+                w!("BUTTON"),
+                w!("Arama servisini seç"),
+                settings::CMD_SERVICE,
+                BUTTON,
+                [242, CARD[1] + 11, 262, CARD[3] - 11],
             ),
             (
                 w!("LISTBOX"),
@@ -1255,14 +1268,14 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 w!(""),
                 ID_STATUS,
                 LABEL,
-                [CARD[0] + 12, CARD[1] + 6, CARD[2] - 82, CARD[1] + 28],
+                [CARD[0] + 12, CARD[1] + 6, CARD[2] - 100, CARD[1] + 28],
             ),
             (
                 w!("STATIC"),
                 w!(""),
                 ID_STATE,
                 LABEL,
-                [CARD[0] + 12, CARD[1] + 28, CARD[2] - 82, CARD[1] + 48],
+                [CARD[0] + 12, CARD[1] + 28, CARD[2] - 100, CARD[1] + 48],
             ),
             (
                 w!("msctls_trackbar32"),
