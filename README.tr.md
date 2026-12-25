@@ -36,6 +36,12 @@ Kaldırmak için "Windows ile başlat" ayarını kapat, çık, exe'yi ve `%APPDA
 - Windows 11'de simge ilk çalıştırmada saatin yanına konur; gizli listeye alırsan orada kalır.
 - Sonraki düğmesinin yanındaki saat düğmesi geçmişi açar: istasyon ve şarkı, son 200 kayıt, yalnız bu bilgisayarda `%APPDATA%\radiolet\history.txt` dosyasında. Şarkıya (büyüteç) tıklayınca aranır; çöp kutusu siler, ayarlarda geçmişi kapatmak da siler.
 
+## Web uygulaması
+`web/` aynı radyonun kurulabilir sayfa hâli; sunucusu ve paketi yok: istasyon listesi kodu Windows uygulamasınınki, WebAssembly'ye derlenir. Henüz yayında değil; `sh web/build.sh` (`rustup target add wasm32-unknown-unknown` gerekir) ve `python -m http.server --directory web/app` ile çalışır.
+- Aynı `stations.txt` içe ve dışa aktarılır; ikisi kendiliğinden eşitlenmez.
+- Şarkı adı yalnız sunucusu sayfanın okumasına izin veren yayınlarda görünür (StreamTheWorld istasyonları ve bazı diğerleri).
+- Tepsi, Windows ile başlatma ve tampon ayarı yok. Arayüz yalnız Türkçe. İstasyona, radio-browser.info'ya, Triton'a (StreamTheWorld şarkı adları) ve açıksa Apple'ın iTunes aramasına (kapak, tarz) bağlanır.
+
 ## Ağ bağlantıları
 Yalnız şunlara bağlanır: çaldığın istasyon, radio-browser.info (arama sayfası açıkken: yazdığın metin, ülken; öneriler açıksa dinlediğin türler ve türü bilinmeyen istasyonların adresi), istasyon logoları (listendeki her istasyon için radio-browser.info'ya bir kez adresiyle, bulunamazsa adıyla sorulur, resim onun verdiği adresten alınır), Deezer (her şarkı değişiminde kapak, tarz ve yıl için şarkı adı; "Kapak ve şarkı bilgisi (Deezer)" ile kapanır; ayrıca büyütece basınca), MusicBrainz (sanatçı adları, yalnız anahtarı açıkken), GitHub (günde bir sürüm denetimi; "Yeni sürümü haber ver" ile kapanır).
 
@@ -45,6 +51,7 @@ Android uygulaması çaldığın istasyona, radio-browser.info'ya (arama, popül
 ```
 radiolet/
 ├─ software/     Windows app (Rust): src, tests
+├─ web/          web uygulaması: sayfa (app), WebAssembly liste kodu (core)
 ├─ android/      Android phone and TV app (Kotlin, Media3)
 ├─ research/     notes, experiments, measurements
 └─ docs/         requirements, rules, devlog, decisions

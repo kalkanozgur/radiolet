@@ -1,0 +1,56 @@
+// Pure parts of the web app, tested by logic.test.mjs.
+
+/** An HTTPS page cannot play http://; the same server is tried over https. The list is untouched. */
+export const playable = (url) => url.replace(/^http:\/\/([^/]+?)(:80)?(?=\/|$)/, 'https://$1');
+
+/** Triton's mount name for a StreamTheWorld address, or null. */
+export function tritonMount(url) {
+  const u = new URL(url);
+  if (!u.hostname.endsWith('.streamtheworld.com')) return null;
+  const last = u.pathname.split('/').pop().replace(/\.(mp3|aac)$/i, '');
+  return last.replace(/_SC$/, '').replace(/AAC$/, '') || null;
+}
+
+/** The title inside an ICY metadata block; empty when there is none. */
+export function streamTitle(bytes) {
+  let text;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    text = new TextDecoder('windows-1254').decode(bytes);
+  }
+  const found = text.replace(/\0+$/, '').match(/StreamTitle='(.*?)(';|'?$)/s);
+  const title = (found?.[1] ?? '').replaceAll('\t', ' - ').replace(/\p{Cc}/gu, ' ').trim();
+  return title === '-' ? '' : title;
+}
+
+/** A playlist's first variant, or its numbered segments. */
+export function playlist(text, base) {
+  const first = Number(text.match(/#EXT-X-MEDIA-SEQUENCE:(\d+)/)?.[1] ?? 0);
+  const urls = text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('#'))
+    .map((line) => new URL(line, base).href);
+  return {
+    variant: text.includes('#EXT-X-STREAM-INF') ? urls[0] : null,
+    segments: urls.map((url, i) => ({ url, number: first + i })),
+  };
+}
+
+/** "Artist - Title" as a search wants it: without bracketed extras and the dash. */
+export const searchWords = (song) =>
+  song.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replaceAll(' - ', ' ').replace(/\s+/g, ' ').trim() || song;
+
+/** The history with a song added: oldest first, no immediate repeat, the last 200. */
+export function heard(all, entry) {
+  const last = all.at(-1);
+  if (last?.song === entry.song && last.station === entry.station) return all;
+  return [...all, entry].slice(-200);
+}
+
+/** The favorites with the song added, or taken out; a song is in them once. */
+export function toggled(all, entry) {
+  const rest = all.filter((f) => f.song !== entry.song);
+  return rest.length < all.length ? rest : [...all, entry];
+}

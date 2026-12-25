@@ -1,6 +1,9 @@
 # Changelog
 Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 
+## Yayınlanmadı
+- Web uygulaması (`web/`): çalma, şarkı adı ve medya kartı, liste düzenleme, `stations.txt` içe/dışa aktarma, arama, geçmiş, favoriler, tema, kurulabilir sayfa. Henüz yayında değil.
+
 ## [Unreleased]
 
 ## [0.2.1] - 2026-12-25

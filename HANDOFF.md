@@ -1,5 +1,5 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-26 00:24 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-26 01:41 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
 v0.2.x yayında (`radiolet.exe` + imzalı `radiolet.apk`, uygulamalar kendini günceller). iPhone uygulaması `ios/` altında (ADR-0004, radiolet#33), CI imzasız IPA üretiyor; **iPhone'a kurulmadı**, boş zamana bırakıldı (Todoist).
@@ -17,6 +17,7 @@ v0.2.x yayında (`radiolet.exe` + imzalı `radiolet.apk`, uygulamalar kendini g�
 - iOS kurulumu: karar Sideloadly (ücretsiz, arkadaşın kendi Apple kimliği, 7 günde bir yenileme); ilk eşleştirme kabloyla, sonrası aynı Wi-Fi. TestFlight (99 USD/yıl) seçilmedi. Arkadaş aynı Wi-Fi'da değilse uygulama 7 gün sonra açılmaz; Sideloadly Apple parolası ister (ayrı Apple kimliği önerildi)
 
 ## Yapılacaklar
+- **Sıradaki iş:** web arayüzünü Android ekranlarının aynısı yap: `web/design/README.md` (başlangıç istemi içinde). Sonra Pages yayını (onayla), İngilizce arayüz; arka plan kartı ve medya tuşu doğrulanmadı
 - iOS kalanları: kopunca ve görüşme sonrası kendiliğinden devam yok (Android'de var); `release.yml`'e `radiolet.ipa`; uygulama ikonu; README (EN+TR) iOS bölümü
 - Todoist'teki 4 istek `claude/art-and-logos` dalında uygulandı (kapak, büyüteç, logo, tarz/yıl); denenince kapatılacak, radiolet#27 ile birleşti; panel konumu düzeltildi (kullanıcı denedi); favoriler ve bildirimde ara/+ düğmeleri (PR ile birleşti, kullanıcı denedi)
 - Android: M21'de imzalı sürüm; kullanıcının 3 istasyonu yeniden eklenecek (yedek: `~\radiolet-signing\phone-backup-2026-12-25`); gözle: geçmiş yenilenmesi, kartta logo, Spotify araması; TV, bellek

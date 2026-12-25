@@ -21,3 +21,7 @@ __pycache__/
 # ios
 /ios/*.xcodeproj/
 /ios/build/
+
+# web
+/web/app/core.wasm
+/web/core/target/

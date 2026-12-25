@@ -58,3 +58,19 @@ jobs:
         with:
           name: android-tv
           path: android/build/smoke
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown && rustup default stable
+      - run: cargo fmt --check && cargo test --locked
+        working-directory: web/core
+      - run: cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings
+        working-directory: web/core
+      - run: sh build.sh
+      - run: node --test app/*.test.mjs
