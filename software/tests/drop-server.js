@@ -11,7 +11,7 @@ require('http').createServer((q, r) => {
     // One second of audio per second after a 4 s start; the song changes after 6 s.
     const began = Date.now(); let sent = 0;
     const block = () => {
-      const text = Buffer.from(`StreamTitle='Şarkı & ${sent < 160000 ? 1 : 2}';`), size = Math.ceil(text.length / 16);
+      const text = Buffer.from(`StreamTitle='Adı satıra sığmayacak kadar uzun bir sanatçı topluluğu - Şarkı & ${sent < 160000 ? 1 : 2}';`), size = Math.ceil(text.length / 16);
       const audio = Uint8Array.from({ length: every }, (_, i) => clip[(sent + i) % clip.length]);
       r.write(Buffer.concat([audio, Buffer.from([size]), text, Buffer.alloc(size * 16 - text.length)])); sent += every;
     };

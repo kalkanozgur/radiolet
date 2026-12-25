@@ -392,7 +392,14 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
                     name: found.station.name.clone(),
                     badge,
                     current: a.playing && a.is_current(&found.station),
-                    result: Some((found.detail.clone(), Some(listed))),
+                    result: Some((
+                        found.detail.clone(),
+                        if listed {
+                            panel::Mark::Added
+                        } else {
+                            panel::Mark::Add
+                        },
+                    )),
                     faded: waiting().is_some(),
                 })
             });

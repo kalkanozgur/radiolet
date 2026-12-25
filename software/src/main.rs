@@ -3,6 +3,7 @@ mod edit;
 mod history;
 mod icon;
 mod lang;
+mod marquee;
 mod net;
 mod panel;
 mod popup;
@@ -11,6 +12,7 @@ mod settings;
 mod stations;
 mod stream;
 mod suggest;
+mod tray;
 mod update;
 
 use net::Found;
@@ -55,6 +57,7 @@ const WM_FOUND: u32 = WM_APP + 2;
 const WM_STATE: u32 = WM_APP + 3;
 const WM_SOURCE: u32 = WM_APP + 4;
 const WM_MEDIA_KEY: u32 = WM_APP + 5;
+const WM_TOAST: u32 = WM_APP + 6;
 
 const TIMER_WATCHDOG: usize = 1;
 const TIMER_BLINK: usize = 2;
@@ -88,7 +91,6 @@ struct App {
     edit: HWND,
     options: HWND,
     history: HWND,
-    popup: HWND,
     settings: Settings,
     panel: HWND,
     player: Sender<Job>,
@@ -214,13 +216,22 @@ impl App {
         } else {
             MediaPlaybackStatus::Paused
         };
-        let name = HSTRING::from(self.current.as_ref().map_or("Radiolet", |s| &s.name));
+        let station = self.current.as_ref().map_or("Radiolet", |s| &s.name);
+        let song = lock(&SONG);
+        // The song while there is one to hear, with the station beside the artist.
+        let (title, artist) = match song.split_once(" - ") {
+            _ if !self.playing || song.is_empty() => (station, String::new()),
+            Some((artist, title)) => (title, format!("{artist} \u{b7} {station}")),
+            None => (song.as_str(), station.into()),
+        };
+        let (title, artist) = (HSTRING::from(title), HSTRING::from(artist));
         self.player(move |p| {
             let keys = p.SystemMediaTransportControls()?;
             keys.SetPlaybackStatus(status)?;
             let shown = keys.DisplayUpdater()?;
             shown.SetType(MediaPlaybackType::Music)?;
-            shown.MusicProperties()?.SetTitle(&name)?;
+            shown.MusicProperties()?.SetTitle(&title)?;
+            shown.MusicProperties()?.SetArtist(&artist)?;
             shown.Update()
         });
     }
@@ -430,15 +441,15 @@ impl App {
         let next = self.current.as_ref().or_else(|| self.stations.first());
         let name = next.map_or_else(|| lang::t(lang::NO_STATION).into(), |s| s.name.clone());
         let song = lock(&SONG);
+        let playing = |state| (song.clone(), format!("{name} \u{b7} {}", lang::t(state)));
         let state = match (self.playing, self.connected) {
             (false, _) => lang::STOPPED,
             (true, false) if self.lost => lang::LOST,
+            // The station may name its song before there is enough to play.
+            (true, false) if !song.is_empty() => return playing(lang::CONNECTING),
             (true, false) => lang::CONNECTING,
             _ if self.muted => lang::MUTED,
-            _ if !song.is_empty() => {
-                let playing = lang::t(lang::PLAYING);
-                return (song.clone(), format!("{name} \u{b7} {playing}"));
-            }
+            _ if !song.is_empty() => return playing(lang::PLAYING),
             _ => lang::PLAYING,
         };
         (name, lang::t(state).into())
@@ -647,12 +658,17 @@ extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
             _ => {}
         },
         WM_SONG if wp.0 as u32 == PLAY_ID.load(SeqCst) => {
-            app(|a| a.note_song());
+            app(|a| {
+                a.note_song();
+                a.tell_windows();
+            });
             refresh();
             popup::song_changed();
         }
+        WM_TOAST => popup::clicked(wp.0),
         WM_DESTROY => {
             app(App::stop);
+            popup::forget();
             update_tray(NIM_DELETE);
             // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
             unsafe { PostQuitMessage(0) }
@@ -756,7 +772,7 @@ fn run() -> Result<()> {
         let edit = edit::create(instance)?;
         let options = settings::create(instance)?;
         let history = history::create(instance)?;
-        let popup = popup::create(instance)?;
+        popup::register();
         let player = start_player(volume, hwnd.0 as isize)?;
         let current = stations.iter().find(|s| s.url == last).cloned();
         APP_STATE.set(Some(App {
@@ -764,7 +780,6 @@ fn run() -> Result<()> {
             search,
             edit,
             options,
-            popup,
             settings,
             history,
             panel,
@@ -787,6 +802,7 @@ fn run() -> Result<()> {
         }));
         relabel();
         update_tray(NIM_ADD);
+        tray::show_beside_clock();
         app(|a| a.tell_windows());
         if app(|a| a.settings.autoplay) || std::env::args().any(|a| a == "--play") {
             command(CMD_TOGGLE);

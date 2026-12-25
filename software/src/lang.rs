@@ -31,6 +31,7 @@ pub const SEARCH_ADD: Text = ["Ara ve ekle", "Search, add"];
 pub const EDIT_LIST: Text = ["Listeyi düzenle", "Edit the list"];
 pub const SETTINGS: Text = ["Ayarlar", "Settings"];
 pub const SEARCH_SONG: Text = ["Şarkıyı ara: {}", "Search the song: {}"];
+pub const SEARCH_BUTTON: Text = ["Şarkıyı ara", "Search the song"];
 pub const PICK_SERVICE: Text = ["Arama servisini seç", "Choose where to search"];
 pub const STATIONS: Text = ["İstasyonlar", "Stations"];
 pub const VOLUME: Text = ["Ses", "Volume"];

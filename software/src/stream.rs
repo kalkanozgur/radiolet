@@ -237,14 +237,18 @@ impl Player {
             sample.SetDuration(time(chunk.length))?;
             request.SetSample(&sample)?;
             if let Some(title) = chunk.title {
-                let mut song = lock(&SONG);
-                if !stale(self.id) && *song != title {
-                    *song = title;
-                    post(self.hwnd, WM_SONG, self.id);
-                }
+                self.announce(title);
             }
         }
         deferral.Complete()
+    }
+
+    fn announce(&self, title: String) {
+        let mut song = lock(&SONG);
+        if !stale(self.id) && *song != title {
+            *song = title;
+            post(self.hwnd, WM_SONG, self.id);
+        }
     }
 
     fn source(self: &Arc<Self>, f: &Frame) -> Result<MediaSource> {
@@ -332,6 +336,10 @@ impl Reader {
             let mut bytes = vec![0; got.Length()? as usize];
             DataReader::FromBuffer(&got)?.ReadBytes(&mut bytes)?;
             if let Some(title) = titles.split(&bytes, &mut audio) {
+                // The first one is shown at once; later ones wait for their place in the sound.
+                if lock(&SONG).is_empty() {
+                    self.player.announce(title.clone());
+                }
                 chunk.title = Some(title);
             }
             let mut at = 0;

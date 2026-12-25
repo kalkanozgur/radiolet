@@ -68,6 +68,14 @@ function Headset($button) {
 "@
   Start-Sleep 2
 }
+# The notifications Windows holds for the app, as XML.
+function Toasts {
+  powershell.exe -NoProfile -Command @"
+    [Console]::OutputEncoding = [Text.Encoding]::UTF8
+    [void][Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]
+    [Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory('Radiolet') | ForEach-Object { `$_.Content.GetXml() }
+"@
+}
 function Memory { $app.Refresh(); "$([math]::Round($app.PrivateMemorySize64/1MB,1)) MB private, $([math]::Round($app.WorkingSet64/1MB,1)) MB working set" }
 
 $clip = "$Out\clip.mp3"
@@ -166,12 +174,16 @@ $seen = foreach ($i in 1..10) {
   }
   Check 'connecting is orange' ($seen -notcontains 'green') ($seen -join ' ')
   Start-Sleep 13; Check 'then says there is no connection' ((Status) -eq 'Bağlantı yok: Dead') (Status); Screenshot $panel panel-lost
-  Command $main 101; $popup = [U]::Find($app.Id, 'RadioletPopup')
-  Command $main 1015; Start-Sleep 5; Check 'song title shows in the panel' ((Status) -eq 'Şarkı & 1') (Status)
+  Command $main 101
+  Command $main 1015; Start-Sleep 3; Screenshot $panel panel-scrolling
+  Start-Sleep 2; Check 'song title shows in the panel' ((Status) -eq 'Şarkı & 1') (Status)
+  Check 'and its artist on the line below' ([U]::Text([U]::GetDlgItem($panel, 39)) -match 'sanatçı topluluğu$')
   Check 'song button and its service arrow show' ([U]::IsWindowVisible([U]::GetDlgItem($panel, 16)) -and [U]::IsWindowVisible([U]::GetDlgItem($panel, 20))); Screenshot $panel panel-song
-  Command $panel 2; Start-Sleep 1; $seen = $false; foreach ($i in 1..60) { if ([U]::IsWindowVisible($popup)) { $seen = $true; break }; Start-Sleep -Milliseconds 200 }
-  Screenshot $popup popup; Check 'a new song pops up' $seen
-  Start-Sleep -Milliseconds 5600; Check 'the pop-up goes away' (-not [U]::IsWindowVisible($popup))
+  Command $panel 2; $told = ''; foreach ($i in 1..15) { Start-Sleep 1; $told = "$(Toasts)"; if ($told -match 'Şarkı &amp; 2') { break } }
+  Check 'a new song is told to Windows' ($told -match 'Şarkı &amp; 2') $told
+  Tray 0x202; Screenshot $panel panel-rested
+  Command $main 21; Start-Sleep 1; $history = [U]::Find($app.Id, 'RadioletHistory'); Check 'history opens' ([U]::IsWindowVisible($history)); Screenshot $history history
+  [void][U]::PostMessage($history, 0x111, [IntPtr]2, [IntPtr]0); Start-Sleep -Milliseconds 600
 
   $options = [U]::Find($app.Id, 'RadioletSettings'); $rows = [U]::GetDlgItem($options, 50); $file = "$Out\appdata\radiolet\settings.txt"
   function Setting($key) { Start-Sleep -Milliseconds 300; if ((Get-Content $file -Raw) -match "$key=(\d+)") { $Matches[1] } }

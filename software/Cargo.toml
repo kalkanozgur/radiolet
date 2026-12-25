@@ -7,7 +7,7 @@ license = "MIT"
 [dependencies.windows]
 version = "0.101.0"
 features = [
-    "Data_Json", "Foundation", "Foundation_Collections", "Media_Core", "Media_MediaProperties", "Media_Playback",
+    "Data_Json", "Data_Xml_Dom", "UI_Notifications", "Foundation", "Foundation_Collections", "Media_Core", "Media_MediaProperties", "Media_Playback",
     "Security_Cryptography_Core",
     "Storage_Streams", "Web_Http", "Web_Http_Filters", "Web_Http_Headers",
     "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_UI_Controls", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_Security",

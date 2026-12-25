@@ -27,7 +27,11 @@ Kaldırmak için "Windows ile başlat" ayarını kapat, çık, exe'yi ve `%APPDA
 - Her istasyon kendi ses düzeyini hatırlar.
 - Şarkının yanındaki büyüteç şarkıyı seçili serviste arar; yanındaki ok servis listesini açar, seçilen serviste hemen aranır ve seçim hatırlanır. Spotify, Apple Music veya Qobuz seçiliyse önce Deezer'ın açık kataloğuna şarkıyı sorar, yoksa YouTube'u açar.
 - ⋮ düğmesi ayarları açar; üstte hakkında (ⓘ) ve çıkış bulunur. Ayarlar: Windows ile başlat, açılınca çal, simge tıklamaları, şarkı bildirimi, tampon, şarkı arama düğmesi, 
- Anahtarlar tıklayınca açılıp kapanır, diğer satırlar seçenek listesi açar. Ayarlar `%APPDATA%\radiolet\settings.txt` dosyasında durur.-
+ Anahtarlar tıklayınca açılıp kapanır, diğer satırlar seçenek listesi açar. Ayarlar `%APPDATA%\radiolet\settings.txt` dosyasında durur.
+- Çalan, istasyon listesinin üstünde durur: şarkı, sanatçı ve istasyon. Satıra sığmayan ad bir kez sonuna kadar kayar (fare üstüne gelince yeniden); Windows animasyonları kapalıysa yerine ipucu gösterir. Windows'un medya kartında da aynı şarkı görünür.
+- Yeni şarkı Windows bildirimiyle duyurulur: fare üstündeyken kapanmaz, "Şarkıyı ara" düğmesi vardır, tıklayınca panel açılır. "Rahatsız etmeyin" açıkken görünmez.
+- Windows 11'de simge ilk çalıştırmada saatin yanına konur; gizli listeye alırsan orada kalır.
+- Sonraki düğmesinin yanındaki saat düğmesi geçmişi açar: istasyon ve şarkı, son 200 kayıt, yalnız bu bilgisayarda `%APPDATA%\radiolet\history.txt` dosyasında. Şarkıya (büyüteç) tıklayınca aranır; çöp kutusu siler, ayarlarda geçmişi kapatmak da siler.
 
 ## Ağ bağlantıları
 Yalnız şunlara bağlanır: çaldığın istasyon, radio-browser.info (arama sayfası açıkken: yazdığın metin, ülken; öneriler açıksa dinlediğin türler ve türü bilinmeyen istasyonların adresi), Deezer (büyütece basınca şarkı adını sorar), MusicBrainz (sanatçı adları, yalnız anahtarı açıkken), GitHub (günde bir sürüm denetimi; "Yeni sürümü haber ver" ile kapanır).
