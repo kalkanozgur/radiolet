@@ -1,10 +1,11 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-25 11:15 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-25 11:35 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
 Windows sürümü v0.1.0 olarak yayımlandı. Android uygulaması (telefon + TV) telefonda (Galaxy M21, Android 12) ve TV'de (Vestel, Android 14) çalışıyor; `main`'de, yayımlanmadı. iOS başlamadı.
 
 ## Son yapılanlar
+- Windows: "Sana göre" önerisi (`suggest.rs`, `listen.txt`, varsayılan kapalı); yayında yok
 - Windows: canlı arama, ülke rozeti, dinleyip artıyla ekleme (`search.rs`, `info.txt`); yayında yok
 - Windows: yeni panel ve ayarlar, kule simgesi (`icon.rs`), kırmızı "Bağlantı yok" durumu; yayında yok
 - Windows: önceki, oynat/duraklat, sonraki; kulaklık ve klavye tuşu (`tell_windows`, `WM_MEDIA_KEY`), panelde düğme (`App::step`); yayında yok, sonraki sürüme girecek
@@ -34,7 +35,7 @@ Windows sürümü v0.1.0 olarak yayımlandı. Android uygulaması (telefon + TV)
 
 ## Sıradaki adımlar (sırayla)
 1. Birkaç gün gerçek kullanım; eksikleri not et
-2. Onaylanan plan: "Sana göre" (dinleme süresi + tür, varsayılan kapalı, arama sayfasının boş hâli), sonra şarkıdan tür (Deezer, ayrı anahtar)
+2. Kullanıcı kararı bekleniyor: şarkıdan tür MusicBrainz ile mi (Deezer yetersiz, `research/measurements/2026-12-25_genre-sources.md`); şarkı arama düğmesinin yeni görünümü (konsey: 🔍+▾ menü, ayarda yalnız aç/kapa)
 3. Mi Stick denemesi; sonra imza anahtarı ve `release.yml`'e APK (Windows sürümüyle aynı yayına)
 4. Marka tescili taraması (ilk yayından önce yapılmadı)
 

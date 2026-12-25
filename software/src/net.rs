@@ -16,6 +16,7 @@ use windows::{
 };
 
 const API: &str = "https://all.api.radio-browser.info/json/stations/search?hidebroken=true&order=clickcount&reverse=true&limit=40";
+const BY_URL: &str = "https://all.api.radio-browser.info/json/stations/byurl?url=";
 
 /// Without this Windows stores streams on disk and answers a reconnect with the old audio.
 pub fn client() -> Result<HttpClient> {
@@ -31,6 +32,7 @@ pub struct Found {
     pub info: Info,
     /// The line under the name: country, genres and bit rate.
     pub detail: String,
+    pub clicks: u32,
 }
 
 fn geo_name(code: &str) -> Option<String> {
@@ -80,22 +82,23 @@ pub fn is_released(words: &str) -> Result<bool> {
     Ok(answer.GetNamedNumber(h!("total"))? > 0.0)
 }
 
-/// The most played stations whose name has `query`, in one country when `country` is given.
-pub fn search(query: &str, country: &str) -> Result<Vec<Found>> {
+fn escape(text: &str) -> Result<String> {
+    Ok(Uri::EscapeComponent(&HSTRING::from(text))?.to_string_lossy())
+}
+
+fn get_array(url: String) -> Result<JsonArray> {
     let client = client()?;
     client
         .DefaultRequestHeaders()?
         .UserAgent()?
         .TryParseAdd(h!("radiolet/0.1"))?;
-    let name = Uri::EscapeComponent(&HSTRING::from(query))?.to_string_lossy();
-    let mut url = format!("{API}&name={name}");
-    // An empty code is a filter too: it finds only stations without a country.
-    if !country.is_empty() {
-        url = format!("{url}&countrycode={country}");
-    }
     let response = client.GetAsync(&Uri::CreateUri(&url.into())?)?.join()?;
     response.EnsureSuccessStatusCode()?;
-    let list = JsonArray::Parse(&response.Content()?.ReadAsStringAsync()?.join()?)?;
+    JsonArray::Parse(&response.Content()?.ReadAsStringAsync()?.join()?)
+}
+
+fn stations_at(url: String) -> Result<Vec<Found>> {
+    let list = get_array(url)?;
     let mut found = Vec::new();
     for i in 0..list.Size()? {
         let o = list.GetObjectAt(i)?;
@@ -123,9 +126,38 @@ pub fn search(query: &str, country: &str) -> Result<Vec<Found>> {
             station,
             info,
             detail,
+            clicks: o.GetNamedNumber(h!("clickcount")).unwrap_or(0.0) as u32,
         });
     }
     Ok(found)
+}
+
+fn filtered(url: String, country: &str) -> Result<Vec<Found>> {
+    // An empty code is a filter too: it finds only stations without a country.
+    if country.is_empty() {
+        stations_at(url)
+    } else {
+        stations_at(format!("{url}&countrycode={country}"))
+    }
+}
+
+/// The most played stations whose name has `query`, in one country when `country` is given.
+pub fn search(query: &str, country: &str) -> Result<Vec<Found>> {
+    filtered(format!("{API}&name={}", escape(query)?), country)
+}
+
+/// The most played stations of one genre.
+pub fn tagged(tag: &str, country: &str) -> Result<Vec<Found>> {
+    filtered(format!("{API}&tag={}&tagExact=true", escape(tag)?), country)
+}
+
+/// What the directory knows about an address; none when it is not listed there.
+pub fn info_of(url: &str) -> Result<Option<Info>> {
+    let found = stations_at(format!("{BY_URL}{}", escape(url)?))?;
+    Ok(found
+        .into_iter()
+        .map(|f| f.info)
+        .find(|i| !i.tags.is_empty()))
 }
 
 fn read(stream: &IInputStream, count: u32) -> Result<Vec<u8>> {

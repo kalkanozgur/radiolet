@@ -123,11 +123,21 @@ fn parse_info(text: &str) -> HashMap<String, Info> {
     text.lines().filter_map(line).collect()
 }
 
+/// Genres of the stations in `DEFAULTS`, in the same order; the directory knows other addresses.
+const DEFAULT_TAGS: [&str; 5] = [
+    "pop",
+    "pop,rock",
+    "turkish pop",
+    "pop",
+    "turkish pop,arabesk",
+];
+
 pub fn load_info() -> HashMap<String, Info> {
     // The stations every new list starts with are all Turkish.
     let mut known: HashMap<_, _> = parse(DEFAULTS)
         .into_iter()
-        .map(|s| (s.url, Info::new("TR", "")))
+        .zip(DEFAULT_TAGS)
+        .map(|(s, tags)| (s.url, Info::new("TR", tags)))
         .collect();
     let text = fs::read_to_string(dir().join("info.txt")).unwrap_or_default();
     known.extend(parse_info(&text));

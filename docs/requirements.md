@@ -11,6 +11,7 @@ Windows tepsisinden, Android telefondan ve televizyondan radyo dinlemek; çok az
 | F3 | Ses düzeyi; son istasyon ve ses hatırlanır | Var |
 | F4 | Yayın kopunca yeniden bağlanma | Var |
 | F5 | radio-browser.info üzerinden yazarken arama, eklemeden dinleme, ekleme | Var |
+| F15 | İsteğe bağlı istasyon önerisi; dinleme geçmişi yalnız bilgisayarda, kapatınca silinir | Var |
 | F6 | Çalan şarkı adı (ICY gönderen istasyonlarda) | Var |
 | F7 | Bağlanırken simge yeşil-turuncu yanıp söner; bağlantı yokken kırmızıdır | Var |
 | F8 | Android sürümü (aşağıda) ve iOS sürümü | Android telefonda ve TV'de çalışıyor; iOS TBD |

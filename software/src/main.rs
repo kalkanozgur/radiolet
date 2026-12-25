@@ -8,6 +8,7 @@ mod search;
 mod settings;
 mod stations;
 mod stream;
+mod suggest;
 mod update;
 
 use net::Found;
@@ -98,6 +99,8 @@ struct App {
     volumes: HashMap<String, u32>,
     muted: bool,
     waited: u32,
+    /// Watchdog rounds with sound, towards the next minute of history.
+    heard: u32,
     /// Audio is really coming through, not just requested.
     connected: bool,
     blink: bool,
@@ -354,13 +357,28 @@ impl App {
             return;
         }
         match self.state() {
-            MediaPlaybackState::Playing => self.waited = 0,
+            MediaPlaybackState::Playing => {
+                self.waited = 0;
+                self.note_listening();
+            }
             MediaPlaybackState::Opening | MediaPlaybackState::Buffering => self.waited += 1,
             _ => self.waited += 2, // ended or failed: no point in waiting as long
         }
         if self.waited >= 3 {
             self.lost = true;
             self.connect();
+        }
+    }
+
+    /// Every twelfth round of sound is a minute of history.
+    fn note_listening(&mut self) {
+        if !self.settings.suggest || self.muted || self.volume == 0 {
+            return;
+        }
+        self.heard += 1;
+        if let Some(s) = self.current.as_ref().filter(|_| self.heard >= 12) {
+            self.heard = 0;
+            suggest::record(&s.url);
         }
     }
 
@@ -693,6 +711,7 @@ fn run() -> Result<()> {
             volumes,
             muted: false,
             waited: 0,
+            heard: 0,
             connected: false,
             blink: false,
             lost: false,

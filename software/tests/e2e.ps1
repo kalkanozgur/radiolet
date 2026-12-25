@@ -185,7 +185,7 @@ $seen = foreach ($i in 1..10) {
   Command $options 2; Start-Sleep -Milliseconds 300; Tray 0x205; Check 'right click plays the next station' ((Status) -match 'Drop') (Status)
   Command $main 18; Start-Sleep 4; Check 'mute' ((Status) -eq 'Sessiz: Drop' -or (Status) -match 'Bağlanıyor') (Status); Command $main 18
   Command $main 15; Start-Sleep -Milliseconds 400; Choose 4; Pick-Item $options 2; $got = "$(Setting left_click) $(Setting right_click)"; Check 'one click always opens the panel' ($got -eq '1 0') $got
-  Choose 8; Start-Sleep -Milliseconds 300; Check 'about page' ([int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value) -eq 4); Screenshot $options about
+  Choose 9; Start-Sleep -Milliseconds 300; Check 'about page' ([int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value) -eq 4); Screenshot $options about
   Command $options 2; Command $options 2; Start-Sleep -Milliseconds 300
 
   Command $main 1001; Start-Sleep -Milliseconds 300; Command $main 101; Command $main 1003; Start-Sleep -Milliseconds 300; Command $main 107
