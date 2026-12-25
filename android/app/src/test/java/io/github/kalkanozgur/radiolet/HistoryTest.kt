@@ -56,6 +56,15 @@ class HistoryTest {
     }
 
     @Test
+    fun onlyALaterReleaseIsOffered() {
+        assertTrue(Update.newer("0.2.0", "v0.2.1"))
+        assertTrue(Update.newer("0.9.0", "v0.10.0"))
+        assertEquals(false, Update.newer("0.2.0", "v0.2.0"))
+        assertEquals(false, Update.newer("1.0.0", "v0.9.9"))
+        assertEquals(false, Update.newer("0.2.0", "v0.3.0-rc1"))
+    }
+
+    @Test
     fun recentListeningCountsMore() {
         val log = listOf(Listened(100, "old", 60), Listened(190, "new", 30))
         assertEquals(listOf("new", "old"), Suggest.liked(log, 190).map { it.first })

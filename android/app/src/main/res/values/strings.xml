@@ -58,5 +58,11 @@
     <string name="keep_listening">Öneri için dinleme süresi tut</string>
     <string name="suggested">Önerilen</string>
     <string name="popular">Popüler</string>
+    <string name="check_update">Güncellemeyi denetle</string>
+    <string name="update_found">Yeni sürüm: %1$s</string>
+    <string name="update_now">Güncelle</string>
+    <string name="update_loading">Güncelleme indiriliyor…</string>
+    <string name="up_to_date">Sürüm güncel.</string>
+    <string name="update_failed">Güncelleme yapılamadı.</string>
     <string name="search_failed">Arama yapılamadı. İnternet bağlantını kontrol edip yeniden dene.</string>
 </resources>
