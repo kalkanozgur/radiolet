@@ -30,11 +30,12 @@ The interface is in Turkish. To remove it, turn off "Windows ile başlat", quit,
  Switches flip on a click; the other rows open a list of choices. They are saved in `%APPDATA%\radiolet\settings.txt`.
 - What is playing stands above the station list: song, artist and station. A name too long for its line slides to its end once (again when the mouse comes over it); with Windows animations off a tooltip shows it instead. Windows' own media card shows the same song.
 - A new song is told with a Windows notification: it stays while the mouse is over it, has a "search the song" button and opens the panel when clicked. It does not show while Do not disturb is on.
+- The notification shows the song's cover and a magnifier button; the history adds genre and year; stations show their logo where one is known.
 - On Windows 11 the icon is put beside the clock on the first run; if you move it to the hidden list, it stays there.
 - The clock button beside next opens the history: station and song, the last 200, kept only on this computer in `%APPDATA%\radiolet\history.txt`. Click a song (the magnifier) to look it up; the bin clears it, and turning the history off in the settings deletes it.
 
 ## Network
-It connects only to the station you play, radio-browser.info (while the search page is open: what you type, your country, and with suggestions on the genres you hear and the addresses of stations without a genre), Deezer (asked for the song when you click the magnifier), MusicBrainz (artist names, only with its switch on) and GitHub (a daily version check; "Yeni sürümü haber ver" turns it off).
+It connects only to the station you play, radio-browser.info (while the search page is open: what you type, your country, and with suggestions on the genres you hear and the addresses of stations without a genre), the station logos' addresses (radio-browser.info is asked once for each station in your list, by its address and else its name, then the picture is fetched from the address it gives), Deezer (the song name at every change, for the cover, genre and year; "Cover and song facts (Deezer)" turns it off; and when you click the magnifier), MusicBrainz (artist names, only with its switch on) and GitHub (a daily version check; "Yeni sürümü haber ver" turns it off).
 
 ## Folder structure
 ```

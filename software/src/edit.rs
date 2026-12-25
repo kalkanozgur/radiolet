@@ -164,6 +164,7 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
                 Some(panel::Row {
                     name: station.name.clone(),
                     badge: a.badge(station),
+                    logo: Some(station.url.clone()),
                     current: false,
                     result: None,
                     faded: false,

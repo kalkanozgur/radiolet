@@ -1,8 +1,10 @@
 #![windows_subsystem = "windows"]
+mod art;
 mod edit;
 mod history;
 mod icon;
 mod lang;
+mod logos;
 mod marquee;
 mod net;
 mod panel;
@@ -58,6 +60,8 @@ const WM_STATE: u32 = WM_APP + 3;
 const WM_SOURCE: u32 = WM_APP + 4;
 const WM_MEDIA_KEY: u32 = WM_APP + 5;
 const WM_TOAST: u32 = WM_APP + 6;
+const WM_ART: u32 = WM_APP + 7;
+const WM_LOGOS: u32 = WM_APP + 8;
 
 const TIMER_WATCHDOG: usize = 1;
 const TIMER_BLINK: usize = 2;
@@ -658,12 +662,37 @@ extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
             _ => {}
         },
         WM_SONG if wp.0 as u32 == PLAY_ID.load(SeqCst) => {
-            app(|a| {
+            let (details, hwnd) = app(|a| {
                 a.note_song();
                 a.tell_windows();
+                let wanted = a.settings.popup || a.settings.history;
+                (a.settings.details && wanted, a.hwnd.0 as isize)
             });
             refresh();
-            popup::song_changed();
+            let song = lock(&SONG).clone();
+            // Station names and slogans have no dash; only songs are worth asking about.
+            if details && song.contains(" - ") {
+                art::fetch(wp.0 as u32, song, hwnd);
+            } else {
+                popup::song_changed(false);
+            }
+        }
+        WM_ART if wp.0 as u32 == PLAY_ID.load(SeqCst) => {
+            let found = lock(&art::FOUND).take();
+            let current = lock(&SONG).clone();
+            // The next song may have begun while this one was looked up.
+            if let Some((_, art)) = found.filter(|(_, art)| art.song == current) {
+                if !art.facts.is_empty() && app(|a| a.settings.history) {
+                    history::describe(&art.song, &art.facts);
+                }
+                popup::song_changed(art.cover);
+            }
+        }
+        WM_LOGOS => {
+            let panel = app(|a| a.panel);
+            panel::refresh_lists();
+            panel::refresh_logo(panel);
+            panel::repaint(panel, None);
         }
         WM_TOAST => popup::clicked(wp.0),
         WM_DESTROY => {
