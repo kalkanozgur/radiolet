@@ -391,7 +391,6 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
                 Some(panel::Row {
                     name: found.station.name.clone(),
                     badge,
-                    logo: None,
                     current: a.playing && a.is_current(&found.station),
                     result: Some((
                         found.detail.clone(),

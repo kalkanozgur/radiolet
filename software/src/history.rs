@@ -173,7 +173,6 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
                     badge: h.station.chars().take(1).collect(),
                     current: false,
                     // The day without the year, then the time.
-                    logo: None,
                     result: Some((
                         [&h.station, &h.facts, h.when.get(5..).unwrap_or("")]
                             .into_iter()

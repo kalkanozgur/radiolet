@@ -30,7 +30,7 @@ Kaldırmak için "Windows ile başlat" ayarını kapat, çık, exe'yi ve `%APPDA
  Anahtarlar tıklayınca açılıp kapanır, diğer satırlar seçenek listesi açar. Ayarlar `%APPDATA%\radiolet\settings.txt` dosyasında durur.
 - Çalan, istasyon listesinin üstünde durur: şarkı, sanatçı ve istasyon. Satıra sığmayan ad bir kez sonuna kadar kayar (fare üstüne gelince yeniden); Windows animasyonları kapalıysa yerine ipucu gösterir. Windows'un medya kartında da aynı şarkı görünür.
 - Yeni şarkı Windows bildirimiyle duyurulur: fare üstündeyken kapanmaz, "Şarkıyı ara" düğmesi vardır, tıklayınca panel açılır. "Rahatsız etmeyin" açıkken görünmez.
-- Bildirimde şarkının kapağı ve büyüteç düğmesi bulunur; geçmişe tarz ve yıl eklenir; logosu bilinen istasyonlar logosuyla görünür.
+- Bildirimde şarkının kapağı ve büyüteç düğmesi bulunur; geçmişe tarz ve yıl eklenir; çalan istasyonun logosu biliniyorsa üstteki kartta görünür.
 - Windows 11'de simge ilk çalıştırmada saatin yanına konur; gizli listeye alırsan orada kalır.
 - Sonraki düğmesinin yanındaki saat düğmesi geçmişi açar: istasyon ve şarkı, son 200 kayıt, yalnız bu bilgisayarda `%APPDATA%\radiolet\history.txt` dosyasında. Şarkıya (büyüteç) tıklayınca aranır; çöp kutusu siler, ayarlarda geçmişi kapatmak da siler.
 

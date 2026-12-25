@@ -15,7 +15,7 @@ use windows::{
         Foundation::*,
         Graphics::{Dwm::*, Gdi::*},
         System::{Registry::*, SystemInformation::GetTickCount64},
-        UI::{Controls::*, Input::KeyboardAndMouse::*, Shell::*, WindowsAndMessaging::*},
+        UI::{Controls::*, HiDpi::*, Input::KeyboardAndMouse::*, Shell::*, WindowsAndMessaging::*},
     },
     core::{BOOL, HSTRING, PCSTR, PCWSTR, Result, w},
 };
@@ -561,6 +561,13 @@ pub fn apply_theme(panel: HWND, list: Option<HWND>) {
 pub fn place(owner: HWND, panel: HWND, height: i32, flags: SET_WINDOW_POS_FLAGS) {
     // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
     unsafe {
+        let (gap, size) = (px(12), SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        let _ = SetWindowPos(panel, None, 0, 0, px(WIDTH), px(height), size);
+        // In real pixels from here on: when a screen of another scale is plugged in, Windows
+        // scales this app's coordinates but not the tray's, and the panel lands mid-screen.
+        let own = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        let mut window = RECT::default();
+        let _ = GetWindowRect(panel, &mut window);
         let id = NOTIFYICONIDENTIFIER {
             cbSize: size_of::<NOTIFYICONIDENTIFIER>() as u32,
             hWnd: owner,
@@ -587,7 +594,8 @@ pub fn place(owner: HWND, panel: HWND, height: i32, flags: SET_WINDOW_POS_FLAGS)
             MonitorFromPoint(anchor, MONITOR_DEFAULTTONEAREST),
             &mut info,
         );
-        let (area, gap, width, height) = (info.rcWork, px(12), px(WIDTH), px(height));
+        let (area, width) = (info.rcWork, window.right - window.left);
+        let height = window.bottom - window.top;
         // Clamping to the work area also handles taskbars on the other screen edges.
         let x = (anchor.x - width / 2)
             .min(area.right - width - gap)
@@ -595,7 +603,8 @@ pub fn place(owner: HWND, panel: HWND, height: i32, flags: SET_WINDOW_POS_FLAGS)
         let y = (anchor.y - height)
             .min(area.bottom - height - gap)
             .max(area.top + gap);
-        let _ = SetWindowPos(panel, Some(HWND_TOPMOST), x, y, width, height, flags);
+        let _ = SetWindowPos(panel, Some(HWND_TOPMOST), x, y, 0, 0, flags | SWP_NOSIZE);
+        SetThreadDpiAwarenessContext(own);
     }
 }
 
@@ -615,8 +624,6 @@ pub struct Row {
     pub name: String,
     /// The country code, or the first letter of the name.
     pub badge: String,
-    /// The station's address, to show its logo instead of the badge once there is one.
-    pub logo: Option<String>,
     pub current: bool,
     /// A second line, and what stands at the right end.
     pub result: Option<(String, Mark)>,
@@ -665,12 +672,9 @@ pub fn draw_row(item: &DRAWITEMSTRUCT, row: Option<Row>, marked: bool) {
         right: r.left + px(34),
         bottom: middle + px(13),
     };
-    let logo = row.logo.as_deref();
-    if !logo.is_some_and(|url| logos::draw(dc, url, &badge)) {
-        fill_round(dc, &badge, theme.card, px(6));
-        let color = if current { theme.accent } else { theme.dim };
-        text(dc, &row.badge, badge, fonts.small, color, DT_CENTER);
-    }
+    fill_round(dc, &badge, theme.card, px(6));
+    let color = if current { theme.accent } else { theme.dim };
+    text(dc, &row.badge, badge, fonts.small, color, DT_CENTER);
     r.left += px(44);
     r.right -= px(8);
     let Some((detail, mark)) = row.result else {
@@ -913,7 +917,6 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
                 Some(Row {
                     name: station.name.clone(),
                     badge: a.badge(station),
-                    logo: Some(station.url.clone()),
                     current: a.is_current(station),
                     result: None,
                     faded: false,
