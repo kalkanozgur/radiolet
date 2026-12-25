@@ -16,6 +16,7 @@ use windows::{
 };
 
 const API: &str = "https://all.api.radio-browser.info/json/stations/search?hidebroken=true&order=clickcount&reverse=true&limit=40";
+const ARTISTS: &str = "https://musicbrainz.org/ws/2/artist/?fmt=json&limit=1&query=";
 const BY_URL: &str = "https://all.api.radio-browser.info/json/stations/byurl?url=";
 
 /// Without this Windows stores streams on disk and answers a reconnect with the old audio.
@@ -151,6 +152,52 @@ pub fn tagged(tag: &str, country: &str) -> Result<Vec<Found>> {
     filtered(format!("{API}&tag={}&tagExact=true", escape(tag)?), country)
 }
 
+/// The tags MusicBrainz' listeners gave an artist of exactly this name; none when it has no
+/// such artist. The service asks for a name with a way to reach the program, and at most one
+/// request a second.
+pub fn artist_tags(artist: &str) -> Result<Vec<String>> {
+    let client = client()?;
+    let agent = HSTRING::from(concat!(
+        "radiolet/",
+        env!("CARGO_PKG_VERSION"),
+        " (https://github.com/kalkanozgur/radiolet)"
+    ));
+    client
+        .DefaultRequestHeaders()?
+        .UserAgent()?
+        .TryParseAdd(&agent)?;
+    // Quotes and backslashes would end the phrase in the service's query language.
+    let phrase = format!("artist:\"{}\"", artist.replace(['"', '\\'], " "));
+    let url = format!("{ARTISTS}{}", escape(&phrase)?);
+    let response = client.GetAsync(&Uri::CreateUri(&url.into())?)?.join()?;
+    response.EnsureSuccessStatusCode()?;
+    let answer = JsonObject::Parse(&response.Content()?.ReadAsStringAsync()?.join()?)?;
+    let list = answer.GetNamedArray(h!("artists"))?;
+    if list.Size()? == 0 {
+        return Ok(Vec::new());
+    }
+    let first = list.GetObjectAt(0)?;
+    if first
+        .GetNamedString(h!("name"))?
+        .to_string_lossy()
+        .to_lowercase()
+        != artist.to_lowercase()
+    {
+        return Ok(Vec::new());
+    }
+    let mut tags = Vec::new();
+    if let Ok(list) = first.GetNamedArray(h!("tags")) {
+        for i in 0..list.Size()? {
+            tags.push(
+                list.GetObjectAt(i)?
+                    .GetNamedString(h!("name"))?
+                    .to_string_lossy(),
+            );
+        }
+    }
+    Ok(tags)
+}
+
 /// What the directory knows about an address; none when it is not listed there.
 pub fn info_of(url: &str) -> Result<Option<Info>> {
     let found = stations_at(format!("{BY_URL}{}", escape(url)?))?;
@@ -282,6 +329,12 @@ mod tests {
     fn live_search() {
         assert!(!search("trt haber", "").unwrap().is_empty());
         assert!(!search("", "TR").unwrap().is_empty());
+    }
+
+    #[test]
+    #[ignore]
+    fn live_artist() {
+        assert!(artist_tags("Tarkan").unwrap().iter().any(|t| t == "pop"));
     }
 
     #[test]

@@ -92,6 +92,8 @@ pub struct Settings {
     pub updates: bool,
     /// Keep what is listened to and suggest stations from it.
     pub suggest: bool,
+    /// Also count the artists heard and ask MusicBrainz about them.
+    pub artists: bool,
 }
 
 impl Default for Settings {
@@ -106,6 +108,7 @@ impl Default for Settings {
             popup: true,
             updates: true,
             suggest: false,
+            artists: false,
         }
     }
 }
@@ -130,6 +133,7 @@ impl Settings {
                 "song_popup" => s.popup = value == 1,
                 "update_check" => s.updates = value == 1,
                 "suggestions" => s.suggest = value == 1,
+                "artist_genres" => s.artists = value == 1,
                 _ => {}
             }
         }
@@ -139,7 +143,7 @@ impl Settings {
 
     fn text(&self) -> String {
         format!(
-            "left_click={}\nright_click={}\nbuffer={}\nsong_search={}\nplay_on_open={}\nsong_popup={}\nupdate_check={}\nsuggestions={}\nsong_button={}\n",
+            "left_click={}\nright_click={}\nbuffer={}\nsong_search={}\nplay_on_open={}\nsong_popup={}\nupdate_check={}\nsuggestions={}\nsong_button={}\nartist_genres={}\n",
             self.left,
             self.right,
             self.buffer,
@@ -148,7 +152,8 @@ impl Settings {
             self.popup as u8,
             self.updates as u8,
             self.suggest as u8,
-            self.song_button as u8
+            self.song_button as u8,
+            self.artists as u8
         )
     }
 
@@ -317,9 +322,9 @@ thread_local! {
 }
 
 /// Row heights in 96 dpi pixels: the row itself, and a group's name above its first row.
-const ROW: i32 = 34;
-const HEADING: i32 = 24;
-const GAP: i32 = 10;
+const ROW: i32 = 32;
+const HEADING: i32 = 22;
+const GAP: i32 = 8;
 
 fn rows() -> Vec<Setting> {
     let row = |name: &str, value, above, heading, first, last| Setting {
@@ -406,6 +411,15 @@ fn rows() -> Vec<Setting> {
         row(
             "Öneri için geçmiş tut",
             Switch(s.suggest),
+            0,
+            "",
+            false,
+            false,
+        ),
+        // Names where the artists go, because they leave the computer.
+        row(
+            "Şarkıcıyı MusicBrainz'e sor",
+            Switch(s.artists),
             0,
             "",
             false,
@@ -532,10 +546,19 @@ fn activate(hwnd: HWND) {
         8 => {
             s.suggest = !s.suggest;
             if !s.suggest {
+                s.artists = false;
                 suggest::forget();
             }
         }
-        9 => return show_page(hwnd, true),
+        9 => {
+            s.artists = !s.artists;
+            if s.artists {
+                s.suggest = true;
+            } else {
+                suggest::forget_artists();
+            }
+        }
+        10 => return show_page(hwnd, true),
         _ => return,
     }
     stream::BUFFER_MS.store(BUFFERS[s.buffer].1, SeqCst);
@@ -635,7 +658,7 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 w!("Ayarlar"),
                 ID_LIST,
                 ROWS,
-                [12, 48, 308, 472],
+                [12, 48, 308, 478],
             ),
             (
                 w!("BUTTON"),
@@ -683,6 +706,7 @@ mod tests {
             popup: false,
             updates: false,
             suggest: true,
+            artists: true,
         };
         assert_eq!(Settings::parse(&s.text()), s);
         let old = Settings::parse("song_search=7");

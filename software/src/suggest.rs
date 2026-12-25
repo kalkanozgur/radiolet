@@ -1,5 +1,6 @@
 //! "For you": what was listened to, kept on this computer, and which genres that points at.
-//! Off until asked for; turning it off deletes the history.
+//! Off until asked for; turning it off deletes the history. With a second switch the artists of
+//! the songs heard are counted too, and MusicBrainz is asked what kind of music they make.
 use crate::{
     net::{self, Found},
     stations::{self, Info, Station},
@@ -8,7 +9,8 @@ use std::{
     collections::HashMap,
     fs,
     path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
+    thread,
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use windows::core::Result;
 
@@ -20,6 +22,27 @@ pub const ENOUGH_MINUTES: u32 = 30;
 /// Tags that name no kind of music.
 const EMPTY_TAGS: [&str; 10] = [
     "radio", "radyo", "fm", "music", "müzik", "turkey", "türkiye", "turkiye", "live", "online",
+];
+
+/// Lines of artists kept at most.
+const ARTIST_LINES: usize = 500;
+/// The genres an artist's tags are turned into, as the station directory spells them. Anything
+/// else (nationalities, instruments, jokes) is dropped.
+const GENRES: [(&str, &str); 14] = [
+    ("turkish pop", "turkish pop"),
+    ("arabesk", "arabesk"),
+    ("folk", "folk"),
+    ("hip hop", "hip hop"),
+    ("rap", "hip hop"),
+    ("metal", "metal"),
+    ("rock", "rock"),
+    ("grunge", "rock"),
+    ("jazz", "jazz"),
+    ("classical", "classical"),
+    ("electro", "electronic"),
+    ("dance", "dance"),
+    ("pop", "pop"),
+    ("blues", "blues"),
 ];
 
 /// Minutes of one station on one day.
@@ -81,6 +104,110 @@ pub fn record(url: &str) {
 
 pub fn forget() {
     let _ = fs::remove_file(path());
+    forget_artists();
+}
+
+pub fn forget_artists() {
+    let _ = fs::remove_file(stations::dir().join("artists.txt"));
+    let _ = fs::remove_file(stations::dir().join("genres.txt"));
+}
+
+/// The artist of an "Artist - Song" title; none for adverts, programme names and web addresses.
+fn artist_of(title: &str, station: &str) -> Option<String> {
+    let artist = title.split_once(" - ")?.0.trim();
+    let lower = artist.to_lowercase();
+    let junk = ["http", "www.", ".com", "reklam"]
+        .iter()
+        .any(|j| lower.contains(j));
+    let plain = (2..=60).contains(&artist.chars().count()) && !artist.contains(char::is_control);
+    (plain && !junk && lower != station.to_lowercase()).then(|| artist.into())
+}
+
+/// One more song of its artist. The lines have the shape of the listening log, the artist in the
+/// place of the address and songs in the place of minutes.
+pub fn record_song(title: &str, station: &str) {
+    let Some(artist) = artist_of(title, station) else {
+        return;
+    };
+    let file = stations::dir().join("artists.txt");
+    let mut log = parse(&fs::read_to_string(&file).unwrap_or_default());
+    add_minute(&mut log, &artist, today());
+    let skip = log.len().saturating_sub(ARTIST_LINES);
+    let text: String = log[skip..]
+        .iter()
+        .map(|h| format!("{}\t{}\t{}\n", h.day, h.url, h.minutes))
+        .collect();
+    let _ = fs::write(file, text);
+}
+
+fn genres_of(tags: &[String]) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for tag in tags {
+        let tag = tag.to_lowercase();
+        // The first match only, so "turkish pop" does not count as "pop" as well.
+        if let Some((_, genre)) = GENRES.iter().find(|(word, _)| tag.contains(word))
+            && !found.iter().any(|f| f == genre)
+        {
+            found.push((*genre).into());
+        }
+    }
+    found
+}
+
+/// Genres of the most heard artists, asking about the ones not asked before. Stored as the
+/// station information is, with the artist in the place of the address.
+fn artist_genres() -> Vec<(String, f64)> {
+    let file = stations::dir().join("genres.txt");
+    let mut text = fs::read_to_string(&file).unwrap_or_default();
+    let log = parse(&fs::read_to_string(stations::dir().join("artists.txt")).unwrap_or_default());
+    let heard = favourites(&log, today());
+    let mut known = HashMap::new();
+    let mut asked = false;
+    for (artist, _) in heard.iter().take(8) {
+        let saved = text
+            .lines()
+            .find_map(|l| l.strip_prefix(artist)?.strip_prefix('\t'));
+        let tags = match saved {
+            Some(tags) => tags.to_owned(),
+            None => {
+                if asked {
+                    thread::sleep(Duration::from_millis(1100));
+                }
+                asked = true;
+                // A busy service is asked again another time.
+                let Ok(tags) = net::artist_tags(artist) else {
+                    continue;
+                };
+                let tags = genres_of(&tags).join(",");
+                text += &format!("{artist}\t{tags}\n");
+                tags
+            }
+        };
+        known.insert((*artist).to_owned(), Info::new("", &tags));
+    }
+    if asked {
+        let _ = fs::write(file, &text);
+    }
+    profile(&heard, &known)
+}
+
+/// Songs say more than the station they came from; either alone stands for both.
+fn blend(songs: Vec<(String, f64)>, stations: Vec<(String, f64)>) -> Vec<(String, f64)> {
+    if songs.is_empty() {
+        return stations;
+    }
+    if stations.is_empty() {
+        return songs;
+    }
+    let mut all: HashMap<String, f64> = HashMap::new();
+    for (list, part) in [(songs, 0.6), (stations, 0.4)] {
+        for (tag, share) in list {
+            *all.entry(tag).or_default() += part * share;
+        }
+    }
+    let mut all: Vec<_> = all.into_iter().collect();
+    all.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    all
 }
 
 /// Stations by how much they were listened to lately, most first.
@@ -162,6 +289,7 @@ pub fn picks(
     mut info: HashMap<String, Info>,
     listed: &[Station],
     country: &str,
+    artists: bool,
 ) -> Result<Option<Picks>> {
     let log = load();
     if log.iter().map(|h| h.minutes).sum::<u32>() < ENOUGH_MINUTES {
@@ -178,7 +306,8 @@ pub fn picks(
             learned.push(((*url).into(), found));
         }
     }
-    let profile = profile(&heard, &info);
+    let songs = if artists { artist_genres() } else { Vec::new() };
+    let profile = blend(songs, profile(&heard, &info));
     let mut found: Vec<Found> = Vec::new();
     for (tag, _) in profile.iter().take(3) {
         for f in net::tagged(tag, country)? {
@@ -218,6 +347,29 @@ mod tests {
             .map(|h| (h.day, h.url.as_str(), h.minutes))
             .collect();
         assert_eq!(got, [(200, "http://a", 2), (200, "http://b", 1)]);
+    }
+
+    #[test]
+    fn only_artists_of_songs_are_kept_and_their_tags_become_genres() {
+        assert_eq!(
+            artist_of("Tarkan - Kuzu Kuzu", "Metro FM").as_deref(),
+            Some("Tarkan")
+        );
+        assert_eq!(artist_of("Metro FM - Sabah", "metro fm"), None);
+        assert_eq!(artist_of("www.radio.com - x", "A"), None);
+        assert_eq!(artist_of("Haberler", "A"), None);
+        let tags: Vec<String> = [
+            "Turkish",
+            "turkish pop",
+            "alternative rock",
+            "pianist",
+            "grunge",
+        ]
+        .map(String::from)
+        .into();
+        assert_eq!(genres_of(&tags), ["turkish pop", "rock"]);
+        let mixed = blend(vec![("rock".into(), 1.0)], vec![("pop".into(), 1.0)]);
+        assert_eq!(mixed, [("rock".into(), 0.6), ("pop".into(), 0.4)]);
     }
 
     #[test]
