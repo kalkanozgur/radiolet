@@ -39,6 +39,8 @@ struct ContentView: View {
             }
             .sheet(isPresented: $adding) {
                 AddStation { station in
+                    // The address identifies a row: the same one again replaces the old entry.
+                    stations.removeAll { $0.url == station.url }
                     stations.append(station)
                     Stations.save(stations)
                 }

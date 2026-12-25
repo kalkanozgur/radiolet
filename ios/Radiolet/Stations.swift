@@ -23,7 +23,12 @@ enum Stations {
               address.rangeOfCharacter(from: .controlCharacters) == nil,
               let parsed = URL(string: address), let scheme = parsed.scheme?.lowercased(),
               scheme == "http" || scheme == "https" else { return nil }
-        let clean = String(name.map { $0.isNewline || $0 == "\t" ? " " : $0 })
+        // Same steps as Stations.toLine on Android: no control characters or "|", no leading "#".
+        let spaced = name.unicodeScalars.map { (c: Unicode.Scalar) -> Character in
+            c.properties.generalCategory == .control || c == "|" ? " " : Character(c)
+        }
+        let clean = String(spaced).trimmingCharacters(in: .whitespaces)
+            .drop { $0 == "#" }
             .trimmingCharacters(in: .whitespaces)
         return clean.isEmpty ? nil : Station(name: clean, url: address)
     }

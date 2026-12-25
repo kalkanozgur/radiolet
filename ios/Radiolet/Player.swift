@@ -28,6 +28,7 @@ final class Player: ObservableObject {
     func play(_ station: Station) {
         guard let url = URL(string: station.url) else { return }
         current = station
+        song = ""    // the previous station's song must not stay on screen
         try? AVAudioSession.sharedInstance().setActive(true)
         avPlayer.replaceCurrentItem(with: AVPlayerItem(url: url))
         avPlayer.play()
@@ -92,5 +93,21 @@ final class Player: ObservableObject {
             DispatchQueue.main.async { self?.toggle() }
             return .success
         }
+        center.nextTrackCommand.addTarget { [weak self] _ in
+            DispatchQueue.main.async { self?.step(1) }
+            return .success
+        }
+        center.previousTrackCommand.addTarget { [weak self] _ in
+            DispatchQueue.main.async { self?.step(-1) }
+            return .success
+        }
+    }
+
+    /// Next and previous walk through the station list, as on Android.
+    private func step(_ by: Int) {
+        let stations = Stations.load()
+        guard !stations.isEmpty else { return }
+        let now = stations.firstIndex { $0.url == current?.url } ?? -1
+        play(stations[((now + by) % stations.count + stations.count) % stations.count])
     }
 }

@@ -9,6 +9,7 @@ final class RadioletTests: XCTestCase {
     }
 
     func testMakeCleansName() {
+        XCTAssertEqual(Stations.make(name: "# A|B\u{7}", url: "https://x.y/z")?.name, "A B")
         XCTAssertEqual(Stations.make(name: "A\nB", url: " https://x.y/z ")?.name, "A B")
         XCTAssertEqual(Stations.make(name: "A\nB", url: " https://x.y/z ")?.url, "https://x.y/z")
     }
