@@ -17,3 +17,7 @@ _handoff_pack.md
 __pycache__/
 *.pyc
 .venv/
+
+# ios
+/ios/*.xcodeproj/
+/ios/build/

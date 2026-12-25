@@ -1,8 +1,8 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-25 23:15 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-26 00:24 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
-v0.2.x yayında (`radiolet.exe` + imzalı `radiolet.apk`, uygulamalar kendini günceller). Sıradaki iş: **iPhone uygulaması** (yeni oturum); kod henüz yok.
+v0.2.x yayında (`radiolet.exe` + imzalı `radiolet.apk`, uygulamalar kendini günceller). iPhone uygulaması `ios/` altında (ADR-0004, radiolet#33), CI imzasız IPA üretiyor; **iPhone'a kurulmadı**, boş zamana bırakıldı (Todoist).
 
 ## Son yapılanlar
 - 0.2.0: Windows yenilikleri Android'de (#30), Android uygulama içi güncelleme (#31, ADR-0003); 0.2.1: yeni Android simgesi
@@ -14,9 +14,10 @@ v0.2.x yayında (`radiolet.exe` + imzalı `radiolet.apk`, uygulamalar kendini g�
 - Yok
 
 ## Açık sorular
-- iOS kurulumu: karar Sideloadly (ücretsiz, arkadaşın kendi Apple kimliği, 7 günde bir yenileme); ilk eşleştirme kabloyla, sonrası aynı Wi-Fi. TestFlight (99 USD/yıl) seçilmedi
+- iOS kurulumu: karar Sideloadly (ücretsiz, arkadaşın kendi Apple kimliği, 7 günde bir yenileme); ilk eşleştirme kabloyla, sonrası aynı Wi-Fi. TestFlight (99 USD/yıl) seçilmedi. Arkadaş aynı Wi-Fi'da değilse uygulama 7 gün sonra açılmaz; Sideloadly Apple parolası ister (ayrı Apple kimliği önerildi)
 
 ## Yapılacaklar
+- iOS kalanları: kopunca ve görüşme sonrası kendiliğinden devam yok (Android'de var); `release.yml`'e `radiolet.ipa`; uygulama ikonu; README (EN+TR) iOS bölümü
 - Todoist'teki 4 istek `claude/art-and-logos` dalında uygulandı (kapak, büyüteç, logo, tarz/yıl); denenince kapatılacak, radiolet#27 ile birleşti; panel konumu düzeltildi (kullanıcı denedi); favoriler ve bildirimde ara/+ düğmeleri (PR ile birleşti, kullanıcı denedi)
 - Android: M21'de imzalı sürüm; kullanıcının 3 istasyonu yeniden eklenecek (yedek: `~\radiolet-signing\phone-backup-2026-12-25`); gözle: geçmiş yenilenmesi, kartta logo, Spotify araması; TV, bellek
 - Gözle bakılacaklar: koyu açılır menüler, tepside bağlanma animasyonu, Windows medya kartı, toast tıklaması ve düğmesi, simgenin ilk çalıştırmada görünmesi, animasyon kapalıyken ad ipucu, gri simgenin açık görev çubuğunda görünüşü
@@ -28,11 +29,9 @@ v0.2.x yayında (`radiolet.exe` + imzalı `radiolet.apk`, uygulamalar kendini g�
 - Başka DPI ölçekleri denenmedi; arama ve düzenleme sayfaları açık temada gözle bakılmadı
 
 ## Sıradaki adımlar (sırayla)
-1. iOS ilk sürüm (`ios/`, SwiftUI + AVPlayer, bağımlılıksız): istasyon listesi, arka planda çalma (`UIBackgroundModes: audio`), ICY şarkı adı, kilit ekranı; önce ADR-0004
-2. iOS CI: GitHub macOS runner'ında imzasız IPA (depo public, ücretsiz); sonra `release.yml`'e `radiolet.ipa`. Kaynak davranış: `android/` (`Stations.kt`, `Net.kt`: varsayılanlar, temizlik, istasyon adı filtresi)
-3. Sideloadly ile bir iPhone'a kur; ağdan gelen ad/adres güvenilmez, `http` yayınlar için ATS istisnası gerekir
-4. 0.2.1 güncellemesini telefonda uygulama içinden doğrula, sonra arkadaşlara gönder; önerileri gerçek dinlemeyle dene
-5. Marka tescili taraması (ilk yayından önce yapılmadı)
+1. 0.2.1 güncellemesini telefonda uygulama içinden doğrula, sonra arkadaşlara gönder; önerileri gerçek dinlemeyle dene
+2. Marka tescili taraması (ilk yayından önce yapılmadı)
+3. iOS (boş zamanda): web sürümü iTunes + iCloud ve Sideloadly kur (bu PC'de yok), `ios` iş akışı artifact'ındaki IPA'yı yükle (90 günde silinir; Actions > `ios` > Run workflow), çalma/arka plan/şarkı adı/kilit ekranını dene
 
 ## Dokunma
 - `docs/rules/` (kopya; kaynağı ai-skill deposunda)
@@ -44,6 +43,7 @@ v0.2.x yayında (`radiolet.exe` + imzalı `radiolet.apk`, uygulamalar kendini g�
 ## Doğrulama
 - CI (`.github/workflows/ci.yml`) biçim, clippy, birim testi ve derlemeyi dener; ağ testleri ve e2e yalnız yerelde
 - `software/` içinde: `cargo clippy --all-targets -- -D warnings`, `cargo test -- --include-ignored`; ayrıca `software/tests/e2e.ps1` (sürerken test kopyasının tepsi simgesine tıklama; açık olan asıl Radiolet etkilenmez)
+- `ios/`: bu makinede Mac yok; testleri ve IPA'yı yalnız `.github/workflows/ios.yml` (macOS) derler
 - `android/` içinde: `./gradlew testDebugUnitTest lintDebug assembleRelease` (bu makinede araçlar `E:\Android`: `JAVA_HOME=E:\Android\jdk`, `GRADLE_USER_HOME=E:\Android\gradle-home`)
 
 ## Kısıtlar / kararlar
