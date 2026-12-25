@@ -1,0 +1,177 @@
+//! The interface's texts, Turkish and English side by side; another language is one more column.
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use windows::Win32::Globalization::GetUserDefaultUILanguage;
+
+pub type Text = [&'static str; 2];
+
+static COLUMN: AtomicUsize = AtomicUsize::new(0);
+
+/// 0: the language Windows shows itself in, 1: English, 2: Turkish.
+pub fn set(choice: usize) {
+    let english = match choice {
+        1 => true,
+        2 => false,
+        // SAFETY: no arguments. The low ten bits name the language; 0x1F is Turkish.
+        _ => (unsafe { GetUserDefaultUILanguage() } & 0x3FF) != 0x1F,
+    };
+    COLUMN.store(english as usize, Relaxed);
+}
+
+pub fn t(text: Text) -> &'static str {
+    text[COLUMN.load(Relaxed)]
+}
+
+/// As `t`, with `value` in the place of `{}`.
+pub fn with(text: Text, value: &str) -> String {
+    t(text).replace("{}", value)
+}
+
+// The panel.
+pub const SEARCH_ADD: Text = ["Ara ve ekle", "Search, add"];
+pub const EDIT_LIST: Text = ["Listeyi düzenle", "Edit the list"];
+pub const SETTINGS: Text = ["Ayarlar", "Settings"];
+pub const SEARCH_SONG: Text = ["Şarkıyı ara: {}", "Search the song: {}"];
+pub const PICK_SERVICE: Text = ["Arama servisini seç", "Choose where to search"];
+pub const STATIONS: Text = ["İstasyonlar", "Stations"];
+pub const VOLUME: Text = ["Ses", "Volume"];
+pub const PREVIOUS: Text = ["Önceki istasyon", "Previous station"];
+pub const PLAY: Text = ["Çal", "Play"];
+pub const STOP: Text = ["Durdur", "Stop"];
+pub const NEXT: Text = ["Sonraki istasyon", "Next station"];
+pub const HISTORY: Text = ["Dinleme geçmişi", "Listening history"];
+pub const MUTED: Text = ["Sessiz", "Muted"];
+
+// The state of the radio.
+pub const STOPPED: Text = ["Durdu", "Stopped"];
+pub const LOST: Text = ["Bağlantı yok", "No connection"];
+pub const CONNECTING: Text = ["Bağlanıyor", "Connecting"];
+pub const PLAYING: Text = ["Çalıyor", "Playing"];
+pub const NO_STATION: Text = ["İstasyon yok", "No station"];
+pub const LIST_UNREADABLE: Text = [
+    "İstasyon listesi okunamadı: {}",
+    "The station list cannot be read: {}",
+];
+pub const CANNOT_START: Text = ["Radiolet başlatılamadı: {}", "Radiolet cannot start: {}"];
+
+// Search.
+pub const FIND_TITLE: Text = ["İstasyon ara", "Find a station"];
+pub const STATION_NAME: Text = ["İstasyon adı", "Station name"];
+pub const RESULTS: Text = ["Sonuçlar", "Results"];
+pub const BACK: Text = ["Geri", "Back"];
+pub const FOR_YOU: Text = ["Sana göre", "For you"];
+pub const POPULAR: Text = ["Popüler", "Popular"];
+pub const POPULAR_IN: Text = ["Popüler: {}", "Popular: {}"];
+pub const ALL: Text = ["Tümü", "All"];
+pub const ALLOW_SUGGESTIONS: Text = ["Önerileri aç", "Turn on"];
+pub const SUGGESTIONS_OFF: Text = [
+    "Dinlediklerine göre öneri kapalı.",
+    "Suggestions from your listening are off.",
+];
+pub const SEARCHING: Text = ["Aranıyor...", "Searching..."];
+pub const SLOW: Text = ["Biraz uzun sürüyor...", "Taking a while..."];
+pub const NO_ANSWER: Text = [
+    "Yanıt yok. Enter ile yeniden dene.",
+    "No answer. Press Enter to retry.",
+];
+pub const NOTHING_YET: Text = [
+    "Henüz öneri çıkmadı; biraz dinle.",
+    "Nothing to suggest yet; listen a while.",
+];
+pub const SEARCH_FAILED: Text = ["Arama başarısız: {}", "The search failed: {}"];
+pub const NO_RESULTS: Text = ["Sonuç yok.", "No results."];
+pub const FOUND: Text = [
+    "{} istasyon \u{b7} tıkla: dinle, +: ekle",
+    "{} stations \u{b7} click: listen, +: add",
+];
+pub const MOST_PLAYED: Text = ["En çok dinlenenler", "Most played"];
+pub const PICK_FIRST: Text = [
+    "Önce listeden bir istasyon seç.",
+    "Choose a station in the list first.",
+];
+pub const LISTED: Text = ["Listede: {}", "In the list: {}"];
+pub const NOT_WRITTEN: Text = ["Listeye yazılamadı: {}", "Cannot write the list: {}"];
+pub const BY_LIST: Text = ["Listendeki istasyonlara göre: {}", "From your stations: {}"];
+pub const BY_HISTORY: Text = ["Sana göre: {} dinliyorsun", "For you: you listen to {}"];
+
+// The list editor.
+pub const MOVE_UP: Text = ["Yukarı taşı", "Move up"];
+pub const MOVE_DOWN: Text = ["Aşağı taşı", "Move down"];
+pub const DELETE: Text = ["Sil", "Delete"];
+pub const SAVE: Text = ["Kaydet", "Save"];
+pub const NEW_STATION: Text = ["Yeni istasyon", "New station"];
+pub const STREAM_URL: Text = ["Yayın adresi (http...)", "Stream address (http...)"];
+pub const NAME: Text = ["Ad", "Name"];
+pub const ADDRESS: Text = ["Adres", "Address"];
+pub const SELECT_FIRST: Text = ["Önce istasyon seç.", "Choose a station first."];
+pub const FAILED: Text = ["Olmadı: {}", "That failed: {}"];
+pub const NEED_BOTH: Text = ["Ad ve http adresi yaz.", "Type a name and an http address."];
+pub const TAKEN: Text = ["Bu adres listede var.", "That address is listed."];
+pub const ADDED: Text = ["Eklendi.", "Added."];
+pub const SAVED: Text = ["Kaydedildi.", "Saved."];
+pub const DELETED: Text = ["Silindi. Kaydet geri ekler.", "Deleted. Save restores."];
+
+// Settings and about.
+pub const ABOUT: Text = ["Hakkında", "About"];
+pub const ABOUT_NEW: Text = ["Hakkında: {} çıktı", "About: {} is out"];
+pub const QUIT: Text = ["Çıkış", "Quit"];
+pub const START_WITH_WINDOWS: Text = ["Windows ile başlat", "Start with Windows"];
+pub const AUTOPLAY: Text = ["Açılınca çal", "Play on start"];
+pub const SONG_POPUP: Text = ["Şarkı değişince bildir", "Show song changes"];
+pub const NEW_VERSIONS: Text = ["Yeni sürümü haber ver", "Tell about new versions"];
+pub const THEME: Text = ["Tema", "Theme"];
+pub const LANGUAGE: Text = ["Dil / Language", "Language / Dil"];
+pub const SYSTEM: Text = ["Sistem", "System"];
+pub const DARK: Text = ["Koyu", "Dark"];
+pub const LIGHT: Text = ["Açık", "Light"];
+pub const LEFT_CLICK: Text = ["Simgeye sol tık", "Left click"];
+pub const RIGHT_CLICK: Text = ["Simgeye sağ tık", "Right click"];
+pub const OPEN_PANEL: Text = ["Paneli aç", "Open the panel"];
+pub const PLAY_STOP: Text = ["Çal / durdur", "Play / stop"];
+pub const MUTE: Text = ["Sesi kapat / aç", "Mute / unmute"];
+pub const NOTHING: Text = ["Hiçbir şey", "Nothing"];
+pub const BUFFER: Text = ["Tampon", "Buffer"];
+pub const SECONDS: [Text; 5] = [
+    ["0,5 sn", "0.5 s"],
+    ["1 sn", "1 s"],
+    ["3 sn", "3 s"],
+    ["5 sn", "5 s"],
+    ["8 sn", "8 s"],
+];
+pub const SONG_BUTTON: Text = ["Şarkı arama düğmesi", "Song search button"];
+pub const KEEP_SONGS: Text = ["Şarkı geçmişi tut", "Keep a song history"];
+pub const KEEP_LISTENING: Text = ["Öneri için geçmiş tut", "Suggest from listening"];
+pub const ASK_ARTISTS: Text = [
+    "Şarkıcıyı MusicBrainz'e sor",
+    "Ask MusicBrainz about artists",
+];
+pub const GENERAL: Text = ["Genel", "General"];
+pub const TRAY: Text = ["Tepsi simgesi", "Tray icon"];
+pub const PLAYBACK: Text = ["Çalma", "Playback"];
+pub const ON: Text = ["Açık", "On"];
+pub const OFF: Text = ["Kapalı", "Off"];
+pub const VERSION: Text = ["Sürüm {}", "Version {}"];
+pub const LICENSE: Text = ["Lisans", "Licence"];
+pub const SOURCE: Text = ["Kaynak kod", "Source code"];
+pub const STATION_DATA: Text = ["İstasyon verisi", "Station data"];
+
+// Updates.
+pub const CHECK: Text = ["Güncellemeyi denetle", "Check for updates"];
+pub const CHECKING: Text = ["Denetleniyor…", "Checking…"];
+pub const UP_TO_DATE: Text = ["Güncel", "Up to date"];
+pub const INSTALL: Text = ["{} sürümünü yükle", "Install {}"];
+pub const DOWNLOADING: Text = ["İndiriliyor…", "Downloading…"];
+pub const RESTARTING: Text = ["Yeniden başlıyor…", "Restarting…"];
+pub const DOWNLOAD_FAILED: Text = ["İndirilemedi", "Download failed"];
+pub const BAD_FILE: Text = ["Dosya doğrulanamadı", "The file failed its check"];
+pub const NOT_INSTALLED: Text = ["Klasöre yazılamadı", "Cannot write the folder"];
+pub const NO_FILE: Text = ["Sürüm dosyası yok", "The release has no file"];
+pub const NO_CONNECTION: Text = ["Bağlanılamadı", "Cannot connect"];
+pub const IS_OUT: Text = ["Radiolet {} çıktı", "Radiolet {} is out"];
+pub const CLICK_TO_INSTALL: Text = ["Yüklemek için tıkla", "Click to install"];
+
+// History.
+pub const HISTORY_TITLE: Text = ["Geçmiş", "History"];
+pub const CLEAR: Text = ["Geçmişi sil", "Clear the history"];
+pub const CLICK_TO_SEARCH: Text = ["Tıkla: şarkıyı ara", "Click a song to look it up"];
+pub const NO_SONGS: Text = ["Henüz şarkı yok.", "No songs yet."];
+pub const HISTORY_OFF: Text = ["Şarkı geçmişi kapalı.", "The song history is off."];

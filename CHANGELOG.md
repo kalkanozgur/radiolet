@@ -13,6 +13,10 @@ Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 - Windows: öneride haber/konuşma, etiket yığını, düşük bit hızı, kopya ve anlaşılmayan dildeki yabancı kanal elemesi; son öneriler 6 saat boyunca anında gelir
 - Windows: beklerken ince ilerleme çizgisi, iskelet satırlar; 15 saniyede yanıt yoksa bildirim
 - Windows: panel başlığı tek satır (simge, RadioLet, arama, ⋮); çıkış ve hakkında ayarlar sayfasının üstünde; tepsi simgesi paneldekiyle aynı (iki yanda ikişer dalga)
+- Windows: dinleme geçmişi sayfası (istasyon ve şarkı; sonraki düğmesinin yanında), ayardan kapatılabilir
+- Windows: tema (sistem, koyu, açık) ve dil (sistem, İngilizce, Türkçe) ayarı; açılır menüler temaya uyar
+- Windows: şarkı servisi menüsünde Spotify, YouTube, YouTube Music, Apple Music önde
+- Windows: bağlanırken dalgalar dışa yayılır; durdu simgesinde soluk dalgalar, bağlantı yokta çarpı
 - Windows: yazarken arama; sonuca tıklayınca listeye eklemeden dinleme, artı ile ekleme; ülke kodu, tür ve bit hızı; kutu boşken ülkende en çok dinlenenler
 
 ### Değişti

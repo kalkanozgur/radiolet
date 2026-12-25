@@ -1,6 +1,8 @@
 //! Settings and about page, drawn like the panel: every row is a setting, a click changes it.
 use crate::{
-    APP, CMD_PANEL, CMD_TOGGLE, app, command, control, lock, net, panel,
+    APP, CMD_PANEL, CMD_TOGGLE, app, command, control, history, lang,
+    lang::{Text, t},
+    lock, net, panel,
     panel::{Setting, Value},
     popup, post, stations, stream, suggest, update,
 };
@@ -36,20 +38,19 @@ pub const CMD_PREVIOUS: usize = 19;
 /// The arrow beside the song button.
 pub const CMD_SERVICE: usize = 20;
 /// What a click on the tray icon can do.
-const CLICKS: [(&str, usize); 5] = [
-    ("Paneli aç", CMD_PANEL),
-    ("Çal / durdur", CMD_TOGGLE),
-    ("Sonraki istasyon", CMD_NEXT),
-    ("Sesi kapat / aç", CMD_MUTE),
-    ("Hiçbir şey", 0),
+const CLICKS: [(Text, usize); 5] = [
+    (lang::OPEN_PANEL, CMD_PANEL),
+    (lang::PLAY_STOP, CMD_TOGGLE),
+    (lang::NEXT, CMD_NEXT),
+    (lang::MUTE, CMD_MUTE),
+    (lang::NOTHING, 0),
 ];
-const BUFFERS: [(&str, u32); 5] = [
-    ("0,5 sn", 500),
-    ("1 sn", 1000),
-    ("3 sn", 3000),
-    ("5 sn", 5000),
-    ("8 sn", 8000),
-];
+const BUFFERS: [u32; 5] = [500, 1000, 3000, 5000, 8000];
+const THEMES: [Text; 3] = [lang::SYSTEM, lang::DARK, lang::LIGHT];
+/// Each language is named in itself.
+fn languages() -> [&'static str; 3] {
+    [t(lang::SYSTEM), "English", "Türkçe"]
+}
 /// Where the song button searches; the song name goes at the end.
 const SERVICES: [(&str, &str); 7] = [
     ("YouTube Music", "https://music.youtube.com/search?q="),
@@ -64,16 +65,18 @@ const SERVICES: [(&str, &str); 7] = [
 const SHOPS: [usize; 3] = [2, 3, 6];
 const YOUTUBE: usize = 1;
 const WM_ASKED: u32 = WM_APP + 5;
+/// The order of the menu. Files keep positions in `SERVICES`, which therefore stays as it is.
+const MENU: [usize; 7] = [2, 1, 0, 3, 4, 5, 6];
 /// Below the version, which is a row of its own.
-const ABOUT: [(&str, &str, &str); 3] = [
-    ("Lisans", "MIT", ""),
+const ABOUT: [(Text, &str, &str); 3] = [
+    (lang::LICENSE, "MIT", ""),
     (
-        "Kaynak kod",
+        lang::SOURCE,
         "GitHub",
         "https://github.com/kalkanozgur/radiolet",
     ),
     (
-        "İstasyon verisi",
+        lang::STATION_DATA,
         "radio-browser.info",
         "https://www.radio-browser.info",
     ),
@@ -96,6 +99,12 @@ pub struct Settings {
     pub suggest: bool,
     /// Also count the artists heard and ask MusicBrainz about them.
     pub artists: bool,
+    /// Keep the songs heard, to look at later.
+    pub history: bool,
+    /// System, dark or light.
+    theme: usize,
+    /// System, English or Turkish.
+    language: usize,
 }
 
 impl Default for Settings {
@@ -111,6 +120,9 @@ impl Default for Settings {
             updates: true,
             suggest: false,
             artists: false,
+            history: true,
+            theme: 0,
+            language: 0,
         }
     }
 }
@@ -136,6 +148,9 @@ impl Settings {
                 "update_check" => s.updates = value == 1,
                 "suggestions" => s.suggest = value == 1,
                 "artist_genres" => s.artists = value == 1,
+                "song_history" => s.history = value == 1,
+                "theme" if value < THEMES.len() => s.theme = value,
+                "language" if value < 3 => s.language = value,
                 _ => {}
             }
         }
@@ -145,7 +160,7 @@ impl Settings {
 
     fn text(&self) -> String {
         format!(
-            "left_click={}\nright_click={}\nbuffer={}\nsong_search={}\nplay_on_open={}\nsong_popup={}\nupdate_check={}\nsuggestions={}\nsong_button={}\nartist_genres={}\n",
+            "left_click={}\nright_click={}\nbuffer={}\nsong_search={}\nplay_on_open={}\nsong_popup={}\nupdate_check={}\nsuggestions={}\nsong_button={}\nartist_genres={}\nsong_history={}\ntheme={}\nlanguage={}\n",
             self.left,
             self.right,
             self.buffer,
@@ -155,7 +170,10 @@ impl Settings {
             self.updates as u8,
             self.suggest as u8,
             self.song_button as u8,
-            self.artists as u8
+            self.artists as u8,
+            self.history as u8,
+            self.theme,
+            self.language
         )
     }
 
@@ -172,8 +190,15 @@ impl Settings {
 
     pub fn load() -> Self {
         let s = Self::parse(&fs::read_to_string(path()).unwrap_or_default());
-        stream::BUFFER_MS.store(BUFFERS[s.buffer].1, SeqCst);
+        s.apply();
         s
+    }
+
+    /// What other parts of the program read on their own.
+    fn apply(&self) {
+        stream::BUFFER_MS.store(BUFFERS[self.buffer], SeqCst);
+        panel::set_theme(self.theme);
+        lang::set(self.language);
     }
 
     pub fn click(&self, right: bool) -> usize {
@@ -259,16 +284,18 @@ fn search_words(song: &str) -> String {
         .unwrap_or_else(|| words(song))
 }
 
-/// Looks the current song up on the chosen service, or on YouTube when record shops do not know
-/// it.
+/// The song button: the current song, if there is one.
 pub fn search_song() {
-    let (song, settings, hwnd) = (
-        lock(&crate::SONG).clone(),
-        app(|a| a.settings),
-        app(|a| a.options.0 as isize),
-    );
+    if app(|a| a.settings.song_button) {
+        search_for(lock(&crate::SONG).clone());
+    }
+}
+
+/// Looks a song up on the chosen service, or on YouTube when record shops do not know it.
+pub fn search_for(song: String) {
+    let (settings, hwnd) = (app(|a| a.settings), app(|a| a.options.0 as isize));
     let asking = ASKED.with_borrow(Option::is_some);
-    if song.is_empty() || !settings.song_button || asking {
+    if song.is_empty() || asking {
         return;
     }
     let (words, chosen) = (search_words(&song), settings.service);
@@ -308,10 +335,12 @@ pub fn pick_service() {
         x: r.right,
         y: r.bottom,
     };
-    let Some(picked) = menu(panel, at, &SERVICES.map(|x| x.0), s.service) else {
+    let names = MENU.map(|i| SERVICES[i].0);
+    let marked = MENU.iter().position(|i| *i == s.service).unwrap_or(0);
+    let Some(picked) = menu(panel, at, &names, marked) else {
         return;
     };
-    s.service = picked;
+    s.service = MENU[picked];
     store(s);
     panel::refresh(panel);
     search_song();
@@ -324,12 +353,12 @@ thread_local! {
 }
 
 /// Row heights in 96 dpi pixels: the row itself, and a group's name above its first row.
-const ROW: i32 = 32;
-const HEADING: i32 = 22;
+const ROW: i32 = 28;
+const HEADING: i32 = 18;
 
 fn rows() -> Vec<Setting> {
-    let row = |name: &str, value, above, heading, first, last| Setting {
-        name: name.into(),
+    let row = |name: Text, value, above, heading, first, last| Setting {
+        name: t(name).into(),
         value,
         above,
         heading,
@@ -337,12 +366,18 @@ fn rows() -> Vec<Setting> {
         last,
     };
     if IN_ABOUT.get() {
-        let version = format!("Sürüm {}", update::VERSION);
-        let status = Value::Text(update::status());
-        let mut rows = vec![row(&version, status, 0, "", true, false)];
+        let version = Setting {
+            name: lang::with(lang::VERSION, update::VERSION),
+            value: Value::Text(update::status()),
+            above: 0,
+            heading: "",
+            first: true,
+            last: false,
+        };
+        let mut rows = vec![version];
         for (i, (name, value, _)) in ABOUT.iter().enumerate() {
             let value = Value::Text((*value).into());
-            rows.push(row(name, value, 0, "", false, i + 1 == ABOUT.len()));
+            rows.push(row(*name, value, 0, "", false, i + 1 == ABOUT.len()));
         }
         return rows;
     }
@@ -351,80 +386,62 @@ fn rows() -> Vec<Setting> {
     use Value::Switch;
     vec![
         row(
-            "Windows ile başlat",
+            lang::START_WITH_WINDOWS,
             Switch(starts_with_windows()),
             HEADING,
-            "Genel",
+            t(lang::GENERAL),
             true,
             false,
         ),
-        row("Açılınca çal", Switch(s.autoplay), 0, "", false, false),
+        row(lang::AUTOPLAY, Switch(s.autoplay), 0, "", false, false),
+        row(lang::SONG_POPUP, Switch(s.popup), 0, "", false, false),
+        row(lang::NEW_VERSIONS, Switch(s.updates), 0, "", false, false),
+        row(lang::THEME, pick(t(THEMES[s.theme])), 0, "", false, false),
         row(
-            "Şarkı değişince bildir",
-            Switch(s.popup),
-            0,
-            "",
-            false,
-            false,
-        ),
-        row(
-            "Yeni sürümü haber ver",
-            Switch(s.updates),
+            lang::LANGUAGE,
+            pick(languages()[s.language]),
             0,
             "",
             false,
             true,
         ),
         row(
-            "Simgeye sol tık",
-            pick(CLICKS[s.left].0),
+            lang::LEFT_CLICK,
+            pick(t(CLICKS[s.left].0)),
             HEADING,
-            "Tepsi simgesi",
+            t(lang::TRAY),
             true,
             false,
         ),
         row(
-            "Simgeye sağ tık",
-            pick(CLICKS[s.right].0),
+            lang::RIGHT_CLICK,
+            pick(t(CLICKS[s.right].0)),
             0,
             "",
             false,
             true,
         ),
         row(
-            "Tampon",
-            pick(BUFFERS[s.buffer].0),
+            lang::BUFFER,
+            pick(t(lang::SECONDS[s.buffer])),
             HEADING,
-            "Çalma",
+            t(lang::PLAYBACK),
             true,
             false,
         ),
         row(
-            "Şarkı arama düğmesi",
+            lang::SONG_BUTTON,
             Switch(s.song_button),
             0,
             "",
             false,
             false,
         ),
-        // Turning it off also deletes the history, and the label says what is kept.
-        row(
-            "Öneri için geçmiş tut",
-            Switch(s.suggest),
-            0,
-            "",
-            false,
-            false,
-        ),
+        // Turning either history off also deletes it, and the labels say what is kept.
+        row(lang::KEEP_SONGS, Switch(s.history), 0, "", false, false),
+        row(lang::KEEP_LISTENING, Switch(s.suggest), 0, "", false, false),
         // Names where the artists go, because they leave the computer.
-        row(
-            "Şarkıcıyı MusicBrainz'e sor",
-            Switch(s.artists),
-            0,
-            "",
-            false,
-            true,
-        ),
+        row(lang::ASK_ARTISTS, Switch(s.artists), 0, "", false, true),
     ]
 }
 
@@ -435,8 +452,8 @@ fn fill(hwnd: HWND, row: usize) {
         .iter()
         .map(|row| {
             let value = match &row.value {
-                Value::Switch(true) => "Açık",
-                Value::Switch(false) => "Kapalı",
+                Value::Switch(true) => t(lang::ON),
+                Value::Switch(false) => t(lang::OFF),
                 Value::Choice(v) | Value::Text(v) => v,
             };
             HSTRING::from(format!("{}: {value}", row.name))
@@ -460,10 +477,23 @@ fn show_page(hwnd: HWND, about: bool) {
 
 /// The button's name is what a screen reader says, so it tells of a new version too.
 fn name_about(hwnd: HWND) {
-    let name =
-        update::available().map_or("Hakkında".into(), |tag| format!("Hakkında: {tag} çıktı"));
+    let name = update::available().map_or_else(
+        || t(lang::ABOUT).into(),
+        |tag| lang::with(lang::ABOUT_NEW, &tag),
+    );
     panel::set_text(control(hwnd, ID_ABOUT), &name);
     panel::repaint(control(hwnd, ID_ABOUT), None);
+}
+
+pub fn relabel(hwnd: HWND) {
+    for (id, text) in [
+        (ID_LIST, lang::SETTINGS),
+        (ID_BACK, lang::BACK),
+        (ID_QUIT, lang::QUIT),
+    ] {
+        panel::set_text(control(hwnd, id), t(text));
+    }
+    name_about(hwnd);
 }
 
 pub fn open() {
@@ -543,27 +573,41 @@ fn activate(hwnd: HWND) {
         1 => s.autoplay = !s.autoplay,
         2 => s.popup = !s.popup,
         3 => s.updates = !s.updates,
-        4 | 5 => {
-            let value = if row == 4 { &mut s.left } else { &mut s.right };
-            let Some(picked) = choose(hwnd, row, &CLICKS.map(|c| c.0), *value) else {
+        4 => match choose(hwnd, row, &THEMES.map(t), s.theme) {
+            Some(picked) => s.theme = picked,
+            None => return,
+        },
+        5 => match choose(hwnd, row, &languages(), s.language) {
+            Some(picked) => s.language = picked,
+            None => return,
+        },
+        6 | 7 => {
+            let value = if row == 6 { &mut s.left } else { &mut s.right };
+            let Some(picked) = choose(hwnd, row, &CLICKS.map(|c| t(c.0)), *value) else {
                 return;
             };
             *value = picked;
-            s.keep_panel_reachable(row == 5);
+            s.keep_panel_reachable(row == 7);
         }
-        6 => match choose(hwnd, row, &BUFFERS.map(|b| b.0), s.buffer) {
+        8 => match choose(hwnd, row, &lang::SECONDS.map(t), s.buffer) {
             Some(picked) => s.buffer = picked,
             None => return,
         },
-        7 => s.song_button = !s.song_button,
-        8 => {
+        9 => s.song_button = !s.song_button,
+        10 => {
+            s.history = !s.history;
+            if !s.history {
+                history::forget();
+            }
+        }
+        11 => {
             s.suggest = !s.suggest;
             if !s.suggest {
                 s.artists = false;
                 suggest::forget();
             }
         }
-        9 => {
+        12 => {
             s.artists = !s.artists;
             if s.artists {
                 s.suggest = true;
@@ -573,8 +617,16 @@ fn activate(hwnd: HWND) {
         }
         _ => return,
     }
-    stream::BUFFER_MS.store(BUFFERS[s.buffer].1, SeqCst);
+    s.apply();
     store(s);
+    if row == 4 {
+        panel::apply_theme(hwnd, Some(control(hwnd, ID_LIST)));
+        panel::repaint_all(hwnd);
+    }
+    if row == 5 {
+        crate::relabel();
+        panel::repaint_all(hwnd);
+    }
     fill(hwnd, row);
 }
 
@@ -662,11 +714,11 @@ extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -
             }
         },
         WM_PAINT => panel::paint(hwnd, |dc| {
-            let title = if IN_ABOUT.get() {
-                "Hakkında"
+            let title = t(if IN_ABOUT.get() {
+                lang::ABOUT
             } else {
-                "Ayarlar"
-            };
+                lang::SETTINGS
+            });
             panel::draw_title(dc, title, [52, 8, 232, 44]);
         }),
         _ => return panel::flyout_proc(hwnd, msg, wp, lp),
@@ -681,30 +733,24 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
         w!("Radiolet: ayarlar"),
         settings_proc,
         &[
-            (
-                w!("LISTBOX"),
-                w!("Ayarlar"),
-                ID_LIST,
-                ROWS,
-                [12, 48, 308, 478],
-            ),
+            (w!("LISTBOX"), w!(""), ID_LIST, ROWS, [12, 48, 308, 478]),
             (
                 w!("BUTTON"),
-                w!("Geri"),
+                w!(""),
                 ID_BACK,
                 panel::BUTTON,
                 [12, 8, 44, 44],
             ),
             (
                 w!("BUTTON"),
-                w!("Hakkında"),
+                w!(""),
                 ID_ABOUT,
                 panel::BUTTON,
                 [240, 8, 272, 40],
             ),
             (
                 w!("BUTTON"),
-                w!("Çıkış"),
+                w!(""),
                 ID_QUIT,
                 panel::BUTTON,
                 [276, 8, 308, 40],
@@ -749,6 +795,9 @@ mod tests {
             updates: false,
             suggest: true,
             artists: true,
+            history: false,
+            theme: 2,
+            language: 1,
         };
         assert_eq!(Settings::parse(&s.text()), s);
         let old = Settings::parse("song_search=7");

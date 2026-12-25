@@ -20,13 +20,14 @@ Kaldırmak için "Windows ile başlat" ayarını kapat, çık, exe'yi ve `%APPDA
 - Tepsi simgesine sol tık: paneli açar (istasyonlar, şarkı, ses, arama ve ayarlar için ⋮).
 - Sağ tık: son istasyonu çalar veya durdurur. Kulaklıktaki veya klavyedeki oynat/duraklat tuşu da aynısını yapar.
 - Önceki ve sonraki (panelde, kulaklıkta veya klavyede): listede bir üstteki veya alttaki istasyonu çalar.
-- Simge (yayın kulesi): gri ve dalgasız durdu, yeşil çalıyor, yeşil-turuncu yanıp sönme bağlanıyor, kırmızı bağlantı yok.
+- Simge (yayın kulesi): gri ve soluk dalgalı durdu, yeşil çalıyor, dalgaları dışa yayılan turuncu bağlanıyor, kırmızı ve çarpılı bağlantı yok.
 - Arama [radio-browser.info](https://www.radio-browser.info) kullanır. Sonuçlar yazarken gelir; kutu boşken iki sekme vardır: sana göre öneriler ve ülkendeki en çok dinlenenler. Tıklayınca istasyon dinlenir, sağdaki artı listeye ekler (klavye: Enter dinler, `+` veya Insert ekler). Her satırda ülke kodu, tür ve bit hızı görünür; bunlar `%APPDATA%\radiolet\info.txt` dosyasında tutulur.
 - Öneriler, arama sayfasında "Önerileri aç"a basana kadar kapalıdır. Açınca istasyon başına günlük dinleme dakikası 90 gün boyunca yalnız bu bilgisayarda, `%APPDATA%\radiolet\listen.txt` dosyasında tutulur; "Sana göre" sekmesi en çok dinlediğin türlerdeki yerli ve yabancı istasyonları, Türkçe ve İngilizce olanlar önde, gösterir (yurt dışından yalnız bunlar). Haber ve konuşma kanalları (dinlemiyorsan), ondan çok etiketli ya da 48 kbps altındaki kanallar ve aynı yayının kopyaları elenir. 30 dakika dinleyene kadar listendeki istasyonlara bakar. Ayarlarda "Öneri için geçmiş tut" kapatılınca geçmiş silinir. İkinci bir anahtar, "Şarkıcıyı MusicBrainz'e sor" (varsayılan kapalı), dinlediğin şarkıların sanatçılarını da sayar ve en çok dinlediklerinin ne tür müzik yaptığını [MusicBrainz](https://musicbrainz.org)'e sorar.
 - İstasyonlar `%APPDATA%\radiolet\stations.txt` dosyasında, her satırda bir `İsim | adres`. Kalem düğmesiyle düzenlenir, sıralanır, silinir.
 - Her istasyon kendi ses düzeyini hatırlar.
 - Şarkının yanındaki büyüteç şarkıyı seçili serviste arar; yanındaki ok servis listesini açar, seçilen serviste hemen aranır ve seçim hatırlanır. Spotify, Apple Music veya Qobuz seçiliyse önce Deezer'ın açık kataloğuna şarkıyı sorar, yoksa YouTube'u açar.
-- ⋮ düğmesi ayarları açar; üstte hakkında (ⓘ) ve çıkış bulunur. Ayarlar: Windows ile başlat, açılınca çal, simge tıklamaları, şarkı bildirimi, tampon, şarkı arama düğmesi, öneri geçmişi. Anahtarlar tıklayınca açılıp kapanır, diğer satırlar seçenek listesi açar. Ayarlar `%APPDATA%\radiolet\settings.txt` dosyasında durur.
+- ⋮ düğmesi ayarları açar; üstte hakkında (ⓘ) ve çıkış bulunur. Ayarlar: Windows ile başlat, açılınca çal, simge tıklamaları, şarkı bildirimi, tampon, şarkı arama düğmesi, 
+ Anahtarlar tıklayınca açılıp kapanır, diğer satırlar seçenek listesi açar. Ayarlar `%APPDATA%\radiolet\settings.txt` dosyasında durur.-
 
 ## Ağ bağlantıları
 Yalnız şunlara bağlanır: çaldığın istasyon, radio-browser.info (arama sayfası açıkken: yazdığın metin, ülken; öneriler açıksa dinlediğin türler ve türü bilinmeyen istasyonların adresi), Deezer (büyütece basınca şarkı adını sorar), MusicBrainz (sanatçı adları, yalnız anahtarı açıkken), GitHub (günde bir sürüm denetimi; "Yeni sürümü haber ver" ile kapanır).

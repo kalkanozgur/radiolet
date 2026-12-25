@@ -12,8 +12,10 @@ Windows tepsisinden, Android telefondan ve televizyondan radyo dinlemek; çok az
 | F4 | Yayın kopunca yeniden bağlanma | Var |
 | F5 | radio-browser.info üzerinden yazarken arama, eklemeden dinleme, ekleme | Var |
 | F15 | İsteğe bağlı istasyon önerisi; dinleme geçmişi yalnız bilgisayarda, kapatınca silinir | Var |
+| F16 | Dinleme geçmişi (istasyon, şarkı): son 200 kayıt, yalnız bilgisayarda, kapatınca silinir | Var |
+| F17 | Koyu/açık/sistem teması; Türkçe, İngilizce ve sistem dili | Var |
 | F6 | Çalan şarkı adı (ICY gönderen istasyonlarda) | Var |
-| F7 | Bağlanırken simge yeşil-turuncu yanıp söner; bağlantı yokken kırmızıdır | Var |
+| F7 | Bağlanırken simgenin turuncu dalgaları dışa yayılır; bağlantı yokken kırmızı ve çarpılıdır | Var |
 | F8 | Android sürümü (aşağıda) ve iOS sürümü | Android telefonda ve TV'de çalışıyor; iOS TBD |
 | F9 | Kesintisiz çalma için ayarlanabilir tampon (0,5–8 sn) | Var (MP3 ve AAC; HLS'te Windows'un tamponu) |
 | F10 | Her istasyonun kendi ses düzeyi | Var |
@@ -22,7 +24,7 @@ Windows tepsisinden, Android telefondan ve televizyondan radyo dinlemek; çok az
 | F13 | GitHub'dan güncelleme (doğrulanmış indirme, kullanıcı onayıyla) | Var |
 | F14 | Önceki, oynat/duraklat, sonraki: panelde düğme, kulaklıkta ve klavyede tuş | Var |
 
-Kapsam dışı: cihaza yansıtma, Last.fm, yerel müzik, beyaz gürültü, mini oynatıcı, çoklu dil.
+Kapsam dışı: cihaza yansıtma, Last.fm, yerel müzik, beyaz gürültü, mini oynatıcı, Türkçe ve İngilizce dışındaki diller.
 
 ## Android gereksinimleri
 | # | Gereksinim | Durum |

@@ -1,6 +1,6 @@
 //! Finds a newer release on GitHub and swaps the exe for it. Only this repository's file is
 //! accepted, only with the SHA-256 GitHub states for it, and only when the user asks.
-use crate::{lock, net, post};
+use crate::{lang, lang::t, lock, net, post};
 use std::{
     env, fs,
     path::PathBuf,
@@ -145,13 +145,13 @@ fn swap(exe: &PathBuf, new: &[u8]) -> std::io::Result<()> {
 fn install(release: &Release) -> std::result::Result<(), &'static str> {
     let file = get(&release.url)
         .and_then(|content| content.ReadAsBufferAsync()?.join())
-        .map_err(|_| "İndirilemedi")?;
+        .map_err(|_| t(lang::DOWNLOAD_FAILED))?;
     if sha256(&file).ok().as_ref() != Some(&release.sha256) {
-        return Err("Dosya doğrulanamadı");
+        return Err(t(lang::BAD_FILE));
     }
-    let new = bytes(&file).map_err(|_| "İndirilemedi")?;
-    let exe = EXE.get().ok_or("Klasöre yazılamadı")?;
-    swap(exe, &new).map_err(|_| "Klasöre yazılamadı")
+    let new = bytes(&file).map_err(|_| t(lang::DOWNLOAD_FAILED))?;
+    let exe = EXE.get().ok_or_else(|| t(lang::NOT_INSTALLED))?;
+    swap(exe, &new).map_err(|_| t(lang::NOT_INSTALLED))
 }
 
 /// Looks for a release in the background, then sends `WM_UPDATE`.
@@ -172,8 +172,8 @@ pub fn check(hwnd: HWND, asked: bool) {
             Ok(Some(r)) if is_wanted(VERSION, &r.tag, asked) => Status::Available(r),
             Ok(Some(_)) if asked => Status::UpToDate,
             _ if !asked => Status::Idle,
-            Ok(_) => Status::Failed("Sürüm dosyası yok"),
-            Err(_) => Status::Failed("Bağlanılamadı"),
+            Ok(_) => Status::Failed(t(lang::NO_FILE)),
+            Err(_) => Status::Failed(t(lang::NO_CONNECTION)),
         };
         let news = !asked && matches!(status, Status::Available(_));
         *lock(&STATUS) = status;
@@ -211,12 +211,12 @@ pub fn available() -> Option<String> {
 
 pub fn status() -> String {
     match &*lock(&STATUS) {
-        Status::Idle => "Güncellemeyi denetle".into(),
-        Status::Checking => "Denetleniyor…".into(),
-        Status::UpToDate => "Güncel".into(),
-        Status::Available(release) => format!("{} sürümünü yükle", release.tag),
-        Status::Downloading => "İndiriliyor…".into(),
-        Status::Installed => "Yeniden başlıyor…".into(),
+        Status::Idle => t(lang::CHECK).into(),
+        Status::Checking => t(lang::CHECKING).into(),
+        Status::UpToDate => t(lang::UP_TO_DATE).into(),
+        Status::Available(release) => lang::with(lang::INSTALL, &release.tag),
+        Status::Downloading => t(lang::DOWNLOADING).into(),
+        Status::Installed => t(lang::RESTARTING).into(),
         Status::Failed(why) => (*why).into(),
     }
 }

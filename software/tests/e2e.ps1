@@ -34,7 +34,7 @@ $null = New-Item -ItemType Directory -Force "$Out\appdata\radiolet"
 $Exe = (Copy-Item $Exe "$Out\radiolet-e2e.exe" -PassThru).FullName # Windows lists media sessions by file name
 $env:APPDATA = "$Out\appdata"; $list = "$Out\appdata\radiolet\stations.txt"; $log = "$Out\server.log"
 Remove-Item $list, $log -ErrorAction SilentlyContinue
-Set-Content "$Out\appdata\radiolet\settings.txt" "update_check=0" # a note about a release would disturb the checks
+Set-Content "$Out\appdata\radiolet\settings.txt" "update_check=0`nlanguage=2" # Turkish, as the checks read it # no release note
 $script:failed = 0
 [void][U]::SetProcessDPIAware() # else the screenshot is cropped on scaled displays
 function Check($name, $ok, $info) { if (-not $ok) { $script:failed++ }; "$(if ($ok) {'PASS'} else {'FAIL'})  $name  $info" }
@@ -164,7 +164,7 @@ $seen = foreach ($i in 1..10) {
     foreach ($x in 0..[int]($shot.Width / 9)) { foreach ($y in 0..[int]($shot.Height / 14)) { $c = $shot.GetPixel($x, $y); if ($c.R -gt 150 -and $c.B -lt 90) { $orange++ }; if ($c.G -gt 110 -and $c.R -lt 90) { $green++ } } }
     $shot.Dispose(); if ($orange -gt $green) { 'orange' } else { 'green' }; Start-Sleep -Milliseconds 130
   }
-  Check 'connecting blinks green and orange' ($seen -contains 'orange' -and $seen -contains 'green') ($seen -join ' ')
+  Check 'connecting is orange' ($seen -notcontains 'green') ($seen -join ' ')
   Start-Sleep 13; Check 'then says there is no connection' ((Status) -eq 'Bağlantı yok: Dead') (Status); Screenshot $panel panel-lost
   Command $main 101; $popup = [U]::Find($app.Id, 'RadioletPopup')
   Command $main 1015; Start-Sleep 5; Check 'song title shows in the panel' ((Status) -eq 'Şarkı & 1') (Status)
@@ -177,14 +177,14 @@ $seen = foreach ($i in 1..10) {
   function Setting($key) { Start-Sleep -Milliseconds 300; if ((Get-Content $file -Raw) -match "$key=(\d+)") { $Matches[1] } }
   function Choose($row) { [void][U]::SendMessage($rows, 0x186, [IntPtr]$row, [NullString]::Value); Command $options 1 }
   Command $main 15; Start-Sleep -Milliseconds 600; Check 'gear opens the settings' ([U]::IsWindowVisible($options)); Screenshot $options settings
-  $scale = [U]::GetDpiForSystem() / 96; $at = [IntPtr](([int](78 * $scale) -shl 16) -bor 60)
+  $scale = [U]::GetDpiForSystem() / 96; $at = [IntPtr](([int](60 * $scale) -shl 16) -bor 60)
   $got = foreach ($i in 1, 2) { [void][U]::PostMessage($rows, 0x201, [IntPtr]1, $at); [void][U]::PostMessage($rows, 0x202, [IntPtr]0, $at); Start-Sleep 1; Setting play_on_open }
   Check 'clicking a row twice turns it on and off' ("$got" -eq '1 0') "$got"
-  Choose 6; Pick-Item $options 4; $got = Setting buffer; Check 'buffer changes' ($got -eq 3) $got
-  Choose 5; Pick-Item $options 3; $got = Setting right_click; Check 'right click changes' ($got -eq 2) $got
+  Choose 8; Pick-Item $options 4; $got = Setting buffer; Check 'buffer changes' ($got -eq 3) $got
+  Choose 7; Pick-Item $options 3; $got = Setting right_click; Check 'right click changes' ($got -eq 2) $got
   Command $options 2; Start-Sleep -Milliseconds 300; Tray 0x205; Check 'right click plays the next station' ((Status) -match 'Drop') (Status)
   Command $main 18; Start-Sleep 4; Check 'mute' ((Status) -eq 'Sessiz: Drop' -or (Status) -match 'Bağlanıyor') (Status); Command $main 18
-  Command $main 15; Start-Sleep -Milliseconds 400; Choose 4; Pick-Item $options 2; $got = "$(Setting left_click) $(Setting right_click)"; Check 'one click always opens the panel' ($got -eq '1 0') $got
+  Command $main 15; Start-Sleep -Milliseconds 400; Choose 6; Pick-Item $options 2; $got = "$(Setting left_click) $(Setting right_click)"; Check 'one click always opens the panel' ($got -eq '1 0') $got
   Command $options 51; Start-Sleep -Milliseconds 300; Check 'about page' ([int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value) -eq 4); Screenshot $options about
   Command $options 2; Command $options 2; Start-Sleep -Milliseconds 300
 
