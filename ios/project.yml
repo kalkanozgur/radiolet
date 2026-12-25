@@ -1,0 +1,44 @@
+# XcodeGen: `xcodegen generate` ios/ içinde Radiolet.xcodeproj üretir (.xcodeproj depoda yok).
+name: Radiolet
+options:
+  bundleIdPrefix: io.github.kalkanozgur
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.2.1"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Radiolet:
+    type: application
+    platform: iOS
+    sources: [Radiolet]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.kalkanozgur.radiolet
+    info:
+      path: Radiolet/Info.plist
+      properties:
+        CFBundleDisplayName: Radiolet
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UIBackgroundModes: [audio]
+        # Radyo yayınlarının çoğu http://; ATS istisnası: docs/decisions/ADR-0004
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+  RadioletTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [RadioletTests]
+    dependencies:
+      - target: Radiolet
+schemes:
+  Radiolet:
+    build:
+      targets:
+        Radiolet: all
+        RadioletTests: [test]
+    test:
+      targets: [RadioletTests]

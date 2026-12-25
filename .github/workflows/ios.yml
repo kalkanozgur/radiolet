@@ -1,0 +1,42 @@
+# Her PR ve main push'unda: simülatörde birim testleri, sonra imzasız IPA (Sideloadly yeniden imzalar).
+name: ios
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v7
+      - name: Proje dosyası
+        run: command -v xcodegen || brew install xcodegen; xcodegen generate
+      - name: Birim testleri (simülatör)
+        run: >
+          xcodebuild test -project Radiolet.xcodeproj -scheme Radiolet
+          -destination 'platform=iOS Simulator,name=iPhone 16'
+          CODE_SIGNING_ALLOWED=NO
+      - name: İmzasız IPA
+        run: |
+          xcodebuild build -project Radiolet.xcodeproj -scheme Radiolet -configuration Release \
+            -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+          mkdir Payload && cp -R build/Build/Products/Release-iphoneos/Radiolet.app Payload/
+          zip -qr radiolet.ipa Payload
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ios
+          path: ios/radiolet.ipa
