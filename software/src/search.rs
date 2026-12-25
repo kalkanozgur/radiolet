@@ -163,7 +163,7 @@ fn paint_waiting(dc: HDC) {
     let Some(ms) = waiting() else {
         return;
     };
-    let at = panel::animates().then(|| (ms % 1200) as f32 / 1200.0);
+    let at = panel::animates().then_some((ms % 1200) as f32 / 1200.0);
     panel::draw_busy(dc, BUSY_LINE, at);
     if app(|a| a.results.is_empty()) {
         panel::draw_skeleton(dc, LIST_AREA, ROW);
