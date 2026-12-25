@@ -28,6 +28,7 @@ pub fn client() -> Result<HttpClient> {
     HttpClient::Create(&filter)
 }
 
+#[derive(Clone)]
 pub struct Found {
     pub station: Station,
     pub info: Info,
@@ -36,6 +37,10 @@ pub struct Found {
     pub clicks: u32,
     /// As the directory has it: "turkish", "english,german", or empty.
     pub language: String,
+    /// All its tags, before `Info` keeps the first few.
+    pub raw_tags: String,
+    /// Bit rate in kbit/s; 0 when the directory does not know.
+    pub rate: u32,
 }
 
 fn geo_name(code: &str) -> Option<String> {
@@ -118,7 +123,8 @@ fn stations_at(url: String) -> Result<Vec<Found>> {
             continue;
         }
         let rate = o.GetNamedNumber(h!("bitrate")).unwrap_or(0.0) as u32;
-        let info = Info::new(&text(h!("countrycode")), &text(h!("tags")));
+        let raw_tags = text(h!("tags"));
+        let info = Info::new(&text(h!("countrycode")), &raw_tags);
         let place = if info.country.is_empty() {
             String::new()
         } else {
@@ -131,6 +137,8 @@ fn stations_at(url: String) -> Result<Vec<Found>> {
             detail,
             clicks: o.GetNamedNumber(h!("clickcount")).unwrap_or(0.0) as u32,
             language: text(h!("language")).to_lowercase(),
+            raw_tags,
+            rate,
         });
     }
     Ok(found)

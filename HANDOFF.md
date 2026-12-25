@@ -1,10 +1,11 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-25 12:05 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-25 14:50 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
 Windows sürümü v0.1.0 olarak yayımlandı. Android uygulaması (telefon + TV) telefonda (Galaxy M21, Android 12) ve TV'de (Vestel, Android 14) çalışıyor; `main`'de, yayımlanmadı. iOS başlamadı.
 
 ## Son yapılanlar
+- Windows: öneri elemeleri ve yeni puan; boş aramada "Sana göre" / "Popüler" sekmeleri; bekleme çizgisi ve iskelet satırlar; yayında yok
 - Windows: şarkıcıdan öneri (MusicBrainz, varsayılan kapalı) ve büyüteç + ⌄ servis menüsü; yayında yok
 - Windows: "Sana göre" önerisi (`suggest.rs`, `listen.txt`, varsayılan kapalı); yayında yok
 - Windows: canlı arama, ülke rozeti, dinleyip artıyla ekleme (`search.rs`, `info.txt`); yayında yok
@@ -36,7 +37,7 @@ Windows sürümü v0.1.0 olarak yayımlandı. Android uygulaması (telefon + TV)
 
 ## Sıradaki adımlar (sırayla)
 1. Birkaç gün gerçek kullanım; eksikleri not et
-2. Önerileri birkaç gün gerçek dinlemeyle dene; ⌄ menüsüne gözle bak (koyu temada açık renk olabilir)
+2. Önerileri birkaç gün gerçek dinlemeyle dene, alakasız çıkanları not et (eşikler `suggest.rs` > `allowed`); ⌄ menüsüne gözle bak (koyu temada açık renk olabilir)
 3. Mi Stick denemesi; sonra imza anahtarı ve `release.yml`'e APK (Windows sürümüyle aynı yayına)
 4. Marka tescili taraması (ilk yayından önce yapılmadı)
 

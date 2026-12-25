@@ -166,6 +166,7 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
                     badge: a.badge(station),
                     current: false,
                     result: None,
+                    faded: false,
                 })
             });
             panel::draw_row(item, row, item.itemState.0 & ODS_SELECTED.0 != 0);
