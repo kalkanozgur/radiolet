@@ -1,14 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Black, so an AMOLED screen switches those pixels off. -->
 <resources>
-    <color name="accent">#6FD08C</color>
-    <color name="background">#202020</color>
-    <color name="bar">#2B2B2B</color>
-    <color name="focus">#406FD08C</color>
+    <color name="accent">#4ADE80</color>
+    <color name="on_accent">#04150B</color>
+    <color name="pressed">#2FB862</color>
+    <color name="background">#000000</color>
+    <color name="bar">#111513</color>
+    <color name="raised">#1A201D</color>
+    <color name="outline">#5A6861</color>
+    <color name="ring">#F2F5F3</color>
+    <color name="text">#F2F5F3</color>
+    <color name="dim">#9AA8A1</color>
+    <color name="focus">#404ADE80</color>
+    <color name="connecting">#F59E42</color>
+    <color name="stopped">#7D8A84</color>
+    <color name="lost">#F0686C</color>
 
-    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
-        <item name="android:colorAccent">@color/accent</item>
-        <item name="android:windowBackground">@color/background</item>
-        <item name="android:statusBarColor">@color/background</item>
-        <item name="android:navigationBarColor">@color/background</item>
-    </style>
+    <style name="Look" parent="android:Theme.Material.NoActionBar" />
 </resources>

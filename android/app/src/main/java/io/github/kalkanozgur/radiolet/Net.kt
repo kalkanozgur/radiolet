@@ -2,6 +2,7 @@ package io.github.kalkanozgur.radiolet
 
 import org.json.JSONArray
 import org.json.JSONException
+import org.json.JSONObject
 import java.io.IOException
 import java.net.URLEncoder
 import java.util.Locale
@@ -13,6 +14,7 @@ const val USER_AGENT = "radiolet/0.1"
 
 private const val DIRECTORY = "https://all.api.radio-browser.info/json/stations/"
 private const val SEARCH = DIRECTORY + "search?hidebroken=true&order=clickcount&reverse=true&limit="
+private const val ARTISTS = "https://musicbrainz.org/ws/2/artist/?fmt=json&limit=1&query="
 private const val MOST_ANSWER = 2_000_000
 
 /** A station as the directory describes it. */
@@ -78,6 +80,21 @@ fun describeStation(station: Station, country: String): Info? {
             found(SEARCH + "40&name=" + encode(station.name) + inCountry(country))
                 .filter { it.station.name.equals(station.name, true) },
         )
+}
+
+/**
+ * The tags MusicBrainz' listeners gave an artist of exactly this name; none when it has no such
+ * artist. The service asks a program for a way to reach its makers.
+ */
+@Throws(IOException::class, JSONException::class)
+fun artistTags(artist: String): List<String> {
+    // Quotes and backslashes would end the phrase in the service's query language.
+    val phrase = "artist:\"" + artist.replace('"', ' ').replace('\\', ' ') + "\""
+    val answer = download(ARTISTS + encode(phrase), MOST_ANSWER, "$USER_AGENT (https://github.com/kalkanozgur/radiolet)")
+    val first = JSONObject(answer.decodeToString()).getJSONArray("artists").optJSONObject(0)
+    if (first == null || !first.optString("name").equals(artist, true)) return emptyList()
+    val tags = first.optJSONArray("tags") ?: return emptyList()
+    return (0 until tags.length()).map { tags.getJSONObject(it).optString("name") }
 }
 
 /** The address of the station's logo: by its stream address, or else by its exact name. */

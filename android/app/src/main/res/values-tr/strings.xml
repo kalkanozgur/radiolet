@@ -27,11 +27,11 @@
     <string name="waiting">Bekliyor</string>
     <string name="copied">Şarkı adı kopyalandı</string>
     <string name="row_playing">%1$s, çalıyor</string>
-    <string name="empty">Liste boş. Büyüteçle ara veya artıyla ekle.</string>
+    <string name="empty">Liste boş. Yukarıdaki aramadan istasyon bul.</string>
     <string name="invalid">Ad boş olamaz; adres http:// veya https:// ile başlamalı.</string>
     <string name="exists">Bu adres listede var.</string>
     <string name="write_failed">Liste yazılamadı: %1$s</string>
-    <string name="search_hint">Adı yaz, ara</string>
+    <string name="search_hint">Radyo istasyonu ara</string>
     <string name="searching">Aranıyor…</string>
     <string name="in_list">listede</string>
     <string name="no_result">Sonuç yok.</string>
@@ -46,8 +46,6 @@
     <string name="unlike">%1$s: favorilerden çıkar</string>
     <string name="like_song">Favorilere ekle</string>
     <string name="unlike_song">Favorilerden çıkar</string>
-    <string name="search_song">Şarkıyı ara</string>
-    <string name="pick_service">Arama servisini seç</string>
     <string name="no_browser">Bunu açacak bir uygulama yok.</string>
     <string name="previous">Önceki istasyon</string>
     <string name="next">Sonraki istasyon</string>
@@ -88,4 +86,16 @@
     <string name="listed">Listede: %1$s</string>
     <string name="keep_station">Bu istasyonu listeye ekle</string>
     <string name="add_found">%1$s: listeye ekle</string>
+    <string name="by_address">Yayın adresiyle ekle</string>
+    <string name="open_on">%1$s ile aç</string>
+    <string name="copy_song">Şarkı adını kopyala</string>
+    <string name="theme">Tema</string>
+    <string name="theme_system">Sistem</string>
+    <string name="theme_dark">Koyu</string>
+    <string name="theme_light">Açık</string>
+    <string name="language">Dil / Language</string>
+    <string name="language_auto">Otomatik</string>
+    <string name="artists">Sanatçı türleri (MusicBrainz)</string>
+    <string name="covers_note">Şarkı adını Deezer’a gönderir; kapak, tarz ve yıl getirir.</string>
+    <string name="artists_note">Sanatçı adlarını MusicBrainz’e gönderir; öneriler dinlediğin sanatçıların türüne de bakar.</string>
 </resources>

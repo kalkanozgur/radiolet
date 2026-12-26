@@ -28,11 +28,11 @@
     <string name="waiting">Waiting</string>
     <string name="copied">Song name copied</string>
     <string name="row_playing">%1$s, playing</string>
-    <string name="empty">The list is empty. Search with the magnifier or add with the plus.</string>
+    <string name="empty">The list is empty. Find a station with the search above.</string>
     <string name="invalid">The name must not be empty; the address must start with http:// or https://.</string>
     <string name="exists">This address is already in the list.</string>
     <string name="write_failed">The list could not be written: %1$s</string>
-    <string name="search_hint">Type a name to search</string>
+    <string name="search_hint">Search radio stations</string>
     <string name="searching">Searching…</string>
     <string name="in_list">in the list</string>
     <string name="no_result">No results.</string>
@@ -47,8 +47,6 @@
     <string name="unlike">%1$s: remove from favorites</string>
     <string name="like_song">Add to favorites</string>
     <string name="unlike_song">Remove from favorites</string>
-    <string name="search_song">Search for the song</string>
-    <string name="pick_service">Choose the search service</string>
     <string name="no_browser">No app can open this.</string>
     <string name="previous">Previous station</string>
     <string name="next">Next station</string>
@@ -89,4 +87,16 @@
     <string name="listed">In the list: %1$s</string>
     <string name="keep_station">Add this station to the list</string>
     <string name="add_found">%1$s: add to the list</string>
+    <string name="by_address">Add by stream address</string>
+    <string name="open_on">Open on %1$s</string>
+    <string name="copy_song">Copy the song name</string>
+    <string name="theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_light">Light</string>
+    <string name="language">Language / Dil</string>
+    <string name="language_auto">Automatic</string>
+    <string name="artists">Genres of artists (MusicBrainz)</string>
+    <string name="covers_note">Sends the song name to Deezer; brings cover, genre and year.</string>
+    <string name="artists_note">Sends artist names to MusicBrainz; the suggestions then follow what the artists you hear play.</string>
 </resources>
