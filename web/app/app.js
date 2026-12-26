@@ -4,7 +4,7 @@ import { setLanguage, t } from './i18n.js';
 import { heard as addHeard, searchWords, toggled } from './logic.js';
 import { directory, discoverStations, facts } from './net.js';
 import { createPlayer } from './player.js';
-import { best, DEFAULT_INFO, KEPT_DAYS, ENOUGH_MINUTES, favoriteVotes, info, liked, nextPick, profile, record, today } from './suggest.js';
+import { best, DEFAULT_INFO, KEPT_DAYS, ENOUGH_MINUTES, favoriteVotes, info, liked, nextPick, personalProfile, profile, record, today } from './suggest.js';
 import { arrows, ask, element, icon, menu, toast } from './ui.js';
 
 // Same order as the Windows app; `settings.service` is a position in this list.
@@ -588,25 +588,32 @@ async function picks(signal) {
   log.push(...votes);
   // Until enough was heard, the list itself says what is liked.
   const enough = log.reduce((sum, l) => sum + l.minutes, 0) >= ENOUGH_MINUTES;
-  const key = JSON.stringify([enough, votes.map((v) => v.url), listed.map((s) => s.url)]);
-  if (lastPicks?.key === key && Date.now() - lastPicks.at < 6 * 3_600_000) return lastPicks;
   const heard = enough ? liked(log, day) : listed.map((s) => [s.url, 1]);
   const what = known();
   for (const [url] of heard.slice(0, 5)) {
     const station = listed.find((s) => s.url === url);
     if (!station || what[url]?.tags.length) continue;
-    const found = await net.describe(station, country, signal);
+    const found = await net.describe(station, country, signal).catch(() => null);
+    signal.throwIfAborted();
     if (found) learn(url, (what[url] = found));
   }
-  const shares = profile(heard, what);
-  const asked = shares.slice(0, 3).flatMap(([tag]) => [net.tagged(tag, null, signal), ...(country ? [net.tagged(tag, country, signal)] : [])]);
-  // One failed question does no harm while the others answered.
-  const answers = await Promise.allSettled(asked);
-  if (answers.length && answers.every((a) => a.status === 'rejected')) throw answers[0].reason;
-  const found = best(answers.flatMap((a) => a.value ?? []), shares, listed, country);
-  const result = { key, at: Date.now(), found, enough, tags: shares.slice(0, 2).map(([tag]) => tag).join(', ') };
-  if (found.length && !signal.aborted) lastPicks = result;
-  return result;
+  const weighted = profile(heard, what);
+  const base = weighted.length ? weighted : profile(listed.map((s) => [s.url, 1]), what);
+  const shares = personalProfile(base, settings.keep ? read('history', []) : [], favorites, day);
+  const genres = shares.slice(0, 3).map(([tag]) => tag);
+  const key = JSON.stringify([country, ...genres]);
+  // Only cache directory candidates. Minutes, favorites and saved stations can change at any time.
+  let pool = lastPicks?.key === key && Date.now() - lastPicks.at < 6 * 3_600_000 ? lastPicks.pool : null;
+  if (!pool) {
+    const asked = genres.flatMap((tag) => [net.tagged(tag, null, signal), ...(country ? [net.tagged(tag, country, signal)] : [])]);
+    const answers = await Promise.allSettled(asked);
+    signal.throwIfAborted();
+    if (answers.length && answers.every((a) => a.status === 'rejected')) throw answers[0].reason;
+    pool = answers.flatMap((a) => a.value ?? []);
+    if (pool.length && answers.every((a) => a.status === 'fulfilled')) lastPicks = { key, at: Date.now(), pool };
+  }
+  const found = best(pool, shares, listed, country);
+  return { found, enough: (enough && weighted.length > 0) || shares !== base, tags: genres.slice(0, 2).join(', ') };
 }
 
 // --- history and favorites ---

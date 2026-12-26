@@ -69,6 +69,44 @@ export function profile(heard, known) {
   return ranked(tags).map(([tag, weight]) => [tag, weight / total]);
 }
 
+// Require two distinct songs or a favorite before an artist affects discovery.
+export function personalProfile(base, history, favorites, day = today()) {
+  const artists = new Map();
+  const seen = new Set();
+  for (const [rows, favorite] of [[favorites, true], [history, false]]) {
+    for (const row of rows) {
+      if (typeof row?.song !== 'string' || typeof row.facts !== 'string') continue;
+      const song = row.song.normalize('NFC').replaceAll('İ', 'i').toLowerCase().trim().replace(/\s+/g, ' ');
+      const [artist, title] = song.split(' - ');
+      const genre = row.facts.split(' · ')[0].trim().toLowerCase();
+      if (!artist || !title || seen.has(song) || EMPTY_TAGS.has(genre) || talk(genre) ||
+          !/^[\p{L}\d &./+-]{1,32}$/u.test(genre) || !/\p{L}/u.test(genre)) continue;
+      const age = favorite ? 0 : day - today(Date.parse(String(row.when).replace(' ', 'T')));
+      if (!Number.isFinite(age) || age < 0 || age >= KEPT_DAYS) continue;
+      seen.add(song);
+      if (!artists.has(artist)) artists.set(artist, { genres: new Map(), count: 0 });
+      const entry = artists.get(artist);
+      entry.count += favorite ? 2 : 1;
+      const { genres } = entry;
+      genres.set(genre, (genres.get(genre) ?? 0) + (favorite ? 3 : 0.5 ** (age / HALF_LIFE)));
+    }
+  }
+  const gains = new Map();
+  for (const { genres, count } of artists.values()) {
+    if (count < 2) continue;
+    const weight = [...genres.values()].reduce((a, b) => a + b, 0);
+    for (const [genre, value] of genres) {
+      gains.set(genre, (gains.get(genre) ?? 0) + value * Math.min(1, 3 / weight));
+    }
+  }
+  if (!gains.size) return base;
+  const total = [...gains.values()].reduce((a, b) => a + b, 0);
+  const blend = base.length ? 0.35 * Math.min(1, total / 2) : 1;
+  const combined = new Map(base.map(([tag, share]) => [tag, share * (1 - blend)]));
+  for (const [tag, weight] of gains) combined.set(tag, (combined.get(tag) ?? 0) + blend * (weight / total));
+  return ranked(combined);
+}
+
 const words = (text) => text.replaceAll('İ', 'i').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 const talk = (text) => words(text).some((w) => TALK.has(w));
 /** Turkish and English are understood here. */
