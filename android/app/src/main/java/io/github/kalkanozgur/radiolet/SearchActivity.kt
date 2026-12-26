@@ -1,30 +1,46 @@
 package io.github.kalkanozgur.radiolet
 
 import android.app.Activity
+import android.content.ComponentName
 import android.content.Intent
+import android.graphics.Typeface
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.ArrayAdapter
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.ListView
 import android.widget.TextView
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
 import java.util.Locale
 import org.json.JSONException
 import java.io.IOException
 import kotlin.concurrent.thread
 
-/** Finds a station and hands it back to [MainActivity], which adds and plays it. */
+/** As long as the Windows app waits after the last typed letter. */
+private const val TYPING_MS = 400L
+
+/** Finds stations and plays them; one that is added goes back to [MainActivity]. */
 class SearchActivity : Activity() {
     private lateinit var query: EditText
     private lateinit var status: TextView
     private lateinit var list: ListView
     private var searchId = 0
     private var suggesting = true
+    private val remote by lazy { resources.getBoolean(R.bool.remote) }
+    private var connection: ListenableFuture<MediaController>? = null
+    private var controller: MediaController? = null
+
+    /** The result being listened to. */
+    private var tried: String? = null
+    private val typed = Runnable { search(false) }
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -34,15 +50,14 @@ class SearchActivity : Activity() {
         list = findViewById(R.id.list)
         // Enter on a keyboard or a remote reports both its press and its release.
         query.setOnEditorActionListener { _, _, key ->
-            if (key == null || key.action == KeyEvent.ACTION_DOWN) search()
+            if (key == null || key.action == KeyEvent.ACTION_DOWN) search(true)
             true
         }
-        list.setOnItemClickListener { _, _, position, _ ->
-            val found = list.getItemAtPosition(position) as Found
-            val result = Intent().putExtra(NAME, found.station.name).putExtra(URL, found.station.url)
-                .putExtra(COUNTRY, found.info.country).putExtra(TAGS, found.info.tags.joinToString(","))
-            setResult(RESULT_OK, result)
-            finish()
+        list.setOnItemClickListener { _, _, position, _ -> listen(list.getItemAtPosition(position) as Found) }
+        // A remote cannot reach the plus inside a row.
+        list.setOnItemLongClickListener { _, _, position, _ ->
+            add(list.getItemAtPosition(position) as Found)
+            true
         }
         findViewById<View>(R.id.suggested).setOnClickListener { browse(true) }
         findViewById<View>(R.id.popular).setOnClickListener { browse(false) }
@@ -51,10 +66,47 @@ class SearchActivity : Activity() {
             override fun beforeTextChanged(text: CharSequence, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(text: CharSequence, start: Int, before: Int, count: Int) = Unit
             override fun afterTextChanged(text: Editable) {
-                if (text.isEmpty()) browse(suggesting)
+                query.removeCallbacks(typed)
+                if (text.isEmpty()) browse(suggesting) else query.postDelayed(typed, TYPING_MS)
             }
         })
         browse(true)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val token = SessionToken(this, ComponentName(this, RadioService::class.java))
+        val future = MediaController.Builder(this, token).buildAsync()
+        connection = future
+        future.addListener({
+            if (connection === future && !future.isCancelled) controller = future.get()
+        }, Runnable::run)
+    }
+
+    override fun onStop() {
+        query.removeCallbacks(typed)
+        connection?.let(MediaController::releaseFuture)
+        connection = null
+        controller = null
+        super.onStop()
+    }
+
+    private fun listen(found: Found) {
+        val player = controller ?: return
+        val station = Bundle().apply {
+            putString(PREVIEW_NAME, found.station.name)
+            putString(PREVIEW_URL, found.station.url)
+        }
+        player.sendCustomCommand(PREVIEW, station)
+        tried = found.station.url
+        (list.adapter as ArrayAdapter<*>).notifyDataSetChanged()
+    }
+
+    private fun add(found: Found) {
+        val result = Intent().putExtra(NAME, found.station.name).putExtra(URL, found.station.url)
+            .putExtra(COUNTRY, found.info.country).putExtra(TAGS, found.info.tags.joinToString(","))
+        setResult(RESULT_OK, result)
+        finish()
     }
 
     private fun country() = Locale.getDefault().country
@@ -66,12 +118,16 @@ class SearchActivity : Activity() {
         load { if (suggestions) Suggest.picks(this, country) else popularStations(country) }
     }
 
-    private fun search() {
+    /** [submitted] with Enter; otherwise the typing only paused and the keyboard stays. */
+    private fun search(submitted: Boolean) {
+        query.removeCallbacks(typed)
         val words = query.text.trim().toString()
         if (words.isEmpty()) return
-        getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(query.windowToken, 0)
+        if (submitted) {
+            getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(query.windowToken, 0)
+        }
         // With a remote the next press has to land on the results, not in the text box.
-        load(true) { searchStations(words) }
+        load(submitted) { searchStations(words) }
     }
 
     private fun load(focus: Boolean = false, ask: () -> List<Found>) {
@@ -96,16 +152,26 @@ class SearchActivity : Activity() {
     }
 
     private fun show(found: List<Found>, message: String, focus: Boolean) {
-        status.text = message
+        status.text = if (remote && found.isNotEmpty()) getString(R.string.found_hint) else message
         val mine = Stations.load(this).map { it.url }.toSet()
-        list.adapter = object : ArrayAdapter<Found>(this, android.R.layout.simple_list_item_2, android.R.id.text1, found) {
+        list.adapter = object : ArrayAdapter<Found>(this, R.layout.row_found, R.id.name, found) {
             override fun getView(position: Int, old: View?, parent: ViewGroup): View {
                 val row = super.getView(position, old, parent)
                 val item = found[position]
-                row.findViewById<TextView>(android.R.id.text1).text = item.station.name
+                val playing = item.station.url == tried
+                row.findViewById<TextView>(R.id.name).run {
+                    text = item.station.name
+                    setTypeface(null, if (playing) Typeface.BOLD else Typeface.NORMAL)
+                }
                 val listed = getString(R.string.in_list).takeIf { item.station.url in mine }
-                row.findViewById<TextView>(android.R.id.text2).text =
-                    listOfNotNull(item.detail.takeIf(String::isNotEmpty), listed).joinToString(" · ")
+                val state = getString(R.string.playing).takeIf { playing }
+                row.findViewById<TextView>(R.id.detail).text =
+                    listOfNotNull(state, item.detail.takeIf(String::isNotEmpty), listed).joinToString(" · ")
+                row.findViewById<ImageButton>(R.id.plus).run {
+                    visibility = if (remote || item.station.url in mine) View.GONE else View.VISIBLE
+                    contentDescription = getString(R.string.add_found, item.station.name)
+                    setOnClickListener { add(item) }
+                }
                 return row
             }
         }

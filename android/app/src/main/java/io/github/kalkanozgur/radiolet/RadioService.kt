@@ -58,6 +58,11 @@ const val SLEEP_AT = "sleep_at"
 /** Adds the song heard to the favorites, or takes it out. */
 val LIKE = SessionCommand("radiolet.like", Bundle.EMPTY)
 
+/** Plays a search result, [PREVIEW_NAME] at [PREVIEW_URL], without adding it to the list. */
+val PREVIEW = SessionCommand("radiolet.preview", Bundle.EMPTY)
+const val PREVIEW_NAME = "name"
+const val PREVIEW_URL = "url"
+
 /** The station's name, the song and its genre and year travel in the metadata. */
 const val FACTS = "facts"
 
@@ -164,7 +169,8 @@ class RadioService : MediaSessionService() {
 
     /** Fetches the cover of the song, or else the station's logo, off the main thread. */
     private fun dress(url: String, name: String) {
-        val station = Stations.load(this).find { it.url == url } ?: return
+        // Taken from the item, so that a station only being tried out gets its logo too.
+        val station = Station(player.currentMediaItem?.mediaMetadata?.station?.toString() ?: return, url)
         val covers = Settings.on(this, Settings.COVERS) && " - " in name
         thread {
             val track = if (covers) findTrack(Settings.searchWords(name)) else null
@@ -236,7 +242,10 @@ class RadioService : MediaSessionService() {
                 offerLike()
                 dress(item.mediaId, "")
             }
-            Stations.saveLast(this@RadioService, item.mediaId)
+            // A station only tried out from the search does not replace the last one.
+            if (Stations.load(this@RadioService).any { it.url == item.mediaId }) {
+                Stations.saveLast(this@RadioService, item.mediaId)
+            }
             // The address was corrected after an error: the reconnect removed above was the only one on its way.
             val over = player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED
             if (player.playWhenReady && over) reconnect.run()
@@ -298,7 +307,7 @@ class RadioService : MediaSessionService() {
         override fun onConnect(session: MediaSession, controller: ControllerInfo): ConnectionResult {
             val result = ConnectionResult.AcceptedResultBuilder(session, controller)
             if (controller.packageName == packageName) {
-                result.setAvailableSessionCommands(SessionCommands.Builder().add(SLEEP).add(LIKE).build())
+                result.setAvailableSessionCommands(SessionCommands.Builder().add(SLEEP).add(LIKE).add(PREVIEW).build())
             }
             return result.build()
         }
@@ -310,6 +319,14 @@ class RadioService : MediaSessionService() {
             args: Bundle,
         ): ListenableFuture<SessionResult> {
             if (command == SLEEP && player.playWhenReady) sleepIn(args.getInt(SLEEP_MINUTES))
+            if (command == PREVIEW) {
+                val name = args.getString(PREVIEW_NAME).orEmpty()
+                Stations.fromInput(name, args.getString(PREVIEW_URL).orEmpty())?.let {
+                    player.setMediaItem(mediaItem(it))
+                    player.prepare()
+                    player.play()
+                }
+            }
             val station = player.currentMediaItem?.mediaMetadata?.station
             if (command == LIKE && song.isNotEmpty() && station != null) {
                 History.toggle(this@RadioService, Heard(now(), History.clean(station.toString()), song))

@@ -35,7 +35,10 @@ object Settings {
 
     private fun state(context: Context) = context.getSharedPreferences("state", Context.MODE_PRIVATE)
 
-    fun on(context: Context, key: String) = state(context).getBoolean(key, true)
+    /** Start the last station when the app is opened; the one choice that starts off. */
+    const val PLAY_ON_OPEN = "play_on_open"
+
+    fun on(context: Context, key: String) = state(context).getBoolean(key, key != PLAY_ON_OPEN)
 
     fun set(context: Context, key: String, value: Boolean) = state(context).edit().putBoolean(key, value).apply()
 
