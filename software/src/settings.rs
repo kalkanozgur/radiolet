@@ -35,8 +35,6 @@ const ID_QUIT: usize = 52;
 pub const CMD_NEXT: usize = 17;
 pub const CMD_MUTE: usize = 18;
 pub const CMD_PREVIOUS: usize = 19;
-/// The arrow beside the song button.
-pub const CMD_SERVICE: usize = 20;
 /// What a click on the tray icon can do.
 const CLICKS: [(Text, usize); 5] = [
     (lang::OPEN_PANEL, CMD_PANEL),
@@ -67,6 +65,10 @@ const YOUTUBE: usize = 1;
 const WM_ASKED: u32 = WM_APP + 5;
 /// The order of the menu. Files keep positions in `SERVICES`, which therefore stays as it is.
 const MENU: [usize; 7] = [2, 1, 0, 3, 4, 5, 6];
+/// The menu's names, and at its end the choice of none.
+fn services() -> [&'static str; MENU.len() + 1] {
+    std::array::from_fn(|i| MENU.get(i).map_or_else(|| t(lang::OFF), |s| SERVICES[*s].0))
+}
 /// Below the version, which is a row of its own.
 const ABOUT: [(Text, &str, &str); 3] = [
     (lang::LICENSE, "MIT", ""),
@@ -89,7 +91,7 @@ pub struct Settings {
     right: usize,
     buffer: usize,
     service: usize,
-    /// Whether the panel has the song button at all.
+    /// Whether songs can be looked up at all.
     pub song_button: bool,
     pub autoplay: bool,
     pub popup: bool,
@@ -210,6 +212,12 @@ impl Settings {
         CLICKS[if right { self.right } else { self.left }].1
     }
 
+    /// The place of the service in `services`.
+    fn service_row(&self) -> usize {
+        let at = MENU.iter().position(|i| *i == self.service);
+        at.filter(|_| self.song_button).unwrap_or(MENU.len())
+    }
+
     pub fn service_name(&self) -> &'static str {
         SERVICES[self.service].0
     }
@@ -289,7 +297,7 @@ pub fn search_words(song: &str) -> String {
         .unwrap_or_else(|| words(song))
 }
 
-/// The song button: the current song, if there is one.
+/// A click on the card: the current song, if there is one.
 pub fn search_song() {
     if app(|a| a.settings.song_button) {
         search_for(lock(&crate::SONG).clone());
@@ -326,29 +334,6 @@ fn open_search(service: usize, words: &str) {
             words.to_string_lossy()
         ));
     }
-}
-
-/// The menu of services under the arrow. A pick searches there and is remembered.
-pub fn pick_service() {
-    let (panel, mut s) = app(|a| (a.panel, a.settings));
-    let mut r = RECT::default();
-    // SAFETY: `r` is a local that outlives the call.
-    unsafe {
-        let _ = GetWindowRect(control(panel, CMD_SERVICE), &mut r);
-    }
-    let at = POINT {
-        x: r.right,
-        y: r.bottom,
-    };
-    let names = MENU.map(|i| SERVICES[i].0);
-    let marked = MENU.iter().position(|i| *i == s.service).unwrap_or(0);
-    let Some(picked) = menu(panel, at, &names, marked) else {
-        return;
-    };
-    s.service = MENU[picked];
-    store(s);
-    panel::refresh(panel);
-    search_song();
 }
 
 thread_local! {
@@ -435,8 +420,8 @@ fn rows() -> Vec<Setting> {
             false,
         ),
         row(
-            lang::SONG_BUTTON,
-            Switch(s.song_button),
+            lang::SEARCH_SERVICE,
+            pick(services()[s.service_row()]),
             0,
             "",
             false,
@@ -599,7 +584,13 @@ fn activate(hwnd: HWND) {
             Some(picked) => s.buffer = picked,
             None => return,
         },
-        9 => s.song_button = !s.song_button,
+        9 => match choose(hwnd, row, &services(), s.service_row()) {
+            Some(picked) => {
+                s.song_button = picked < MENU.len();
+                s.service = MENU.get(picked).copied().unwrap_or(s.service);
+            }
+            None => return,
+        },
         10 => {
             s.history = !s.history;
             if !s.history {

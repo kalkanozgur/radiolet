@@ -2,6 +2,8 @@
 Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 
 ## Yayınlanmadı
+- Windows: Android ile aynı görünüm. Siyah ve açık tema, yeşil vurgu (Windows'un vurgu rengi artık kullanılmaz); çalan şarkı kartı altta, kapağıyla; yuvarlak düğmeler; yazılı arama kutusu; aramada "Adresle ekle".
+- Windows: favori işareti artı yerine kalp (kart, geçmiş, bildirim). Şarkıya tıklamak seçili serviste arar; karttaki büyüteç ve ok kalktı, servis ayarlarda seçilir.
 - Android: çalan şarkı kartı altta, düğmelerin üstünde; kapağı gösterir. Şarkıya dokunmak seçili serviste açar, basılı tutmak kopyalar; favori işareti artı yerine kalp (kart, geçmiş, bildirim). TV'de kart listenin üstünde kalır.
 - Android: önceki, çal/durdur, sonraki ve geçmiş artık yuvarlak düğmeler; ana ekranda yazılı arama kutusu; adresle istasyon ekleme arama sayfasında.
 - Android: tema (sistem, koyu, açık) ve dil (otomatik, Türkçe, İngilizce) seçimi; koyu tema tam siyah.

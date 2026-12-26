@@ -1,9 +1,9 @@
 //! The flyout above the tray icon. Native controls, owner-drawn to match the Windows theme,
 //! so keyboard use, scrolling and screen reader names come from Windows.
 use crate::{
-    App, CMD_EDIT, CMD_HISTORY, CMD_QUIT, CMD_SEARCH, CMD_SETTINGS, CMD_SONG, CMD_STATION,
-    CMD_TOGGLE, app, command, control, edit, history, lang, logos, marquee, search, settings,
-    stations, titles,
+    App, CMD_EDIT, CMD_HISTORY, CMD_LIKE, CMD_QUIT, CMD_SEARCH, CMD_SETTINGS, CMD_SONG,
+    CMD_STATION, CMD_TOGGLE, app, command, control, edit, history, lang, logos, marquee, search,
+    settings, stations, titles,
 };
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::{cell::Cell, mem::size_of};
@@ -35,10 +35,12 @@ const SS_ENDELLIPSIS: u32 = 0x4000;
 
 const WIDTH: i32 = 320;
 const HEIGHT: i32 = 480;
-/// What is playing, above the list: a tile for the station, then title, artist and station.
-const CARD: [i32; 4] = [12, 48, 308, 124];
-const TILE: [i32; 4] = [22, 60, 74, 112];
-const SPEAKER: [i32; 4] = [12, 386, 40, 414];
+/// What is playing, between the list and the buttons: the cover, then title, artist and station.
+const CARD: [i32; 4] = [0, 308, WIDTH, 372];
+const TILE: [i32; 4] = [12, 316, 60, 364];
+/// Title and artist; a click there looks the song up.
+pub const SONG_AREA: [i32; 4] = [70, 312, 268, 350];
+const SPEAKER: [i32; 4] = [12, 380, 40, 408];
 pub const LOGO_SIZE: i32 = 28;
 const LOGO: [i32; 4] = [12, 10, 12 + LOGO_SIZE, 10 + LOGO_SIZE];
 const NAME: [i32; 4] = [46, 6, 146, 42];
@@ -50,6 +52,7 @@ struct Theme {
     hover: COLORREF,
     text: COLORREF,
     dim: COLORREF,
+    edge: COLORREF,
     accent: COLORREF,
     on_accent: COLORREF,
 }
@@ -57,6 +60,7 @@ struct Theme {
 #[derive(Clone, Copy, Default)]
 struct Fonts {
     text: HFONT,
+    bold: HFONT,
     small: HFONT,
     title: HFONT,
     icon: HFONT,
@@ -152,35 +156,28 @@ fn read_theme() -> (Theme, bool) {
         2 => false,
         _ => registry_dword(key, w!("AppsUseLightTheme")) == Some(0),
     };
-    let accent = registry_dword(w!("Software\\Microsoft\\Windows\\DWM"), w!("AccentColor"));
-    let accent = accent.unwrap_or(0xD47800) & 0xFF_FFFF;
-    let luma = (accent & 255) * 299 + (accent >> 8 & 255) * 587 + (accent >> 16) * 114;
-    let common = Theme {
-        accent: COLORREF(accent),
-        on_accent: if luma > 140_000 {
-            rgb(0, 0, 0)
-        } else {
-            rgb(255, 255, 255)
-        },
-        ..Default::default()
-    };
+    // The colours of the Android app.
     let theme = if dark {
         Theme {
-            back: rgb(32, 32, 32),
-            card: rgb(45, 45, 45),
-            hover: rgb(56, 56, 56),
-            text: rgb(255, 255, 255),
-            dim: rgb(170, 170, 170),
-            ..common
+            back: rgb(0x00, 0x00, 0x00),
+            card: rgb(0x11, 0x15, 0x13),
+            hover: rgb(0x1A, 0x20, 0x1D),
+            text: rgb(0xF2, 0xF5, 0xF3),
+            dim: rgb(0x9A, 0xA8, 0xA1),
+            edge: rgb(0x5A, 0x68, 0x61),
+            accent: rgb(0x4A, 0xDE, 0x80),
+            on_accent: rgb(0x04, 0x15, 0x0B),
         }
     } else {
         Theme {
-            back: rgb(243, 243, 243),
-            card: rgb(255, 255, 255),
-            hover: rgb(229, 229, 229),
-            text: rgb(26, 26, 26),
-            dim: rgb(95, 95, 95),
-            ..common
+            back: rgb(0xFF, 0xFF, 0xFF),
+            card: rgb(0xF2, 0xF6, 0xF4),
+            hover: rgb(0xE4, 0xEC, 0xE7),
+            text: rgb(0x10, 0x15, 0x13),
+            dim: rgb(0x52, 0x5E, 0x58),
+            edge: rgb(0x76, 0x82, 0x7C),
+            accent: rgb(0x0F, 0x7A, 0x3A),
+            on_accent: rgb(0xFF, 0xFF, 0xFF),
         }
     };
     (theme, dark)
@@ -379,13 +376,21 @@ pub fn refresh(panel: HWND) {
         let song = crate::lock(&crate::SONG);
         playing && !song.is_empty() && line == *song
     };
-    // The buttons belong to the song on the card: muted or reconnecting, it shows none.
-    let song = heard && button;
-    // SAFETY: shows or hides our own control.
+    // Both belong to the song on the card: muted or reconnecting, it shows none.
+    // SAFETY: shows, hides or enables our own controls.
     unsafe {
-        let show = if song { SW_SHOWNA } else { SW_HIDE };
-        let _ = ShowWindow(control(panel, CMD_SONG), show);
-        let _ = ShowWindow(control(panel, settings::CMD_SERVICE), show);
+        let show = if heard { SW_SHOWNA } else { SW_HIDE };
+        let _ = ShowWindow(control(panel, CMD_LIKE), show);
+        let _ = EnableWindow(control(panel, CMD_SONG), heard && button);
+    }
+    if heard {
+        let liked = history::is_liked(&line);
+        let name = lang::t(if liked {
+            lang::DROP_FAVORITE
+        } else {
+            lang::ADD_FAVORITE
+        });
+        set_text(control(panel, CMD_LIKE), name);
     }
     let (artist, title) = match line.split_once(" - ") {
         Some((artist, title)) if heard => (artist, title),
@@ -398,10 +403,12 @@ pub fn refresh(panel: HWND) {
     set_text(control(panel, ID_ARTIST), artist);
     set_text(control(panel, ID_STATE), &state);
     if changed {
-        repaint(panel, Some(&rect(TILE)));
+        repaint(control(panel, CMD_SONG), None);
+        // The line above the card shows only while something plays.
+        repaint(panel, Some(&rect(CARD)));
     }
     // Without an artist the state moves up under the title.
-    let top = if artist.is_empty() { 82 } else { 98 };
+    let top = if artist.is_empty() { 334 } else { 350 };
     if renamed {
         marquee::start(panel);
     }
@@ -417,9 +424,9 @@ pub fn refresh(panel: HWND) {
         let _ = SetWindowPos(
             control(panel, ID_STATE),
             None,
-            px(84),
+            px(70),
             px(top),
-            px(152),
+            px(198),
             px(18),
             SWP_NOZORDER | SWP_NOACTIVATE,
         );
@@ -653,13 +660,13 @@ pub fn draw_row(item: &DRAWITEMSTRUCT, row: Option<Row>, marked: bool) {
     r.bottom -= px(4);
     let focused = item.itemState.0 & (ODS_SELECTED.0 | ODS_FOCUS.0) == ODS_SELECTED.0 | ODS_FOCUS.0;
     let hot = focused || HOVER.get() == (item.hwndItem, item.itemID as i32);
-    let color = if current || marked || hot {
+    let color = if marked || hot {
         theme.hover
     } else {
         theme.back
     };
     fill_round(dc, &r, color, px(8));
-    if current || marked {
+    if marked {
         let bar = RECT {
             top: r.top + px(10),
             right: r.left + px(3),
@@ -698,9 +705,18 @@ pub fn draw_row(item: &DRAWITEMSTRUCT, row: Option<Row>, marked: bool) {
     };
     let Some((detail, mark)) = row.result else {
         note(&mut r);
-        return text(dc, &row.name, r, fonts.text, theme.text, DT_LEFT);
+        return if current {
+            text(dc, &row.name, r, fonts.bold, theme.accent, DT_LEFT)
+        } else {
+            text(dc, &row.name, r, fonts.text, theme.text, DT_LEFT)
+        };
     };
     let ink = if row.faded { theme.dim } else { theme.text };
+    let (title, title_ink) = if current && !row.faded {
+        (fonts.bold, theme.accent)
+    } else {
+        (fonts.text, ink)
+    };
     let add = RECT {
         left: r.right - px(24),
         ..r
@@ -708,8 +724,8 @@ pub fn draw_row(item: &DRAWITEMSTRUCT, row: Option<Row>, marked: bool) {
     let (glyph, color) = match mark {
         Mark::Added => ("\u{E73E}", theme.accent),
         Mark::Add => ("\u{E710}", ink),
-        Mark::Song(true) => ("\u{E73E}", theme.accent),
-        Mark::Song(false) => ("\u{E710}", ink),
+        Mark::Song(true) => ("\u{EB52}", theme.accent),
+        Mark::Song(false) => ("\u{EB51}", ink),
     };
     text(dc, glyph, add, fonts.icon, color, DT_CENTER);
     r.right -= px(30);
@@ -719,7 +735,7 @@ pub fn draw_row(item: &DRAWITEMSTRUCT, row: Option<Row>, marked: bool) {
         bottom: middle + px(1),
         ..r
     };
-    text(dc, &row.name, name, fonts.text, ink, DT_LEFT);
+    text(dc, &row.name, name, title, title_ink, DT_LEFT);
     let under = RECT {
         top: middle + px(1),
         bottom: r.bottom - px(1),
@@ -759,7 +775,7 @@ pub fn draw_setting(item: &DRAWITEMSTRUCT, row: Option<&Setting>) {
         bottom: r.top + px(row.above),
         ..r
     };
-    text(dc, row.heading, heading, fonts.small, theme.dim, DT_LEFT);
+    text(dc, row.heading, heading, fonts.small, theme.accent, DT_LEFT);
     r.top += px(row.above);
     let focused = item.itemState.0 & ODS_FOCUS.0 != 0;
     let hot = focused || HOVER.get() == (item.hwndItem, item.itemID as i32);
@@ -830,11 +846,11 @@ pub fn draw_setting(item: &DRAWITEMSTRUCT, row: Option<&Setting>) {
 
 /// The two lines of the "now playing" note.
 pub enum Look {
-    /// On the card that shows the song.
-    OnCard,
-    /// An outline in the accent colour, with the glyph beside the text.
+    /// On the card that shows the song: whether it is a favorite.
+    Heart(bool),
+    /// Shaped like a box to type in, with the glyph beside the text.
     Pill,
-    /// One of a few choices; filled when it is the one in force.
+    /// One of a few choices; outlined when it is the one in force.
     Choice(bool),
     /// Round; accent for the main one.
     Circle {
@@ -850,25 +866,25 @@ pub fn draw_button(item: &DRAWITEMSTRUCT, glyph: &str, labelled: bool, look: Loo
     let (theme, fonts, dc, r) = (THEME.get(), FONTS.get(), item.hDC, item.rcItem);
     let has = |flag: ODS_FLAGS| item.itemState.0 & flag.0 != 0;
     let hot = HOVER.get().0 == item.hwndItem || has(ODS_FOCUS);
-    let on_card = matches!(look, Look::OnCard);
+    let on_card = matches!(look, Look::Heart(_));
     let behind = if on_card { theme.card } else { theme.back };
     fill(dc, &r, behind);
     let (back, color) = match look {
         _ if has(ODS_DISABLED) => (theme.card, theme.dim),
         Look::Accent | Look::Circle { main: true } => (theme.accent, theme.on_accent),
+        Look::Heart(true) => (if hot { theme.hover } else { theme.card }, theme.accent),
+        Look::Choice(true) => (theme.hover, theme.accent),
         _ if hot => (theme.hover, theme.text),
-        Look::Card | Look::OnCard | Look::Circle { .. } => (theme.card, theme.text),
-        Look::Choice(true) => (theme.accent, theme.on_accent),
-        Look::Plain | Look::Pill | Look::Choice(false) => (theme.back, theme.text),
+        Look::Card | Look::Heart(false) | Look::Circle { .. } => (theme.card, theme.text),
+        Look::Pill => (theme.card, theme.dim),
+        Look::Plain | Look::Choice(false) => (theme.back, theme.text),
     };
     let height = r.bottom - r.top;
+    let edge = if hot { theme.accent } else { theme.edge };
     match look {
-        Look::Circle { .. } => fill_smooth(dc, &r, back, behind, height, None),
-        Look::Pill => fill_smooth(dc, &r, back, behind, height, Some(theme.accent)),
-        Look::Choice(on) => {
-            let edge = (!on).then_some(theme.dim);
-            fill_smooth(dc, &r, back, behind, height, edge)
-        }
+        Look::Circle { main: true } => fill_smooth(dc, &r, back, behind, height, None),
+        Look::Circle { .. } | Look::Pill => fill_smooth(dc, &r, back, behind, height, Some(edge)),
+        Look::Choice(on) => fill_smooth(dc, &r, back, behind, height, on.then_some(edge)),
         _ => fill_round(dc, &r, back, px(8)),
     }
     if has(ODS_FOCUS) && !has(ODS_NOFOCUSRECT) {
@@ -912,22 +928,42 @@ pub fn draw_button(item: &DRAWITEMSTRUCT, glyph: &str, labelled: bool, look: Loo
     }
 }
 
-/// Three dots, one above the other; the icon font has them only side by side.
-fn draw_more(item: &DRAWITEMSTRUCT) {
-    draw_button(item, " ", false, Look::Plain);
-    let (theme, r) = (THEME.get(), item.rcItem);
-    let (x, y) = ((r.left + r.right) / 2, (r.top + r.bottom) / 2);
-    let hot = HOVER.get().0 == item.hwndItem || item.itemState.0 & ODS_FOCUS.0 != 0;
-    let back = if hot { theme.hover } else { theme.back };
-    for step in [-1, 0, 1] {
-        let middle = y + step * px(6);
-        let dot = RECT {
-            left: x - px(2),
-            top: middle - px(2),
-            right: x + px(2),
-            bottom: middle + px(2),
-        };
-        fill_smooth(item.hDC, &dot, theme.text, back, px(4), None);
+/// The picture on the card, which is also the button that looks the song up: its cover, else the
+/// station's logo, else its country.
+fn draw_tile(item: &DRAWITEMSTRUCT) {
+    let (theme, fonts, dc, r) = (THEME.get(), FONTS.get(), item.hDC, item.rcItem);
+    fill(dc, &r, theme.card);
+    let (url, badge, playing) = app(|a| {
+        let station = a.current.as_ref().or_else(|| a.stations.first());
+        let (url, badge) = station.map_or_else(Default::default, |s| (s.url.clone(), a.badge(s)));
+        (url, badge, a.playing)
+    });
+    let song = crate::lock(&crate::SONG).clone();
+    let covered = playing
+        && !song.is_empty()
+        && app(|a| a.settings.details)
+        && logos::draw_file(dc, &history::cover_of(&song), &r);
+    if !covered && !logos::draw(dc, &url, &r) {
+        fill_round(dc, &r, theme.back, px(6));
+        text(dc, &badge, r, fonts.big, theme.dim, DT_CENTER);
+    }
+    if item.itemState.0 & ODS_FOCUS.0 != 0 && item.itemState.0 & ODS_NOFOCUSRECT.0 == 0 {
+        // SAFETY: `dc` and the rectangle are valid for this paint message.
+        unsafe {
+            let _ = DrawFocusRect(dc, &r);
+        }
+    }
+}
+
+/// Whether the mouse is on the title or artist of a song that can be looked up.
+fn over_song(panel: HWND) -> bool {
+    let mut at = POINT::default();
+    // SAFETY: the point is a local; the rest are plain queries about our own windows.
+    unsafe {
+        IsWindowEnabled(control(panel, CMD_SONG)).as_bool()
+            && GetCursorPos(&mut at).is_ok()
+            && ScreenToClient(panel, &mut at).as_bool()
+            && PtInRect(&rect(SONG_AREA), at).as_bool()
     }
 }
 
@@ -950,15 +986,31 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
         }
         CMD_TOGGLE => {
             let playing = window_text(item.hwndItem) == lang::t(lang::STOP);
-            let glyph = if playing { "\u{E71A}" } else { "\u{E768}" };
+            let glyph = if playing { " " } else { "\u{F5B0}" };
             draw_button(item, glyph, false, Look::Circle { main: true });
+            if playing {
+                // The icon font has no filled square.
+                let r = item.rcItem;
+                let (x, y) = ((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+                let square = RECT {
+                    left: x - px(6),
+                    top: y - px(6),
+                    right: x + px(6),
+                    bottom: y + px(6),
+                };
+                fill(item.hDC, &square, THEME.get().on_accent);
+            }
         }
         CMD_SEARCH => draw_button(item, "\u{E721}", true, Look::Pill),
-        CMD_EDIT => draw_button(item, "\u{E70F}", false, Look::OnCard),
-        CMD_SETTINGS => draw_more(item),
-        CMD_HISTORY => draw_button(item, "\u{E81C}", false, Look::Plain),
-        CMD_SONG => draw_button(item, "\u{E721}", false, Look::OnCard),
-        settings::CMD_SERVICE => draw_button(item, "\u{E70D}", false, Look::OnCard),
+        CMD_EDIT => draw_button(item, "\u{E70F}", false, Look::Plain),
+        CMD_SETTINGS => draw_button(item, "\u{E713}", false, Look::Plain),
+        CMD_HISTORY => draw_button(item, "\u{E81C}", false, Look::Circle { main: false }),
+        CMD_SONG => draw_tile(item),
+        CMD_LIKE => {
+            let liked = window_text(item.hwndItem) == lang::t(lang::DROP_FAVORITE);
+            let glyph = if liked { "\u{EB52}" } else { "\u{EB51}" };
+            draw_button(item, glyph, false, Look::Heart(liked));
+        }
         settings::CMD_PREVIOUS => {
             draw_button(item, "\u{E892}", false, Look::Circle { main: false })
         }
@@ -987,7 +1039,7 @@ fn draw_slider(draw: &NMCUSTOMDRAW) -> u32 {
                 bottom: middle + px(2),
                 ..draw.rc
             };
-            fill_round(draw.hdc, &line, theme.dim, px(4));
+            fill_round(draw.hdc, &line, theme.edge, px(4));
             fill_round(
                 draw.hdc,
                 &RECT {
@@ -1010,7 +1062,7 @@ fn draw_slider(draw: &NMCUSTOMDRAW) -> u32 {
                 right: x + r,
                 bottom: y + r,
             };
-            fill_round(draw.hdc, &dot, theme.accent, 2 * r);
+            fill_smooth(draw.hdc, &dot, theme.accent, theme.back, 2 * r, None);
         }
         _ => {}
     }
@@ -1019,6 +1071,18 @@ fn draw_slider(draw: &NMCUSTOMDRAW) -> u32 {
 
 pub fn draw_card(dc: HDC, r: [i32; 4]) {
     fill_round(dc, &rect(r), THEME.get().card, px(8));
+}
+
+/// A rounded box to type in, with a glyph at its left.
+pub fn draw_field(dc: HDC, r: [i32; 4], glyph: &str) {
+    let (theme, r) = (THEME.get(), rect(r));
+    let round = r.bottom - r.top;
+    fill_smooth(dc, &r, theme.card, theme.back, round, Some(theme.accent));
+    let at = RECT {
+        left: r.left + px(16),
+        ..r
+    };
+    text(dc, glyph, at, FONTS.get().icon, theme.text, DT_LEFT);
 }
 
 /// The card's background and the colour of one of its lines.
@@ -1113,15 +1177,14 @@ fn paint_panel(dc: HDC) {
         let _ = DrawIconEx(dc, r.left, r.top, logo, size, size, 0, None, DI_NORMAL);
     }
     text(dc, "RadioLet", rect(NAME), fonts.big, theme.text, DT_LEFT);
-    draw_card(dc, CARD);
-    let (url, badge) = app(|a| {
-        let station = a.current.as_ref().or_else(|| a.stations.first());
-        station.map_or_else(Default::default, |s| (s.url.clone(), a.badge(s)))
-    });
-    let tile = rect(TILE);
-    if !logos::draw(dc, &url, &tile) {
-        fill_round(dc, &tile, theme.back, px(6));
-        text(dc, &badge, tile, fonts.big, theme.dim, DT_CENTER);
+    let card = rect(CARD);
+    fill(dc, &card, theme.card);
+    if app(|a| a.playing) {
+        let line = RECT {
+            bottom: card.top + px(2),
+            ..card
+        };
+        fill(dc, &line, theme.accent);
     }
     let muted = app(|a| a.muted || a.volume == 0);
     let speaker = if muted { "\u{E74F}" } else { "\u{E767}" };
@@ -1211,6 +1274,12 @@ extern "system" fn panel_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
         WM_TIMER if wp.0 == marquee::TIMER => marquee::tick(hwnd),
         WM_SETCURSOR => {
             marquee::hover(hwnd);
+            if HWND(wp.0 as _) == hwnd && over_song(hwnd) {
+                track_hover(hwnd, hwnd);
+                // SAFETY: a cursor Windows owns.
+                unsafe { SetCursor(LoadCursorW(None, IDC_HAND).ok()) };
+                return LRESULT(1);
+            }
             return flyout_proc(hwnd, msg, wp, lp);
         }
         WM_COMMAND => {
@@ -1234,7 +1303,7 @@ extern "system" fn panel_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
                 CMD_TOGGLE..=CMD_QUIT
                 | CMD_SETTINGS
                 | CMD_SONG
-                | settings::CMD_SERVICE
+                | CMD_LIKE
                 | settings::CMD_NEXT
                 | settings::CMD_PREVIOUS
                 | CMD_HISTORY
@@ -1245,6 +1314,8 @@ extern "system" fn panel_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
                 _ => {}
             }
         }
+        // The two lines let the mouse through to the panel.
+        WM_LBUTTONUP if over_song(hwnd) => command(CMD_SONG),
         // The wheel sets the volume anywhere on the panel but the list, which scrolls.
         WM_MOUSEWHEEL => {
             send(control(hwnd, ID_VOLUME), msg, wp.0, lp.0);
@@ -1419,10 +1490,11 @@ pub fn create_flyout(
 pub fn create(instance: HINSTANCE) -> Result<HWND> {
     let fonts = Fonts {
         text: font(14, 400, w!("Segoe UI")),
+        bold: font(14, 600, w!("Segoe UI")),
         small: font(12, 400, w!("Segoe UI")),
         title: font(16, 600, w!("Segoe UI")),
         icon: font(16, 400, w!("Segoe MDL2 Assets")),
-        big: font(23, 600, w!("Segoe UI")),
+        big: font(22, 600, w!("Segoe UI")),
         chevron: font(10, 400, w!("Segoe MDL2 Assets")),
     };
     FONTS.set(fonts);
@@ -1440,8 +1512,7 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
         w!("Radiolet"),
         panel_proc,
         &[
-            (w!("BUTTON"), w!(""), CMD_SEARCH, BUTTON, [148, 8, 272, 40]),
-            (w!("BUTTON"), w!(""), CMD_EDIT, BUTTON, [268, 56, 300, 88]),
+            (w!("BUTTON"), w!(""), CMD_EDIT, BUTTON, [240, 8, 272, 40]),
             (
                 w!("BUTTON"),
                 w!(""),
@@ -1449,66 +1520,61 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 BUTTON,
                 [276, 8, 308, 40],
             ),
-            (w!("BUTTON"), w!(""), CMD_SONG, BUTTON, [242, 90, 272, 116]),
-            (
-                w!("BUTTON"),
-                w!(""),
-                settings::CMD_SERVICE,
-                BUTTON,
-                [272, 90, 292, 116],
-            ),
-            (w!("LISTBOX"), w!(""), ID_LIST, LIST, [12, 132, 308, 378]),
-            (w!("STATIC"), w!(""), ID_STATUS, LABEL, [84, 58, 262, 80]),
-            (w!("STATIC"), w!(""), ID_ARTIST, LABEL, [84, 80, 236, 98]),
-            (w!("STATIC"), w!(""), ID_STATE, LABEL, [84, 98, 236, 116]),
+            (w!("BUTTON"), w!(""), CMD_SEARCH, BUTTON, [12, 48, 308, 82]),
+            (w!("LISTBOX"), w!(""), ID_LIST, LIST, [12, 90, 308, 304]),
+            (w!("BUTTON"), w!(""), CMD_SONG, BUTTON, TILE),
+            (w!("STATIC"), w!(""), ID_STATUS, LABEL, [70, 313, 268, 333]),
+            (w!("STATIC"), w!(""), ID_ARTIST, LABEL, [70, 333, 268, 350]),
+            (w!("STATIC"), w!(""), ID_STATE, LABEL, [70, 350, 268, 368]),
+            (w!("BUTTON"), w!(""), CMD_LIKE, BUTTON, [274, 324, 306, 356]),
             (
                 w!("msctls_trackbar32"),
                 w!(""),
                 ID_VOLUME,
                 bar,
-                [42, 388, 262, 412],
+                [42, 382, 262, 406],
             ),
             (
                 w!("STATIC"),
                 w!(""),
                 ID_PERCENT,
                 LABEL | SS_RIGHT,
-                [264, 386, 306, 414],
+                [264, 380, 306, 408],
             ),
             (
                 w!("BUTTON"),
                 w!(""),
                 settings::CMD_PREVIOUS,
                 BUTTON,
-                [78, 426, 118, 466],
+                [78, 422, 118, 462],
             ),
             (
                 w!("BUTTON"),
                 w!(""),
                 CMD_TOGGLE,
                 BUTTON,
-                [134, 420, 186, 472],
+                [134, 416, 186, 468],
             ),
             (
                 w!("BUTTON"),
                 w!(""),
                 settings::CMD_NEXT,
                 BUTTON,
-                [202, 426, 242, 466],
+                [202, 422, 242, 462],
             ),
             (
                 w!("BUTTON"),
                 w!(""),
                 CMD_HISTORY,
                 BUTTON,
-                [262, 428, 298, 464],
+                [262, 422, 302, 462],
             ),
         ],
     )?;
     send(
         control(panel, ID_STATUS),
         WM_SETFONT,
-        fonts.text.0 as usize,
+        fonts.bold.0 as usize,
         0,
     );
     marquee::attach(panel)?;
@@ -1526,10 +1592,9 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
 
 pub fn relabel(panel: HWND) {
     for (id, text) in [
-        (CMD_SEARCH, lang::SEARCH_ADD),
+        (CMD_SEARCH, lang::FIND_STATION),
         (CMD_EDIT, lang::EDIT_LIST),
         (CMD_SETTINGS, lang::SETTINGS),
-        (settings::CMD_SERVICE, lang::PICK_SERVICE),
         (ID_LIST, lang::STATIONS),
         (ID_VOLUME, lang::VOLUME),
         (settings::CMD_PREVIOUS, lang::PREVIOUS),

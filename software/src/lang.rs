@@ -27,7 +27,8 @@ pub fn with(text: Text, value: &str) -> String {
 }
 
 // The panel.
-pub const SEARCH_ADD: Text = ["Ara ve ekle", "Search, add"];
+pub const FIND_STATION: Text = ["Radyo istasyonu ara", "Search radio stations"];
+pub const BY_ADDRESS: Text = ["Adresle ekle", "Add by address"];
 pub const EDIT_LIST: Text = ["Listeyi düzenle", "Edit the list"];
 pub const SETTINGS: Text = ["Ayarlar", "Settings"];
 pub const SEARCH_SONG: Text = ["Şarkıyı ara: {}", "Search the song: {}"];
@@ -36,7 +37,6 @@ pub const SONG_DETAILS: Text = [
     "Cover and song facts (Deezer)",
 ];
 pub const SEARCH_BUTTON: Text = ["Şarkıyı ara", "Search the song"];
-pub const PICK_SERVICE: Text = ["Arama servisini seç", "Choose where to search"];
 pub const STATIONS: Text = ["İstasyonlar", "Stations"];
 pub const VOLUME: Text = ["Ses", "Volume"];
 pub const PREVIOUS: Text = ["Önceki istasyon", "Previous station"];
@@ -144,7 +144,7 @@ pub const SECONDS: [Text; 5] = [
     ["5 sn", "5 s"],
     ["8 sn", "8 s"],
 ];
-pub const SONG_BUTTON: Text = ["Şarkı arama düğmesi", "Song search button"];
+pub const SEARCH_SERVICE: Text = ["Şarkı arama servisi", "Search songs on"];
 pub const KEEP_SONGS: Text = ["Şarkı geçmişi tut", "Keep a song history"];
 pub const KEEP_LISTENING: Text = ["Öneri için geçmiş tut", "Suggest from listening"];
 pub const ASK_ARTISTS: Text = [
@@ -179,10 +179,11 @@ pub const CLICK_TO_INSTALL: Text = ["Yüklemek için tıkla", "Click to install"
 // History.
 pub const HISTORY_TITLE: Text = ["Geçmiş", "History"];
 pub const ADD_FAVORITE: Text = ["Favorilere ekle", "Add to favorites"];
+pub const DROP_FAVORITE: Text = ["Favorilerden çıkar", "Remove from favorites"];
 pub const ALL_SONGS: Text = ["Tümü", "All"];
 pub const FAVORITES: Text = ["Favoriler", "Favorites"];
 pub const NO_FAVORITES: Text = ["Henüz favori yok.", "No favorites yet."];
 pub const CLEAR: Text = ["Geçmişi sil", "Clear the history"];
-pub const CLICK_TO_SEARCH: Text = ["Tıkla: ara · +: favori", "Click: search · +: favorite"];
+pub const CLICK_TO_SEARCH: Text = ["Tıkla: ara · ♥: favori", "Click: search · ♥: favorite"];
 pub const NO_SONGS: Text = ["Henüz şarkı yok.", "No songs yet."];
 pub const HISTORY_OFF: Text = ["Şarkı geçmişi kapalı.", "The song history is off."];

@@ -19,6 +19,8 @@ use windows::{
 /// A logo is small; anything larger is not one.
 pub const MOST_BYTES: usize = 200_000;
 const MOST_PIXELS: u32 = 1024;
+/// Pictures held at once: every song brings one.
+const MOST_SHOWN: usize = 64;
 /// ARGB with 8 bits each, as GDI+ numbers its formats.
 const ARGB: i32 = 0x26200A;
 
@@ -117,6 +119,12 @@ pub fn draw_file(dc: HDC, file: &Path, area: &RECT) -> bool {
             return null_mut();
         }
         let picture = load(&HSTRING::from(file), size.max(panel::px(1)));
+        if shown.len() >= MOST_SHOWN {
+            for (_, old) in shown.drain().filter(|(_, old)| !old.is_null()) {
+                // SAFETY: made by `load` and in no other place; drawing happens on this thread only.
+                unsafe { GdipDisposeImage(old.cast()) };
+            }
+        }
         shown.insert(key, picture);
         picture
     });
@@ -124,7 +132,7 @@ pub fn draw_file(dc: HDC, file: &Path, area: &RECT) -> bool {
         return false;
     }
     let mut graphics = null_mut();
-    // SAFETY: `dc` is valid for the paint in progress and `picture` lives as long as the program.
+    // SAFETY: `dc` is valid for the paint in progress and `picture` stays in the table until another is loaded.
     unsafe {
         if GdipCreateFromHDC(dc, &mut graphics) != Status(0) {
             return false;
