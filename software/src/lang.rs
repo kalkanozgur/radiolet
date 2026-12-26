@@ -89,6 +89,8 @@ pub const FOUND: Text = [
     "{} stations \u{b7} click: listen, +: add",
 ];
 pub const MOST_PLAYED: Text = ["En çok dinlenenler", "Most played"];
+pub const SENDS_SONGS: Text = ["Şarkı adı var", "Sends song titles"];
+pub const NO_TITLES: Text = ["Şarkı adı yok", "No song titles"];
 pub const PICK_FIRST: Text = [
     "Önce listeden bir istasyon seç.",
     "Choose a station in the list first.",

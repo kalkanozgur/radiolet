@@ -2,7 +2,7 @@
 //! a click listens to one, the plus at its right puts it in the list.
 use crate::{
     SEARCH_ID, app, control, lang, last_message, last_mouse_x, lock, net, net::Found, panel, play,
-    post, settings, stations, suggest,
+    post, settings, stations, suggest, titles,
 };
 use std::{
     cell::Cell,
@@ -301,15 +301,45 @@ fn show_found(hwnd: HWND) {
         }
         Err(e) => (Vec::new(), lang::with(lang::SEARCH_FAILED, &e)),
     };
-    // Whole lines, because this is what a screen reader reads.
-    let labels: Vec<_> = items
-        .iter()
-        .map(|f| HSTRING::from(format!("{}, {}", f.station.name, f.detail)))
-        .collect();
     app(|a| a.results = items);
-    panel::set_rows(control(hwnd, ID_LIST), &labels);
+    fill_rows(hwnd);
     end_wait(hwnd);
     set_status(hwnd, &status);
+}
+
+/// The second line of a result, led by a mark for what is known about its song names.
+fn detail(f: &Found) -> String {
+    match titles::sends(&f.station.url) {
+        Some(true) => format!("\u{266a} {}", f.detail),
+        Some(false) => format!("\u{266a}\u{2715} {}", f.detail),
+        None => f.detail.clone(),
+    }
+}
+
+/// The same in words, because a screen reader does not read the marks well.
+fn label(f: &Found) -> String {
+    let words = match titles::sends(&f.station.url) {
+        Some(true) => lang::t(lang::SENDS_SONGS),
+        Some(false) => lang::t(lang::NO_TITLES),
+        None => return format!("{}, {}", f.station.name, f.detail),
+    };
+    format!("{}, {words}, {}", f.station.name, f.detail)
+}
+
+fn fill_rows(hwnd: HWND) {
+    // Whole lines, because this is what a screen reader reads.
+    let labels: Vec<_> = app(|a| a.results.iter().map(|f| HSTRING::from(label(f))).collect());
+    panel::set_rows(control(hwnd, ID_LIST), &labels);
+}
+
+/// Refills the shown results after a mark changed, keeping the place in the list.
+pub fn relabel_rows(hwnd: HWND) {
+    let list = control(hwnd, ID_LIST);
+    let top = panel::send(list, LB_GETTOPINDEX, 0, 0);
+    let chosen = panel::send(list, LB_GETCURSEL, 0, 0);
+    fill_rows(hwnd);
+    panel::send(list, LB_SETTOPINDEX, top as usize, 0);
+    panel::send(list, LB_SETCURSEL, chosen as usize, 0);
 }
 
 fn status_of(hwnd: HWND, answer: &Answer) -> String {
@@ -393,7 +423,7 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
                     badge,
                     current: a.playing && a.is_current(&found.station),
                     result: Some((
-                        found.detail.clone(),
+                        detail(found),
                         if listed {
                             panel::Mark::Added
                         } else {
