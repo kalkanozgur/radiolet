@@ -167,6 +167,7 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
                     current: false,
                     result: None,
                     faded: false,
+                    sings: false,
                 })
             });
             panel::draw_row(item, row, item.itemState.0 & ODS_SELECTED.0 != 0);

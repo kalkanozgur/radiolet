@@ -3,7 +3,7 @@
 use crate::{
     App, CMD_EDIT, CMD_HISTORY, CMD_QUIT, CMD_SEARCH, CMD_SETTINGS, CMD_SONG, CMD_STATION,
     CMD_TOGGLE, app, command, control, edit, history, lang, logos, marquee, search, settings,
-    stations,
+    stations, titles,
 };
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::{cell::Cell, mem::size_of};
@@ -629,6 +629,8 @@ pub struct Row {
     pub result: Option<(String, Mark)>,
     /// Drawn pale: an old result while the new ones are on their way.
     pub faded: bool,
+    /// Heard to name its songs; shown as a note at the right.
+    pub sings: bool,
 }
 
 pub enum Mark {
@@ -677,7 +679,18 @@ pub fn draw_row(item: &DRAWITEMSTRUCT, row: Option<Row>, marked: bool) {
     text(dc, &row.badge, badge, fonts.small, color, DT_CENTER);
     r.left += px(44);
     r.right -= px(8);
+    let note = |r: &mut RECT| {
+        if row.sings {
+            let at = RECT {
+                left: r.right - px(24),
+                ..*r
+            };
+            text(dc, "\u{E8D6}", at, fonts.icon, theme.accent, DT_CENTER);
+            r.right -= px(30);
+        }
+    };
     let Some((detail, mark)) = row.result else {
+        note(&mut r);
         return text(dc, &row.name, r, fonts.text, theme.text, DT_LEFT);
     };
     let ink = if row.faded { theme.dim } else { theme.text };
@@ -701,6 +714,7 @@ pub fn draw_row(item: &DRAWITEMSTRUCT, row: Option<Row>, marked: bool) {
         text(dc, "\u{E721}", find, fonts.icon, theme.dim, DT_CENTER);
         r.right -= px(30);
     }
+    note(&mut r);
     let name = RECT {
         top: r.top + px(2),
         bottom: middle + px(1),
@@ -929,6 +943,7 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
                     current: a.is_current(station),
                     result: None,
                     faded: false,
+                    sings: titles::sends(&station.url) == Some(true),
                 })
             });
             draw_row(item, row, false);
