@@ -52,8 +52,12 @@ private fun found(url: String): List<Found> {
                 item.optInt("clickcount"),
             )
         }
-    }.distinctBy { it.station.url }
+    }.let(::withoutCopies)
 }
+
+/** The directory lists a broadcast many times under other addresses; the most played one stays. */
+internal fun withoutCopies(found: List<Found>): List<Found> =
+    found.distinctBy { it.station.url }.distinctBy { it.station.name.lowercase() to it.detail }
 
 private fun inCountry(country: String) = if (country.isEmpty()) "" else "&countrycode=" + encode(country)
 
