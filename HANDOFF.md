@@ -1,17 +1,18 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-26 11:50 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-26 12:56 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
-v0.2.x yayında (`radiolet.exe` + imzalı `radiolet.apk`). `main`de, yayımlanmamış: web uygulaması (`web/`, Android ekranlarının aynısı, TV `?tv=1`, İngilizce radiolet#37) ve iOS yeniden bağlanma (#35).
+v0.2.x yayında (`radiolet.exe` + imzalı `radiolet.apk`). `main`de, yayımlanmamış: web uygulaması (`web/`), iOS yeniden bağlanma, rock ağırlıklı açılış listesi (#42), Android arama ve ayar eklemeleri (#43). Sırada 0.2.2.
 
 ## Son yapılanlar
-- Web: ilk sürüm (#34), Android arayüzü + konsey düzeltmeleri (#36), İngilizce (#37); yalnız uygulama içi Chromium'da denendi
-- iOS: kopunca / görüşme sonrası yeniden bağlanma (#35); CI derledi, cihazda denenmedi
-- `soak.ps1` yalnız çalan dakikaları sayar
-- TV (`MiTV-AYFR0`, Android 14): imzalı 0.2.1 kuruldu (eski 0.1.0 verisiyle kaldırıldı); ses, istasyon değiştirme, arka planda çalma, afiş, istasyon menüsünü kullanıcı denedi
+- Android (#43): eklemeden dinleme (TV'de eklemek için OK'e uzun bas), yazarken arama, "Açılınca çal", İngilizce; CI ve TV emülatörü yeşil, cihazda denenmedi
+- Açılış listesi (#42, tüm platformlar): 7 rock istasyonu + Radyo Sputnik, CGTN Türk (kullanıcının Spotify tercihi); istasyonlar çalarak tek tek denenmedi
+- TV (`MiTV-AYFR0`, Android 14): `main` #42 hali yerelde imzalanıp kuruldu, yeni liste göründü (#43 yok); 0.2.1 kumandayla denendi
+- Web #34/#36/#37 ve iOS #35: yalnız uygulama içi Chromium / CI; `soak.ps1` yalnız çalan dakikaları sayar
 
 ## Açık sorun / blokaj
-- Yok
+- radiolet#41 (Windows aramada şarkı bilgisi işareti, başka oturum) `main` ile çakışıyor
+- TV'de kablosuz hata ayıklama kendiliğinden kapanıyor (sebep bilinmiyor); CI `ipa` işi bazen 15 dk sınırına takılıyor
 
 ## Açık sorular
 - iOS kurulumu: karar Sideloadly (ücretsiz, arkadaşın kendi Apple kimliği, 7 günde bir yenileme); ilk eşleştirme kabloyla, sonrası aynı Wi-Fi. TestFlight (99 USD/yıl) seçilmedi. Arkadaş aynı Wi-Fi'da değilse uygulama 7 gün sonra açılmaz; Sideloadly Apple parolası ister (ayrı Apple kimliği önerildi)
@@ -21,13 +22,11 @@ v0.2.x yayında (`radiolet.exe` + imzalı `radiolet.apk`). `main`de, yayımlanma
 - iOS kalanları: `release.yml`'e `radiolet.ipa` (dikkat: macOS runner sırası yayını bekletebilir), uygulama ikonu
 - Todoist'teki 4 istek `claude/art-and-logos` dalında uygulandı (kapak, büyüteç, logo, tarz/yıl); denenince kapatılacak, radiolet#27 ile birleşti; panel konumu düzeltildi (kullanıcı denedi); favoriler ve bildirimde ara/+ düğmeleri (PR ile birleşti, kullanıcı denedi)
 - Android: M21'de imzalı sürüm; kullanıcının 3 istasyonu yeniden eklenecek (yedek: `~\radiolet-signing\phone-backup-2026-12-25`); gözle: geçmiş yenilenmesi, kartta logo, Spotify araması; bellek (telefon, TV)
-- Gözle bakılacaklar: koyu açılır menüler, tepside bağlanma animasyonu, Windows medya kartı, toast tıklaması ve düğmesi, simgenin ilk çalıştırmada görünmesi, animasyon kapalıyken ad ipucu, gri simgenin açık görev çubuğunda görünüşü
+- Gözle bakılacaklar: koyu açılır menüler, tepside bağlanma animasyonu, Windows medya kartı, toast tıklaması ve düğmesi, simgenin ilk çalıştırmada görünmesi, animasyon kapalıyken ad ipucu, gri simgenin açık görev çubuğunda görünüşü; başka DPI ölçekleri ve açık temada arama/düzenleme sayfaları
 - Yeni diller ve çeviri ayrıca yürütülecek (`software/src/lang.rs`)
-- Port eşitliği (Android, web, iOS → Windows özellikleri) ve Windows aramasında istasyonun şarkı bilgisi verip vermediği (konsey; öneri: yalnız dinlenen istasyonda göster ve hatırla)
 - Telefonda kalanlar: Bluetooth kulaklık, görüşme sırasında susma, uyku zamanlayıcısı, şarkı kopyalama, TalkBack, büyük yazı, 30 dk sonra durma
 - `net.rs` `live_title` testi Virgin'in `29103...` adresini kullanır (ara sıra 503); varsayılan liste artık rock (CHANGELOG), Radyo Eksen HLS olduğundan şarkı adı ayrı bağlantıyla gelmeyebilir
 - Uzun süre ölçümünü yinele (`soak.ps1`; önceki koşuda radyo yalnız 1 sa 46 dk çalmıştı)
-- Başka DPI ölçekleri denenmedi; arama ve düzenleme sayfaları açık temada gözle bakılmadı
 
 ## Sıradaki adımlar (sırayla)
 1. 0.2.2 (kullanıcı 2026-12-26): önce Windows özellikleri diğer sürümlere (Android'de eklendi, cihazda denenmedi: eklemeden dinleme, yazarken arama, İngilizce, açılınca çal. Kalan: radiolet#41 birleşince şarkı bilgisi işareti; istenirse tema, tampon, sanatçı türü), sonra testler (e2e öncesi haber ver), sonra `v0.2.2` etiketi (onayla)
