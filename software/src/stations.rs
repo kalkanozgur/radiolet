@@ -9,11 +9,15 @@ pub struct Station {
 
 pub const DEFAULTS: &str = "\
 # Her satır: İsim | yayın adresi
-Metro FM | http://22193.live.streamtheworld.com/METRO_FMAAC_SC
-Virgin Radio Türkiye | http://29103.live.streamtheworld.com/VIRGIN_RADIO_SC
-Süper FM | http://25603.live.streamtheworld.com/SUPER_FMAAC_SC
-Radyo Fenomen | https://live.radyofenomen.com/fenomen/128/icecast.audio
-Kral FM | https://dygedge2.radyotvonline.net/kralfm/playlist.m3u8
+Radio Paradise Rock | https://stream.radioparadise.com/rock-192
+ROCK FM | https://rockfm.rockfm.com.tr:9450/stream
+Rock Antenne Classic | https://stream.rockantenne.de/classic-perlen/stream/mp3
+SomaFM Left Coast 70s | https://ice2.somafm.com/seventies-128-mp3
+SomaFM Underground 80s | https://ice6.somafm.com/u80s-128-mp3
+Radyo Eksen | https://dygedge.radyotvonline.net/radyoeksen/playlist.m3u8
+Türk Rock FM | https://yayin5.radyohizmeti.com/8090/stream;
+Radyo Sputnik | https://icecast-rian.cdnvideo.ru/voicestm
+CGTN Türk Radyo | https://criturk.radyotvonline.net/
 ";
 
 pub fn dir() -> PathBuf {
@@ -123,21 +127,26 @@ fn parse_info(text: &str) -> HashMap<String, Info> {
     text.lines().filter_map(line).collect()
 }
 
-/// Genres of the stations in `DEFAULTS`, in the same order; the directory knows other addresses.
-const DEFAULT_TAGS: [&str; 5] = [
-    "pop",
-    "pop,rock",
-    "turkish pop",
-    "pop",
-    "turkish pop,arabesk",
+/// Country and genres of the stations in `DEFAULTS`, in the same order; the directory knows other
+/// addresses.
+const DEFAULT_INFO: [(&str, &str); 9] = [
+    ("US", "rock,classic rock"),
+    ("TR", "rock,classic rock"),
+    ("DE", "classic rock,rock"),
+    ("US", "classic rock,70s"),
+    ("US", "new wave,80s"),
+    ("TR", "alternative,rock"),
+    ("TR", "turkish rock,rock"),
+    // News: no genre, so talk does not enter the suggestions.
+    ("TR", ""),
+    ("TR", ""),
 ];
 
 pub fn load_info() -> HashMap<String, Info> {
-    // The stations every new list starts with are all Turkish.
     let mut known: HashMap<_, _> = parse(DEFAULTS)
         .into_iter()
-        .zip(DEFAULT_TAGS)
-        .map(|(s, tags)| (s.url, Info::new("TR", tags)))
+        .zip(DEFAULT_INFO)
+        .map(|(s, (country, tags))| (s.url, Info::new(country, tags)))
         .collect();
     let text = fs::read_to_string(dir().join("info.txt")).unwrap_or_default();
     known.extend(parse_info(&text));
@@ -278,7 +287,7 @@ mod tests {
                 url: "http://a/;".into()
             }]
         );
-        assert_eq!(parse(DEFAULTS).len(), 5);
+        assert_eq!(parse(DEFAULTS).len(), 9);
     }
 
     #[test]

@@ -5,7 +5,7 @@ import { load } from './core.js';
 
 test('the Windows list code answers through WebAssembly', async () => {
   const core = await load(readFile(new URL('core.wasm', import.meta.url)));
-  assert.equal(core.parse(core.defaults()).length, 5);
+  assert.equal(core.parse(core.defaults()).length, 9);
   const text = core.add('# baş\r\n', 'Ağ FM', 'https://a.example/x');
   assert.deepEqual(core.parse(text), [{ name: 'Ağ FM', url: 'https://a.example/x' }]);
   assert.equal(core.add(text, 'B', 'https://a.example/x'), null);

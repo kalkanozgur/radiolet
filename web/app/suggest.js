@@ -8,7 +8,18 @@ const EMPTY_TAGS = new Set(['radio', 'radyo', 'fm', 'music', 'müzik', 'turkey',
 const TALK = new Set(['news', 'talk', 'haber', 'haberler', 'sport', 'sports', 'spor', 'politics', 'podcast', 'religious', 'religion', 'quran', 'kuran', 'christian', 'gospel']);
 const NOISE = new Set(['radio', 'radyo', 'fm', 'hd', 'hq', 'mp3', 'aac', 'kbps', 'live', '64', '128', '192', '320']);
 /** Genres of the default stations, in the order of the Windows app's list. */
-export const DEFAULT_TAGS = ['pop', 'pop,rock', 'turkish pop', 'pop', 'turkish pop,arabesk'];
+export const DEFAULT_INFO = [
+  ['US', 'rock,classic rock'],
+  ['TR', 'rock,classic rock'],
+  ['DE', 'classic rock,rock'],
+  ['US', 'classic rock,70s'],
+  ['US', 'new wave,80s'],
+  ['TR', 'alternative,rock'],
+  ['TR', 'turkish rock,rock'],
+  // News: no genre, so talk does not enter the suggestions.
+  ['TR', ''],
+  ['TR', ''],
+];
 
 export const today = (now = Date.now()) => Math.floor(now / 86_400_000);
 

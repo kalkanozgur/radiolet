@@ -12,11 +12,15 @@ data class Station(val name: String, val url: String)
 object Stations {
     // Same list as software/src/stations.rs.
     const val DEFAULTS = """
-Metro FM | http://22193.live.streamtheworld.com/METRO_FMAAC_SC
-Virgin Radio Türkiye | http://29103.live.streamtheworld.com/VIRGIN_RADIO_SC
-Süper FM | http://25603.live.streamtheworld.com/SUPER_FMAAC_SC
-Radyo Fenomen | https://live.radyofenomen.com/fenomen/128/icecast.audio
-Kral FM | https://dygedge2.radyotvonline.net/kralfm/playlist.m3u8
+Radio Paradise Rock | https://stream.radioparadise.com/rock-192
+ROCK FM | https://rockfm.rockfm.com.tr:9450/stream
+Rock Antenne Classic | https://stream.rockantenne.de/classic-perlen/stream/mp3
+SomaFM Left Coast 70s | https://ice2.somafm.com/seventies-128-mp3
+SomaFM Underground 80s | https://ice6.somafm.com/u80s-128-mp3
+Radyo Eksen | https://dygedge.radyotvonline.net/radyoeksen/playlist.m3u8
+Türk Rock FM | https://yayin5.radyohizmeti.com/8090/stream;
+Radyo Sputnik | https://icecast-rian.cdnvideo.ru/voicestm
+CGTN Türk Radyo | https://criturk.radyotvonline.net/
 """
 
     fun parse(text: String): List<Station> =

@@ -13,7 +13,7 @@ Web uygulaması Android mobil ve Android TV ile **aynı arayüz, aynı işlevler
 | Ne | Dosya |
 |---|---|
 | Ana ekran | `res/layout/main.xml`, `row.xml`, `MainActivity.kt` |
-| Arama | `search.xml`, `SearchActivity.kt`, `Suggest.kt` (Önerilen, `DEFAULT_TAGS`), `Net.kt` (sorgular, logo) |
+| Arama | `search.xml`, `SearchActivity.kt`, `Suggest.kt` (Önerilen, `DEFAULT_INFO`), `Net.kt` (sorgular, logo) |
 | Geçmiş / favoriler | `history.xml`, `row_song.xml`, `HistoryActivity.kt`, `History.kt` |
 | Ekle / düzenle | `edit.xml` |
 | Çalma davranışı | `RadioService.kt` (uyku, yeniden bağlanma, dinleme süresi), `Art.kt` (logo) |
@@ -60,7 +60,7 @@ Android `#AARRGGBB` → CSS `#RRGGBBAA`. Yazı renkleri Material temasından (XM
 | Durdurunca | şarkı adı silinir, uyku sıfırlanır |
 | 20 sn "yanıt yok", 30 dk ses gelmezse durma | süreler `Date.now()` ile; `timeupdate` + `visibilitychange`'te de denetle |
 | Uyku zamanlayıcısı | aynı kural |
-| Dinleme süresi + `Suggest` portu | saf mantık `logic.js`'e, `node --test`; Android'de `Suggest` testi yok, puanlama testi yaz; `DEFAULT_TAGS` sırası `core.defaults()` ile eşleşmeli |
+| Dinleme süresi + `Suggest` portu | saf mantık `logic.js`'e, `node --test`; Android'de `Suggest` testi yok, puanlama testi yaz; `DEFAULT_INFO` sırası `core.defaults()` ile eşleşmeli |
 | `Info` (ülke, tür) | rozet ve Önerilen için; açılışta eksik ülkeler sorulur |
 | Logo | `byurl`, olmazsa tam adla (web yalnız `byurl`) |
 

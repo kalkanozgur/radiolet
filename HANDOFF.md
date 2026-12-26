@@ -25,7 +25,7 @@ v0.2.x yayında (`radiolet.exe` + imzalı `radiolet.apk`). `main`de, yayımlanma
 - Yeni diller ve çeviri ayrıca yürütülecek (`software/src/lang.rs`)
 - Port eşitliği (Android, web, iOS → Windows özellikleri) ve Windows aramasında istasyonun şarkı bilgisi verip vermediği (konsey; öneri: yalnız dinlenen istasyonda göster ve hatırla)
 - Telefonda kalanlar: Bluetooth kulaklık, görüşme sırasında susma, uyku zamanlayıcısı, şarkı kopyalama, TalkBack, büyük yazı, 30 dk sonra durma
-- Virgin Radio'nun varsayılan adresi (`29103...`) 2026-12-24'te 503 verdi (2026-12-26'da yine 200, şimdilik değiştirilmedi): `stations.rs`, `Stations.kt` ve `net.rs` testinde birlikte değiştir (aday, uygulamada denenmedi: `http://playerservices.streamtheworld.com/api/livestream-redirect/VIRGIN_RADIO_SC`); sonra `e2e.ps1`
+- `net.rs` `live_title` testi Virgin'in `29103...` adresini kullanır (ara sıra 503); varsayılan liste artık rock (CHANGELOG), Radyo Eksen HLS olduğundan şarkı adı ayrı bağlantıyla gelmeyebilir
 - Uzun süre ölçümünü yinele (`soak.ps1`; önceki koşuda radyo yalnız 1 sa 46 dk çalmıştı)
 - Başka DPI ölçekleri denenmedi; arama ve düzenleme sayfaları açık temada gözle bakılmadı
 
