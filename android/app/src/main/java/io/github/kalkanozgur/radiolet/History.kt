@@ -89,5 +89,6 @@ object History {
 
     fun clear(context: Context) {
         file(context, SONGS).delete()
+        Covers.prune(context)
     }
 }

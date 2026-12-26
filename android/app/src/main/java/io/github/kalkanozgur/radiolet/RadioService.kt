@@ -47,6 +47,7 @@ import kotlin.concurrent.thread
 
 private const val AFTER_END_MS = 1_000L
 private const val AFTER_ERROR_MS = 5_000L
+private const val STUCK_MS = 15_000L
 private const val GIVE_UP_MS = 30 * 60_000L
 private const val MINUTE_MS = 60_000L
 
@@ -77,6 +78,9 @@ class RadioService : MediaSessionService() {
         player.seekToDefaultPosition()
         player.prepare()
     }
+
+    /** A server can keep the connection open and send nothing, which is neither an end nor an error. */
+    private val stuck = Runnable { if (player.playWhenReady) reconnect.run() }
 
     /** Without it a night without network would keep the device awake until morning. */
     private val giveUp = Runnable { player.pause() }
@@ -177,6 +181,7 @@ class RadioService : MediaSessionService() {
         val covers = Settings.on(this, Settings.COVERS) && " - " in name
         thread {
             val track = if (covers) findTrack(Settings.searchWords(name)) else null
+            if (track?.cover != null && Settings.on(this, Settings.SONG_HISTORY)) Covers.keep(this, name, track.cover)
             val picture = track?.cover ?: stationLogo(this, station)
             handler.post {
                 val facts = track?.facts.orEmpty()
@@ -214,6 +219,8 @@ class RadioService : MediaSessionService() {
         }
 
         override fun onPlaybackStateChanged(state: Int) {
+            handler.removeCallbacks(stuck)
+            if (state == Player.STATE_BUFFERING) handler.postDelayed(stuck, STUCK_MS)
             if (state == Player.STATE_ENDED) reconnectIn(AFTER_END_MS)
         }
 
@@ -272,6 +279,8 @@ class RadioService : MediaSessionService() {
                 .build()
             player.replaceMediaItem(player.currentMediaItemIndex, item.buildUpon().setMediaMetadata(metadata).build())
             if (name.isEmpty()) return
+            // A dash marks a song; a slogan alone proves nothing.
+            if (" - " in name) Titles.mark(this@RadioService, item.mediaId)
             if (Settings.on(this@RadioService, Settings.SONG_HISTORY)) {
                 History.add(this@RadioService, Heard(now(), History.clean(station), name))
             }

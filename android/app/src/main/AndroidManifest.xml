@@ -48,6 +48,12 @@
             android:exported="false"
             android:label="@string/history" />
 
+        <activity
+            android:name=".SettingsActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:exported="false"
+            android:label="@string/menu" />
+
         <!-- Open to the system, headsets and remotes; it plays only stations from the list. -->
         <service
             android:name=".RadioService"
