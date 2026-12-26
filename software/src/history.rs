@@ -52,6 +52,12 @@ fn parse(text: &str) -> Vec<Heard> {
     text.lines().filter_map(line).collect()
 }
 
+/// What makes two titles the same song: stations differ in capitals and spaces.
+fn same_as(song: &str) -> String {
+    let words: Vec<_> = song.split_whitespace().collect();
+    words.join(" ").to_lowercase()
+}
+
 /// The oldest first, one line each; a song heard again moves to the end and keeps its facts.
 fn added(text: &str, when: &str, station: &str, song: &str) -> Option<String> {
     let clean = |s: &str| s.replace(char::is_control, " ");
@@ -63,7 +69,8 @@ fn added(text: &str, when: &str, station: &str, song: &str) -> Option<String> {
     {
         return None;
     }
-    let before = all.iter().rev().find(|h| h.song == song);
+    let key = same_as(&song);
+    let before = all.iter().rev().find(|h| same_as(&h.song) == key);
     let facts = before.map(|h| h.facts.clone()).unwrap_or_default();
     all.push(Heard {
         when: when.into(),
@@ -74,7 +81,7 @@ fn added(text: &str, when: &str, station: &str, song: &str) -> Option<String> {
     // Copies written by older versions go too.
     let mut seen = HashSet::new();
     all.reverse();
-    all.retain(|h| seen.insert(h.song.clone()));
+    all.retain(|h| seen.insert(same_as(&h.song)));
     all.reverse();
     let skip = all.len().saturating_sub(KEPT);
     Some(written(&all[skip..]))
@@ -485,9 +492,9 @@ mod tests {
             ("Pop", "")
         );
         // Another station played in between: only the new copy stays, with what was known.
-        let again = parse(&added(&told, "e", "T", "One").unwrap());
+        let again = parse(&added(&told, "e", "T", "ONE ").unwrap());
         let songs: Vec<_> = again.iter().map(|h| h.song.as_str()).collect();
-        assert_eq!(songs, ["Two and more", "One"]);
+        assert_eq!(songs, ["Two and more", "ONE "]);
         assert_eq!(
             (again[1].station.as_str(), again[1].facts.as_str()),
             ("T", "Pop")

@@ -15,8 +15,8 @@ class HistoryTest {
         val told = History.described(History.added(one, heard("Two"))!!, "One", "Pop")
         assertEquals(listOf("Pop", ""), History.parse(History.text(told)).map { it.facts })
         // Another station played in between: only the new copy stays, with what was known.
-        val again = History.added(told, heard("One", "T"))!!
-        assertEquals(listOf(heard("Two"), heard("One", "T").copy(facts = "Pop")), again)
+        val again = History.added(told, heard("ONE ", "T"))!!
+        assertEquals(listOf(heard("Two"), heard("ONE ", "T").copy(facts = "Pop")), again)
         assertEquals(3, History.added(listOf("Old", "Mid", "Old").map(::heard), heard("New"))!!.size)
         var full = emptyList<Heard>()
         for (i in 0..204) full = History.added(full, heard("$i"))!!

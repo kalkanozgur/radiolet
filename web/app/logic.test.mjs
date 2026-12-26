@@ -39,7 +39,7 @@ test('search words, history and favorites', () => {
   assert.deepEqual(heard(full, { song: 'y', station: 's' }).map((h) => h.song).slice(198), ['199', 'y']);
   // Another station played in between: only the new copy stays, with what was known.
   const b = { song: 'y', station: 's' };
-  assert.deepEqual(heard([{ ...a, facts: 'Pop' }, b], { song: 'x', station: 't' }), [b, { song: 'x', station: 't', facts: 'Pop' }]);
+  assert.deepEqual(heard([{ ...a, facts: 'Pop' }, b], { song: 'X ', station: 't' }), [b, { song: 'X ', station: 't', facts: 'Pop' }]);
   assert.deepEqual(toggled([a], a), []);
   assert.deepEqual(toggled([], a), [a]);
 });
