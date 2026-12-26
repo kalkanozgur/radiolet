@@ -683,7 +683,7 @@ function settingsMenu() {
       applySettings();
     },
   });
-  const theme = { '': t('Sistem'), dark: t('Koyu'), light: t('Açık') };
+  const theme = { '': t('Sistem'), dark: t('Koyu'), light: t('Açık'), amoled: 'AMOLED' };
   menu($('menu'), [
     ...(tv ? [] : [{ text: t('Şarkı arama servisi: {}', SERVICES[settings.service][0]), run: serviceMenu }]),
     { text: t('Kapak ve şarkı bilgisi (iTunes)'), ...flip('cover') },

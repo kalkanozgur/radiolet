@@ -130,6 +130,7 @@ pub const LANGUAGE: Text = ["Dil / Language", "Language / Dil"];
 pub const SYSTEM: Text = ["Sistem", "System"];
 pub const DARK: Text = ["Koyu", "Dark"];
 pub const LIGHT: Text = ["Açık", "Light"];
+pub const AMOLED: Text = ["AMOLED", "AMOLED"];
 pub const LEFT_CLICK: Text = ["Simgeye sol tık", "Left click"];
 pub const RIGHT_CLICK: Text = ["Simgeye sağ tık", "Right click"];
 pub const OPEN_PANEL: Text = ["Paneli aç", "Open the panel"];

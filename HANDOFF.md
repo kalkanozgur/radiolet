@@ -1,10 +1,11 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-26 20:45 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-26 21:20 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
-v0.2.1 yayında (`radiolet.exe` + imzalı `radiolet.apk`). Üç platformda aynı yeni görünüm (siyah/açık tema, kart altta, kalp; `docs/parity.md`); hepsi yayımlanmamış. Sürüm 0.2.2 olarak hazır; sırada `v0.2.2` etiketi (kullanıcı onayıyla).
+v0.2.2 yayında (`radiolet.exe` + imzalı `radiolet.apk`); kullanıcının bilgisayarında ve telefonunda kurulu, telefon uygulama içinden güncellendi. Üç platform aynı görünümde (`docs/parity.md`). Yayımlanmamış tek iş: Windows ve web'de gri koyu tema + "AMOLED" seçeneği.
 
 ## Son yapılanlar
+- Tema: siyah görünüm Windows ve web'de "AMOLED" oldu, Koyu/Sistem yine gri; Android'de koyu siyah kalır (kullanıcı istedi)
 - Yeni görünüm: Android (#55, telefona `dev` APK kuruldu), Windows (#56), web (#57). Önce/sonra görüntüleri: `~\Pictures\radiolet-once-sonra`. Windows e2e 0 hata; çalarken işlemci %1,3–2,2 (`research/measurements/2026-12-26_cpu.md`)
 - Android (#51, #52): aramada `+` sayfayı açık tutar, süzgeç, bekleme, ♪, öneri izni, ayarlar sayfası, geçmişte kapak, YouTube yedeği, 15 sn takılma denetimi. CI telefon ve TV emülatöründe gezer (`phone.sh`, `smoke.sh`); gerçek telefonda denenmedi
 - Web: aynı arama davranışı, ♪, kapaklar; yerleşik tarayıcıda sessiz denendi
@@ -29,8 +30,8 @@ v0.2.1 yayında (`radiolet.exe` + imzalı `radiolet.apk`). Üç platformda aynı
 - Uzun süre ölçümünü yinele (`soak.ps1`; önceki koşuda radyo yalnız 1 sa 46 dk çalmıştı)
 
 ## Sıradaki adımlar (sırayla)
-1. `v0.2.2` etiketi ve yayın (yalnız kullanıcı onayıyla); kullanıcının bilgisayarındaki uygulama hâlâ #54/#55 hâlinde, yenisi kurulacak
-2. 0.2.2 güncellemesini telefonda ve TV'de uygulama içinden doğrula, sonra arkadaşlara gönder; marka tescili taraması (yapılmadı)
+1. Gri koyu tema: kullanıcının bilgisayarına kur (`dev` exe); sonraki sürüme girer (0.2.3, etiket yalnız kullanıcı onayıyla)
+2. TV'yi uygulama içinden 0.2.2'ye güncelle, sonra arkadaşlara gönder; marka tescili taraması (yapılmadı)
 3. iOS (boş zamanda): web sürümü iTunes + iCloud ve Sideloadly kur (bu PC'de yok), `ios` iş akışı artifact'ındaki IPA'yı yükle (90 günde silinir; Actions > `ios` > Run workflow), çalma/arka plan/şarkı adı/kilit ekranını dene
 
 ## Dokunma
