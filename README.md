@@ -16,6 +16,8 @@ Türkçe: [README.tr.md](README.tr.md)
 
 Android (phone or TV, Android 6 or later): download `radiolet.apk` from the same release and open it; Android asks you to allow installs from that source. The app offers newer releases by itself (also ⋮ > "Güncellemeyi denetle").
 
+Dev builds: the [`dev` pre-release](https://github.com/kalkanozgur/radiolet/releases/tag/dev) is rebuilt from `main` after every merge; the apps never offer it as an update. Each pull request gets its own build, `radiolet-pr<number>-<author>`, under Artifacts on its `ci` run (its APK is debug-signed, so uninstall the released app first).
+
 The interface is in Turkish. To remove it, turn off "Windows ile başlat", quit, then delete the exe and `%APPDATA%\radiolet`.
 
 ## Usage
