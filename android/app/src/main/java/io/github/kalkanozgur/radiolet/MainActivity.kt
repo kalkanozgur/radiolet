@@ -140,7 +140,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
             // Below the list a remote would reach these only after the last station.
             val main = findViewById<ViewGroup>(R.id.main)
             val at = main.indexOfChild(findViewById(R.id.search)) + 1
-            for (view in listOf(keep, findViewById(R.id.card))) {
+            for (view in listOf<View>(keep, findViewById(R.id.card))) {
                 main.removeView(view)
                 main.addView(view, at)
             }

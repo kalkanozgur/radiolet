@@ -33,12 +33,14 @@ expect() { # the screen that must have the focus now
     grep "$1" "$out/focus.txt" > /dev/null || { echo "expected $1"; failed=1; }
 }
 failed=0
+# After a crash at launch the wait for the first picture never ends.
+launch() { timeout 60 adb shell am start -W -n "$1" || { echo "did not start"; failed=1; }; }
 
 adb logcat -b crash -c
 # Found the way the TV launcher finds it.
 screen=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN \
     -c android.intent.category.LEANBACK_LAUNCHER "$app" | tail -1 | tr -d '\r')
-adb shell am start -W -n "$screen"
+launch "$screen"
 picture 1-start
 key DPAD_DOWN; key DPAD_CENTER; sleep 5
 picture 2-playing
@@ -53,7 +55,7 @@ expect SearchActivity
 
 # Android 9 cannot hold a key from here, so the long press is a touch on the first row.
 adb shell am force-stop "$app"
-adb shell am start -W -n "$screen"
+launch "$screen"
 sleep 2
 adb shell input swipe 960 430 960 430 1000
 picture 5-long-press
@@ -63,6 +65,6 @@ expect MainActivity
 
 # The emulator's own TV apps crash too, so only this app counts.
 adb logcat -d -b crash > "$out/crash.txt"
-adb shell pidof "$app"
 if grep -A 20 "Process: $app" "$out/crash.txt"; then exit 1; fi
+adb shell pidof "$app"
 exit $failed

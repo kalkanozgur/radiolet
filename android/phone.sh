@@ -22,6 +22,7 @@ adb install build/smoke/app.apk
 adb logcat -b crash -c
 
 failed=0
+launch() { timeout 60 adb shell am start -W -n "$app/.MainActivity" || { echo "did not start"; exit 1; }; }
 picture() { adb exec-out screencap -p > "$out/$1.png"; }
 # One line for each thing on the screen, words and place.
 screen() { adb exec-out uiautomator dump /dev/tty 2> /dev/null | tr '>' '\n' || true; }
@@ -41,7 +42,7 @@ tap() {
     adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
 }
 
-adb shell am start -W -n "$app/.MainActivity"
+launch
 see 'Radio Paradise Rock'
 picture 1-main
 gone 'Add this station'
@@ -86,7 +87,7 @@ else
 fi
 
 adb shell am force-stop "$app"
-adb shell am start -W -n "$app/.MainActivity"
+launch
 tap 'content-desc="Settings"'
 see 'Search songs on'
 picture 7-settings
