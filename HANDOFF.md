@@ -1,5 +1,5 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-26 10:40 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-26 11:50 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
 v0.2.x yayında (`radiolet.exe` + imzalı `radiolet.apk`). `main`de, yayımlanmamış: web uygulaması (`web/`, Android ekranlarının aynısı, TV `?tv=1`, İngilizce radiolet#37) ve iOS yeniden bağlanma (#35).
@@ -8,6 +8,7 @@ v0.2.x yayında (`radiolet.exe` + imzalı `radiolet.apk`). `main`de, yayımlanma
 - Web: ilk sürüm (#34), Android arayüzü + konsey düzeltmeleri (#36), İngilizce (#37); yalnız uygulama içi Chromium'da denendi
 - iOS: kopunca / görüşme sonrası yeniden bağlanma (#35); CI derledi, cihazda denenmedi
 - `soak.ps1` yalnız çalan dakikaları sayar
+- TV (`MiTV-AYFR0`, Android 14): imzalı 0.2.1 kuruldu (eski 0.1.0 verisiyle kaldırıldı); ses, istasyon değiştirme, arka planda çalma, afiş, istasyon menüsünü kullanıcı denedi
 
 ## Açık sorun / blokaj
 - Yok
@@ -19,10 +20,10 @@ v0.2.x yayında (`radiolet.exe` + imzalı `radiolet.apk`). `main`de, yayımlanma
 - Web: Pages yayını (`pages.yml` hazır; Settings > Pages > GitHub Actions açılacak, onayla, sonra `gh workflow run pages`); sonra gerçek TV, telefon ve Chrome'da dene: kumanda tuşları, arka plan kartı, medya tuşu, bildirim düğmeleri, kurulum
 - iOS kalanları: `release.yml`'e `radiolet.ipa` (dikkat: macOS runner sırası yayını bekletebilir), uygulama ikonu
 - Todoist'teki 4 istek `claude/art-and-logos` dalında uygulandı (kapak, büyüteç, logo, tarz/yıl); denenince kapatılacak, radiolet#27 ile birleşti; panel konumu düzeltildi (kullanıcı denedi); favoriler ve bildirimde ara/+ düğmeleri (PR ile birleşti, kullanıcı denedi)
-- Android: M21'de imzalı sürüm; kullanıcının 3 istasyonu yeniden eklenecek (yedek: `~\radiolet-signing\phone-backup-2026-12-25`); gözle: geçmiş yenilenmesi, kartta logo, Spotify araması; TV, bellek
+- Android: M21'de imzalı sürüm; kullanıcının 3 istasyonu yeniden eklenecek (yedek: `~\radiolet-signing\phone-backup-2026-12-25`); gözle: geçmiş yenilenmesi, kartta logo, Spotify araması; bellek (telefon, TV)
 - Gözle bakılacaklar: koyu açılır menüler, tepside bağlanma animasyonu, Windows medya kartı, toast tıklaması ve düğmesi, simgenin ilk çalıştırmada görünmesi, animasyon kapalıyken ad ipucu, gri simgenin açık görev çubuğunda görünüşü
 - Yeni diller ve çeviri ayrıca yürütülecek (`software/src/lang.rs`)
-- Android'i Mi Stick'te dene; TV'de kalanlar: afiş, gerçek kumandada kanal +/−, sesi duyarak kontrol
+- Port eşitliği (Android, web, iOS → Windows özellikleri) ve Windows aramasında istasyonun şarkı bilgisi verip vermediği (konsey; öneri: yalnız dinlenen istasyonda göster ve hatırla)
 - Telefonda kalanlar: Bluetooth kulaklık, görüşme sırasında susma, uyku zamanlayıcısı, şarkı kopyalama, TalkBack, büyük yazı, 30 dk sonra durma
 - Virgin Radio'nun varsayılan adresi (`29103...`) 2026-12-24'te 503 verdi (2026-12-26'da yine 200, şimdilik değiştirilmedi): `stations.rs`, `Stations.kt` ve `net.rs` testinde birlikte değiştir (aday, uygulamada denenmedi: `http://playerservices.streamtheworld.com/api/livestream-redirect/VIRGIN_RADIO_SC`); sonra `e2e.ps1`
 - Uzun süre ölçümünü yinele (`soak.ps1`; önceki koşuda radyo yalnız 1 sa 46 dk çalmıştı)
