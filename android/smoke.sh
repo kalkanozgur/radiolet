@@ -57,7 +57,7 @@ expect SearchActivity
 adb shell am force-stop "$app"
 launch "$screen"
 sleep 2
-adb shell input swipe 960 430 960 430 1000
+adb shell input swipe 960 510 960 510 1000
 picture 5-long-press
 expect PopupWindow
 key BACK

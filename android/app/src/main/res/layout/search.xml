@@ -74,10 +74,14 @@
 
     <Button
         android:id="@+id/allow"
+        style="@style/Tab"
         android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
         android:layout_marginTop="32dp"
+        android:layout_weight="0"
+        android:background="@drawable/field"
+        android:paddingStart="32dp"
+        android:paddingEnd="32dp"
         android:text="@string/allow_suggestions"
         android:visibility="gone" />
 
