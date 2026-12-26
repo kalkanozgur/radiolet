@@ -14,7 +14,9 @@ Türkçe: [README.tr.md](README.tr.md)
 2. The file is not signed, so Windows may warn. You can compare its hash with the release page first: `Get-FileHash radiolet.exe`.
 3. To update: ⋮ > ⓘ (About), click the version row.
 
-Android (phone or TV, Android 6 or later): download `radiolet.apk` from the same release and open it; Android asks you to allow installs from that source. The app offers newer releases by itself (also ⋮ > "Güncellemeyi denetle").
+Android (phone or TV, Android 6 or later): download `radiolet.apk` from the same release and open it; Android asks you to allow installs from that source. The app offers newer releases by itself (also Settings > "i" > "Check for updates").
+
+On the phone the song on air sits above the play buttons: tap its name to open it on the service chosen in the settings (Spotify at first), hold it to copy the name, tap the heart to keep it in the favorites. The settings offer a dark (black, for AMOLED), light or system theme, and Turkish, English or the device's language.
 
 Dev builds: the [`dev` pre-release](https://github.com/kalkanozgur/radiolet/releases/tag/dev) is rebuilt from `main` after every merge; the apps never offer it as an update. Each pull request gets its own build, `radiolet-pr<number>-<author>`, under Artifacts on its `ci` run (its APK is debug-signed, so uninstall the released app first).
 
@@ -52,7 +54,7 @@ The interface is in Turkish. To remove it, turn off "Windows ile başlat", quit,
 ## Network
 It connects only to the station you play, radio-browser.info (while the search page is open: what you type, your country, and with suggestions on the genres you hear and the addresses of stations without a genre), the station logos' addresses (radio-browser.info is asked once for each station in your list, by its address and else its name, then the picture is fetched from the address it gives), Deezer (the song name at every change, for the cover, genre and year; "Cover and song facts (Deezer)" turns it off; and when you click the magnifier), MusicBrainz (artist names, only with its switch on) and GitHub (a daily version check; "Yeni sürümü haber ver" turns it off).
 
-The Android app connects to the station you play, radio-browser.info (search, popular and suggested stations, station logos), Deezer (the song name at every change for cover, genre and year, which the settings turn off; and when you tap the magnifier), the addresses of the logos and GitHub (version check; "Tell about new versions" turns it off). Suggestions are off until turned on in the search. History, favorites and listening time stay on the device.
+The Android app connects to the station you play, radio-browser.info (search, popular and suggested stations, station logos), Deezer (the song name at every change for cover, genre and year, which the settings turn off; and when you tap the song), MusicBrainz (artist names, only with "Genres of artists" on), the addresses of the logos and GitHub (version check; "Tell about new versions" turns it off). Suggestions are off until turned on in the search. History, favorites and listening time stay on the device.
 
 ## Folder structure
 ```

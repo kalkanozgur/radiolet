@@ -1,9 +1,6 @@
 package io.github.kalkanozgur.radiolet
 
-import android.app.Activity
 import android.app.AlertDialog
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -15,11 +12,12 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.text.format.DateFormat
 import android.view.KeyEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
 import android.widget.Button
-import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.ListView
@@ -45,7 +43,7 @@ private const val NO_ANSWER_MS = 20_000L
 /** Stations already asked about, so that the directory is asked once a run. */
 private val asked = HashSet<String>()
 
-class MainActivity : Activity(), Player.Listener, MediaController.Listener {
+class MainActivity : Screen(), Player.Listener, MediaController.Listener {
     private lateinit var title: TextView
     private lateinit var status: TextView
     private lateinit var now: View
@@ -83,19 +81,30 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
         status = findViewById(R.id.status)
         toggle = findViewById(R.id.toggle)
         now = findViewById(R.id.now)
-        now.setOnClickListener { copySong() }
+        now.setOnClickListener { song()?.let { Settings.searchSong(this, it) } }
+        now.setOnLongClickListener { song()?.let { Settings.copySong(this, it) } != null }
+        // TalkBack says what the two presses do.
+        now.accessibilityDelegate = object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                if (!host.isClickable) return
+                val open = getString(R.string.open_on, Settings.SERVICES[Settings.service(this@MainActivity)].first)
+                info.addAction(AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, open))
+                info.addAction(AccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, getString(R.string.copy_song)))
+            }
+        }
         stations = Stations.load(this)
         playOnOpen = state == null && Settings.on(this, Settings.PLAY_ON_OPEN)
         findViewById<View>(R.id.search).setOnClickListener {
             startActivity(Intent(this, SearchActivity::class.java))
         }
-        findViewById<View>(R.id.add).setOnClickListener { edit(null) }
         sleep = findViewById(R.id.sleep)
         sleep.setOnClickListener { openSleepMenu() }
         artist = findViewById(R.id.artist)
         badge = findViewById(R.id.badge)
         picture = findViewById(R.id.picture)
         antenna = findViewById(R.id.antenna)
+        findViewById<View>(R.id.cover).clipToOutline = true
         findViewById<View>(R.id.menu).setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
@@ -105,8 +114,6 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
             startActivity(Intent(this, HistoryActivity::class.java))
         }
         findViewById<View>(R.id.like).setOnClickListener { controller?.sendCustomCommand(LIKE, Bundle.EMPTY) }
-        findViewById<View>(R.id.find).setOnClickListener { song()?.let { Settings.searchSong(this, it) } }
-        findViewById<View>(R.id.service).setOnClickListener { openServices(it) }
         if (Settings.on(this, Settings.UPDATES)) Update.check(this, asked = false)
         // With nothing loaded the service starts the last station.
         toggle.setOnClickListener { controller?.run { if (playWhenReady) pause() else play() } }
@@ -128,7 +135,22 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
         }
         keep = findViewById(R.id.keep)
         keep.setOnClickListener { keepStation() }
-        if (remote) findViewById<TextView>(R.id.hint).setText(R.string.remote_hint)
+        if (remote) {
+            findViewById<TextView>(R.id.hint).setText(R.string.remote_hint)
+            // Below the list a remote would reach these only after the last station.
+            val main = findViewById<ViewGroup>(R.id.main)
+            val at = main.indexOfChild(findViewById(R.id.search)) + 1
+            for (view in listOf(keep, findViewById(R.id.card))) {
+                main.removeView(view)
+                main.addView(view, at)
+            }
+        }
+        if (Build.VERSION.SDK_INT >= 26) {
+            // A long press on a picture without words says what it is.
+            for (id in intArrayOf(R.id.sleep, R.id.menu, R.id.like, R.id.previous, R.id.next, R.id.history)) {
+                findViewById<View>(id).run { tooltipText = contentDescription }
+            }
+        }
     }
 
     /** Remote keys that do not reach the player on their own. */
@@ -258,14 +280,15 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
         artist.text = words?.takeIf { it.size > 1 }?.first().orEmpty()
         artist.visibility = if (artist.text.isEmpty()) View.GONE else View.VISIBLE
         badge.text = shown?.let(::badgeOf).orEmpty()
-        // The card shows the station, as on Windows; the song's cover is for the notification.
-        val data = shown?.let(::logoOf)
+        // The song's cover, as in the notification, or else the station's logo.
+        val data = media?.artworkData ?: shown?.let(::logoOf)
         if (data !== shownPicture) {
             shownPicture = data
             picture.setImageBitmap(data?.let { BitmapFactory.decodeByteArray(it, 0, it.size) })
         }
         badge.visibility = if (data == null) View.VISIBLE else View.INVISIBLE
-        showSongButtons(song)
+        showLike(song)
+        findViewById<View>(R.id.line).visibility = if (playing) View.VISIBLE else View.INVISIBLE
         val lost = connecting && time - connectingSince >= NO_ANSWER_MS
         showAntenna(
             when {
@@ -297,6 +320,7 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
         toggle.contentDescription = getString(if (playing) R.string.stop else R.string.play)
         // Only a song has an artist line; on a TV the row would be a useless stop for the remote.
         now.isClickable = song != null && !remote
+        now.isLongClickable = now.isClickable
         sleep.visibility = if (playing) View.VISIBLE else View.GONE
         rows.notifyDataSetChanged()
     }
@@ -340,16 +364,12 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
         return logos[station.url]
     }
 
-    private fun showSongButtons(song: String?) {
+    private fun showLike(song: String?) {
         val like = findViewById<ImageButton>(R.id.like)
         val on = song != null && History.isFavorite(this, song)
-        like.setImageResource(if (on) R.drawable.ic_check else R.drawable.ic_add)
+        like.setImageResource(if (on) R.drawable.ic_heart_filled else R.drawable.ic_heart)
         like.contentDescription = getString(if (on) R.string.unlike_song else R.string.like_song)
         like.visibility = if (song == null) View.GONE else View.VISIBLE
-        // A television rarely has anything to search with.
-        val find = if (song == null || remote) View.GONE else View.VISIBLE
-        findViewById<View>(R.id.find).visibility = find
-        findViewById<View>(R.id.service).visibility = find
     }
 
     private fun showAntenna(color: Int) {
@@ -359,25 +379,6 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
         val connecting = color == R.color.connecting
         antenna.setImageResource(if (connecting) R.drawable.antenna_connecting else R.drawable.ic_antenna_3)
         (antenna.drawable as? Animatable)?.start()
-    }
-
-    private fun openServices(anchor: View) {
-        PopupMenu(this, anchor).apply {
-            Settings.MENU.forEach { i ->
-                menu.add(Settings.SERVICES[i].first).setOnMenuItemClickListener {
-                    Settings.setService(this@MainActivity, i)
-                    song()?.let { Settings.searchSong(this@MainActivity, it, i) }
-                    true
-                }
-            }
-            show()
-        }
-    }
-
-    private fun copySong() {
-        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, song() ?: title.text))
-        // Newer versions show it themselves.
-        if (Build.VERSION.SDK_INT < 33) Toast.makeText(this, R.string.copied, Toast.LENGTH_SHORT).show()
     }
 
     private fun openSleepMenu() {
@@ -440,32 +441,11 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
             .show()
     }
 
-    /** Changes [old], or adds a new station when there is none. */
-    private fun edit(old: Station?) {
-        val view = layoutInflater.inflate(R.layout.edit, findViewById(android.R.id.content), false)
-        val name = view.findViewById<EditText>(R.id.name).apply { setText(old?.name) }
-        val url = view.findViewById<EditText>(R.id.url).apply { setText(old?.url) }
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(if (old == null) R.string.add_title else R.string.edit_title)
-            .setView(view)
-            .setPositiveButton(R.string.save, null)
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-        // Set here, not in the builder: that one closes the dialog even when the input is wrong.
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            val new = Stations.fromInput(name.text.toString(), url.text.toString())
-            // The error only shows on the field that has the focus.
-            url.requestFocus()
-            when {
-                new == null -> url.error = getString(R.string.invalid)
-                stations.any { it != old && it.url == new.url } -> url.error = getString(R.string.exists)
-                save(if (old == null) stations + new else stations.map { if (it == old) new else it }) -> {
-                    // Goes on playing under the new name; another address is connected to at once.
-                    if (old != null && old != new && isLoaded(old)) controller?.replaceMediaItem(0, mediaItem(new))
-                    dialog.dismiss()
-                }
-            }
-        }
+    private fun edit(old: Station) = askStation(old) { new ->
+        val saved = save(stations.map { if (it == old) new else it })
+        // Goes on playing under the new name; another address is connected to at once.
+        if (saved && old != new && isLoaded(old)) controller?.replaceMediaItem(0, mediaItem(new))
+        saved
     }
 
     private val rows = object : BaseAdapter() {

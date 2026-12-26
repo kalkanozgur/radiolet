@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A box to type in, or that leads to one. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape>
+            <corners android:radius="24dp" />
+            <solid android:color="@color/raised" />
+            <stroke
+                android:width="2dp"
+                android:color="@color/accent" />
+        </shape>
+    </item>
+    <item android:state_pressed="true">
+        <shape>
+            <corners android:radius="24dp" />
+            <solid android:color="@color/raised" />
+            <stroke
+                android:width="1dp"
+                android:color="@color/accent" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <corners android:radius="24dp" />
+            <solid android:color="@color/bar" />
+            <stroke
+                android:width="1dp"
+                android:color="@color/outline" />
+        </shape>
+    </item>
+</selector>

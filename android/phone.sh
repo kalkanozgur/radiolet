@@ -46,7 +46,8 @@ see 'Radio Paradise Rock'
 picture 1-main
 gone 'Add this station'
 
-tap 'content-desc="Find stations"'
+tap 'text="Search radio stations"'
+see 'Add by stream address'
 see 'Turn on' # suggestions wait for a yes
 picture 2-asked
 adb shell input text bergam
@@ -64,7 +65,7 @@ if wait_for 'Radio Bergamo' 25; then
     sleep 1
     gone 'Add this station'
     # Added from the search the page stays, and the row says so.
-    tap 'content-desc="Find stations"'
+    tap 'text="Search radio stations"'
     sleep 2
     adb shell input text virgin
     if wait_for ': add to the list' 25; then
@@ -89,13 +90,32 @@ adb shell am start -W -n "$app/.MainActivity"
 tap 'content-desc="Settings"'
 see 'Search songs on'
 picture 7-settings
-adb shell input swipe 500 1800 500 400
+tap 'content-desc="About"'
 see 'radio-browser.info'
 picture 8-about
 adb shell input keyevent BACK
-tap 'content-desc="History"'
+tap 'text="Theme"'
+tap 'text="Dark"'
 sleep 2
-picture 9-history
+tap 'text="Language / Dil"'
+tap 'text="Türkçe"'
+see 'text="Ayarlar"'
+picture 9-dark-turkish
+adb shell input keyevent BACK
+# The screen in the back follows too.
+see 'text="Radyo istasyonu ara"'
+tap 'text="Radio Paradise Rock"'
+if wait_for 'Favorilere ekle' 30; then
+    tap 'Favorilere ekle'
+    see 'Favorilerden çıkar'
+else
+    echo 'no song came: the heart was not tried'
+fi
+sleep 4
+picture 10-playing
+tap 'content-desc="Geçmiş"'
+sleep 2
+picture 11-history
 
 adb logcat -d -b crash > "$out/crash.txt"
 if grep -A 20 "Process: $app" "$out/crash.txt"; then exit 1; fi

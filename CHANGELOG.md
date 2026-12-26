@@ -2,6 +2,11 @@
 Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 
 ## Yayınlanmadı
+- Android: çalan şarkı kartı altta, düğmelerin üstünde; kapağı gösterir. Şarkıya dokunmak seçili serviste açar, basılı tutmak kopyalar; favori işareti artı yerine kalp (kart, geçmiş, bildirim). TV'de kart listenin üstünde kalır.
+- Android: önceki, çal/durdur, sonraki ve geçmiş artık yuvarlak düğmeler; ana ekranda yazılı arama kutusu; adresle istasyon ekleme arama sayfasında.
+- Android: tema (sistem, koyu, açık) ve dil (otomatik, Türkçe, İngilizce) seçimi; koyu tema tam siyah.
+- Android: Hakkında, ayarlardaki "i" ile ayrı sayfada; "Sanatçı türleri (MusicBrainz)" anahtarı (başta kapalı), önerilerde sayılır.
+- Android: geçmişte şarkıya basılı tutmak adını kopyalar.
 - Geçmiş (Windows, Android, web): yeniden duyulan şarkının eski kopyası kalkar, tarz ve yıl bilgisi yeni satıra geçer.
 - Windows: geçmiş satırındaki büyüteç kalktı; satıra tıklamak zaten şarkıyı arıyor.
 - Web: arama Windows gibi: dokunma dinler, `+` ekler, arama açık kalır; yazarken arar, ülke süzgeci, sonuç sayısı ve önerinin nedeni, rozet ve çalan vurgusu. Denenen istasyon ana ekrandan eklenir.
