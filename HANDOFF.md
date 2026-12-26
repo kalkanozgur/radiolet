@@ -12,7 +12,8 @@ v0.2.x yayında (`radiolet.exe` + imzalı `radiolet.apk`). `main`de, yayımlanma
 
 ## Açık sorun / blokaj
 - `e2e.ps1` bu PC'de ses çubuğu çizim kontrolünde kalıyor (değişikliksiz `main`de de); ekran ölçeği/tema mı, gerçek hata mı bakılacak
-- TV'de kablosuz hata ayıklama kendiliğinden kapanıyor (sebep bilinmiyor); CI `ipa` işi bazen 15 dk sınırına takılıyor
+- TV'de kablosuz hata ayıklama kendiliğinden kapanıyor (sebep bilinmiyor)
+- `ios` iş akışı 2026-12-26 13:11'de askıya alındı (kullanıcı; GitHub Mac sırasında hata veriyordu). Açmak: `gh workflow enable ios.yml`
 
 ## Açık sorular
 - iOS kurulumu: karar Sideloadly (ücretsiz, arkadaşın kendi Apple kimliği, 7 günde bir yenileme); ilk eşleştirme kabloyla, sonrası aynı Wi-Fi. TestFlight (99 USD/yıl) seçilmedi. Arkadaş aynı Wi-Fi'da değilse uygulama 7 gün sonra açılmaz; Sideloadly Apple parolası ister (ayrı Apple kimliği önerildi)
