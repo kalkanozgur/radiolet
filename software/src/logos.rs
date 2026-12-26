@@ -6,7 +6,7 @@ use std::{
     cell::RefCell,
     collections::HashMap,
     hash::{DefaultHasher, Hash, Hasher},
-    path::PathBuf,
+    path::{Path, PathBuf},
     ptr::null_mut,
     sync::Mutex,
     thread,
@@ -101,18 +101,22 @@ fn load(file: &HSTRING, size: i32) -> *mut GpBitmap {
 
 /// Draws the station's logo into `area`; false when there is none, or none yet.
 pub fn draw(dc: HDC, url: &str, area: &RECT) -> bool {
+    draw_file(dc, &path(url), area)
+}
+
+/// The same for any small picture file.
+pub fn draw_file(dc: HDC, file: &Path, area: &RECT) -> bool {
     let size = area.right - area.left;
     let picture = SHOWN.with_borrow_mut(|shown| {
-        let key = format!("{size} {url}");
+        let key = format!("{size} {}", file.display());
         if let Some(&picture) = shown.get(&key) {
             return picture;
         }
-        let file = path(url);
         // Not fetched yet: look again at the next paint.
         if !file.exists() {
             return null_mut();
         }
-        let picture = load(&HSTRING::from(file.as_path()), size.max(panel::px(1)));
+        let picture = load(&HSTRING::from(file), size.max(panel::px(1)));
         shown.insert(key, picture);
         picture
     });

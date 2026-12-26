@@ -4,6 +4,7 @@ use std::{
     cell::{Cell, RefCell},
     collections::HashSet,
     fs,
+    hash::{DefaultHasher, Hash, Hasher},
 };
 use windows::{
     Win32::{
@@ -117,6 +118,41 @@ pub fn add(station: &str, song: &str) {
 
 pub fn forget() {
     let _ = fs::remove_file(path());
+    prune_covers(&covers(), &kept_songs());
+}
+
+fn covers() -> std::path::PathBuf {
+    stations::dir().join("covers")
+}
+
+/// Where the cover of a song in the history or the favorites lies, if one was found for it.
+fn cover_in(dir: &std::path::Path, song: &str) -> std::path::PathBuf {
+    let mut hash = DefaultHasher::new();
+    song.replace(char::is_control, " ").hash(&mut hash);
+    dir.join(format!("{:016x}", hash.finish()))
+}
+
+fn kept_songs() -> Vec<String> {
+    let all = read(path()).into_iter().chain(read(liked_path()));
+    all.map(|h| h.song).collect()
+}
+
+/// Removes the pictures of songs that are in neither list any more.
+fn prune_covers(dir: &std::path::Path, songs: &[String]) {
+    let wanted: HashSet<_> = songs.iter().map(|s| cover_in(dir, s)).collect();
+    let Ok(files) = fs::read_dir(dir) else { return };
+    for file in files.flatten().filter(|f| !wanted.contains(&f.path())) {
+        let _ = fs::remove_file(file.path());
+    }
+}
+
+/// Keeps the song's cover for its row on this page.
+pub fn keep_cover(song: &str, picture: &std::path::Path) {
+    let dir = covers();
+    let _ = fs::create_dir_all(&dir);
+    prune_covers(&dir, &kept_songs());
+    // Without it the row shows the station's letter.
+    let _ = fs::copy(picture, cover_in(&dir, song));
 }
 
 fn read(file: std::path::PathBuf) -> Vec<Heard> {
@@ -284,6 +320,7 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
                     )),
                     faded: false,
                     sings: false,
+                    cover: Some(cover_in(&covers(), &h.song)),
                 })
             });
             panel::draw_row(item, row, item.itemState.0 & ODS_SELECTED.0 != 0);
@@ -412,6 +449,18 @@ mod tests {
         let one = toggled(Vec::new(), song("One"));
         let two = toggled(one, song("Two"));
         assert_eq!(toggled(two, song("One")), vec![song("Two")]);
+    }
+
+    #[test]
+    fn only_covers_of_listed_songs_stay() {
+        let dir = std::env::temp_dir().join("radiolet-test-covers");
+        fs::create_dir_all(&dir).unwrap();
+        for song in ["One", "Two"] {
+            fs::write(cover_in(&dir, song), "x").unwrap();
+        }
+        prune_covers(&dir, &["Two".to_string()]);
+        assert!(!cover_in(&dir, "One").exists() && cover_in(&dir, "Two").exists());
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

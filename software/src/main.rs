@@ -210,6 +210,7 @@ impl App {
         self.current = Some(station);
         self.playing = true;
         self.lost = false;
+        popup::NEW_STATION.store(true, SeqCst);
         self.connect();
         self.tell_windows();
         self.save();
@@ -707,6 +708,9 @@ extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
             let current = lock(&SONG).clone();
             // The next song may have begun while this one was looked up.
             if let Some((_, art)) = found.filter(|(_, art)| art.song == current) {
+                if art.cover {
+                    history::keep_cover(&art.song, &art::cover());
+                }
                 if !art.facts.is_empty() && app(|a| a.settings.history) {
                     history::describe(&art.song, &art.facts);
                 }
