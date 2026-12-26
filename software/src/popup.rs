@@ -11,9 +11,21 @@ use windows::{
     UI::Notifications::*,
     Win32::{
         Foundation::HWND,
-        System::{Registry::*, SystemInformation::GetSystemTimeAsFileTime},
+        Storage::EnhancedStorage::PKEY_AppUserModel_ID,
+        System::{
+            Com::{
+                CLSCTX_INPROC_SERVER, CoCreateInstance, IPersistFile,
+                StructuredStorage::PROPVARIANT,
+            },
+            Registry::*,
+            SystemInformation::GetSystemTimeAsFileTime,
+        },
         UI::{
-            Shell::SetCurrentProcessExplicitAppUserModelID, WindowsAndMessaging::IsWindowVisible,
+            Shell::{
+                IShellLinkW, PropertiesSystem::IPropertyStore,
+                SetCurrentProcessExplicitAppUserModelID, ShellLink,
+            },
+            WindowsAndMessaging::IsWindowVisible,
         },
     },
     core::{HSTRING, IInspectable, Interface, Result, h, w},
@@ -59,12 +71,39 @@ pub fn identify() {
     let _ = unsafe { SetCurrentProcessExplicitAppUserModelID(&id) };
 }
 
+/// The media card takes an app's name and icon from the Start menu entry that carries its id.
+/// Written at every start, so it follows the exe.
+fn shortcut() -> Result<()> {
+    let exe = std::env::current_exe().unwrap_or_default();
+    // The end-to-end test's copy is not the app.
+    if exe.to_string_lossy().ends_with("-e2e.exe") {
+        return Ok(());
+    }
+    let Some(roaming) = std::env::var_os("APPDATA") else {
+        return Ok(());
+    };
+    let file = PathBuf::from(roaming).join("Microsoft/Windows/Start Menu/Programs/RadioLet.lnk");
+    // SAFETY: COM is up on this thread; every string lives through its call.
+    unsafe {
+        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+        link.SetPath(&HSTRING::from(exe.as_os_str()))?;
+        let store: IPropertyStore = link.cast()?;
+        store.SetValue(&PKEY_AppUserModel_ID, &PROPVARIANT::from("Radiolet"))?;
+        store.Commit()?;
+        let path = file.to_string_lossy().replace('/', "\\");
+        link.cast::<IPersistFile>()?
+            .Save(&HSTRING::from(path), true)
+    }
+}
+
 /// Windows shows a notification only for a name it has been told.
 pub fn register() {
     let _ = std::fs::create_dir_all(stations::dir());
     for (name, picture) in PICTURES {
         let _ = std::fs::write(stations::dir().join(name), picture);
     }
+    // Without it only the media card is poorer.
+    let _ = shortcut();
     let icon = stations::dir().join("badge.png");
     for (value, text) in [
         (w!("DisplayName"), HSTRING::from("RadioLet")),
