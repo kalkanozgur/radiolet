@@ -210,6 +210,7 @@ impl App {
         self.current = Some(station);
         self.playing = true;
         self.lost = false;
+        popup::NEW_STATION.store(true, SeqCst);
         self.connect();
         self.tell_windows();
         self.save();

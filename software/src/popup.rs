@@ -4,6 +4,7 @@ use crate::{app, art, history, lang, lock, panel, settings, stations};
 use std::{
     cell::RefCell,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicBool, Ordering::SeqCst},
 };
 use windows::{
     Data::Xml::Dom::{XmlDocument, XmlElement},
@@ -50,6 +51,9 @@ const UPDATE: &str = "update";
 const LIKE: &str = "like";
 const CLICKS: [&str; 4] = [PANEL, SEARCH, UPDATE, LIKE];
 
+/// Set when a station is chosen: its first song is told even while a page is open.
+pub static NEW_STATION: AtomicBool = AtomicBool::new(false);
+
 thread_local! {
     /// The one shown: its events are only heard while it lives.
     static SHOWN: RefCell<Option<ToastNotification>> = const { RefCell::new(None) };
@@ -87,6 +91,8 @@ fn shortcut() -> Result<()> {
     unsafe {
         let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
         link.SetPath(&HSTRING::from(exe.as_os_str()))?;
+        // The second icon in the exe, see build.rs.
+        link.SetIconLocation(&HSTRING::from(exe.as_os_str()), 1)?;
         let store: IPropertyStore = link.cast()?;
         store.SetValue(&PKEY_AppUserModel_ID, &PROPVARIANT::from("Radiolet"))?;
         store.Commit()?;
@@ -147,13 +153,21 @@ pub fn song_changed(cover: bool) {
     SONG.set((heard_on, song.clone()));
     // Notifications switched off are not worth a word.
     let cover = cover.then(art::cover);
-    let _ = show(title, &under, PANEL, &buttons, cover);
+    let first = NEW_STATION.swap(false, SeqCst);
+    let _ = show(title, &under, PANEL, &buttons, cover, first);
 }
 
 /// Must not be called from inside `app()`.
 pub fn new_version(tag: &str) {
     let title = lang::with(lang::IS_OUT, tag);
-    let _ = show(&title, lang::t(lang::CLICK_TO_INSTALL), UPDATE, &[], None);
+    let _ = show(
+        &title,
+        lang::t(lang::CLICK_TO_INSTALL),
+        UPDATE,
+        &[],
+        None,
+        false,
+    );
 }
 
 /// A click on the notification, passed on from the thread Windows told.
@@ -227,12 +241,13 @@ fn show(
     click: &str,
     buttons: &[(&str, &str, &str)],
     cover: Option<PathBuf>,
+    over_pages: bool,
 ) -> Result<()> {
     let (owner, flyouts) = app(|a| (a.hwnd.0 as isize, a.flyouts()));
     // SAFETY: plain query about our own windows.
     let busy = unsafe { flyouts.iter().any(|w: &HWND| IsWindowVisible(*w).as_bool()) };
     // An open page already shows it.
-    if busy {
+    if busy && !over_pages {
         return Ok(());
     }
     let toast = ToastNotification::CreateToastNotification(&document(
