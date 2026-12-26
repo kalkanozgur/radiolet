@@ -156,6 +156,18 @@
             android:src="@drawable/ic_down" />
     </LinearLayout>
 
+    <!-- In words: the plus on the card is for the song. -->
+    <Button
+        android:id="@+id/keep"
+        style="@style/Tab"
+        android:layout_width="match_parent"
+        android:layout_marginStart="8dp"
+        android:layout_marginEnd="8dp"
+        android:layout_weight="0"
+        android:nextFocusUp="@id/search"
+        android:text="@string/keep_station"
+        android:visibility="gone" />
+
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"

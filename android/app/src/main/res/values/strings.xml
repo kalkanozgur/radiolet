@@ -67,5 +67,7 @@
     <string name="search_failed">The search failed. Check your connection and try again.</string>
     <string name="play_on_open">Play on start</string>
     <string name="found_hint">OK: listen · hold: add to the list</string>
+    <string name="listed">In the list: %1$s</string>
+    <string name="keep_station">Add this station to the list</string>
     <string name="add_found">%1$s: add to the list</string>
 </resources>

@@ -2,6 +2,7 @@
 Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 
 ## Yayınlanmadı
+- Android: aramada `+` istasyonu ekler ve arama açık kalır (Windows gibi); eklenen satır ✓ olur. Denenen ama listede olmayan istasyon ana ekranda "Bu istasyonu listeye ekle" ile eklenir. Böyle bir istasyondan önceki/sonraki listenin başına gider.
 - Android: aramadaki `+` istasyonu listeye ekler (ekranda satırı çoğaltıyor, kaydetmiyordu).
 - Android: uygulama son uygulamalardan kaydırılınca radyo da kapanır (ana ekrana dönünce ve ekran kilitliyken çalmaya devam eder).
 - Android: arama sonucuna dokununca listeye eklemeden dinlenir (ekleme: artı, TV’de OK’e uzun basma); yazarken arar; "Açılınca çal" ayarı; İngilizce arayüz (cihaz dili Türkçe değilse).

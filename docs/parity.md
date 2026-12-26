@@ -1,0 +1,32 @@
+# Eşitlik tablosu
+
+Referans Windows uygulamasıdır. Davranış değişen her PR bu tablonun satırını günceller.
+Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-luna`; aynı metin, birbirini görmeden), denetleyen Claude Opus 5.6. ADR-0002 (ortak çekirdek yok) aynen geçerli: üç üye de yeniden açılmasını istemedi.
+
+✓ var · ◐ platforma uyarlandı · ○ yapılacak · — yapılmayacak
+
+| Windows davranışı | Android | Web | iOS |
+|---|---|---|---|
+| Aramada dokunma dinler, `+` ekler, sayfa açık kalır | ✓ (TV: OK'e uzun bas) | ○ | ○ |
+| Denenen istasyonu ana ekrandan ekleme (Windows'ta yok) | ✓ | ○ | ○ |
+| Yazarken arama, tek harfte beklemek | ○ (tek harf) | ○ | ○ |
+| Ülke süzgeci: Tümü / ülke | ○ | ○ | ○ |
+| Sonuç sayısı, önerinin nedeni | ○ | ○ | ○ |
+| Bekleme: eski sonuç solar, 3 sn, 15 sn'de vazgeçme | ○ | ○ | ○ |
+| Sonuç satırında ülke rozeti ve çalan vurgusu | ○ | ○ | ○ |
+| ♪: şarkı adı gönderdiği dinlerken öğrenilen istasyon | ○ | ○ (yalnız adı okunabilenler) | ○ |
+| Öneriler izinle açılır | ○ (kullananlarda açık kalır) | ○ (aynı) | ○ |
+| Öneriler 6 saat saklanır; en çok 7, yurt içi ve dışı dengeli | ○ | ○ | ○ |
+| Sanatçı türü (MusicBrainz) | — az fark, ek ağ isteği | — | — |
+| Dükkânda yoksa YouTube'da arama | ○ | — Deezer tarayıcıya izin vermiyor | ○ |
+| Geçmişte şarkı kapağı | ○ | ○ | ○ |
+| İstasyon başına ses, sessiz | — telefonun ses tuşları | ✓ | — |
+| Tampon seçimi | — Media3 ayarlıyor | — tarayıcı ayarlıyor | — |
+| Ayarlar ve Hakkında sayfası | ○ | ○ (Hakkında) | ○ |
+| Tema ve dil seçimi | — sistemi izler | ✓ | — sistemi izler |
+| Yeni sürüm bildirimini kapatma | ○ | — | — |
+| Şarkı bildirimi | ◐ medya bildirimi (+ favori) | ✓ | ◐ kilit ekranı |
+| Yeniden bağlanma, uyku zamanlayıcısı | ✓ | ✓ | ◐ uyku yok |
+| Tepsi tıklamaları, Windows ile başlat | — | — | — |
+
+iOS: CI askıda ve deneyecek cihaz yok; derlenemeyen koda özellik eklenmez, tablo sonrası için durur.

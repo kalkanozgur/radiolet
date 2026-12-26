@@ -46,7 +46,7 @@ jobs:
 
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: android
@@ -60,6 +60,7 @@ jobs:
       - run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
       # A crash at launch passes the tests and lint above. The pictures show the TV layout.
       - run: sudo chmod 666 /dev/kvm && ./smoke.sh
+      - run: ./phone.sh
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:

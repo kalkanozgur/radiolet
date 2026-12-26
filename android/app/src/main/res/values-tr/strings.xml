@@ -66,5 +66,7 @@
     <string name="search_failed">Arama yapılamadı. İnternet bağlantını kontrol edip yeniden dene.</string>
     <string name="play_on_open">Açılınca çal</string>
     <string name="found_hint">OK: dinle · uzun bas: listeye ekle</string>
+    <string name="listed">Listede: %1$s</string>
+    <string name="keep_station">Bu istasyonu listeye ekle</string>
     <string name="add_found">%1$s: listeye ekle</string>
 </resources>
