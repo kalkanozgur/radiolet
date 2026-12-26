@@ -52,7 +52,13 @@ fn parse(text: &str) -> Vec<Heard> {
     text.lines().filter_map(line).collect()
 }
 
-/// The oldest first, one line each; a song heard again right away is not written twice.
+/// What makes two titles the same song: stations differ in capitals and spaces.
+fn same_as(song: &str) -> String {
+    let words: Vec<_> = song.split_whitespace().collect();
+    words.join(" ").to_lowercase()
+}
+
+/// The oldest first, one line each; a song heard again moves to the end and keeps its facts.
 fn added(text: &str, when: &str, station: &str, song: &str) -> Option<String> {
     let clean = |s: &str| s.replace(char::is_control, " ");
     let (station, song) = (clean(station), clean(song));
@@ -63,12 +69,20 @@ fn added(text: &str, when: &str, station: &str, song: &str) -> Option<String> {
     {
         return None;
     }
+    let key = same_as(&song);
+    let before = all.iter().rev().find(|h| same_as(&h.song) == key);
+    let facts = before.map(|h| h.facts.clone()).unwrap_or_default();
     all.push(Heard {
         when: when.into(),
         station,
         song,
-        facts: String::new(),
+        facts,
     });
+    // Copies written by older versions go too.
+    let mut seen = HashSet::new();
+    all.reverse();
+    all.retain(|h| seen.insert(same_as(&h.song)));
+    all.reverse();
     let skip = all.len().saturating_sub(KEPT);
     Some(written(&all[skip..]))
 }
@@ -477,6 +491,16 @@ mod tests {
             ),
             ("Pop", "")
         );
+        // Another station played in between: only the new copy stays, with what was known.
+        let again = parse(&added(&told, "e", "T", "ONE ").unwrap());
+        let songs: Vec<_> = again.iter().map(|h| h.song.as_str()).collect();
+        assert_eq!(songs, ["Two and more", "ONE "]);
+        assert_eq!(
+            (again[1].station.as_str(), again[1].facts.as_str()),
+            ("T", "Pop")
+        );
+        let copies = "a\tS\tOld\nb\tS\tMid\nc\tS\tOld\n";
+        assert_eq!(parse(&added(copies, "d", "S", "New").unwrap()).len(), 3);
         let mut full = String::new();
         for i in 0..KEPT + 5 {
             full = added(&full, "d", "S", &i.to_string()).unwrap();

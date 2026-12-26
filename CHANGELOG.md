@@ -2,6 +2,8 @@
 Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 
 ## Yayınlanmadı
+- Geçmiş (Windows, Android, web): yeniden duyulan şarkının eski kopyası kalkar, tarz ve yıl bilgisi yeni satıra geçer.
+- Windows: geçmiş satırındaki büyüteç kalktı; satıra tıklamak zaten şarkıyı arıyor.
 - Web: arama Windows gibi: dokunma dinler, `+` ekler, arama açık kalır; yazarken arar, ülke süzgeci, sonuç sayısı ve önerinin nedeni, rozet ve çalan vurgusu. Denenen istasyon ana ekrandan eklenir.
 - Web: şarkı adı gönderen istasyonlarda ♪; geçmişte ve favorilerde kapak; öneriler yeni kullanıcıda izinle açılır.
 - Android: ayarlar ayrı sayfada; Hakkında bölümü ve "Yeni sürümü haber ver" anahtarı.
