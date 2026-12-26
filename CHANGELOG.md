@@ -1,6 +1,9 @@
 # Changelog
 Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 
+## Yayınlanmadı
+- Windows ve web: koyu tema yeniden gri; 0.2.2'deki tam siyah görünüm ayarlarda "AMOLED" teması. Android'de koyu tema siyah kalır.
+
 ## [0.2.2] - 2026-12-26
 - Web: Android ile aynı yeni görünüm: siyah ve açık tema, kart altta ve şarkı kapağıyla (TV'de listenin üstünde), favoride kalp, yuvarlak düğmeler, yazılı arama kutusu, adresle ekleme arama sayfasında. Şarkıya dokunmak seçili serviste arar, basılı tutmak kopyalar; servis ayarlarda seçilir.
 - Windows: Android ile aynı görünüm. Siyah ve açık tema, yeşil vurgu (Windows'un vurgu rengi artık kullanılmaz); çalan şarkı kartı altta, kapağıyla; yuvarlak düğmeler; yazılı arama kutusu; aramada "Adresle ekle".

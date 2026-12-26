@@ -44,7 +44,7 @@ const CLICKS: [(Text, usize); 5] = [
     (lang::NOTHING, 0),
 ];
 const BUFFERS: [u32; 5] = [500, 1000, 3000, 5000, 8000];
-const THEMES: [Text; 3] = [lang::SYSTEM, lang::DARK, lang::LIGHT];
+const THEMES: [Text; 4] = [lang::SYSTEM, lang::DARK, lang::LIGHT, lang::AMOLED];
 /// Each language is named in itself.
 fn languages() -> [&'static str; 3] {
     [t(lang::SYSTEM), "English", "Türkçe"]
@@ -105,7 +105,7 @@ pub struct Settings {
     pub artists: bool,
     /// Keep the songs heard, to look at later.
     pub history: bool,
-    /// System, dark or light.
+    /// A position in `THEMES`.
     theme: usize,
     /// System, English or Turkish.
     language: usize,
@@ -794,7 +794,7 @@ mod tests {
             suggest: true,
             artists: true,
             history: false,
-            theme: 2,
+            theme: 3,
             language: 1,
             details: false,
         };

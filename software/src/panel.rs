@@ -106,8 +106,9 @@ fn registry_dword(key: PCWSTR, name: PCWSTR) -> Option<u32> {
     status.is_ok().then_some(value)
 }
 
-/// 0: as Windows has it, 1: dark, 2: light.
+/// 0: as Windows has it, 1: dark, 2: light, 3: AMOLED.
 static THEME_CHOICE: AtomicUsize = AtomicUsize::new(0);
+const AMOLED: usize = 3;
 
 pub fn set_theme(choice: usize) {
     THEME_CHOICE.store(choice, Relaxed);
@@ -151,14 +152,15 @@ pub fn repaint_all(hwnd: HWND) {
 
 fn read_theme() -> (Theme, bool) {
     let key = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
-    let dark = match THEME_CHOICE.load(Relaxed) {
-        1 => true,
+    let choice = THEME_CHOICE.load(Relaxed);
+    let dark = match choice {
+        1 | AMOLED => true,
         2 => false,
         _ => registry_dword(key, w!("AppsUseLightTheme")) == Some(0),
     };
-    // The colours of the Android app.
+    // The colours of the Android app, whose dark theme is the black one.
     let theme = if dark {
-        Theme {
+        let black = Theme {
             back: rgb(0x00, 0x00, 0x00),
             card: rgb(0x11, 0x15, 0x13),
             hover: rgb(0x1A, 0x20, 0x1D),
@@ -167,6 +169,19 @@ fn read_theme() -> (Theme, bool) {
             edge: rgb(0x5A, 0x68, 0x61),
             accent: rgb(0x4A, 0xDE, 0x80),
             on_accent: rgb(0x04, 0x15, 0x0B),
+        };
+        if choice == AMOLED {
+            black
+        } else {
+            Theme {
+                back: rgb(0x20, 0x20, 0x20),
+                card: rgb(0x2B, 0x2B, 0x2B),
+                hover: rgb(0x38, 0x38, 0x38),
+                text: rgb(0xFF, 0xFF, 0xFF),
+                dim: rgb(0xB0, 0xB0, 0xB0),
+                edge: rgb(0x7A, 0x7A, 0x7A),
+                ..black
+            }
         }
     } else {
         Theme {

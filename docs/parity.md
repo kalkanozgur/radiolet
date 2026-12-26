@@ -25,6 +25,7 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 | Tampon seçimi | — Media3 ayarlıyor | — tarayıcı ayarlıyor | — |
 | Ayarlar ve Hakkında sayfası | ✓ (Hakkında "i" ile) | ◐ menü; kaynak kodu ve veri satırları | ○ |
 | Tema ve dil seçimi | ✓ | ✓ | — sistemi izler |
+| Koyu tema gri, tam siyah ayrı "AMOLED" seçeneği | ◐ koyu tema siyah (kullanıcı kararı) | ✓ | — sistemi izler |
 | Yeni sürüm bildirimini kapatma | ✓ | — | — |
 | Şarkı bildirimi | ◐ medya bildirimi (+ favori) | ✓ | ◐ kilit ekranı |
 | Yeniden bağlanma, uyku zamanlayıcısı | ✓ | ✓ | ◐ uyku yok |

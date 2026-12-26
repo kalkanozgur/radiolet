@@ -3,16 +3,26 @@
   color-scheme: light dark;
   --accent: light-dark(#0f7a3a, #4ade80);
   --on-accent: light-dark(#ffffff, #04150b);
-  --background: light-dark(#ffffff, #000000);
-  --bar: light-dark(#f2f6f4, #111513);
-  --raised: light-dark(#e4ece7, #1a201d);
-  --outline: light-dark(#76827c, #5a6861);
+  --background: light-dark(#ffffff, #202020);
+  --bar: light-dark(#f2f6f4, #2b2b2b);
+  --raised: light-dark(#e4ece7, #383838);
+  --outline: light-dark(#76827c, #7a7a7a);
   --focus: light-dark(#0f7a3a33, #4ade8040);
-  --text: light-dark(#101513, #f2f5f3);
-  --muted: light-dark(#525e58, #9aa8a1);
+  --text: light-dark(#101513, #ffffff);
+  --muted: light-dark(#525e58, #b0b0b0);
 }
 :root[data-theme="dark"] { color-scheme: dark; }
 :root[data-theme="light"] { color-scheme: light; }
+/* The dark theme of the Android app. */
+:root[data-theme="amoled"] {
+  color-scheme: dark;
+  --background: #000000;
+  --bar: #111513;
+  --raised: #1a201d;
+  --outline: #5a6861;
+  --text: #f2f5f3;
+  --muted: #9aa8a1;
+}
 /* A 1080p television is 960 × 540 dp. */
 :root[data-tv] { font-size: calc(100vw / 60); }
 
