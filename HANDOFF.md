@@ -30,8 +30,8 @@ v0.2.x yayında (`radiolet.exe` + imzalı `radiolet.apk`). `main`de, yayımlanma
 - Başka DPI ölçekleri denenmedi; arama ve düzenleme sayfaları açık temada gözle bakılmadı
 
 ## Sıradaki adımlar (sırayla)
-1. 0.2.1 güncellemesini telefonda uygulama içinden doğrula, sonra arkadaşlara gönder; önerileri gerçek dinlemeyle dene
-2. Marka tescili taraması (ilk yayından önce yapılmadı)
+1. 0.2.2 (kullanıcı 2026-12-26): önce Windows özellikleri diğer sürümlere (Android'de eklendi, cihazda denenmedi: eklemeden dinleme, yazarken arama, İngilizce, açılınca çal. Kalan: radiolet#41 birleşince şarkı bilgisi işareti; istenirse tema, tampon, sanatçı türü), sonra testler (e2e öncesi haber ver), sonra `v0.2.2` etiketi (onayla)
+2. 0.2.2 güncellemesini telefonda ve TV'de uygulama içinden doğrula, sonra arkadaşlara gönder; marka tescili taraması (yapılmadı)
 3. iOS (boş zamanda): web sürümü iTunes + iCloud ve Sideloadly kur (bu PC'de yok), `ios` iş akışı artifact'ındaki IPA'yı yükle (90 günde silinir; Actions > `ios` > Run workflow), çalma/arka plan/şarkı adı/kilit ekranını dene
 
 ## Dokunma

@@ -68,6 +68,9 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
     /** Picked in the search while the player was not connected yet. */
     private var pending: Station? = null
 
+    /** Play once the player is connected, as the setting asks on opening the app. */
+    private var playOnOpen = false
+
     /** Since when the station is being connected to, in uptime; 0 when it is not. */
     private var connectingSince = 0L
 
@@ -80,6 +83,7 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
         now = findViewById(R.id.now)
         now.setOnClickListener { copySong() }
         stations = Stations.load(this)
+        playOnOpen = state == null && Settings.on(this, Settings.PLAY_ON_OPEN)
         findViewById<View>(R.id.search).setOnClickListener {
             startActivityForResult(Intent(this, SearchActivity::class.java), SEARCH)
         }
@@ -141,7 +145,7 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
 
     override fun onStart() {
         super.onStart()
-        // The search may have learned new countries meanwhile.
+        // The search may have changed the list's countries meanwhile.
         info = Suggest.info(this)
         learnCountries()
         val token = SessionToken(this, ComponentName(this, RadioService::class.java))
@@ -151,6 +155,8 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
             if (connection === future && !future.isCancelled) {
                 controller = future.get().also { it.addListener(this) }
                 pending?.let(::play)
+                if (playOnOpen && controller?.playWhenReady == false) controller?.play()
+                playOnOpen = false
                 show()
             }
         }, Runnable::run)
@@ -178,6 +184,8 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
     private fun play(station: Station) {
         val player = controller
         pending = if (player == null) station else null
+        // Added while being tried out in the search: it goes on without reconnecting.
+        if (isPlaying(station)) return Stations.saveLast(this, station.url)
         player?.run {
             setMediaItem(mediaItem(station))
             prepare()
@@ -223,7 +231,11 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
             connectingSince = time
             status.postDelayed(::show, NO_ANSWER_MS)
         }
-        val shown = stations.find { it.url == player?.currentMediaItem?.mediaId } ?: Stations.last(this)
+        val item = player?.currentMediaItem
+        // A station being tried out from the search is not in the list.
+        val shown = stations.find { it.url == item?.mediaId }
+            ?: item?.mediaMetadata?.station?.let { Station(it.toString(), item.mediaId) }
+            ?: Stations.last(this)
         val song = song()
         val words = song?.split(" - ", limit = 2)
         val heading = words?.last() ?: media?.title?.toString() ?: shown?.name ?: getString(R.string.app_name)
@@ -360,6 +372,7 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
                     true
                 }
             }
+            item(R.string.play_on_open, Settings.PLAY_ON_OPEN)
             item(R.string.covers, Settings.COVERS)
             item(R.string.keep_songs, Settings.SONG_HISTORY) { History.clear(this@MainActivity) }
             item(R.string.keep_listening, Settings.LISTENING) { Suggest.forget(this@MainActivity) }
