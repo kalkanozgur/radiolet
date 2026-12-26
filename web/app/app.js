@@ -2,7 +2,7 @@
 import { load as loadCore } from './core.js';
 import { setLanguage, t } from './i18n.js';
 import { heard as addHeard, searchWords, toggled } from './logic.js';
-import { directory, facts } from './net.js';
+import { directory, discoverStations, facts } from './net.js';
 import { createPlayer } from './player.js';
 import { best, DEFAULT_INFO, KEPT_DAYS, ENOUGH_MINUTES, favoriteVotes, info, liked, nextPick, profile, record, today } from './suggest.js';
 import { arrows, ask, element, icon, menu, toast } from './ui.js';
@@ -427,6 +427,7 @@ function edit(old) {
 
 // --- search ---
 
+let submitted = '';
 let searching = new AbortController();
 let typed = 0;
 /** With an empty box: the popular stations instead of the suggested ones. */
@@ -462,10 +463,15 @@ function showTabs() {
 async function search(focus = false) {
   clearTimeout(typed);
   const query = words();
-  // One letter finds everything and nothing.
-  if ([...query].length === 1) return;
-  showTabs();
   searching.abort();
+  if (focus) submitted = query;
+  if ([...query].length === 1 && submitted !== query) {
+    $('allow').hidden = true;
+    show([]);
+    $('search-status').textContent = '';
+    return;
+  }
+  showTabs();
   searching = new AbortController();
   const { signal } = searching;
   // Suggestions are asked for where they would show.
@@ -500,7 +506,10 @@ async function search(focus = false) {
 /** Stations, and what the line above them says. */
 async function answerTo(query, signal) {
   if (query) {
-    const found = await net.search(query, homeOnly ? country : '', signal);
+    const region = homeOnly ? country : '';
+    const found = submitted === query
+      ? await discoverStations(net, query, region, [...read('history', []), ...read('favorites', [])], signal)
+      : await net.search(query, region, signal);
     return { found, line: found.length ? t('{} istasyon · dokun: dinle, +: ekle', found.length) : t('Sonuç yok.') };
   }
   if (popular) return { found: await net.popular(country, signal), line: t('En çok dinlenenler') };
@@ -661,6 +670,7 @@ function route(event) {
   for (const id of ['main', 'search', 'history']) $(id).hidden = id !== screen;
   document.querySelector('dialog[open]')?.close();
   if (screen === 'search') {
+    submitted = '';
     $('query').value = '';
     popular = homeOnly = false;
     show([]);
@@ -852,6 +862,9 @@ $('allow').onclick = () => {
 $('query').onkeydown = (event) => event.key === 'Enter' && search(true);
 // Emptying the box brings the two lists back.
 $('query').oninput = () => {
+  submitted = '';
+  searching.abort();
+  $('results').classList.remove('waiting');
   clearTimeout(typed);
   typed = setTimeout(search, $('query').value ? 400 : 0);
 };

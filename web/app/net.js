@@ -5,6 +5,7 @@ import { info } from './suggest.js';
 const DIRECTORY = 'https://all.api.radio-browser.info/json/stations/';
 const SEARCH = `${DIRECTORY}search?hidebroken=true&order=clickcount&reverse=true&limit=`;
 const e = encodeURIComponent;
+const TAG_LIMIT = 40;
 
 async function json(url, signal = AbortSignal.timeout(10_000)) {
   const answer = await fetch(url, { signal });
@@ -36,7 +37,7 @@ export function directory(clean) {
     popular: (country, signal) => found(`${SEARCH}40${within(country)}`, signal),
     /** The most played stations of a genre, in a country or in English anywhere. */
     tagged: (tag, country, signal) =>
-      found(`${SEARCH}40&tagExact=true&tag=${e(tag)}${country === null ? '&language=english' : within(country)}`, signal),
+      found(`${SEARCH}${TAG_LIMIT}&tagExact=true&tag=${e(tag)}${country === null ? '&language=english' : within(country)}`, signal),
     async describe(station, country, signal) {
       const pick = (all) => (all.find((f) => f.info.tags.length) ?? all[0])?.info;
       return pick(await found(`${DIRECTORY}byurl?url=${e(station.url)}`, signal)) ?? pick(await found(byName(station, 40) + within(country), signal)) ?? null;
@@ -47,6 +48,75 @@ export function directory(clean) {
       return (await first(`${DIRECTORY}byurl?url=${e(station.url)}`)) ?? (await first(byName(station, 10))) ?? '';
     },
   };
+}
+
+const normalize = (value) => value.normalize('NFC').replaceAll('İ', 'i').trim().toLowerCase().replace(/\s+/g, ' ');
+
+// Do not merge unrelated artists with the same name. Only shared tags survive ambiguity.
+function sharedGenres(rows, wanted, nameOf, tagsOf) {
+  const matches = rows.filter((r) => typeof nameOf(r) === 'string' && normalize(nameOf(r)) === wanted);
+  const groups = matches.map((row) => tagsOf(row).filter((v) => typeof v === 'string')
+    .map(normalize).filter((v) => /\p{L}/u.test(v) && v.length <= 48 && !/[\p{Cc},]/u.test(v)));
+  return (groups[0] ?? []).filter((tag) => groups.every((group) => group.includes(tag)));
+}
+
+let lastBrainz = -Infinity;
+async function artistGenres(query, history, signal) {
+  const wanted = normalize(query);
+  const local = history.filter((r) => typeof r?.song === 'string' && r.song.includes(' - ') && typeof r.facts === 'string');
+  const known = sharedGenres(local, wanted, (r) => r.song.split(' - ')[0], (r) => [r.facts.split(' · ')[0]]);
+  if (known.length) return known;
+  const short = AbortSignal.any([signal, AbortSignal.timeout(4000)]);
+  const apple = json(`https://itunes.apple.com/search?media=music&entity=musicArtist&limit=20&term=${e(query)}`, short)
+    .then(({ results }) => sharedGenres(results, wanted, (r) => r?.artistName, (r) => [r.primaryGenreName]));
+  const requests = [apple];
+  if (performance.now() - lastBrainz >= 1000) {
+    lastBrainz = performance.now();
+    const phrase = query.replace(/["\\]/g, '\\$&');
+    requests.push(json(`https://musicbrainz.org/ws/2/artist/?fmt=json&limit=10&query=${e(`artist:"${phrase}"`)}`, short)
+      .then(({ artists }) => sharedGenres(artists, wanted, (r) => r?.name, (r) =>
+        (r.tags ?? []).filter((tag) => tag?.count > 0).sort((a, b) => b.count - a.count).map((tag) => tag.name))));
+  }
+  const [itunes, brainz] = await Promise.allSettled(requests);
+  signal.throwIfAborted();
+  const primary = itunes.value ?? [];
+  const tags = brainz?.value ?? [];
+  if (!primary.length) return tags.slice(0, 2);
+  return tags.length && !tags.includes(primary[0]) ? [] : primary;
+}
+
+// Preserve directory popularity within each group. Long tag lists give weak evidence.
+function focused(rows, tag) {
+  const rank = (row) => row.tags.split(',').length > 10 ? 2 : row.info.tags.includes(tag) ? 0 : 1;
+  return rows.sort((a, b) => rank(a) - rank(b));
+}
+
+/** Explicit search only. Show name hits and exact tags before artist-related stations. */
+export async function discoverStations(net, query, country, history, signal) {
+  const wanted = normalize(query);
+  if (!wanted || wanted.length > 120) return [];
+  signal.throwIfAborted();
+  const [names, direct] = await Promise.allSettled([
+    net.search(query, country, signal), net.tagged(wanted, country, signal),
+  ]);
+  signal.throwIfAborted();
+  if (names.status === 'rejected' && direct.status === 'rejected') throw names.reason;
+  const byName = names.value ?? [];
+  const byTag = focused(direct.value ?? [], wanted);
+  const found = [...byName.filter((f) => normalize(f.station.name) === wanted), ...byTag];
+  if (!/[:@]/.test(wanted) && byTag.length < TAG_LIMIT) {
+    const genres = (await artistGenres(query, history, signal)).filter((tag) => tag !== wanted);
+    const related = await Promise.allSettled(genres.map((tag) => net.tagged(tag, country, signal)));
+    signal.throwIfAborted();
+    for (const [i, result] of related.entries()) {
+      for (const row of focused(result.value ?? [], genres[i])) {
+        found.push({ ...row, detail: `${query} → ${genres[i]} · ${row.detail}` });
+      }
+    }
+    if (!byName.length && !found.length && related.length && related.every((r) => r.status === 'rejected')) throw related[0].reason;
+  }
+  const seen = new Set();
+  return [...found, ...byName].filter(({ station }) => !seen.has(station.url) && seen.add(station.url));
 }
 
 /** Cover, genre and year of a song, from iTunes: Deezer does not let pages ask. */
