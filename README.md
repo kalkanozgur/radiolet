@@ -41,7 +41,7 @@ The interface is in Turkish. To remove it, turn off "Windows ile başlat", quit,
 - The screens are the Android app's: the list, search with suggestions, history and favorites, sleep timer. `?tv=1` lays them out for a television, walked with the arrow keys.
 - It reads and writes the same `stations.txt` by import and export; the two do not sync by themselves.
 - Song names show only where the server lets a page read them (StreamTheWorld stations and some others).
-- No tray, start with Windows or buffer setting. Turkish interface only. It connects to the station, radio-browser.info, Triton (StreamTheWorld song names) and, if on, Apple's iTunes search (cover and genre).
+- No tray, start with Windows or buffer setting. The interface is Turkish or English, by the browser or the settings menu. It connects to the station, radio-browser.info, Triton (StreamTheWorld song names) and, if on, Apple's iTunes search (cover and genre).
 
 ## iPhone app
 `ios/` is a first version: station list, background playback, song names, lock screen buttons, reconnecting by itself. CI builds an unsigned IPA (`ios` workflow artifact) to install with Sideloadly; not yet tried on a real iPhone, and not attached to releases.

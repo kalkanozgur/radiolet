@@ -1,5 +1,6 @@
 // The screens of the Android app: main (MainActivity), search and history, with its texts.
 import { load as loadCore } from './core.js';
+import { setLanguage, t } from './i18n.js';
 import { heard as addHeard, searchWords, toggled } from './logic.js';
 import { directory, facts } from './net.js';
 import { createPlayer } from './player.js';
@@ -51,14 +52,28 @@ if (asked !== null) write('tv', asked === '1');
 const tv = read('tv', false) === true;
 if (tv) {
   document.documentElement.dataset.tv = '';
-  $('hint').textContent = 'Düzenlemek için OK’e uzun bas';
+  $('hint').textContent = 'Düzenlemek için OK’e uzun bas'; // translated with the page
 }
 
 const core = await loadCore(fetch('core.wasm').then((r) => r.arrayBuffer()));
 let text = read('list', null) ?? core.defaults();
-const settings = { theme: '', service: 0, cover: true, keep: true, listening: true, notify: false, ...read('settings', {}) };
+const settings = { theme: '', service: 0, cover: true, keep: true, listening: true, notify: false, lang: '', ...read('settings', {}) };
+document.documentElement.lang = setLanguage(settings.lang, navigator.language);
+translatePage();
 const saved = { last: '', volume: 100, volumes: {}, ...read('state', {}) };
 const logos = read('logos', {});
+
+/** The page is written in Turkish; its texts and labels are changed where they stand. */
+function translatePage() {
+  for (const node of document.querySelectorAll('[aria-label], [placeholder]')) {
+    for (const name of ['aria-label', 'placeholder']) if (node.hasAttribute(name)) node.setAttribute(name, t(node.getAttribute(name)));
+  }
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+    const words = node.data.trim();
+    if (words) node.data = node.data.replace(words, t(words));
+  }
+}
 
 const stations = () => core.parse(text);
 /** The station as the list would store it, or null when it could not be loaded again. */
@@ -166,8 +181,8 @@ function showPlayer() {
   if ($('title').textContent !== heading) slide(heading);
   $('artist').textContent = rest.length ? first : '';
   $('artist').hidden = !rest.length;
-  const state = status === 'stopped' ? 'Durdu' : status === 'playing' ? 'Çalıyor' : noAnswer ? 'Yayın yanıt vermiyor, yeniden deneniyor…' : 'Bağlanıyor…';
-  const until = sleepAt ? `uyku ${new Date(sleepAt).toLocaleTimeString('tr', { hour: '2-digit', minute: '2-digit' })}` : '';
+  const state = status === 'stopped' ? t('Durdu') : status === 'playing' ? t('Çalıyor') : noAnswer ? t('Yayın yanıt vermiyor, yeniden deneniyor…') : t('Bağlanıyor…');
+  const until = sleepAt ? t('uyku {}', new Date(sleepAt).toLocaleTimeString('tr', { hour: '2-digit', minute: '2-digit' })) : '';
   const line = [song ? station.name : '', state, until].filter(Boolean).join(' · ');
   // A screen reader says this line every time it is set.
   if ($('status').textContent !== line) $('status').textContent = line;
@@ -184,19 +199,19 @@ function showPlayer() {
 
   $('like').hidden = $('find').hidden = $('service').hidden = !song;
   const on = song && isFavorite(song);
-  setIcon($('like'), on ? 'check' : 'add', on ? 'Favorilerden çıkar' : 'Favorilere ekle');
+  setIcon($('like'), on ? 'check' : 'add', on ? t('Favorilerden çıkar') : t('Favorilere ekle'));
   $('like').classList.toggle('liked', Boolean(on));
   const copies = Boolean(song) && !tv;
   $('now').classList.toggle('copies', copies);
   if (copies) $('now').setAttribute('tabindex', '0');
   else $('now').removeAttribute('tabindex');
   $('sleep').hidden = !playing();
-  setIcon($('toggle'), playing() ? 'stop' : 'play', playing() ? 'Durdur' : 'Çal');
+  setIcon($('toggle'), playing() ? 'stop' : 'play', playing() ? t('Durdur') : t('Çal'));
   document.title = song ? `${song} · RadioLet` : 'RadioLet';
   for (const row of $('list').querySelectorAll('.row')) {
     const active = playing() && row.dataset.url === player.state.station?.url;
     row.setAttribute('aria-current', active);
-    row.setAttribute('aria-label', active ? `${row.dataset.name}, çalıyor` : row.dataset.name);
+    row.setAttribute('aria-label', active ? t('{}, çalıyor', row.dataset.name) : row.dataset.name);
   }
 }
 
@@ -240,8 +255,8 @@ async function newSong({ station, song, cover }) {
     silent: true,
     data: { song, station: station.name, search: searchUrl(song) },
     actions: [
-      { action: 'search', title: 'Şarkıyı ara' },
-      { action: 'like', title: isFavorite(song) ? 'Favorilerden çıkar' : 'Favorilere ekle' },
+      { action: 'search', title: t('Şarkıyı ara') },
+      { action: 'like', title: isFavorite(song) ? t('Favorilerden çıkar') : t('Favorilere ekle') },
     ],
   });
 }
@@ -277,7 +292,7 @@ function renderList() {
       // The playing station stops; any other one plays.
       row.onclick = () => (playing() && player.state.station?.url === station.url ? player.stop() : play(station));
       const more = element('button', { className: 'icon more', type: 'button' }, icon('more'));
-      more.setAttribute('aria-label', `${station.name}: seçenekler`);
+      more.setAttribute('aria-label', t('{}: seçenekler', station.name));
       more.setAttribute('aria-haspopup', 'menu');
       more.onclick = () => stationMenu(more, station);
       // A long press, a right click or the menu key.
@@ -303,22 +318,22 @@ function stationMenu(anchor, station) {
     focusStation(station.url);
   };
   menu(anchor, [
-    { text: 'Düzenle', run: () => edit(station) },
-    ...(at > 0 ? [{ text: 'Yukarı taşı', run: () => move(core.up(text, station)) }] : []),
-    ...(at < all.length - 1 ? [{ text: 'Aşağı taşı', run: () => move(core.down(text, station)) }] : []),
-    { text: 'Sil', run: () => remove(station) },
+    { text: t('Düzenle'), run: () => edit(station) },
+    ...(at > 0 ? [{ text: t('Yukarı taşı'), run: () => move(core.up(text, station)) }] : []),
+    ...(at < all.length - 1 ? [{ text: t('Aşağı taşı'), run: () => move(core.down(text, station)) }] : []),
+    { text: t('Sil'), run: () => remove(station) },
   ]);
 }
 
 async function remove(station) {
-  if ((await ask(`${station.name} silinsin mi?`, ['Vazgeç', 'Sil'])) !== 'Sil') return;
+  if ((await ask(t('{} silinsin mi?', station.name), [t('Vazgeç'), t('Sil')])) !== t('Sil')) return;
   const loaded = player.state.station?.url === station.url;
   if (setList(core.remove(text, station)) && loaded) player.clear();
 }
 
 /** Changes `old`, or adds a new station when there is none. */
 function edit(old) {
-  $('form-title').textContent = old ? 'İstasyonu düzenle' : 'Yeni istasyon';
+  $('form-title').textContent = old ? t('İstasyonu düzenle') : t('Yeni istasyon');
   $('name').value = old?.name ?? '';
   $('url').value = old?.url ?? '';
   $('form-error').textContent = '';
@@ -328,11 +343,11 @@ function edit(old) {
       $('form-error').textContent = message;
     };
     const station = clean($('name').value, $('url').value);
-    if (!station) return fail('Ad boş olamaz; adres http:// veya https:// ile başlamalı.');
-    if (stations().some((s) => s.url === station.url && s.url !== old?.url)) return fail('Bu adres listede var.');
+    if (!station) return fail(t('Ad boş olamaz; adres http:// veya https:// ile başlamalı.'));
+    if (stations().some((s) => s.url === station.url && s.url !== old?.url)) return fail(t('Bu adres listede var.'));
     const loaded = old && playing() && player.state.station?.url === old.url;
     if (!setList(old ? core.replace(text, old, station.name, station.url) : core.add(text, station.name, station.url))) {
-      return fail('Liste yazılamadı.');
+      return fail(t('Liste yazılamadı.'));
     }
     // Goes on under the new name; another address is connected to at once.
     if (loaded && station.url !== old.url) play(station);
@@ -355,22 +370,22 @@ async function load(ask, focus = false) {
   $('search-tabs').hidden = !mine;
   $('suggested').setAttribute('aria-pressed', suggesting);
   $('popular').setAttribute('aria-pressed', !suggesting);
-  $('search-status').textContent = 'Aranıyor…';
+  $('search-status').textContent = t('Aranıyor…');
   $('results').replaceChildren();
   let found = [];
   let message;
   try {
     found = await ask(AbortSignal.any([signal, AbortSignal.timeout(20_000)]));
-    message = found.length ? '' : 'Sonuç yok.';
+    message = found.length ? '' : t('Sonuç yok.');
   } catch {
-    message = 'Arama yapılamadı. İnternet bağlantını kontrol edip yeniden dene.';
+    message = t('Arama yapılamadı. İnternet bağlantını kontrol edip yeniden dene.');
   }
   if (signal.aborted) return;
   $('search-status').textContent = message;
   const listed = new Set(stations().map((s) => s.url));
   $('results').replaceChildren(
     ...found.map((f) => {
-      const detail = [f.detail, listed.has(f.station.url) ? 'listede' : ''].filter(Boolean).join(' · ');
+      const detail = [f.detail, listed.has(f.station.url) ? t('listede') : ''].filter(Boolean).join(' · ');
       const row = element('button', { className: 'row', type: 'button' }, element('span', {}, f.station.name, element('small', {}, detail)));
       row.onclick = () => pick(f);
       return element('li', {}, row);
@@ -433,7 +448,7 @@ function renderSongs() {
   // Clearing the history leaves the favorites alone.
   $('clear').style.visibility = favorites ? 'hidden' : 'visible';
   $('no-songs').hidden = shown.length > 0;
-  $('no-songs').textContent = favorites ? 'Henüz favori yok.' : settings.keep ? 'Henüz şarkı yok.' : 'Şarkı geçmişi kapalı.';
+  $('no-songs').textContent = favorites ? t('Henüz favori yok.') : settings.keep ? t('Henüz şarkı yok.') : t('Şarkı geçmişi kapalı.');
   $('songs').replaceChildren(
     ...shown.map((h) => {
       const detail = [h.station, h.facts, h.when.slice(5)].filter(Boolean).join(' · ');
@@ -442,7 +457,7 @@ function renderSongs() {
       row.onclick = () => (tv ? like(h.station, h.song) : look(h.song));
       const on = likedSongs.has(h.song);
       const mark = element('button', { className: `icon${on ? ' liked' : ''}`, type: 'button' }, icon(on ? 'check' : 'add'));
-      mark.setAttribute('aria-label', `${h.song}: ${on ? 'favorilerden çıkar' : 'favorilere ekle'}`);
+      mark.setAttribute('aria-label', on ? t('{}: favorilerden çıkar', h.song) : t('{}: favorilere ekle', h.song));
       mark.onclick = () => like(h.station, h.song);
       return element('li', {}, row, mark);
     }),
@@ -490,7 +505,7 @@ function route(event) {
 function sleepMenu() {
   menu(
     $('sleep'),
-    [15, 30, 60, 0].map((minutes) => ({ text: minutes ? `${minutes} dakika` : 'Kapalı', run: () => player.sleep(minutes) })),
+    [15, 30, 60, 0].map((minutes) => ({ text: minutes ? t('{} dakika', minutes) : t('Kapalı'), run: () => player.sleep(minutes) })),
   );
 }
 
@@ -524,13 +539,13 @@ function settingsMenu() {
       applySettings();
     },
   });
-  const theme = { '': 'Sistem', dark: 'Koyu', light: 'Açık' };
+  const theme = { '': t('Sistem'), dark: t('Koyu'), light: t('Açık') };
   menu($('menu'), [
-    { text: 'Kapak ve şarkı bilgisi (iTunes)', ...flip('cover') },
-    { text: 'Şarkı geçmişi tut', ...flip('keep', () => forget('history')) },
-    { text: 'Öneri için dinleme süresi tut', ...flip('listening', () => forget('listened')) },
+    { text: t('Kapak ve şarkı bilgisi (iTunes)'), ...flip('cover') },
+    { text: t('Şarkı geçmişi tut'), ...flip('keep', () => forget('history')) },
+    { text: t('Öneri için dinleme süresi tut'), ...flip('listening', () => forget('listened')) },
     {
-      text: 'Şarkı bildirimi',
+      text: t('Şarkı bildirimi'),
       checked: settings.notify,
       run: async () => {
         settings.notify = !settings.notify && (await globalThis.Notification?.requestPermission()) === 'granted';
@@ -538,7 +553,7 @@ function settingsMenu() {
       },
     },
     {
-      text: `Tema: ${theme[settings.theme]}`,
+      text: t('Tema: {}', theme[settings.theme]),
       run: () => menu($('menu'), Object.entries(theme).map(([value, name]) => ({
         text: name,
         checked: settings.theme === value,
@@ -548,12 +563,25 @@ function settingsMenu() {
         },
       }))),
     },
+    {
+      text: t('Dil: {}', { '': t('Sistem'), tr: 'Türkçe', en: 'English' }[settings.lang]),
+      run: () => menu($('menu'), [['', t('Sistem')], ['tr', 'Türkçe'], ['en', 'English']].map(([value, name]) => ({
+        text: name,
+        checked: settings.lang === value,
+        run: () => {
+          settings.lang = value;
+          write('settings', settings);
+          // Every text is put in place at the start.
+          location.reload();
+        },
+      }))),
+    },
     ...(document.documentElement.requestFullscreen
-      ? [{ text: 'Tam ekran', checked: Boolean(document.fullscreenElement), run: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()) }]
+      ? [{ text: t('Tam ekran'), checked: Boolean(document.fullscreenElement), run: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()) }]
       : []),
-    { text: 'Listeyi içe aktar (stations.txt)', run: () => $('file').click() },
-    { text: 'Listeyi dışa aktar', run: exportList },
-    { text: 'Kaynak kodu (MIT)', run: () => window.open('https://github.com/kalkanozgur/radiolet', '_blank', 'noopener') },
+    { text: t('Listeyi içe aktar (stations.txt)'), run: () => $('file').click() },
+    { text: t('Listeyi dışa aktar'), run: exportList },
+    { text: t('Kaynak kodu (MIT)'), run: () => window.open('https://github.com/kalkanozgur/radiolet', '_blank', 'noopener') },
   ]);
 }
 
@@ -566,13 +594,13 @@ async function importList(file) {
     if (file.size > 1_000_000) throw new Error('too large');
     content = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
   } catch {
-    return ask('Dosya okunamadı: UTF-8 bir stations.txt olmalı.', ['Tamam']);
+    return ask(t('Dosya okunamadı: UTF-8 bir stations.txt olmalı.'), [t('Tamam')]);
   }
   const found = core.parse(content);
-  if (!found.length) return ask('Dosyada istasyon bulunamadı.', ['Tamam']);
-  const answer = await ask(`${found.length} istasyon bulundu.`, ['Vazgeç', 'Sona ekle', 'Listeyi değiştir']);
-  if (answer === 'Listeyi değiştir') setList(content);
-  if (answer === 'Sona ekle') setList(found.reduce((all, s) => core.add(all, s.name, s.url) ?? all, text));
+  if (!found.length) return ask(t('Dosyada istasyon bulunamadı.'), [t('Tamam')]);
+  const answer = await ask(t('{} istasyon bulundu.', found.length), [t('Vazgeç'), t('Sona ekle'), t('Listeyi değiştir')]);
+  if (answer === t('Listeyi değiştir')) setList(content);
+  if (answer === t('Sona ekle')) setList(found.reduce((all, s) => core.add(all, s.name, s.url) ?? all, text));
 }
 
 function exportList() {
@@ -607,7 +635,7 @@ $('find').onclick = () => look(player.state.song);
 $('like').onclick = () => like(player.state.station.name, player.state.song);
 $('now').onclick = () => {
   if (!player.state.song || tv) return;
-  navigator.clipboard.writeText(player.state.song).then(() => toast('Şarkı adı kopyalandı'), () => {});
+  navigator.clipboard.writeText(player.state.song).then(() => toast(t('Şarkı adı kopyalandı')), () => {});
 };
 $('now').onkeydown = (event) => event.key === 'Enter' && $('now').click();
 $('logo').onerror = () => ($('logo').hidden = true);

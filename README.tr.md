@@ -41,7 +41,7 @@ Kaldırmak için "Windows ile başlat" ayarını kapat, çık, exe'yi ve `%APPDA
 - Ekranlar Android uygulamasınınkidir: liste, önerili arama, geçmiş ve favoriler, uyku zamanlayıcısı. `?tv=1` televizyon düzenini açar; ok tuşlarıyla gezilir.
 - Aynı `stations.txt` içe ve dışa aktarılır; ikisi kendiliğinden eşitlenmez.
 - Şarkı adı yalnız sunucusu sayfanın okumasına izin veren yayınlarda görünür (StreamTheWorld istasyonları ve bazı diğerleri).
-- Tepsi, Windows ile başlatma ve tampon ayarı yok. Arayüz yalnız Türkçe. İstasyona, radio-browser.info'ya, Triton'a (StreamTheWorld şarkı adları) ve açıksa Apple'ın iTunes aramasına (kapak, tarz) bağlanır.
+- Tepsi, Windows ile başlatma ve tampon ayarı yok. Arayüz tarayıcıya veya ayar menüsüne göre Türkçe ya da İngilizce. İstasyona, radio-browser.info'ya, Triton'a (StreamTheWorld şarkı adları) ve açıksa Apple'ın iTunes aramasına (kapak, tarz) bağlanır.
 
 ## iPhone uygulaması
 `ios/` ilk sürüm: istasyon listesi, arka planda çalma, şarkı adı, kilit ekranı düğmeleri, kendiliğinden yeniden bağlanma. CI imzasız IPA üretir (`ios` iş akışı artifact'ı), Sideloadly ile kurulur; gerçek iPhone'da henüz denenmedi, sürümlere eklenmiyor.
