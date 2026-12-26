@@ -31,14 +31,15 @@ export function directory(clean) {
   const byName = (station, limit) => `${SEARCH}${limit}&nameExact=true&name=${e(station.name)}`;
 
   return {
-    search: (query, signal) => found(`${SEARCH}100&name=${e(query)}`, signal),
+    /** By name, everywhere or in one country. */
+    search: (query, country, signal) => found(`${SEARCH}100&name=${e(query)}${within(country)}`, signal),
     popular: (country, signal) => found(`${SEARCH}40${within(country)}`, signal),
     /** The most played stations of a genre, in a country or in English anywhere. */
     tagged: (tag, country, signal) =>
       found(`${SEARCH}40&tagExact=true&tag=${e(tag)}${country === null ? '&language=english' : within(country)}`, signal),
-    async describe(station, country) {
+    async describe(station, country, signal) {
       const pick = (all) => (all.find((f) => f.info.tags.length) ?? all[0])?.info;
-      return pick(await found(`${DIRECTORY}byurl?url=${e(station.url)}`)) ?? pick(await found(byName(station, 40) + within(country))) ?? null;
+      return pick(await found(`${DIRECTORY}byurl?url=${e(station.url)}`, signal)) ?? pick(await found(byName(station, 40) + within(country), signal)) ?? null;
     },
     /** The station's logo address, by its stream address or else its exact name; '' for none. */
     async logo(station) {

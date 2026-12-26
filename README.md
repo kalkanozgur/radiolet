@@ -41,6 +41,7 @@ The interface is in Turkish. To remove it, turn off "Windows ile başlat", quit,
 ## Web app
 `web/` is the same radio as an installable page, with no server and no packages: the station list code is the Windows app's, compiled to WebAssembly. Not published yet; run it with `sh web/build.sh` (needs `rustup target add wasm32-unknown-unknown`) and `python -m http.server --directory web/app`.
 - The screens are the Android app's: the list, search with suggestions, history and favorites, sleep timer. `?tv=1` lays them out for a television, walked with the arrow keys.
+- In the search a click listens and the plus adds, as on Windows. Suggestions stay off until turned on there; the minutes heard stay in the browser.
 - It reads and writes the same `stations.txt` by import and export; the two do not sync by themselves.
 - Song names show only where the server lets a page read them (StreamTheWorld stations and some others).
 - No tray, start with Windows or buffer setting. The interface is Turkish or English, by the browser or the settings menu. It connects to the station, radio-browser.info, Triton (StreamTheWorld song names) and, if on, Apple's iTunes search (cover and genre).
@@ -51,7 +52,7 @@ The interface is in Turkish. To remove it, turn off "Windows ile başlat", quit,
 ## Network
 It connects only to the station you play, radio-browser.info (while the search page is open: what you type, your country, and with suggestions on the genres you hear and the addresses of stations without a genre), the station logos' addresses (radio-browser.info is asked once for each station in your list, by its address and else its name, then the picture is fetched from the address it gives), Deezer (the song name at every change, for the cover, genre and year; "Cover and song facts (Deezer)" turns it off; and when you click the magnifier), MusicBrainz (artist names, only with its switch on) and GitHub (a daily version check; "Yeni sürümü haber ver" turns it off).
 
-The Android app connects to the station you play, radio-browser.info (search, popular and suggested stations, station logos), Deezer (the song name at every change for cover, genre and year; a switch in the ⋮ menu) and the addresses of the logos. History, favorites and listening time stay on the device.
+The Android app connects to the station you play, radio-browser.info (search, popular and suggested stations, station logos), Deezer (the song name at every change for cover, genre and year, which the settings turn off; and when you tap the magnifier), the addresses of the logos and GitHub (version check; "Tell about new versions" turns it off). Suggestions are off until turned on in the search. History, favorites and listening time stay on the device.
 
 ## Folder structure
 ```

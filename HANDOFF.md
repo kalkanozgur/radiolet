@@ -1,14 +1,13 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-26 13:12 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-26 16:20 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
-v0.2.x yayında (`radiolet.exe` + imzalı `radiolet.apk`). `main`de, yayımlanmamış: web uygulaması (`web/`), iOS yeniden bağlanma, rock ağırlıklı açılış listesi (#42), Android arama ve ayar eklemeleri (#43), Windows aramasında şarkı adı işareti (#41). Sırada 0.2.2.
+v0.2.1 yayında (`radiolet.exe` + imzalı `radiolet.apk`). Windows davranışı Android'e ve web'e taşındı (`docs/parity.md`, konsey kararı); hepsi yayımlanmamış. Sırada kullanıcının telefonda denemesi ve 0.2.2.
 
 ## Son yapılanlar
-- Android (#43): eklemeden dinleme (TV'de eklemek için OK'e uzun bas), yazarken arama, "Açılınca çal", İngilizce; CI ve TV emülatörü yeşil, cihazda denenmedi
-- Açılış listesi (#42, tüm platformlar): 7 rock istasyonu + Radyo Sputnik, CGTN Türk (kullanıcının Spotify tercihi); istasyonlar çalarak tek tek denenmedi
-- TV (`MiTV-AYFR0`, Android 14): `main` #42 hali yerelde imzalanıp kuruldu, yeni liste göründü (#43 yok); 0.2.1 kumandayla denendi
-- Web #34/#36/#37 ve iOS #35: yalnız uygulama içi Chromium / CI; `soak.ps1` yalnız çalan dakikaları sayar
+- Android (#51, #52): aramada `+` sayfayı açık tutar, süzgeç, bekleme, ♪, öneri izni, ayarlar sayfası, geçmişte kapak, YouTube yedeği, 15 sn takılma denetimi. CI telefon ve TV emülatöründe gezer (`phone.sh`, `smoke.sh`); gerçek telefonda denenmedi
+- Web: aynı arama davranışı, ♪, kapaklar; yerleşik tarayıcıda sessiz denendi
+- Windows (#47): medya kartı adı ve simgesi, Başlat kısayolu, geçmişte kapak (kullanıcı denedi)
 
 ## Açık sorun / blokaj
 - TV'de kablosuz hata ayıklama kendiliğinden kapanıyor (sebep bilinmiyor)
@@ -29,7 +28,7 @@ v0.2.x yayında (`radiolet.exe` + imzalı `radiolet.apk`). `main`de, yayımlanma
 - Uzun süre ölçümünü yinele (`soak.ps1`; önceki koşuda radyo yalnız 1 sa 46 dk çalmıştı)
 
 ## Sıradaki adımlar (sırayla)
-1. 0.2.2 (kullanıcı 2026-12-26): önce Windows özellikleri diğer sürümlere (Android'de eklendi, cihazda denenmedi: eklemeden dinleme, yazarken arama, İngilizce, açılınca çal. Kalan: aramada şarkı adı işareti (Windows'ta var: ♪ / ♪✕, `songs.txt`); istenirse tema, tampon, sanatçı türü), sonra testler (e2e öncesi haber ver), sonra `v0.2.2` etiketi (onayla)
+1. 0.2.2: kullanıcı Android `dev` sürümünü dener (`docs/parity.md` satırları), istediği UI değişikliklerini söyler; Windows e2e'de bir kez %4,49 çıkan işlemci ölçümü (sınır %3) yinelenir (önce haber ver); sonra `v0.2.2` etiketi (onayla)
 2. 0.2.2 güncellemesini telefonda ve TV'de uygulama içinden doğrula, sonra arkadaşlara gönder; marka tescili taraması (yapılmadı)
 3. iOS (boş zamanda): web sürümü iTunes + iCloud ve Sideloadly kur (bu PC'de yok), `ios` iş akışı artifact'ındaki IPA'yı yükle (90 günde silinir; Actions > `ios` > Run workflow), çalma/arka plan/şarkı adı/kilit ekranını dene
 

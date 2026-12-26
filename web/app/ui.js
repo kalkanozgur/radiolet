@@ -93,7 +93,7 @@ export function arrows(event) {
     return true;
   }
   if (way[1] < 0 && from.matches('#list li:first-child *')) {
-    document.getElementById('open-search').focus();
+    (all.find((e) => e.id === 'keep') ?? $('open-search')).focus();
     return true;
   }
   const a = from.getBoundingClientRect();
