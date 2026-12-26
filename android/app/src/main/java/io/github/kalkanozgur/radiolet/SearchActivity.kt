@@ -1,6 +1,5 @@
 package io.github.kalkanozgur.radiolet
 
-import android.app.Activity
 import android.content.ComponentName
 import android.graphics.Typeface
 import android.os.Bundle
@@ -34,7 +33,7 @@ private const val SLOW_MS = 3_000L
 private const val GIVE_UP_MS = 15_000L
 
 /** Finds stations: a tap listens to one, the plus puts it in the list; the page stays open for both. */
-class SearchActivity : Activity(), Player.Listener {
+class SearchActivity : Screen(), Player.Listener {
     /** Stations, and what the line above them says. */
     private class Answer(val found: List<Found>, val line: String)
 
@@ -44,6 +43,7 @@ class SearchActivity : Activity(), Player.Listener {
     private lateinit var first: Button
     private lateinit var second: Button
     private lateinit var allow: View
+    private lateinit var byAddress: View
     private var searchId = 0
 
     /** With an empty box: the popular stations instead of the suggested ones. */
@@ -77,6 +77,8 @@ class SearchActivity : Activity(), Player.Listener {
         first = findViewById(R.id.first)
         second = findViewById(R.id.second)
         allow = findViewById(R.id.allow)
+        byAddress = findViewById(R.id.by_address)
+        byAddress.setOnClickListener { askStation(null) { add(Found(it, Info("", emptyList()))) } }
         list.adapter = rows
         // Enter on a keyboard or a remote reports both its press and its release.
         query.setOnEditorActionListener { _, _, key ->
@@ -158,19 +160,20 @@ class SearchActivity : Activity(), Player.Listener {
         Suggest.learn(this, found.station.url, found.info)
     }
 
-    private fun add(found: Found) {
+    private fun add(found: Found): Boolean {
         val station = found.station
         try {
             Stations.add(this, station)
         } catch (e: IOException) {
             status.text = getString(R.string.write_failed, e.message)
-            return
+            return false
         }
         Suggest.learn(this, station.url, found.info)
         // What is on already goes on; from now on it is a station of the list.
         if (controller?.currentMediaItem?.mediaId == station.url) Stations.saveLast(this, station.url)
         status.text = getString(R.string.listed, station.name)
         mark()
+        return true
     }
 
     private fun country() = Locale.getDefault().country
@@ -180,7 +183,7 @@ class SearchActivity : Activity(), Player.Listener {
     /** The buttons under the box are tabs while it is empty, and a country filter for a search. */
     private fun showTabs() {
         val empty = words().isEmpty()
-        val home = Locale.Builder().setRegion(country()).build().displayCountry
+        val home = Locale.Builder().setRegion(country()).build().getDisplayCountry(Look.locale(this))
         first.setText(if (empty) R.string.suggested else R.string.all_songs)
         second.text = when {
             !empty -> home
@@ -188,6 +191,7 @@ class SearchActivity : Activity(), Player.Listener {
             else -> getString(R.string.popular_in, home)
         }
         second.visibility = if (empty || home.isNotEmpty()) View.VISIBLE else View.GONE
+        byAddress.visibility = if (empty) View.VISIBLE else View.GONE
         val chosen = if (empty) popular else homeOnly
         first.isActivated = !chosen
         second.isActivated = chosen
@@ -261,6 +265,8 @@ class SearchActivity : Activity(), Player.Listener {
                 if (id != searchId) return@runOnUiThread
                 endWait()
                 show(answer.found)
+                // Whoever finds nothing may know the address.
+                if (answer.found.isEmpty()) byAddress.visibility = View.VISIBLE
                 status.text = answer.line.ifEmpty { getString(R.string.no_result) }
                 if (focus && answer.found.isNotEmpty()) list.requestFocus()
             }

@@ -59,6 +59,6 @@
     <ImageButton
         android:id="@+id/like"
         style="@style/IconButton"
-        android:src="@drawable/ic_add"
+        android:src="@drawable/ic_heart"
         tools:ignore="ContentDescription" />
 </LinearLayout>

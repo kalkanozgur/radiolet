@@ -20,12 +20,12 @@ private const val MOST_BYTES = 200_000
 private const val MOST_PIXELS = 1024
 
 /** The whole body; fails when there is nothing, or more than [most] bytes. */
-fun download(address: String, most: Int = MOST_BYTES): ByteArray {
+fun download(address: String, most: Int = MOST_BYTES, agent: String = USER_AGENT): ByteArray {
     if (!address.startsWith("http://") && !address.startsWith("https://")) throw IOException("not a web address")
     val connection = URL(address).openConnection() as HttpURLConnection
     connection.connectTimeout = 5_000
     connection.readTimeout = 5_000
-    connection.setRequestProperty("User-Agent", USER_AGENT)
+    connection.setRequestProperty("User-Agent", agent)
     try {
         val all = ByteArrayOutputStream()
         connection.inputStream.use {

@@ -17,17 +17,21 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 | ♪: şarkı adı gönderdiği dinlerken öğrenilen istasyon | ✓ | ◐ yalnız adı okunabilenler | ○ |
 | Öneriler izinle açılır | ✓ (kullananlarda açık kalır) | ✓ (kullananlarda açık kalır) | ○ |
 | Öneriler 6 saat saklanır; en çok 7, yurt içi ve dışı dengeli | ✓ | ✓ | ○ |
-| Sanatçı türü (MusicBrainz) | — az fark, ek ağ isteği | — | — |
+| Sanatçı türü (MusicBrainz), başta kapalı | ✓ | — | — |
 | Dükkânda yoksa YouTube'da arama | ✓ | — Deezer tarayıcıya izin vermiyor | ○ |
 | Geçmişte bir şarkı bir kez (eski kopya kalkar) | ✓ | ✓ | ○ |
 | Geçmişte şarkı kapağı | ✓ | ✓ (iTunes adresi, dosya tutulmaz) | ○ |
 | İstasyon başına ses, sessiz | — telefonun ses tuşları | ✓ | — |
 | Tampon seçimi | — Media3 ayarlıyor | — tarayıcı ayarlıyor | — |
-| Ayarlar ve Hakkında sayfası | ✓ | ◐ menü; kaynak kodu ve veri satırları | ○ |
-| Tema ve dil seçimi | — sistemi izler | ✓ | — sistemi izler |
+| Ayarlar ve Hakkında sayfası | ✓ (Hakkında "i" ile) | ◐ menü; kaynak kodu ve veri satırları | ○ |
+| Tema ve dil seçimi | ✓ | ✓ | — sistemi izler |
 | Yeni sürüm bildirimini kapatma | ✓ | — | — |
 | Şarkı bildirimi | ◐ medya bildirimi (+ favori) | ✓ | ◐ kilit ekranı |
 | Yeniden bağlanma, uyku zamanlayıcısı | ✓ | ✓ | ◐ uyku yok |
+| Çalan kartında şarkı kapağı (Windows: istasyon logosu) | ✓ | ○ | ○ |
+| Çalan şarkıya dokun: serviste aç; basılı tut: kopyala | ✓ (TV: yok) | ○ | ○ |
+| Şarkı favorisi kalp simgesi (Windows: +) | ✓ | ○ | — |
+| Adresle istasyon ekleme | ✓ arama sayfasında | ○ üst çubukta | ○ |
 | Tepsi tıklamaları, Windows ile başlat | — | — | — |
 
 iOS: CI askıda ve deneyecek cihaz yok; derlenemeyen koda özellik eklenmez, tablo sonrası için durur.

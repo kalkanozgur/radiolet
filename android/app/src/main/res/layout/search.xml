@@ -12,15 +12,20 @@
     <EditText
         android:id="@+id/query"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="48dp"
         android:layout_marginStart="12dp"
         android:layout_marginTop="8dp"
         android:layout_marginEnd="12dp"
+        android:layout_marginBottom="4dp"
+        android:background="@drawable/field"
+        android:drawableStart="@drawable/ic_search"
+        android:drawablePadding="12dp"
         android:hint="@string/search_hint"
         android:imeOptions="actionSearch"
         android:importantForAutofill="no"
         android:inputType="text"
-        android:minHeight="48dp">
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp">
 
         <requestFocus />
     </EditText>
@@ -42,6 +47,20 @@
             android:maxLines="1" />
     </LinearLayout>
 
+    <Button
+        android:id="@+id/by_address"
+        style="@style/Tab"
+        android:layout_width="match_parent"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:layout_weight="0"
+        android:drawableStart="@drawable/ic_add"
+        android:drawablePadding="12dp"
+        android:gravity="center_vertical|start"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:text="@string/by_address" />
+
     <TextView
         android:id="@+id/status"
         style="@android:style/TextAppearance.Material.Caption"
@@ -55,10 +74,14 @@
 
     <Button
         android:id="@+id/allow"
+        style="@style/Tab"
         android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
         android:layout_marginTop="32dp"
+        android:layout_weight="0"
+        android:background="@drawable/field"
+        android:paddingStart="32dp"
+        android:paddingEnd="32dp"
         android:text="@string/allow_suggestions"
         android:visibility="gone" />
 

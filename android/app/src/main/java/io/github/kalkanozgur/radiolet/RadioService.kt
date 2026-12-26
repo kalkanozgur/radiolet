@@ -102,6 +102,8 @@ class RadioService : MediaSessionService() {
         }
     }
 
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Look.wrap(base))
+
     override fun onCreate() {
         super.onCreate()
         wakeLock = getSystemService(PowerManager::class.java)
@@ -148,16 +150,17 @@ class RadioService : MediaSessionService() {
         super.onDestroy()
     }
 
-    /** The plus on the notification and the lock screen; a check once the song is a favorite. */
+    /** The heart on the notification and the lock screen, filled once the song is a favorite. */
     private fun offerLike() {
         if (song.isEmpty()) {
             session.setMediaButtonPreferences(ImmutableList.of())
             return
         }
         val on = History.isFavorite(this, song)
-        val button = CommandButton.Builder(if (on) CommandButton.ICON_CHECK_CIRCLE_FILLED else CommandButton.ICON_PLUS)
+        val button = CommandButton.Builder(if (on) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
             .setSessionCommand(LIKE)
-            .setDisplayName(getString(if (on) R.string.unlike_song else R.string.like_song))
+            // The language may have been changed since the service started.
+            .setDisplayName(Look.wrap(this).getString(if (on) R.string.unlike_song else R.string.like_song))
             .build()
         session.setMediaButtonPreferences(ImmutableList.of(button))
     }
@@ -284,6 +287,7 @@ class RadioService : MediaSessionService() {
             if (Settings.on(this@RadioService, Settings.SONG_HISTORY)) {
                 History.add(this@RadioService, Heard(now(), History.clean(station), name))
             }
+            if (Settings.on(this@RadioService, Settings.ARTISTS)) thread { Artists.hear(this@RadioService, name, own) }
             dress(item.mediaId, name)
         }
     }

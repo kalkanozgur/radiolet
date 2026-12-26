@@ -1,86 +1,69 @@
 package io.github.kalkanozgur.radiolet
 
-import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
 import android.os.Bundle
 import android.view.View
-import android.view.ViewGroup
 import android.widget.Switch
-import android.widget.TextView
 
-/** The settings and, below them, what the app is; every row can be reached with a remote. */
-class SettingsActivity : Activity() {
-    private lateinit var page: ViewGroup
-
+/** The settings; what the app is stands behind the "i" at the top. */
+class SettingsActivity : Page() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        setContentView(R.layout.settings)
-        page = findViewById(R.id.page)
+        head(R.string.menu)
+        findViewById<View>(R.id.about).run {
+            visibility = View.VISIBLE
+            setOnClickListener { startActivity(Intent(this@SettingsActivity, AboutActivity::class.java)) }
+        }
 
         heading(R.string.general)
+        val themes = listOf(R.string.theme_system, R.string.theme_dark, R.string.theme_light).map(::getString)
+        choice(R.string.theme, themes, Look.theme(this)) { Look.setTheme(this, it) }
+        // Each language in its own words, so that a wrong choice can be undone.
+        val languages = listOf(getString(R.string.language_auto), "Türkçe", "English")
+        choice(R.string.language, languages, Look.language(this)) { Look.setLanguage(this, it) }
         switch(R.string.play_on_open, Settings.PLAY_ON_OPEN)
         switch(R.string.new_versions, Settings.UPDATES)
 
         heading(R.string.songs)
         // A television has nothing to search with.
         if (!resources.getBoolean(R.bool.remote)) {
-            fun name() = Settings.SERVICES[Settings.service(this)].first
-            row(getString(R.string.song_service), name()) { value ->
-                val names = Settings.MENU.map { Settings.SERVICES[it].first }.toTypedArray()
-                AlertDialog.Builder(this)
-                    .setTitle(R.string.song_service)
-                    .setSingleChoiceItems(names, Settings.MENU.indexOf(Settings.service(this))) { dialog, i ->
-                        Settings.setService(this, Settings.MENU[i])
-                        value.text = name()
-                        dialog.dismiss()
-                    }
-                    .show()
+            val services = Settings.MENU.map { Settings.SERVICES[it].first }
+            choice(R.string.song_service, services, Settings.MENU.indexOf(Settings.service(this))) {
+                Settings.setService(this, Settings.MENU[it])
             }
         }
         switch(R.string.covers, Settings.COVERS)
+        note(R.string.covers_note)
         // Switching a history off also deletes it.
-        switch(R.string.keep_songs, Settings.SONG_HISTORY) { History.clear(this) }
-        switch(R.string.keep_listening, Settings.LISTENING) { Suggest.forget(this) }
-
-        heading(R.string.about)
-        val version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
-        row(getString(R.string.version, version), getString(R.string.check_update)) { Update.check(this, asked = true) }
-        web(R.string.licence, "MIT", "$SOURCE/blob/main/LICENSE")
-        web(R.string.source, "GitHub", SOURCE)
-        web(R.string.station_data, "radio-browser.info", "https://www.radio-browser.info")
-    }
-
-    /** The layout as one more line of the page. */
-    private fun <T : View> line(layout: Int): T {
-        val view = layoutInflater.inflate(layout, page, false)
-        page.addView(view)
-        @Suppress("UNCHECKED_CAST")
-        return view as T
-    }
-
-    private fun heading(text: Int) = line<TextView>(R.layout.setting_heading).setText(text)
-
-    private fun switch(text: Int, key: String, off: () -> Unit = {}) = line<Switch>(R.layout.setting_switch).run {
-        setText(text)
-        isChecked = Settings.on(this@SettingsActivity, key)
-        setOnCheckedChangeListener { _, on ->
-            Settings.set(this@SettingsActivity, key, on)
-            if (!on) off()
+        switch(R.string.keep_songs, Settings.SONG_HISTORY) { on -> if (!on) History.clear(this) }
+        // The artists only serve the suggestions, so neither switch is on without the other.
+        lateinit var artists: Switch
+        val listening = switch(R.string.keep_listening, Settings.LISTENING) { on ->
+            if (!on) {
+                Suggest.forget(this)
+                artists.isChecked = false
+            }
         }
+        artists = switch(R.string.artists, Settings.ARTISTS) { on ->
+            if (on) listening.isChecked = true else Artists.forget(this)
+        }
+        note(R.string.artists_note)
     }
 
-    private fun row(name: String, value: String, click: (TextView) -> Unit) {
-        val row = line<View>(R.layout.setting_row)
-        row.findViewById<TextView>(R.id.name).text = name
-        val shown = row.findViewById<TextView>(R.id.value)
-        shown.text = value
-        row.setOnClickListener { click(shown) }
-    }
-
-    private fun web(name: Int, value: String, address: String) =
-        row(getString(name), value) { Settings.openWeb(this, address) }
-
-    private companion object {
-        const val SOURCE = "https://github.com/kalkanozgur/radiolet"
+    /** A row that opens a list to pick from. */
+    private fun choice(name: Int, names: List<String>, now: Int, pick: (Int) -> Unit) {
+        var chosen = now
+        row(getString(name), names[now]) { value ->
+            AlertDialog.Builder(this)
+                .setTitle(name)
+                .setSingleChoiceItems(names.toTypedArray(), chosen) { dialog, i ->
+                    dialog.dismiss()
+                    chosen = i
+                    value.text = names[i]
+                    pick(i)
+                }
+                .show()
+        }
     }
 }

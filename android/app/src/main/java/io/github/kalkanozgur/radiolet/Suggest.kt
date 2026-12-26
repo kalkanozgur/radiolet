@@ -34,7 +34,7 @@ class Picks(val found: List<Found>, val liked: String, val fromList: Boolean)
 
 /**
  * Suggestions from what was heard, scored as the Windows app scores them
- * (software/src/suggest.rs), without the artists' genres.
+ * (software/src/suggest.rs).
  */
 object Suggest {
     private const val KEPT_DAYS = 90
@@ -75,10 +75,10 @@ object Suggest {
 
     fun hasLog(context: Context) = log(context).exists()
 
-    private fun today() = System.currentTimeMillis() / 86_400_000
+    fun today() = System.currentTimeMillis() / 86_400_000
 
-    private fun listened(context: Context): List<Listened> = try {
-        log(context).readLines().mapNotNull {
+    fun read(file: File): List<Listened> = try {
+        file.readLines().mapNotNull {
             val part = it.split('\t')
             val day = part[0].toLongOrNull()
             val minutes = part.getOrNull(2)?.toIntOrNull()
@@ -88,16 +88,22 @@ object Suggest {
         emptyList()
     }
 
-    /** One more minute of this station; a lost minute does no harm. */
-    fun record(context: Context, url: String) {
-        val all = listened(context).toMutableList()
-        val at = all.indexOfFirst { it.day == today() && it.url == url }
-        if (at < 0) all.add(Listened(today(), url, 1)) else all[at] = all[at].copy(minutes = all[at].minutes + 1)
+    /** One more of [name] today, an address or an artist; a lost one does no harm. */
+    fun count(file: File, name: String, most: Int = Int.MAX_VALUE) {
+        val all = read(file).toMutableList()
+        val at = all.indexOfFirst { it.day == today() && it.url == name }
+        if (at < 0) all.add(Listened(today(), name, 1)) else all[at] = all[at].copy(minutes = all[at].minutes + 1)
         try {
-            log(context).writeText(all.joinToString("") { "${it.day}\t${it.url}\t${it.minutes}\n" })
+            file.writeText(all.takeLast(most).joinToString("") { "${it.day}\t${it.url}\t${it.minutes}\n" })
         } catch (_: IOException) {
         }
     }
+
+    /** One more minute of this station. */
+    fun record(context: Context, url: String) = count(log(context), url)
+
+    /** What a favorite song adds to its station or artist. */
+    fun favorite(name: String) = Listened(today(), name, ENOUGH_MINUTES)
 
     fun forget(context: Context) {
         log(context).delete()
@@ -144,6 +150,15 @@ object Suggest {
         }
         val total = tags.values.sum()
         return tags.map { it.key to it.value / total }
+            .sortedWith(compareByDescending<Pair<String, Double>> { it.second }.thenBy { it.first })
+    }
+
+    /** Songs say more than the station they came from; either alone stands for both. */
+    fun blend(songs: List<Pair<String, Double>>, stations: List<Pair<String, Double>>): List<Pair<String, Double>> {
+        if (songs.isEmpty()) return stations
+        if (stations.isEmpty()) return songs
+        return (songs.map { it.first to 0.6 * it.second } + stations.map { it.first to 0.4 * it.second })
+            .groupBy({ it.first }, { it.second }).map { it.key to it.value.sum() }
             .sortedWith(compareByDescending<Pair<String, Double>> { it.second }.thenBy { it.first })
     }
 
@@ -202,15 +217,16 @@ object Suggest {
     @Throws(IOException::class, JSONException::class)
     fun picks(context: Context, country: String): Picks {
         val listed = Stations.load(context)
-        val log = listened(context).toMutableList()
+        val log = read(log(context)).toMutableList()
         val favorites = History.favorites(context)
         // The station a favorite was heard on counts as listened to.
         for (favorite in favorites) {
-            listed.find { it.name == favorite.station }?.let { log.add(Listened(today(), it.url, ENOUGH_MINUTES)) }
+            listed.find { it.name == favorite.station }?.let { log.add(favorite(it.url)) }
         }
         // Until enough was heard, the list itself says what is liked.
         val short = log.sumOf { it.minutes } < ENOUGH_MINUTES
-        val key = "$country $short ${favorites.map { it.song }} ${listed.map { it.url }}"
+        val artists = if (Settings.on(context, Settings.ARTISTS)) Artists.profile(context) else emptyList()
+        val key = "$country $short ${artists.map { it.first }} ${favorites.map { it.song }} ${listed.map { it.url }}"
         val time = SystemClock.elapsedRealtime()
         last?.let { (from, since, picks) -> if (from == key && time - since < FRESH_MS) return picks }
         val heard = if (short) listed.map { it.url to 1.0 } else liked(log, today())
@@ -224,7 +240,7 @@ object Suggest {
                 }
             }
         }
-        val profile = profile(heard, info)
+        val profile = blend(artists, profile(heard, info))
         val found = together(
             profile.take(3).flatMap { (tag, _) ->
                 listOfNotNull({ taggedStations(tag, null) }, { taggedStations(tag, country) }.takeIf { country.isNotEmpty() })

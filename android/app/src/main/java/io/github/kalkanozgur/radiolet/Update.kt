@@ -92,7 +92,7 @@ object Update {
     }
 
     private fun install(context: Context, release: Release) {
-        Toast.makeText(context, R.string.update_loading, Toast.LENGTH_LONG).show()
+        Toast.makeText(context, Look.wrap(context).getString(R.string.update_loading), Toast.LENGTH_LONG).show()
         thread {
             try {
                 fill(context, release)
@@ -105,7 +105,7 @@ object Update {
     }
 
     private fun failed(context: Context) {
-        Handler(context.mainLooper).post { Toast.makeText(context, R.string.update_failed, Toast.LENGTH_LONG).show() }
+        Handler(context.mainLooper).post { Toast.makeText(context, Look.wrap(context).getString(R.string.update_failed), Toast.LENGTH_LONG).show() }
     }
 
     /** Streams the file straight into an install session and commits only if the hash matches. */

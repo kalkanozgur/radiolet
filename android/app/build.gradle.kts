@@ -41,6 +41,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // The language can be chosen in the app, so every one has to be there.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     lint {
         warningsAsErrors = true
         // Newer versions appear without any change here; they must not break CI.

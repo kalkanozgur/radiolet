@@ -1,6 +1,5 @@
 package io.github.kalkanozgur.radiolet
 
-import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Bundle
@@ -14,7 +13,7 @@ import android.widget.ListView
 import android.widget.TextView
 
 /** The songs heard, and the favorite ones. */
-class HistoryActivity : Activity() {
+class HistoryActivity : Screen() {
     private var favorites = false
     private var shown = emptyList<Heard>()
     private var liked = emptySet<String>()
@@ -39,6 +38,12 @@ class HistoryActivity : Activity() {
         // A remote has nothing to search with, and cannot reach the button inside a row.
         list.setOnItemClickListener { _, _, position, _ ->
             if (remote) toggle(shown[position]) else Settings.searchSong(this, shown[position].song)
+        }
+        if (!remote) {
+            list.setOnItemLongClickListener { _, _, position, _ ->
+                Settings.copySong(this, shown[position].song)
+                true
+            }
         }
     }
 
@@ -105,7 +110,7 @@ class HistoryActivity : Activity() {
                 listOf(heard.station, heard.facts, heard.time.drop(5)).filter(String::isNotEmpty).joinToString(" · ")
             row.findViewById<ImageButton>(R.id.like).apply {
                 val on = heard.song in liked
-                setImageResource(if (on) R.drawable.ic_check else R.drawable.ic_add)
+                setImageResource(if (on) R.drawable.ic_heart_filled else R.drawable.ic_heart)
                 contentDescription = getString(if (on) R.string.unlike else R.string.like, heard.song)
                 setOnClickListener { toggle(heard) }
             }

@@ -2,9 +2,12 @@ package io.github.kalkanozgur.radiolet
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.widget.Toast
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
@@ -49,15 +52,18 @@ object Settings {
     /** Keep how long each station is heard, for the suggestions. */
     const val LISTENING = "listening"
 
+    /** Ask MusicBrainz what the artists heard play, for the suggestions; starts off as on Windows. */
+    const val ARTISTS = "artist_genres"
+
     private fun state(context: Context) = context.getSharedPreferences("state", Context.MODE_PRIVATE)
 
-    /** Start the last station when the app is opened; the one choice that starts off. */
+    /** Start the last station when the app is opened; starts off. */
     const val PLAY_ON_OPEN = "play_on_open"
 
     fun on(context: Context, key: String) = state(context).getBoolean(
         key,
         when (key) {
-            PLAY_ON_OPEN -> false
+            PLAY_ON_OPEN, ARTISTS -> false
             // Asked for on the search page; older versions kept it unasked, and there it stays on.
             LISTENING -> Suggest.hasLog(context)
             else -> true
@@ -65,6 +71,10 @@ object Settings {
     )
 
     fun set(context: Context, key: String, value: Boolean) = state(context).edit().putBoolean(key, value).apply()
+
+    fun number(context: Context, key: String) = state(context).getInt(key, 0)
+
+    fun setNumber(context: Context, key: String, value: Int) = state(context).edit().putInt(key, value).apply()
 
     fun service(context: Context) = state(context).getInt("service", SPOTIFY).coerceIn(SERVICES.indices)
 
@@ -99,6 +109,12 @@ object Settings {
                 if (!activity.isFinishing) openSearch(activity, if (known) service else YOUTUBE, words)
             }
         }
+    }
+
+    fun copySong(context: Context, song: String) {
+        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, song))
+        // Newer versions show it themselves.
+        if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
     }
 
     private fun openSearch(context: Context, service: Int, words: String) {

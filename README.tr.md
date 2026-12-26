@@ -14,7 +14,9 @@ English: [README.md](README.md)
 2. Dosya imzalı olmadığı için Windows uyarabilir. İstersen önce özetini sürüm sayfasındakiyle karşılaştır: `Get-FileHash radiolet.exe`.
 3. Güncelleme: ⋮ > ⓘ (Hakkında) > Sürüm satırı.
 
-Android (telefon veya TV, Android 6 ve üstü): aynı sürümden `radiolet.apk` dosyasını indirip aç; Android o kaynaktan kuruluma izin vermeni ister. Yeni sürümü uygulama kendisi önerir (ayrıca ⋮ > "Güncellemeyi denetle").
+Android (telefon veya TV, Android 6 ve üstü): aynı sürümden `radiolet.apk` dosyasını indirip aç; Android o kaynaktan kuruluma izin vermeni ister. Yeni sürümü uygulama kendisi önerir (ayrıca Ayarlar > "i" > "Güncellemeyi denetle").
+
+Telefonda çalan şarkı, çalma düğmelerinin üstünde durur: adına dokununca ayarlarda seçili serviste (başta Spotify) açılır, basılı tutunca adı kopyalanır, kalp favorilere ekler. Ayarlarda koyu (AMOLED için siyah), açık veya sisteme uyan tema ve Türkçe, İngilizce veya cihazın dili seçilir.
 
 Dev build: [`dev` ön sürümü](https://github.com/kalkanozgur/radiolet/releases/tag/dev) her merge'den sonra `main`den yeniden derlenir; uygulamalar onu güncelleme olarak önermez. Her PR'ın kendi derlemesi vardır: `ci` çalışmasının Artifacts bölümünde `radiolet-pr<no>-<geliştirici>` (APK'sı debug imzalıdır, önce yayındaki uygulamayı kaldır).
 
@@ -52,7 +54,7 @@ Kaldırmak için "Windows ile başlat" ayarını kapat, çık, exe'yi ve `%APPDA
 ## Ağ bağlantıları
 Yalnız şunlara bağlanır: çaldığın istasyon, radio-browser.info (arama sayfası açıkken: yazdığın metin, ülken; öneriler açıksa dinlediğin türler ve türü bilinmeyen istasyonların adresi), istasyon logoları (listendeki her istasyon için radio-browser.info'ya bir kez adresiyle, bulunamazsa adıyla sorulur, resim onun verdiği adresten alınır), Deezer (her şarkı değişiminde kapak, tarz ve yıl için şarkı adı; "Kapak ve şarkı bilgisi (Deezer)" ile kapanır; ayrıca büyütece basınca), MusicBrainz (sanatçı adları, yalnız anahtarı açıkken), GitHub (günde bir sürüm denetimi; "Yeni sürümü haber ver" ile kapanır).
 
-Android uygulaması çaldığın istasyona, radio-browser.info'ya (arama, popüler ve önerilen istasyonlar, logolar), Deezer'a (kapak, tarz ve yıl için her şarkı değişiminde şarkı adı, ayarlardan kapanır; ayrıca büyütece basınca), logo adreslerine ve GitHub'a (sürüm denetimi; "Yeni sürümü haber ver" ile kapanır) bağlanır. Öneriler aramada açılana kadar kapalıdır. Geçmiş, favoriler ve dinleme süresi cihazda kalır.
+Android uygulaması çaldığın istasyona, radio-browser.info'ya (arama, popüler ve önerilen istasyonlar, logolar), Deezer'a (kapak, tarz ve yıl için her şarkı değişiminde şarkı adı, ayarlardan kapanır; ayrıca şarkıya dokununca), MusicBrainz'e (sanatçı adları, yalnız "Sanatçı türleri" açıkken), logo adreslerine ve GitHub'a (sürüm denetimi; "Yeni sürümü haber ver" ile kapanır) bağlanır. Öneriler aramada açılana kadar kapalıdır. Geçmiş, favoriler ve dinleme süresi cihazda kalır.
 
 ## Klasör yapısı
 ```

@@ -77,6 +77,15 @@ class HistoryTest {
     }
 
     @Test
+    fun onlyArtistsOfSongsCountAndTheirTagsBecomeGenres() {
+        assertEquals("Tarkan", Artists.of("Tarkan - Kuzu Kuzu", "Metro FM"))
+        for (title in listOf("Metro FM - Sabah", "www.radio.com - x", "Haberler")) assertNull(Artists.of(title, "metro fm"))
+        val tags = listOf("Turkish", "turkish pop", "alternative rock", "pianist", "grunge")
+        assertEquals(listOf("turkish pop", "rock"), Artists.genres(tags))
+        assertEquals(listOf("rock" to 0.6, "pop" to 0.4), Suggest.blend(listOf("rock" to 1.0), listOf("pop" to 1.0)))
+    }
+
+    @Test
     fun recentListeningCountsMore() {
         val log = listOf(Listened(100, "old", 60), Listened(190, "new", 30))
         assertEquals(listOf("new", "old"), Suggest.liked(log, 190).map { it.first })
