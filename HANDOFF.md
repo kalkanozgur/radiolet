@@ -1,8 +1,8 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-26 12:56 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-26 13:12 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
-v0.2.x yayında (`radiolet.exe` + imzalı `radiolet.apk`). `main`de, yayımlanmamış: web uygulaması (`web/`), iOS yeniden bağlanma, rock ağırlıklı açılış listesi (#42), Android arama ve ayar eklemeleri (#43). Sırada 0.2.2.
+v0.2.x yayında (`radiolet.exe` + imzalı `radiolet.apk`). `main`de, yayımlanmamış: web uygulaması (`web/`), iOS yeniden bağlanma, rock ağırlıklı açılış listesi (#42), Android arama ve ayar eklemeleri (#43), Windows aramasında şarkı adı işareti (#41). Sırada 0.2.2.
 
 ## Son yapılanlar
 - Android (#43): eklemeden dinleme (TV'de eklemek için OK'e uzun bas), yazarken arama, "Açılınca çal", İngilizce; CI ve TV emülatörü yeşil, cihazda denenmedi
@@ -11,7 +11,7 @@ v0.2.x yayında (`radiolet.exe` + imzalı `radiolet.apk`). `main`de, yayımlanma
 - Web #34/#36/#37 ve iOS #35: yalnız uygulama içi Chromium / CI; `soak.ps1` yalnız çalan dakikaları sayar
 
 ## Açık sorun / blokaj
-- radiolet#41 (Windows aramada şarkı bilgisi işareti, başka oturum) `main` ile çakışıyor
+- `e2e.ps1` bu PC'de ses çubuğu çizim kontrolünde kalıyor (değişikliksiz `main`de de); ekran ölçeği/tema mı, gerçek hata mı bakılacak
 - TV'de kablosuz hata ayıklama kendiliğinden kapanıyor (sebep bilinmiyor); CI `ipa` işi bazen 15 dk sınırına takılıyor
 
 ## Açık sorular
@@ -29,7 +29,7 @@ v0.2.x yayında (`radiolet.exe` + imzalı `radiolet.apk`). `main`de, yayımlanma
 - Uzun süre ölçümünü yinele (`soak.ps1`; önceki koşuda radyo yalnız 1 sa 46 dk çalmıştı)
 
 ## Sıradaki adımlar (sırayla)
-1. 0.2.2 (kullanıcı 2026-12-26): önce Windows özellikleri diğer sürümlere (Android'de eklendi, cihazda denenmedi: eklemeden dinleme, yazarken arama, İngilizce, açılınca çal. Kalan: radiolet#41 birleşince şarkı bilgisi işareti; istenirse tema, tampon, sanatçı türü), sonra testler (e2e öncesi haber ver), sonra `v0.2.2` etiketi (onayla)
+1. 0.2.2 (kullanıcı 2026-12-26): önce Windows özellikleri diğer sürümlere (Android'de eklendi, cihazda denenmedi: eklemeden dinleme, yazarken arama, İngilizce, açılınca çal. Kalan: aramada şarkı adı işareti (Windows'ta var: ♪ / ♪✕, `songs.txt`); istenirse tema, tampon, sanatçı türü), sonra testler (e2e öncesi haber ver), sonra `v0.2.2` etiketi (onayla)
 2. 0.2.2 güncellemesini telefonda ve TV'de uygulama içinden doğrula, sonra arkadaşlara gönder; marka tescili taraması (yapılmadı)
 3. iOS (boş zamanda): web sürümü iTunes + iCloud ve Sideloadly kur (bu PC'de yok), `ios` iş akışı artifact'ındaki IPA'yı yükle (90 günde silinir; Actions > `ios` > Run workflow), çalma/arka plan/şarkı adı/kilit ekranını dene
 
