@@ -146,6 +146,10 @@ fn cover_in(dir: &std::path::Path, song: &str) -> std::path::PathBuf {
     dir.join(format!("{:016x}", hash.finish()))
 }
 
+pub fn cover_of(song: &str) -> std::path::PathBuf {
+    cover_in(&covers(), song)
+}
+
 fn kept_songs() -> Vec<String> {
     let all = read(path()).into_iter().chain(read(liked_path()));
     all.map(|h| h.song).collect()
@@ -201,17 +205,30 @@ fn toggle(entry: Heard) {
     crate::suggest::drop_remembered();
 }
 
-/// From the notification: adds, never takes out.
-pub fn like(station: &str, song: &str) {
+fn entry(station: &str, song: &str) -> Heard {
     let clean = |s: &str| s.replace(char::is_control, " ");
-    let entry = Heard {
+    Heard {
         when: now(),
         station: clean(station),
         song: clean(song),
         facts: String::new(),
-    };
-    if !read(liked_path()).iter().any(|h| h.song == entry.song) {
-        toggle(entry);
+    }
+}
+
+pub fn is_liked(song: &str) -> bool {
+    let song = song.replace(char::is_control, " ");
+    read(liked_path()).iter().any(|h| h.song == song)
+}
+
+/// The heart on the card: adds, or takes out again.
+pub fn toggle_like(station: &str, song: &str) {
+    toggle(entry(station, song));
+}
+
+/// From the notification: adds, never takes out.
+pub fn like(station: &str, song: &str) {
+    if !is_liked(song) {
+        toggle_like(station, song);
     }
 }
 
@@ -298,7 +315,7 @@ fn favorite(hwnd: HWND) {
     panel::send(list, LB_SETTOPINDEX, top as usize, 0);
 }
 
-/// A click: the plus at the right end of the row, or anywhere else on it.
+/// A click: the heart at the right end of the row, or anywhere else on it.
 fn clicked(hwnd: HWND) {
     let list = control(hwnd, ID_LIST);
     let (mut at, mut area) = (POINT::default(), RECT::default());
@@ -334,7 +351,7 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
                     )),
                     faded: false,
                     sings: false,
-                    cover: Some(cover_in(&covers(), &h.song)),
+                    cover: Some(cover_of(&h.song)),
                 })
             });
             panel::draw_row(item, row, item.itemState.0 & ODS_SELECTED.0 != 0);
@@ -355,7 +372,7 @@ extern "system" fn history_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
             // SAFETY: plain query of this thread's focus.
             let focus = unsafe { GetFocus() };
             match id {
-                // Ctrl+Enter is the plus, for the keyboard.
+                // Ctrl+Enter is the heart, for the keyboard.
                 // SAFETY: plain query of the key's state.
                 ID_OPEN
                     if focus == control(hwnd, ID_LIST)

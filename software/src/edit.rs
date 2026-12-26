@@ -50,6 +50,12 @@ pub fn open() {
     panel::hide(panel);
 }
 
+/// The form ready for a new station's address.
+pub fn open_new() {
+    open();
+    panel::send(app(|a| a.edit), WM_COMMAND, ID_NEW, 0);
+}
+
 fn set_status(hwnd: HWND, text: &str) {
     panel::set_text(control(hwnd, ID_STATUS), text);
 }

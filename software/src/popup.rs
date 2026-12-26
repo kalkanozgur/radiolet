@@ -41,7 +41,7 @@ const KEPT: i64 = 3 * 60 * 10_000_000;
 const PICTURES: [(&str, &[u8]); 3] = [
     ("badge.png", include_bytes!("badge.png")),
     ("search.png", include_bytes!("search.png")),
-    ("plus.png", include_bytes!("plus.png")),
+    ("heart.png", include_bytes!("heart.png")),
 ];
 
 /// What a click asks for.
@@ -148,7 +148,7 @@ pub fn song_changed(cover: bool) {
     };
     let search = app(|a| a.settings.song_button);
     let search = search.then(|| (lang::t(lang::SEARCH_BUTTON), SEARCH, "search.png"));
-    let like = Some((lang::t(lang::ADD_FAVORITE), LIKE, "plus.png"));
+    let like = Some((lang::t(lang::ADD_FAVORITE), LIKE, "heart.png"));
     let buttons: Vec<_> = [search, like].into_iter().flatten().collect();
     let heard_on = app(|a| a.current.as_ref().map(|s| s.name.clone())).unwrap_or_default();
     SONG.set((heard_on, song.clone()));

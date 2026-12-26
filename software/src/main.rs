@@ -78,6 +78,7 @@ const CMD_PANEL: usize = 14;
 const CMD_SETTINGS: usize = 15;
 const CMD_SONG: usize = 16;
 const CMD_HISTORY: usize = 21;
+const CMD_LIKE: usize = 22;
 const CMD_VOLUME: usize = 100; // + 0..=100
 const CMD_STATION: usize = 1000; // + index
 
@@ -584,7 +585,14 @@ fn command(cmd: usize) {
         CMD_SETTINGS => settings::open(),
         CMD_HISTORY => history::open(),
         CMD_SONG => settings::search_song(),
-        settings::CMD_SERVICE => settings::pick_service(),
+        CMD_LIKE => {
+            let song = lock(&SONG).clone();
+            let station = app(|a| a.current.as_ref().map(|s| s.name.clone()));
+            if let Some(station) = station.filter(|_| !song.is_empty()) {
+                history::toggle_like(&station, &song);
+                refresh();
+            }
+        }
         settings::CMD_NEXT | settings::CMD_PREVIOUS => {
             app(|a| a.step(if cmd == settings::CMD_NEXT { 1 } else { -1 }));
             refresh();
@@ -686,8 +694,7 @@ extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
             let (details, hwnd) = app(|a| {
                 a.note_song();
                 a.tell_windows();
-                let wanted = a.settings.popup || a.settings.history;
-                (a.settings.details && wanted, a.hwnd.0 as isize)
+                (a.settings.details, a.hwnd.0 as isize)
             });
             refresh();
             let song = lock(&SONG).clone();
@@ -710,6 +717,7 @@ extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
             if let Some((_, art)) = found.filter(|(_, art)| art.song == current) {
                 if art.cover {
                     history::keep_cover(&art.song, &art::cover());
+                    panel::repaint(control(app(|a| a.panel), CMD_SONG), None);
                 }
                 if !art.facts.is_empty() && app(|a| a.settings.history) {
                     history::describe(&art.song, &art.facts);
@@ -721,8 +729,12 @@ extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
             let panel = app(|a| a.panel);
             panel::refresh_logo(panel);
             panel::repaint(panel, None);
+            panel::repaint(control(panel, CMD_SONG), None);
         }
-        WM_TOAST => popup::clicked(wp.0),
+        WM_TOAST => {
+            popup::clicked(wp.0);
+            refresh();
+        }
         WM_DESTROY => {
             app(App::stop);
             popup::forget();

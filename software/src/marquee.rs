@@ -116,7 +116,7 @@ pub fn hover(panel: HWND) {
     // SAFETY: the points are locals that outlive the calls.
     unsafe {
         if GetCursorPos(&mut at).is_ok() && ScreenToClient(panel, &mut at).as_bool() {
-            over = PtInRect(&panel::rect([84, 58, 262, 98]), at).as_bool();
+            over = PtInRect(&panel::rect(panel::SONG_AREA), at).as_bool();
         }
     }
     if over && !OVER.replace(over) && START.get().is_none() {

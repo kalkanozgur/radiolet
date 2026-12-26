@@ -9,7 +9,7 @@ public static class U {
  [DllImport("user32")] static extern int GetWindowThreadProcessId(IntPtr h,out int p);
  // By process, so a Radiolet the user has open is never touched.
  public static IntPtr Find(int pid,string c){ IntPtr h=IntPtr.Zero; int p; while((h=FindWindowEx(IntPtr.Zero,h,c,null))!=IntPtr.Zero){ GetWindowThreadProcessId(h,out p); if(p==pid) return h; } return IntPtr.Zero; }
- [DllImport("user32")] public static extern bool IsWindowVisible(IntPtr h);
+ [DllImport("user32")] public static extern bool IsWindowVisible(IntPtr h); [DllImport("user32")] public static extern bool IsWindowEnabled(IntPtr h);
  [DllImport("user32",CharSet=CharSet.Unicode,EntryPoint="SendMessageW")] public static extern IntPtr SendMessageB(IntPtr h,uint m,IntPtr w,StringBuilder l);
  public static string Text(IntPtr h){ var b=new StringBuilder(300); SendMessageB(h,0xD,(IntPtr)300,b); return b.ToString(); }
  [DllImport("user32")] public static extern bool PostMessage(IntPtr h,uint m,IntPtr w,IntPtr l);
@@ -182,7 +182,9 @@ $seen = foreach ($i in 1..10) {
   $marks = Get-Content "$Out\appdata\radiolet\songs.txt" -Raw; Check 'titled station is marked as sending song names' ($marks -match '/titled\t1') $marks
   Check 'a station without titles is marked too' ($marks -match '/live\t0') $marks
   Check 'and its artist on the line below' ([U]::Text([U]::GetDlgItem($panel, 39)) -match 'sanatçı topluluğu$')
-  Check 'song button and its service arrow show' ([U]::IsWindowVisible([U]::GetDlgItem($panel, 16)) -and [U]::IsWindowVisible([U]::GetDlgItem($panel, 20))); Screenshot $panel panel-song
+  $heart = [U]::GetDlgItem($panel, 22); Check 'the song can be looked up and has its heart' ([U]::IsWindowEnabled([U]::GetDlgItem($panel, 16)) -and [U]::IsWindowVisible($heart)); Screenshot $panel panel-song
+  $got = foreach ($i in 1, 2) { Command $main 22; Start-Sleep -Milliseconds 400; "$([U]::Text($heart)) $(@(Get-Content "$Out\appdata\radiolet\favorites.txt" -ErrorAction Ignore).Count)" }
+  Check 'the heart adds the song and takes it out' (($got -join ', ') -eq 'Favorilerden çıkar 1, Favorilere ekle 0') ($got -join ', ')
   Command $panel 2; $told = ''; foreach ($i in 1..15) { Start-Sleep 1; $told = "$(Toasts)"; if ($told -match 'Şarkı &amp; 2') { break } }
   Check 'a new song is told to Windows' ($told -match 'Şarkı &amp; 2') $told
   Tray 0x202; Screenshot $panel panel-rested

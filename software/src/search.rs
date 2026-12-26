@@ -1,8 +1,8 @@
 //! Station search, drawn like the panel and opened in the same place. Results come while typing;
 //! a click listens to one, the plus at its right puts it in the list.
 use crate::{
-    SEARCH_ID, app, control, lang, last_message, last_mouse_x, lock, net, net::Found, panel, play,
-    post, settings, stations, suggest, titles,
+    SEARCH_ID, app, control, edit, lang, last_message, last_mouse_x, lock, net, net::Found, panel,
+    play, post, settings, stations, suggest, titles,
 };
 use std::{
     cell::Cell,
@@ -28,8 +28,9 @@ pub const ID_STATUS: usize = 23;
 const ID_ALL: usize = 24;
 const ID_HOME: usize = 25;
 const ID_SUGGEST: usize = 26;
+const ID_ADDRESS: usize = 27;
 
-const QUERY_CARD: [i32; 4] = [12, 52, 308, 84];
+const QUERY_CARD: [i32; 4] = [12, 48, 308, 82];
 const ROW: i32 = 44;
 /// Pause in typing before the search goes out.
 const PAUSE_MS: u32 = 400;
@@ -440,7 +441,8 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
             let on = chosen.get() == (item.CtlID as usize == ID_HOME);
             panel::draw_button(item, "", true, panel::Look::Choice(on));
         }
-        ID_SUGGEST => panel::draw_button(item, "", true, panel::Look::Choice(false)),
+        ID_SUGGEST => panel::draw_button(item, "", true, panel::Look::Choice(true)),
+        ID_ADDRESS => panel::draw_button(item, "\u{E710}", true, panel::Look::Pill),
         _ => panel::draw_button(item, "\u{E72B}", false, panel::Look::Plain),
     }
 }
@@ -452,7 +454,7 @@ extern "system" fn search_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             // SAFETY: plain query of this thread's focus.
             let focus = unsafe { GetFocus() };
             let list = control(hwnd, ID_LIST);
-            let buttons = [ID_BACK, ID_ALL, ID_HOME, ID_SUGGEST];
+            let buttons = [ID_BACK, ID_ADDRESS, ID_ALL, ID_HOME, ID_SUGGEST];
             match id {
                 // Enter lands here too: act on whatever has the focus.
                 ID_ENTER if focus == list => listen(hwnd),
@@ -491,6 +493,10 @@ extern "system" fn search_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                     settings::allow_suggestions();
                     start_search(hwnd);
                 }
+                ID_ADDRESS if code == BN_CLICKED => {
+                    edit::open_new();
+                    panel::hide(hwnd);
+                }
                 ID_BACK if code == BN_CLICKED => panel::open(),
                 _ => {}
             }
@@ -510,8 +516,8 @@ extern "system" fn search_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         // SAFETY: WM_DRAWITEM always carries a valid DRAWITEMSTRUCT.
         WM_DRAWITEM => draw_item(unsafe { &*(lp.0 as *const DRAWITEMSTRUCT) }),
         WM_PAINT => panel::paint(hwnd, |dc| {
-            panel::draw_title(dc, lang::t(lang::FIND_TITLE), [52, 8, 300, 44]);
-            panel::draw_card(dc, QUERY_CARD);
+            panel::draw_title(dc, lang::t(lang::FIND_TITLE), [52, 8, 172, 44]);
+            panel::draw_field(dc, QUERY_CARD, "\u{E721}");
             paint_waiting(dc);
         }),
         _ => return panel::flyout_proc(hwnd, msg, wp, lp),
@@ -522,13 +528,14 @@ extern "system" fn search_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
 pub fn relabel(hwnd: HWND) {
     for (id, text) in [
         (ID_SUGGEST, lang::ALLOW_SUGGESTIONS),
+        (ID_ADDRESS, lang::BY_ADDRESS),
         (ID_LIST, lang::RESULTS),
         (ID_BACK, lang::BACK),
     ] {
         panel::set_text(control(hwnd, id), lang::t(text));
     }
     // Shown while the box is empty, and read out as its name.
-    let hint = HSTRING::from(lang::t(lang::STATION_NAME));
+    let hint = HSTRING::from(lang::t(lang::FIND_STATION));
     let query = control(hwnd, ID_QUERY);
     panel::send(query, EM_SETCUEBANNER, 1, hint.as_ptr() as isize);
     // Old texts would stay until the next search.
@@ -539,7 +546,7 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
     let title = w!("Radiolet: istasyon ara");
     let edit = WS_TABSTOP.0 | ES_AUTOHSCROLL as u32;
     let [l, t, r, b] = QUERY_CARD;
-    let query = [l + 10, t + 6, r - 10, b - 6];
+    let query = [l + 40, t + 8, r - 16, b - 6];
     let list = panel::LIST | LBS_WANTKEYBOARDINPUT as u32;
     let hwnd = panel::create_flyout(
         instance,
@@ -553,14 +560,14 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 w!(""),
                 ID_ALL,
                 panel::BUTTON,
-                [12, 92, 112, 118],
+                [12, 92, 158, 118],
             ),
             (
                 w!("BUTTON"),
                 w!(""),
                 ID_HOME,
                 panel::BUTTON,
-                [118, 92, 268, 118],
+                [162, 92, 308, 118],
             ),
             (
                 w!("BUTTON"),
@@ -583,6 +590,13 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 ID_BACK,
                 panel::BUTTON,
                 [12, 8, 44, 44],
+            ),
+            (
+                w!("BUTTON"),
+                w!(""),
+                ID_ADDRESS,
+                panel::BUTTON,
+                [176, 10, 308, 42],
             ),
         ],
     )?;
