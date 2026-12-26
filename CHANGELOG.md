@@ -2,6 +2,7 @@
 Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 
 ## Yayınlanmadı
+- Android: aramada aynı yayının farklı adresli kopyaları tek satır görünür; `+` aynı istasyonu tekrar tekrar eklemez.
 - Android: uygulama son uygulamalardan kaydırılınca radyo da kapanır (ana ekrana dönünce ve ekran kilitliyken çalmaya devam eder).
 - Android: arama sonucuna dokununca listeye eklemeden dinlenir (ekleme: artı, TV’de OK’e uzun basma); yazarken arar; "Açılınca çal" ayarı; İngilizce arayüz (cihaz dili Türkçe değilse).
 - İlk açılış listesi (tüm platformlar): pop/arabesk yerine rock — Radio Paradise Rock, ROCK FM, Rock Antenne Classic, SomaFM Left Coast 70s ve Underground 80s, Radyo Eksen, Türk Rock FM; haber için Radyo Sputnik ve CGTN Türk. "Önerilen" de buna göre başlar.
