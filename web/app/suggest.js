@@ -70,7 +70,7 @@ export function profile(heard, known) {
 }
 
 // Require two distinct songs or a favorite before an artist affects discovery.
-export function personalProfile(base, history, favorites, day = today()) {
+export function personalProfile(base, history, favorites, day = today(), limit = 0.35) {
   const artists = new Map();
   const seen = new Set();
   for (const [rows, favorite] of [[favorites, true], [history, false]]) {
@@ -101,10 +101,37 @@ export function personalProfile(base, history, favorites, day = today()) {
   }
   if (!gains.size) return base;
   const total = [...gains.values()].reduce((a, b) => a + b, 0);
-  const blend = base.length ? 0.35 * Math.min(1, total / 2) : 1;
+  const blend = base.length ? limit * Math.min(1, total / 2) : 1;
   const combined = new Map(base.map(([tag, share]) => [tag, share * (1 - blend)]));
   for (const [tag, weight] of gains) combined.set(tag, (combined.get(tag) ?? 0) + blend * (weight / total));
   return ranked(combined);
+}
+
+export const STYLES = ['indie rock', 'psychedelic pop', 'alternative rock', 'electronic', 'classic rock', 'dream pop'];
+
+/** Change the genre seed without sending an artist or a song to the directory. */
+export function priorityProfile(base, history, favorites, day, settings, song, stationTags) {
+  const likedSongs = settings.boostFavorites ? favorites : [];
+  const personal = personalProfile(base, history, likedSongs, day);
+  if (settings.priority === 'artist' && song?.includes(' - ')) {
+    const artist = song.split(' - ')[0].trim().toLowerCase();
+    const tracks = [...history, ...favorites].filter((entry) =>
+      typeof entry?.song === 'string' && entry.song.split(' - ')[0].trim().toLowerCase() === artist && entry.facts);
+    const exact = tracks.findLast((entry) => entry.song === song);
+    return personalProfile(personal, [], exact ? [exact] : tracks, day, 0.75);
+  }
+  if (settings.priority === 'style') {
+    const tags = stationTags.filter((tag) => !EMPTY_TAGS.has(tag) && !talk(tag));
+    if (tags.length) return tags.slice(0, 3).map((tag, _, all) => [tag, 1 / all.length]);
+  }
+  if (settings.priority === 'preferences') {
+    const styles = STYLES.filter((tag) => settings.styles.includes(tag));
+    if (styles.length) {
+      const chosen = styles.map((tag) => [tag, 1 / styles.length]);
+      return personalProfile(chosen, [], likedSongs, day, 0.2);
+    }
+  }
+  return personal;
 }
 
 const words = (text) => text.replaceAll('İ', 'i').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
@@ -176,13 +203,13 @@ export function nextPick(found, url, recent = [], explore = false) {
 }
 
 /** The best of each broadcast that the list does not have, the best first. */
-export function best(found, shares, listed, home) {
+export function best(found, shares, listed, home, recent = []) {
   const fit = found.filter((f) => allowed(f, shares, home));
   const most = Math.max(0, ...fit.map((f) => f.clicks));
   const names = new Set(listed.map((s) => sameAs(s.name)));
   const urls = new Set(listed.map((s) => s.url));
   const ordered = fit
-    .map((f) => [f, score(f, shares, home, most)])
+    .map((f) => [f, score(f, shares, home, most) - (recent.includes(f.station.url) ? 0.5 : 0)])
     .sort((a, b) => b[1] - a[1])
     .map(([f]) => f)
     .filter((f) => {

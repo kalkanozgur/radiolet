@@ -1,5 +1,14 @@
 // The texts are written in Turkish, as on Android; this is their English column.
 export const EN = {
+  'Next önceliği': 'Next priority',
+  'Akıllı': 'Smart',
+  'Sanatçı': 'Artist',
+  'Tarz': 'Style',
+  'Tercihlerim': 'My preferences',
+  'Müzik tarzlarını seç': 'Choose genres',
+  'Favori sanatçıları öne çıkar': 'Boost favorite artists',
+  'Tekrarı azalt': 'Reduce repeats',
+  'Eşleşme: {}': 'Match: {}',
   'İstasyon keşfet': 'Discover a station',
   'Akıllı Next': 'Smart Next',
   'Sonraki öneri': 'Next recommendation',
@@ -74,7 +83,7 @@ export const EN = {
   'En çok dinlenenler': 'Most played',
   'Popüler: {}': 'Popular: {}',
   'Henüz öneri çıkmadı; biraz dinle.': 'Nothing to suggest yet; listen a while.',
-  'Sana göre: {} dinliyorsun': 'For you: you listen to {}',
+  'Öneri türleri: {}': 'Recommended genres: {}',
   'Listendeki istasyonlara göre: {}': 'From your stations: {}',
   'Listede: {}': 'In the list: {}',
   '{}: listeye ekle': '{}: add to the list',

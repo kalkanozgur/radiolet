@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { balanced, best, favoriteVotes, info, liked, nextPick, personalProfile, profile, record, sameAs, today } from './suggest.js';
+import { balanced, best, favoriteVotes, info, liked, nextPick, personalProfile, priorityProfile, profile, record, sameAs, today } from './suggest.js';
 
 test('info keeps only what has the right shape', () => {
   assert.deepEqual(info('tr', ' Pop ,, a\tb ,x,y,z,w'), { country: 'TR', tags: ['pop', 'a b', 'x', 'y', 'z'] });
@@ -144,4 +144,26 @@ test('a favorite opens a new eligible genre without changing the saved list', ()
   const shares = personalProfile(base, [], [track('A - One')], day);
   assert.deepEqual(best(found, shares, [], 'TR'), found);
   assert.deepEqual(best(found, shares, [found[0].station], 'TR'), []);
+});
+
+test('Next priorities select current artist, station style or manual preferences with a smart fallback', () => {
+  const song = track('Artist - New');
+  const select = (priority, boostFavorites = true) => priorityProfile(base, [song], [track('B - Song', 'Folk')], day,
+    { priority, styles: ['dream pop', 'not a style'], boostFavorites }, song.song, ['radio', 'metal']);
+  assert.equal(select('smart')[0][0], 'rock');
+  assert.equal(select('artist')[0][0], 'jazz');
+  assert.deepEqual(select('style'), [['metal', 1]]);
+  assert.deepEqual(select('preferences'), [['dream pop', 0.8], ['folk', 0.2]]);
+  assert.deepEqual(select('preferences', false), [['dream pop', 1]]);
+  for (const priority of ['artist', 'style', 'preferences']) {
+    assert.deepEqual(priorityProfile(base, [], [], day, { priority, styles: [] }, '', []), base);
+  }
+});
+
+test('a recent station loses priority but is retained if it is the only candidate', () => {
+  const rows = ['A', 'B'].map((name) => ({ station: { name, url: name }, info: info('TR', 'rock'),
+    tags: 'rock', clicks: name === 'A' ? 30 : 1, rate: 128 }));
+  assert.equal(best(rows, base, [], 'TR')[0], rows[0]);
+  assert.equal(best(rows, base, [], 'TR', ['A'])[0], rows[1]);
+  assert.deepEqual(best(rows.slice(0, 1), base, [], 'TR', ['A']), [rows[0]]);
 });

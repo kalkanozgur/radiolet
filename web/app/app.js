@@ -4,7 +4,7 @@ import { setLanguage, t } from './i18n.js';
 import { heard as addHeard, searchWords, toggled } from './logic.js';
 import { directory, discoverStations, facts } from './net.js';
 import { createPlayer } from './player.js';
-import { best, DEFAULT_INFO, KEPT_DAYS, ENOUGH_MINUTES, favoriteVotes, info, liked, nextPick, personalProfile, profile, record, today } from './suggest.js';
+import { best, DEFAULT_INFO, KEPT_DAYS, ENOUGH_MINUTES, favoriteVotes, info, liked, nextPick, priorityProfile, profile, record, STYLES, today } from './suggest.js';
 import { arrows, ask, element, icon, menu, toast } from './ui.js';
 
 // Same order as the Windows app; `settings.service` is a position in this list.
@@ -58,7 +58,7 @@ if (tv) {
 const core = await loadCore(fetch('core.wasm').then((r) => r.arrayBuffer()));
 let text = read('list', null) ?? core.defaults();
 // Suggestions are asked for on the search page; where an older version kept them unasked, they stay on.
-const settings = { theme: '', service: 0, cover: true, keep: true, listening: false, smartNext: false, notify: false, lang: '', ...read('settings', {}) };
+const settings = { theme: '', service: 0, cover: true, keep: true, listening: false, smartNext: false, priority: 'smart', styles: [], boostFavorites: true, reduceRepeats: true, notify: false, lang: '', ...read('settings', {}) };
 document.documentElement.lang = setLanguage(settings.lang, navigator.language);
 translatePage();
 const saved = { last: '', volume: 100, volumes: {}, ...read('state', {}) };
@@ -158,7 +158,7 @@ async function discover() {
     const { found } = await picks(AbortSignal.any([signal, AbortSignal.timeout(15_000)]));
     if (signal.aborted) return;
     const url = current()?.url;
-    const next = nextPick(found, url, recentPicks, (pickCount + 1) % 5 === 0);
+    const next = nextPick(found, url, settings.reduceRepeats ? recentPicks : recentPicks.filter((p) => p.skipped), (pickCount + 1) % 5 === 0);
     if (!next) return toast(found.length ? t('Başka öneri yok.') : t('Henüz öneri çıkmadı; biraz dinle.'));
     if (skipped && recentPicks[0]?.url === url) recentPicks[0].skipped = true;
     recentPicks.unshift({ url: next.station.url, tags: next.info.tags });
@@ -515,7 +515,7 @@ async function answerTo(query, signal) {
   if (popular) return { found: await net.popular(country, signal), line: t('En çok dinlenenler') };
   const { found, tags, enough } = await picks(signal);
   if (!found.length) return { found, line: t('Henüz öneri çıkmadı; biraz dinle.') };
-  return { found, line: enough ? t('Sana göre: {} dinliyorsun', tags) : t('Listendeki istasyonlara göre: {}', tags) };
+  return { found, line: enough ? t('Öneri türleri: {}', tags) : t('Listendeki istasyonlara göre: {}', tags) };
 }
 
 function show(found) {
@@ -599,20 +599,27 @@ async function picks(signal) {
   }
   const weighted = profile(heard, what);
   const base = weighted.length ? weighted : profile(listed.map((s) => [s.url, 1]), what);
-  const shares = personalProfile(base, settings.keep ? read('history', []) : [], favorites, day);
-  const genres = shares.slice(0, 3).map(([tag]) => tag);
-  const key = JSON.stringify([country, ...genres]);
+  const history = settings.keep ? read('history', []) : [];
+  const shares = priorityProfile(base, history, favorites, day, settings, player.state.song, what[current()?.url]?.tags ?? []);
+  const manual = settings.priority === 'preferences' && settings.styles.length > 0;
+  const genres = shares.slice(0, manual ? STYLES.length : 3).map(([tag]) => tag);
+  const key = JSON.stringify([country, manual, ...genres]);
   // Only cache directory candidates. Minutes, favorites and saved stations can change at any time.
   let pool = lastPicks?.key === key && Date.now() - lastPicks.at < 6 * 3_600_000 ? lastPicks.pool : null;
   if (!pool) {
-    const asked = genres.flatMap((tag) => [net.tagged(tag, null, signal), ...(country ? [net.tagged(tag, country, signal)] : [])]);
+    const asked = manual ? genres.map((tag) => net.tagged(tag, '', signal)) :
+      genres.flatMap((tag) => [net.tagged(tag, null, signal), ...(country ? [net.tagged(tag, country, signal)] : [])]);
     const answers = await Promise.allSettled(asked);
     signal.throwIfAborted();
     if (answers.length && answers.every((a) => a.status === 'rejected')) throw answers[0].reason;
     pool = answers.flatMap((a) => a.value ?? []);
     if (pool.length && answers.every((a) => a.status === 'fulfilled')) lastPicks = { key, at: Date.now(), pool };
   }
-  const found = best(pool, shares, listed, country);
+  const recent = settings.reduceRepeats ? recentPicks.slice(0, 3).map((p) => p.url) : [];
+  const found = best(pool, shares, listed, country, recent).map((row) => {
+    const match = shares.find(([tag]) => row.info.tags.includes(tag));
+    return match ? { ...row, detail: [t('Eşleşme: {}', match[0]), row.detail].filter(Boolean).join(' · ') } : row;
+  });
   return { found, enough: (enough && weighted.length > 0) || shares !== base, tags: genres.slice(0, 2).join(', ') };
 }
 
@@ -728,6 +735,38 @@ function applySettings() {
   write('settings', settings);
 }
 
+function priorityMenu() {
+  const options = { smart: t('Akıllı'), artist: t('Sanatçı'), style: t('Tarz'), preferences: t('Tercihlerim') };
+  const save = () => {
+    cancelDiscovery();
+    applySettings();
+  };
+  const styles = () => menu($('menu'), [...STYLES.map((tag) => ({
+    text: tag,
+    checked: settings.styles.includes(tag),
+    run: () => {
+      settings.styles = settings.styles.includes(tag) ? settings.styles.filter((s) => s !== tag) : [...settings.styles, tag];
+      settings.priority = 'preferences';
+      save();
+      styles();
+    },
+  })), { text: t('Tamam'), run: () => $('menu').focus() }]);
+  menu($('menu'), [
+    ...Object.entries(options).map(([value, text]) => ({
+      text, checked: settings.priority === value,
+      run: () => {
+        settings.priority = value;
+        save();
+        if (value === 'preferences' && !settings.styles.length) styles();
+      },
+    })),
+    { text: t('Müzik tarzlarını seç'), run: styles },
+    ...[['boostFavorites', t('Favori sanatçıları öne çıkar')], ['reduceRepeats', t('Tekrarı azalt')]].map(([key, text]) => ({
+      text, checked: settings[key], run: () => { settings[key] = !settings[key]; save(); },
+    })),
+  ]);
+}
+
 function settingsMenu() {
   const flip = (key, off) => ({
     checked: settings[key],
@@ -752,7 +791,10 @@ function settingsMenu() {
       settings.smartNext = false;
       forget('listened');
     }) },
-    ...(settings.listening ? [{ text: t('Akıllı Next'), ...flip('smartNext', cancelDiscovery) }] : []),
+    ...(settings.listening ? [
+      { text: t('Akıllı Next'), ...flip('smartNext', cancelDiscovery) },
+      { text: t('Next önceliği'), run: priorityMenu },
+    ] : []),
     {
       text: t('Şarkı bildirimi'),
       checked: settings.notify,
