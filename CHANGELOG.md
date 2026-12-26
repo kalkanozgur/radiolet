@@ -2,6 +2,8 @@
 Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 
 ## Yayınlanmadı
+- Web: arama Windows gibi: dokunma dinler, `+` ekler, arama açık kalır; yazarken arar, ülke süzgeci, sonuç sayısı ve önerinin nedeni, rozet ve çalan vurgusu. Denenen istasyon ana ekrandan eklenir.
+- Web: şarkı adı gönderen istasyonlarda ♪; geçmişte ve favorilerde kapak; öneriler yeni kullanıcıda izinle açılır.
 - Android: ayarlar ayrı sayfada; Hakkında bölümü ve "Yeni sürümü haber ver" anahtarı.
 - Android: geçmişte ve favorilerde şarkı kapakları (küçük, yalnız listedekiler saklanır).
 - Android: Spotify, Apple Music ve Qobuz'da olmayan şarkı YouTube'da aranır.

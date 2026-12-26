@@ -97,13 +97,19 @@ function score(found, shares, home, most) {
 export const sameAs = (name) =>
   words(name.split('(')[0]).filter((w) => !NOISE.has(w)).join(' ') || name.toLowerCase();
 
+/** Neither home nor the rest of the world fills the whole page. */
+export function balanced(found, home) {
+  const left = { near: 4, far: 4 };
+  return found.filter((f) => left[f.info.country === home ? 'near' : 'far']-- > 0).slice(0, 7);
+}
+
 /** The best of each broadcast that the list does not have, the best first. */
 export function best(found, shares, listed, home) {
   const fit = found.filter((f) => allowed(f, shares, home));
   const most = Math.max(0, ...fit.map((f) => f.clicks));
   const names = new Set(listed.map((s) => sameAs(s.name)));
   const urls = new Set(listed.map((s) => s.url));
-  return fit
+  const ordered = fit
     .map((f) => [f, score(f, shares, home, most)])
     .sort((a, b) => b[1] - a[1])
     .map(([f]) => f)
@@ -113,6 +119,6 @@ export function best(found, shares, listed, home) {
       names.add(name);
       urls.add(f.station.url);
       return true;
-    })
-    .slice(0, 40);
+    });
+  return balanced(ordered, home);
 }

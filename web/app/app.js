@@ -57,7 +57,8 @@ if (tv) {
 
 const core = await loadCore(fetch('core.wasm').then((r) => r.arrayBuffer()));
 let text = read('list', null) ?? core.defaults();
-const settings = { theme: '', service: 0, cover: true, keep: true, listening: true, notify: false, lang: '', ...read('settings', {}) };
+// Suggestions are asked for on the search page; where an older version kept them unasked, they stay on.
+const settings = { theme: '', service: 0, cover: true, keep: true, listening: false, notify: false, lang: '', ...read('settings', {}) };
 document.documentElement.lang = setLanguage(settings.lang, navigator.language);
 translatePage();
 const saved = { last: '', volume: 100, volumes: {}, ...read('state', {}) };
@@ -86,7 +87,7 @@ const net = directory(clean);
 // --- what is known of the stations ---
 
 function known() {
-  // The stations every new list starts with are all Turkish.
+  // The stations every new list starts with.
   const defaults = core.parse(core.defaults()).map((s, i) => [s.url, info(...DEFAULT_INFO[i])]);
   return { ...Object.fromEntries(defaults), ...read('info', {}) };
 }
@@ -118,14 +119,20 @@ const player = createPlayer(audio, {
 });
 
 function play(station) {
-  saved.last = station.url;
-  write('state', saved);
+  // A station only tried out from the search does not replace the last one.
+  if (isListed(station.url)) {
+    saved.last = station.url;
+    write('state', saved);
+  }
   setVolume(saved.volumes[station.url] ?? saved.volume, false);
   player.play(station);
   logo(station);
 }
 
 const current = () => player.state.station ?? stations().find((s) => s.url === saved.last) ?? stations()[0] ?? null;
+const isListed = (url) => stations().some((s) => s.url === url);
+/** The station on air that is not in the list. */
+const unlisted = () => (player.state.station && !isListed(player.state.station.url) ? player.state.station : null);
 const playing = () => player.state.status !== 'stopped';
 
 function step(by) {
@@ -182,7 +189,7 @@ function showPlayer() {
   $('artist').textContent = rest.length ? first : '';
   $('artist').hidden = !rest.length;
   const state = status === 'stopped' ? t('Durdu') : status === 'playing' ? t('Çalıyor') : noAnswer ? t('Yayın yanıt vermiyor, yeniden deneniyor…') : t('Bağlanıyor…');
-  const until = sleepAt ? t('uyku {}', new Date(sleepAt).toLocaleTimeString('tr', { hour: '2-digit', minute: '2-digit' })) : '';
+  const until = sleepAt ? t('uyku {}', new Date(sleepAt).toLocaleTimeString(document.documentElement.lang, { hour: '2-digit', minute: '2-digit' })) : '';
   const line = [song ? station.name : '', state, until].filter(Boolean).join(' · ');
   // A screen reader says this line every time it is set.
   if ($('status').textContent !== line) $('status').textContent = line;
@@ -206,6 +213,7 @@ function showPlayer() {
   if (copies) $('now').setAttribute('tabindex', '0');
   else $('now').removeAttribute('tabindex');
   $('sleep').hidden = !playing();
+  $('keep').hidden = !unlisted();
   setIcon($('toggle'), playing() ? 'stop' : 'play', playing() ? t('Durdur') : t('Çal'));
   document.title = song ? `${song} · RadioLet` : 'RadioLet';
   for (const row of $('list').querySelectorAll('.row')) {
@@ -213,6 +221,7 @@ function showPlayer() {
     row.setAttribute('aria-current', active);
     row.setAttribute('aria-label', active ? t('{}, çalıyor', row.dataset.name) : row.dataset.name);
   }
+  markResults();
 }
 
 function slide(heading) {
@@ -232,15 +241,21 @@ function slide(heading) {
 const now = () => new Date().toLocaleString('sv').slice(0, 16); // "2026-12-25 15:04"
 
 async function newSong({ station, song, cover }) {
+  // A dash marks a song; a slogan alone proves nothing.
+  if (song.includes(' - ') && !singing().includes(station.url)) {
+    write('singing', [...singing(), station.url].slice(-500));
+    renderList();
+  }
   if (settings.keep) write('history', addHeard(read('history', []), { when: now(), station: station.name, song }));
   renderSongs();
   const more = settings.cover && song.includes(' - ') ? await facts(song).catch(() => ({})) : {};
   if (more.cover) player.setCover(song, more.cover);
-  if (more.facts && settings.keep) {
+  const picture = more.cover || cover;
+  if ((more.facts || picture) && settings.keep) {
     const all = read('history', []);
     const last = all.findLast((h) => h.song === song);
     if (last) {
-      last.facts = more.facts;
+      Object.assign(last, { facts: more.facts, cover: picture });
       write('history', all);
       renderSongs();
     }
@@ -265,12 +280,24 @@ const searchUrl = (song) => SERVICES[settings.service][1] + encodeURIComponent(s
 const look = (song) => window.open(searchUrl(song), '_blank', 'noopener');
 
 function like(station, song) {
-  write('favorites', toggled(read('favorites', []), { when: now(), station, song }));
+  // With the cover and the facts, when the history has them.
+  const known = read('history', []).findLast((h) => h.song === song);
+  write('favorites', toggled(read('favorites', []), { ...known, when: now(), station, song }));
   renderSongs();
   showPlayer();
 }
 
 // --- station list ---
+
+/** Addresses heard to name their songs; learned only from listening. */
+const singing = () => read('singing', []);
+function noteIcon() {
+  const note = icon('note');
+  note.classList.add('note');
+  note.setAttribute('role', 'img');
+  note.setAttribute('aria-label', t('Şarkı adı var'));
+  return note;
+}
 
 function setList(changed) {
   if (changed === null) return false;
@@ -284,9 +311,11 @@ function renderList() {
   const focused = document.activeElement?.dataset?.url;
   const all = stations();
   const what = known();
+  const songs = singing();
   $('list').replaceChildren(
     ...all.map((station) => {
-      const row = element('button', { className: 'row', type: 'button' }, element('span', { className: 'mark' }, badgeOf(station, what)), station.name);
+      const row = element('button', { className: 'row', type: 'button' }, element('span', { className: 'mark' }, badgeOf(station, what)), element('span', {}, station.name));
+      if (songs.includes(station.url)) row.append(noteIcon());
       row.dataset.url = station.url;
       row.dataset.name = station.name;
       // The playing station stops; any other one plays.
@@ -360,76 +389,177 @@ function edit(old) {
 // --- search ---
 
 let searching = new AbortController();
-let suggesting = true;
+let typed = 0;
+/** With an empty box: the popular stations instead of the suggested ones. */
+let popular = false;
+/** For typed words: only stations of this country. */
+let homeOnly = false;
+/** The last suggestions, what they were made from and when; asked for again after six hours. */
+let lastPicks = null;
 
-async function load(ask, focus = false) {
+const words = () => $('query').value.trim();
+
+function choose(other) {
+  if (words()) homeOnly = other;
+  else popular = other;
+  // Another tab's rows would look like this one's.
+  show([]);
+  search();
+}
+
+/** The buttons under the box are tabs while it is empty, and a country filter for a search. */
+function showTabs() {
+  const empty = !words();
+  const home = country && new Intl.DisplayNames([document.documentElement.lang], { type: 'region' }).of(country);
+  const chosen = empty ? popular : homeOnly;
+  $('first').textContent = empty ? t('Önerilen') : t('Tümü');
+  $('second').textContent = !empty ? home : home ? t('Popüler: {}', home) : t('Popüler');
+  $('second').hidden = !empty && !home;
+  $('first').setAttribute('aria-pressed', !chosen);
+  $('second').setAttribute('aria-pressed', chosen);
+}
+
+/** What is typed, or the chosen tab; `focus` after Enter. */
+async function search(focus = false) {
+  clearTimeout(typed);
+  const query = words();
+  // One letter finds everything and nothing.
+  if ([...query].length === 1) return;
+  showTabs();
   searching.abort();
   searching = new AbortController();
   const { signal } = searching;
-  const mine = !$('query').value;
-  $('search-tabs').hidden = !mine;
-  $('suggested').setAttribute('aria-pressed', suggesting);
-  $('popular').setAttribute('aria-pressed', !suggesting);
+  // Suggestions are asked for where they would show.
+  const off = !query && !popular && !settings.listening;
+  $('allow').hidden = !off;
+  if (off) {
+    show([]);
+    $('search-status').textContent = t('Dinlediklerine göre öneri kapalı. Süreler yalnız bu tarayıcıda tutulur.');
+    return;
+  }
+  const waits = [
+    // An answer quicker than this would only flicker.
+    setTimeout(() => $('results').classList.add('waiting'), 300),
+    setTimeout(() => ($('search-status').textContent = t('Biraz uzun sürüyor…')), 3000),
+  ];
+  signal.addEventListener('abort', () => waits.forEach(clearTimeout));
   $('search-status').textContent = t('Aranıyor…');
-  $('results').replaceChildren();
-  let found = [];
-  let message;
+  let answer;
   try {
-    found = await ask(AbortSignal.any([signal, AbortSignal.timeout(20_000)]));
-    message = found.length ? '' : t('Sonuç yok.');
+    answer = await answerTo(query, AbortSignal.any([signal, AbortSignal.timeout(15_000)]));
   } catch {
-    message = t('Arama yapılamadı. İnternet bağlantını kontrol edip yeniden dene.');
+    answer = { found: [], line: t('Arama yapılamadı. İnternet bağlantını kontrol edip yeniden dene.') };
   }
   if (signal.aborted) return;
-  $('search-status').textContent = message;
-  const listed = new Set(stations().map((s) => s.url));
-  $('results').replaceChildren(
-    ...found.map((f) => {
-      const detail = [f.detail, listed.has(f.station.url) ? t('listede') : ''].filter(Boolean).join(' · ');
-      const row = element('button', { className: 'row', type: 'button' }, element('span', {}, f.station.name, element('small', {}, detail)));
-      row.onclick = () => pick(f);
-      return element('li', {}, row);
-    }),
-  );
+  waits.forEach(clearTimeout);
+  show(answer.found);
+  $('search-status').textContent = answer.line;
   // With a remote the next press has to land on the results, not in the text box.
-  if (focus && found.length) $('results').querySelector('.row').focus();
+  if (focus && answer.found.length) $('results').querySelector('.row').focus();
 }
 
-/** The suggestions from what was heard, or the most played stations here. */
-function browse(suggestions) {
-  suggesting = suggestions;
-  load((signal) => (suggestions ? picks(signal) : net.popular(country, signal)));
+/** Stations, and what the line above them says. */
+async function answerTo(query, signal) {
+  if (query) {
+    const found = await net.search(query, homeOnly ? country : '', signal);
+    return { found, line: found.length ? t('{} istasyon · dokun: dinle, +: ekle', found.length) : t('Sonuç yok.') };
+  }
+  if (popular) return { found: await net.popular(country, signal), line: t('En çok dinlenenler') };
+  const { found, tags, enough } = await picks(signal);
+  if (!found.length) return { found, line: t('Henüz öneri çıkmadı; biraz dinle.') };
+  return { found, line: enough ? t('Sana göre: {} dinliyorsun', tags) : t('Listendeki istasyonlara göre: {}', tags) };
+}
+
+function show(found) {
+  $('results').classList.remove('waiting');
+  $('results').replaceChildren(
+    ...found.map((f) => {
+      const { station } = f;
+      const detail = element('small');
+      detail.dataset.detail = f.detail;
+      const row = element('button', { className: 'row', type: 'button' }, element('span', { className: 'mark' }, badgeOf(station, { [station.url]: f.info })), element('span', {}, station.name, detail), noteIcon());
+      row.dataset.url = station.url;
+      row.onclick = () => listen(f);
+      const plus = element('button', { className: 'icon', type: 'button' }, icon('add'));
+      plus.onclick = () => add(f);
+      plus.dataset.name = station.name;
+      return element('li', {}, row, plus);
+    }),
+  );
+  $('results').scrollTop = 0;
+  markResults();
+}
+
+/** Which result plays, is in the list, or is known to name its songs. */
+function markResults() {
+  if ($('search').hidden) return;
+  const listed = new Set(stations().map((s) => s.url));
+  const songs = new Set(singing());
+  for (const { children: [row, plus] } of $('results').children) {
+    const { url } = row.dataset;
+    const active = playing() && player.state.station?.url === url;
+    row.setAttribute('aria-current', active);
+    row.querySelector('.note').toggleAttribute('hidden', !songs.has(url));
+    const detail = row.querySelector('small');
+    detail.textContent = [active && t('Çalıyor'), detail.dataset.detail, listed.has(url) && t('listede')].filter(Boolean).join(' · ');
+    plus.classList.toggle('liked', listed.has(url));
+    setIcon(plus, listed.has(url) ? 'check' : 'add', listed.has(url) ? t('Listede: {}', plus.dataset.name) : t('{}: listeye ekle', plus.dataset.name));
+  }
+}
+
+/** Plays a result without adding it. */
+function listen({ station, info: what }) {
+  if (playing() && player.state.station?.url === station.url) return;
+  // Kept, so that its country and genres are known if it is added later.
+  learn(station.url, what);
+  play(station);
+}
+
+/** Adds a result; the page stays open and what is on goes on. */
+function add({ station, info: what }) {
+  learn(station.url, what);
+  if (!isListed(station.url) && !setList(core.add(text, station.name, station.url))) {
+    $('search-status').textContent = t('Liste yazılamadı.');
+    return;
+  }
+  if (player.state.station?.url === station.url) {
+    saved.last = station.url;
+    write('state', saved);
+  }
+  $('search-status').textContent = t('Listede: {}', station.name);
+  markResults();
 }
 
 async function picks(signal) {
   const listed = stations();
   const log = read('listened', []);
+  const favorites = read('favorites', []);
   // The station a favorite was heard on counts as listened to.
-  for (const favorite of read('favorites', [])) {
+  for (const favorite of favorites) {
     const station = listed.find((s) => s.name === favorite.station);
     if (station) log.push({ day: today(), url: station.url, minutes: ENOUGH_MINUTES });
   }
   // Until enough was heard, the list itself says what is liked.
   const enough = log.reduce((sum, l) => sum + l.minutes, 0) >= ENOUGH_MINUTES;
+  const key = JSON.stringify([enough, favorites.map((f) => f.song), listed.map((s) => s.url)]);
+  if (lastPicks?.key === key && Date.now() - lastPicks.at < 6 * 3_600_000) return lastPicks;
   const heard = enough ? liked(log) : listed.map((s) => [s.url, 1]);
   const what = known();
   for (const [url] of heard.slice(0, 5)) {
     const station = listed.find((s) => s.url === url);
     if (!station || what[url]?.tags.length) continue;
-    const found = await net.describe(station, country);
+    const found = await net.describe(station, country, signal);
     if (found) learn(url, (what[url] = found));
   }
   const shares = profile(heard, what);
   const asked = shares.slice(0, 3).flatMap(([tag]) => [net.tagged(tag, null, signal), ...(country ? [net.tagged(tag, country, signal)] : [])]);
-  return best((await Promise.all(asked)).flat(), shares, listed, country);
-}
-
-/** Added, played and back to the main screen. */
-function pick({ station, info: what }) {
-  learn(station.url, what);
-  if (!stations().some((s) => s.url === station.url)) setList(core.add(text, station.name, station.url));
-  close();
-  play(station);
+  // One failed question does no harm while the others answered.
+  const answers = await Promise.allSettled(asked);
+  if (answers.length && answers.every((a) => a.status === 'rejected')) throw answers[0].reason;
+  const found = best(answers.flatMap((a) => a.value ?? []), shares, listed, country);
+  const result = { key, at: Date.now(), found, enough, tags: shares.slice(0, 2).map(([tag]) => tag).join(', ') };
+  if (found.length) lastPicks = result;
+  return result;
 }
 
 // --- history and favorites ---
@@ -452,14 +582,20 @@ function renderSongs() {
   $('songs').replaceChildren(
     ...shown.map((h) => {
       const detail = [h.station, h.facts, h.when.slice(5)].filter(Boolean).join(' · ');
-      const row = element('button', { className: 'row', type: 'button' }, element('span', {}, h.song, element('small', {}, detail)));
+      const mark = element('span', { className: 'mark' }, h.station[0]?.toUpperCase() ?? '');
+      if (h.cover) {
+        const picture = element('img', { src: h.cover.replace('300x300', '100x100'), alt: '', loading: 'lazy' });
+        picture.onerror = () => mark.replaceChildren(h.station[0]?.toUpperCase() ?? '');
+        mark.replaceChildren(picture);
+      }
+      const row = element('button', { className: 'row', type: 'button' }, mark, element('span', {}, h.song, element('small', {}, detail)));
       // A television has nothing to search with.
       row.onclick = () => (tv ? like(h.station, h.song) : look(h.song));
       const on = likedSongs.has(h.song);
-      const mark = element('button', { className: `icon${on ? ' liked' : ''}`, type: 'button' }, icon(on ? 'check' : 'add'));
-      mark.setAttribute('aria-label', on ? t('{}: favorilerden çıkar', h.song) : t('{}: favorilere ekle', h.song));
-      mark.onclick = () => like(h.station, h.song);
-      return element('li', {}, row, mark);
+      const star = element('button', { className: `icon${on ? ' liked' : ''}`, type: 'button' }, icon(on ? 'check' : 'add'));
+      star.setAttribute('aria-label', on ? t('{}: favorilerden çıkar', h.song) : t('{}: favorilere ekle', h.song));
+      star.onclick = () => like(h.station, h.song);
+      return element('li', {}, row, star);
     }),
   );
   if (at >= 0) $('songs').children[Math.min(at, shown.length - 1)]?.children[column].focus();
@@ -488,12 +624,15 @@ function route(event) {
   document.querySelector('dialog[open]')?.close();
   if (screen === 'search') {
     $('query').value = '';
-    browse(true);
+    popular = homeOnly = false;
+    show([]);
+    search();
     $('query').focus();
   } else if (screen === 'history') {
     renderSongs();
     $('songs').querySelector('.row')?.focus();
   } else {
+    clearTimeout(typed);
     searching.abort();
     showPlayer();
     if (opener?.isConnected) opener.focus();
@@ -543,7 +682,7 @@ function settingsMenu() {
   menu($('menu'), [
     { text: t('Kapak ve şarkı bilgisi (iTunes)'), ...flip('cover') },
     { text: t('Şarkı geçmişi tut'), ...flip('keep', () => forget('history')) },
-    { text: t('Öneri için dinleme süresi tut'), ...flip('listening', () => forget('listened')) },
+    { text: t('Öneri için geçmiş tut'), ...flip('listening', () => forget('listened')) },
     {
       text: t('Şarkı bildirimi'),
       checked: settings.notify,
@@ -581,6 +720,7 @@ function settingsMenu() {
       : []),
     { text: t('Listeyi içe aktar (stations.txt)'), run: () => $('file').click() },
     { text: t('Listeyi dışa aktar'), run: exportList },
+    { text: t('İstasyon verisi: {}', 'radio-browser.info'), run: () => window.open('https://www.radio-browser.info', '_blank', 'noopener') },
     { text: t('Kaynak kodu (MIT)'), run: () => window.open('https://github.com/kalkanozgur/radiolet', '_blank', 'noopener') },
   ]);
 }
@@ -639,14 +779,27 @@ $('now').onclick = () => {
 };
 $('now').onkeydown = (event) => event.key === 'Enter' && $('now').click();
 $('logo').onerror = () => ($('logo').hidden = true);
-$('suggested').onclick = () => browse(true);
-$('popular').onclick = () => browse(false);
-$('query').onkeydown = (event) => {
-  const words = $('query').value.trim();
-  if (event.key === 'Enter' && words) load((signal) => net.search(words, signal), true);
+$('keep').onclick = () => {
+  const station = unlisted();
+  if (!station || !setList(core.add(text, station.name, station.url))) return;
+  saved.last = station.url;
+  write('state', saved);
+  showPlayer();
+  focusStation(station.url);
 };
+$('first').onclick = () => choose(false);
+$('second').onclick = () => choose(true);
+$('allow').onclick = () => {
+  settings.listening = true;
+  applySettings();
+  search();
+};
+$('query').onkeydown = (event) => event.key === 'Enter' && search(true);
 // Emptying the box brings the two lists back.
-$('query').oninput = () => !$('query').value && browse(suggesting);
+$('query').oninput = () => {
+  clearTimeout(typed);
+  typed = setTimeout(search, $('query').value ? 400 : 0);
+};
 $('all').onclick = () => {
   favorites = false;
   renderSongs();

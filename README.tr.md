@@ -41,6 +41,7 @@ Kaldırmak için "Windows ile başlat" ayarını kapat, çık, exe'yi ve `%APPDA
 ## Web uygulaması
 `web/` aynı radyonun kurulabilir sayfa hâli; sunucusu ve paketi yok: istasyon listesi kodu Windows uygulamasınınki, WebAssembly'ye derlenir. Henüz yayında değil; `sh web/build.sh` (`rustup target add wasm32-unknown-unknown` gerekir) ve `python -m http.server --directory web/app` ile çalışır.
 - Ekranlar Android uygulamasınınkidir: liste, önerili arama, geçmiş ve favoriler, uyku zamanlayıcısı. `?tv=1` televizyon düzenini açar; ok tuşlarıyla gezilir.
+- Aramada tıklama dinler, artı ekler (Windows gibi). Öneriler orada açılana kadar kapalıdır; dinleme süresi tarayıcıda kalır.
 - Aynı `stations.txt` içe ve dışa aktarılır; ikisi kendiliğinden eşitlenmez.
 - Şarkı adı yalnız sunucusu sayfanın okumasına izin veren yayınlarda görünür (StreamTheWorld istasyonları ve bazı diğerleri).
 - Tepsi, Windows ile başlatma ve tampon ayarı yok. Arayüz tarayıcıya veya ayar menüsüne göre Türkçe ya da İngilizce. İstasyona, radio-browser.info'ya, Triton'a (StreamTheWorld şarkı adları) ve açıksa Apple'ın iTunes aramasına (kapak, tarz) bağlanır.
@@ -51,7 +52,7 @@ Kaldırmak için "Windows ile başlat" ayarını kapat, çık, exe'yi ve `%APPDA
 ## Ağ bağlantıları
 Yalnız şunlara bağlanır: çaldığın istasyon, radio-browser.info (arama sayfası açıkken: yazdığın metin, ülken; öneriler açıksa dinlediğin türler ve türü bilinmeyen istasyonların adresi), istasyon logoları (listendeki her istasyon için radio-browser.info'ya bir kez adresiyle, bulunamazsa adıyla sorulur, resim onun verdiği adresten alınır), Deezer (her şarkı değişiminde kapak, tarz ve yıl için şarkı adı; "Kapak ve şarkı bilgisi (Deezer)" ile kapanır; ayrıca büyütece basınca), MusicBrainz (sanatçı adları, yalnız anahtarı açıkken), GitHub (günde bir sürüm denetimi; "Yeni sürümü haber ver" ile kapanır).
 
-Android uygulaması çaldığın istasyona, radio-browser.info'ya (arama, popüler ve önerilen istasyonlar, logolar), Deezer'a (kapak, tarz ve yıl için her şarkı değişiminde şarkı adı; ⋮ menüsünden kapanır) ve logo adreslerine bağlanır. Geçmiş, favoriler ve dinleme süresi cihazda kalır.
+Android uygulaması çaldığın istasyona, radio-browser.info'ya (arama, popüler ve önerilen istasyonlar, logolar), Deezer'a (kapak, tarz ve yıl için her şarkı değişiminde şarkı adı, ayarlardan kapanır; ayrıca büyütece basınca), logo adreslerine ve GitHub'a (sürüm denetimi; "Yeni sürümü haber ver" ile kapanır) bağlanır. Öneriler aramada açılana kadar kapalıdır. Geçmiş, favoriler ve dinleme süresi cihazda kalır.
 
 ## Klasör yapısı
 ```

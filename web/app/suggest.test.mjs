@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { best, info, liked, profile, record, sameAs } from './suggest.js';
+import { balanced, best, info, liked, profile, record, sameAs } from './suggest.js';
 
 test('info keeps only what has the right shape', () => {
   assert.deepEqual(info('tr', ' Pop ,, a\tb ,x,y,z,w'), { country: 'TR', tags: ['pop', 'a b', 'x', 'y', 'z'] });
@@ -19,6 +19,13 @@ test('recent listening weighs more; shares add up to one', () => {
   const shares = profile(heard, { a: info('TR', 'pop'), b: info('TR', 'rock,radio') });
   assert.equal(shares[0][0], 'rock');
   assert.equal(shares.reduce((sum, [, s]) => sum + s, 0), 1);
+});
+
+test('suggestions mix home and abroad', () => {
+  const of = (country, n) => Array.from({ length: n }, () => ({ info: info(country) }));
+  const countries = (all) => balanced(all, 'TR').map((f) => f.info.country).join(' ');
+  assert.equal(countries([...of('TR', 6), ...of('US', 6)]), 'TR TR TR TR US US US');
+  assert.equal(countries(of('TR', 6)), 'TR TR TR TR');
 });
 
 test('picks drop talk, weak streams, listed and second copies', () => {
