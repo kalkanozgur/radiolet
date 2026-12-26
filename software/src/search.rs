@@ -307,23 +307,28 @@ fn show_found(hwnd: HWND) {
     set_status(hwnd, &status);
 }
 
-/// The second line of a result, led by what is known about its song names.
+/// The second line of a result, led by a mark for what is known about its song names.
 fn detail(f: &Found) -> String {
     match titles::sends(&f.station.url) {
-        Some(true) => format!("{} \u{b7} {}", lang::t(lang::SENDS_SONGS), f.detail),
-        Some(false) => format!("{} \u{b7} {}", lang::t(lang::NO_TITLES), f.detail),
+        Some(true) => format!("\u{266a} {}", f.detail),
+        Some(false) => format!("\u{266a}\u{2715} {}", f.detail),
         None => f.detail.clone(),
     }
 }
 
+/// The same in words, because a screen reader does not read the marks well.
+fn label(f: &Found) -> String {
+    let words = match titles::sends(&f.station.url) {
+        Some(true) => lang::t(lang::SENDS_SONGS),
+        Some(false) => lang::t(lang::NO_TITLES),
+        None => return format!("{}, {}", f.station.name, f.detail),
+    };
+    format!("{}, {words}, {}", f.station.name, f.detail)
+}
+
 fn fill_rows(hwnd: HWND) {
     // Whole lines, because this is what a screen reader reads.
-    let labels: Vec<_> = app(|a| {
-        a.results
-            .iter()
-            .map(|f| HSTRING::from(format!("{}, {}", f.station.name, detail(f))))
-            .collect()
-    });
+    let labels: Vec<_> = app(|a| a.results.iter().map(|f| HSTRING::from(label(f))).collect());
     panel::set_rows(control(hwnd, ID_LIST), &labels);
 }
 
