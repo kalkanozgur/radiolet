@@ -134,6 +134,9 @@ class RadioService : MediaSessionService() {
 
     override fun onGetSession(controller: ControllerInfo) = session
 
+    // Swiping the app out of the recent apps closes the radio, as the person means it to.
+    override fun onTaskRemoved(rootIntent: Intent?) = pauseAllPlayersAndStopSelf()
+
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         session.release()
