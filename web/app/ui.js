@@ -93,7 +93,9 @@ export function arrows(event) {
     return true;
   }
   if (way[1] < 0 && from.matches('#list li:first-child *')) {
-    (all.find((e) => e.id === 'keep') ?? $('open-search')).focus();
+    // A television has the card above the list.
+    const above = 'tv' in document.documentElement.dataset ? all.find((e) => e.id === 'keep') ?? all.find((e) => e.id === 'like') : null;
+    (above ?? $('open-search')).focus();
     return true;
   }
   const a = from.getBoundingClientRect();

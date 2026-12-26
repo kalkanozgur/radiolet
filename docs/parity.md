@@ -28,10 +28,10 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 | Yeni sürüm bildirimini kapatma | ✓ | — | — |
 | Şarkı bildirimi | ◐ medya bildirimi (+ favori) | ✓ | ◐ kilit ekranı |
 | Yeniden bağlanma, uyku zamanlayıcısı | ✓ | ✓ | ◐ uyku yok |
-| Çalan kartında şarkı kapağı | ✓ | ○ | ○ |
-| Çalan şarkıya dokun: serviste aç (Android'de basılı tut: kopyala) | ✓ (TV: yok) | ○ | ○ |
-| Şarkı favorisi kalp simgesi | ✓ | ○ | — |
-| Adresle istasyon ekleme | ✓ arama sayfasında | ○ üst çubukta | ○ |
+| Çalan kartında şarkı kapağı | ✓ | ✓ | ○ |
+| Çalan şarkıya dokun: serviste aç (Android'de basılı tut: kopyala) | ✓ (TV: yok) | ✓ (TV: yok) | ○ |
+| Şarkı favorisi kalp simgesi | ✓ | ✓ | — |
+| Adresle istasyon ekleme | ✓ arama sayfasında | ✓ arama sayfasında | ○ |
 | Tepsi tıklamaları, Windows ile başlat | — | — | — |
 
 iOS: CI askıda ve deneyecek cihaz yok; derlenemeyen koda özellik eklenmez, tablo sonrası için durur.

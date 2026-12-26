@@ -52,6 +52,7 @@ if (asked !== null) write('tv', asked === '1');
 const tv = read('tv', false) === true;
 if (tv) {
   document.documentElement.dataset.tv = '';
+  $('list').before($('card'), $('keep'));
   $('hint').textContent = 'Düzenlemek için OK’e uzun bas'; // translated with the page
 }
 
@@ -196,22 +197,25 @@ function showPlayer() {
   $('antenna').dataset.state = status === 'connecting' && noAnswer ? 'lost' : status;
 
   $('badge').textContent = station ? badgeOf(station) : '';
-  // The card shows the station, as on Android; the song's cover is for the media card.
-  const picture = logos[station?.url] ?? '';
+  const picture = (song && player.state.cover) || logos[station?.url] || '';
   if (($('logo').getAttribute('src') ?? '') !== picture) {
     $('logo').hidden = !picture;
     if (picture) $('logo').src = picture;
     else $('logo').removeAttribute('src');
   }
 
-  $('like').hidden = $('find').hidden = $('service').hidden = !song;
+  $('like').hidden = !song;
   const on = song && isFavorite(song);
-  setIcon($('like'), on ? 'check' : 'add', on ? t('Favorilerden çıkar') : t('Favorilere ekle'));
+  setIcon($('like'), on ? 'hearted' : 'heart', on ? t('Favorilerden çıkar') : t('Favorilere ekle'));
   $('like').classList.toggle('liked', Boolean(on));
-  const copies = Boolean(song) && !tv;
-  $('now').classList.toggle('copies', copies);
-  if (copies) $('now').setAttribute('tabindex', '0');
-  else $('now').removeAttribute('tabindex');
+  // A television has nothing to search with.
+  const opens = Boolean(song) && !tv;
+  $('song').classList.toggle('opens', opens);
+  for (const [name, value] of [['tabindex', '0'], ['role', 'button'], ['aria-label', `${t('Şarkıyı ara')}: ${song}`]]) {
+    if (opens) $('song').setAttribute(name, value);
+    else $('song').removeAttribute(name);
+  }
+  $('card').classList.toggle('on', playing());
   $('sleep').hidden = !playing();
   $('keep').hidden = !unlisted();
   setIcon($('toggle'), playing() ? 'stop' : 'play', playing() ? t('Durdur') : t('Çal'));
@@ -432,6 +436,7 @@ async function search(focus = false) {
   // Suggestions are asked for where they would show.
   const off = !query && !popular && !settings.listening;
   $('allow').hidden = !off;
+  $('by-address').hidden = Boolean(query);
   if (off) {
     show([]);
     $('search-status').textContent = t('Dinlediklerine göre öneri kapalı. Süreler yalnız bu tarayıcıda tutulur.');
@@ -453,6 +458,7 @@ async function search(focus = false) {
   if (signal.aborted) return;
   waits.forEach(clearTimeout);
   show(answer.found);
+  $('by-address').hidden = Boolean(query && answer.found.length);
   $('search-status').textContent = answer.line;
   // With a remote the next press has to land on the results, not in the text box.
   if (focus && answer.found.length) $('results').querySelector('.row').focus();
@@ -592,7 +598,7 @@ function renderSongs() {
       // A television has nothing to search with.
       row.onclick = () => (tv ? like(h.station, h.song) : look(h.song));
       const on = likedSongs.has(h.song);
-      const star = element('button', { className: `icon${on ? ' liked' : ''}`, type: 'button' }, icon(on ? 'check' : 'add'));
+      const star = element('button', { className: `icon${on ? ' liked' : ''}`, type: 'button' }, icon(on ? 'hearted' : 'heart'));
       star.setAttribute('aria-label', on ? t('{}: favorilerden çıkar', h.song) : t('{}: favorilere ekle', h.song));
       star.onclick = () => like(h.station, h.song);
       return element('li', {}, row, star);
@@ -650,14 +656,13 @@ function sleepMenu() {
 
 function serviceMenu() {
   menu(
-    $('service'),
+    $('menu'),
     SERVICES.map(([name], i) => ({
       text: name,
       checked: settings.service === i,
       run: () => {
         settings.service = i;
         write('settings', settings);
-        if (player.state.song) look(player.state.song);
       },
     })),
   );
@@ -680,6 +685,7 @@ function settingsMenu() {
   });
   const theme = { '': t('Sistem'), dark: t('Koyu'), light: t('Açık') };
   menu($('menu'), [
+    ...(tv ? [] : [{ text: t('Şarkı arama servisi: {}', SERVICES[settings.service][0]), run: serviceMenu }]),
     { text: t('Kapak ve şarkı bilgisi (iTunes)'), ...flip('cover') },
     { text: t('Şarkı geçmişi tut'), ...flip('keep', () => forget('history')) },
     { text: t('Öneri için geçmiş tut'), ...flip('listening', () => forget('listened')) },
@@ -766,18 +772,19 @@ $('open-history').onclick = () => {
   open('history');
 };
 for (const back of document.querySelectorAll('.back')) back.onclick = close;
-$('add').onclick = () => edit(null);
+$('by-address').onclick = () => edit(null);
 $('cancel').onclick = () => $('form').close();
 $('menu').onclick = settingsMenu;
 $('sleep').onclick = sleepMenu;
-$('service').onclick = serviceMenu;
-$('find').onclick = () => look(player.state.song);
 $('like').onclick = () => like(player.state.station.name, player.state.song);
-$('now').onclick = () => {
+$('song').onclick = () => player.state.song && !tv && look(player.state.song);
+// A long press or a right click.
+$('song').oncontextmenu = (event) => {
   if (!player.state.song || tv) return;
+  event.preventDefault();
   navigator.clipboard.writeText(player.state.song).then(() => toast(t('Şarkı adı kopyalandı')), () => {});
 };
-$('now').onkeydown = (event) => event.key === 'Enter' && $('now').click();
+$('song').onkeydown = (event) => event.key === 'Enter' && $('song').click();
 $('logo').onerror = () => ($('logo').hidden = true);
 $('keep').onclick = () => {
   const station = unlisted();
