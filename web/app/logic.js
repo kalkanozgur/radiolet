@@ -60,3 +60,25 @@ export function toggled(all, entry) {
   const rest = all.filter((f) => f.song !== entry.song);
   return rest.length < all.length ? rest : [...all, entry];
 }
+
+// A fragment keeps the title out of HTTP requests and the service worker cache.
+function validTitle(text) {
+  return text && text.length <= 512 && text.trim() && !/[\p{Cc}\u202a-\u202e\u2066-\u2069\ufffd]/u.test(text);
+}
+
+export function shareLink(page, kind, text, webOnly) {
+  const url = new URL(page);
+  if (!validTitle(text) || !['song', 'station'].includes(kind)) return '';
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))) return '';
+  url.username = url.password = '';
+  url.search = webOnly ? '?web=1' : '';
+  url.hash = new URLSearchParams([[kind, text.trim()]]).toString();
+  return url.href;
+}
+
+export function sharedItem(hash) {
+  if (!/^#(station|song)=/.test(hash)) return null;
+  const params = new URLSearchParams(hash.slice(1));
+  const [kind, text] = params.entries().next().value;
+  return params.size === 1 && validTitle(text) ? { kind, text: text.trim() } : null;
+}

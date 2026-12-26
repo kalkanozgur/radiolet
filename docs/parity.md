@@ -8,6 +8,7 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 | Windows davranışı | Android | Web | iOS |
 |---|---|---|---|
 | Next önceliği ve tür tercihleri | ○ | ✓ Akıllı, Sanatçı, Tarz ve Tercihlerim | ○ |
+| Şarkı ve istasyon bağlantısı (Windows’ta yok) | ○ | ✓ [Web önizlemesi](decisions/ADR-0006-share-links.md) | ○ |
 | Favorilerden özel Spotify listesi (Windows’ta yok) | ○ | ✓ [Kurulum ve test](spotify.md) | ○ |
 | Yerel sanatçı ve tür profili | ○ | ✓ [Keşif kuralları](discovery.md) | ○ |
 | Tek aramada istasyon, tür ve sanatçı (Windows’ta ayrı öneri ayarı) | ○ | ✓ Enter ile otomatik keşif, ülke filtresi korunur | ○ |

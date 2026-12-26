@@ -2,7 +2,7 @@
 import { exportFavorites } from './spotify-ui.js';
 import { load as loadCore } from './core.js';
 import { setLanguage, t } from './i18n.js';
-import { heard as addHeard, searchWords, toggled } from './logic.js';
+import { heard as addHeard, searchWords, shareLink, sharedItem, toggled } from './logic.js';
 import { directory, discoverStations, facts } from './net.js';
 import { createPlayer } from './player.js';
 import { best, DEFAULT_INFO, KEPT_DAYS, ENOUGH_MINUTES, favoriteVotes, info, liked, nextPick, priorityProfile, profile, record, STYLES, today } from './suggest.js';
@@ -222,6 +222,7 @@ const setIcon = (button, name, label) => {
 function showPlayer() {
   const { status, noAnswer, song, sleepAt } = player.state;
   const station = current();
+  $('share-current').hidden = !station && !song;
   const [first, ...rest] = song.split(' - ');
   const heading = (rest.length ? rest.join(' - ') : song) || station?.name || 'RadioLet';
   // Setting it again would start the sliding of a long name over.
@@ -388,6 +389,7 @@ function stationMenu(anchor, station) {
   };
   menu(anchor, [
     { text: t('Düzenle'), run: () => edit(station) },
+    { text: t('Paylaş'), run: () => share('', station.name) },
     ...(at > 0 ? [{ text: t('Yukarı taşı'), run: () => move(core.up(text, station)) }] : []),
     ...(at < all.length - 1 ? [{ text: t('Aşağı taşı'), run: () => move(core.down(text, station)) }] : []),
     { text: t('Sil'), run: () => remove(station) },
@@ -461,12 +463,12 @@ function showTabs() {
 }
 
 /** What is typed, or the chosen tab; `focus` after Enter. */
-async function search(focus = false) {
+async function search(focus = false, shared = false) {
   clearTimeout(typed);
   const query = words();
   searching.abort();
   if (focus) submitted = query;
-  if ([...query].length === 1 && submitted !== query) {
+  if (!shared && [...query].length === 1 && submitted !== query) {
     $('allow').hidden = true;
     show([]);
     $('search-status').textContent = '';
@@ -634,7 +636,7 @@ function renderSongs() {
   const likedSongs = new Set(kept.map((f) => f.song));
   const shown = (favorites ? kept : read('history', [])).toReversed();
   const at = [...$('songs').children].findIndex((li) => li.contains(document.activeElement));
-  const column = document.activeElement?.classList.contains('row') ? 0 : 1;
+  const column = at < 0 ? 0 : [...$('songs').children[at].children].indexOf(document.activeElement);
   $('all').setAttribute('aria-pressed', !favorites);
   $('favorites').setAttribute('aria-pressed', favorites);
   // Clearing the history leaves the favorites alone.
@@ -658,7 +660,9 @@ function renderSongs() {
       const star = element('button', { className: `icon${on ? ' liked' : ''}`, type: 'button' }, icon(on ? 'check' : 'add'));
       star.setAttribute('aria-label', on ? t('{}: favorilerden çıkar', h.song) : t('{}: favorilere ekle', h.song));
       star.onclick = () => like(h.station, h.song);
-      return element('li', {}, row, star);
+      const send = element('button', { className: 'icon', onclick: () => share(h.song, h.station) }, icon('share'));
+      send.setAttribute('aria-label', t('{} paylaş', h.song));
+      return element('li', {}, row, send, star);
     }),
   );
   if (at >= 0) $('songs').children[Math.min(at, shown.length - 1)]?.children[column].focus();
@@ -666,6 +670,66 @@ function renderSongs() {
 
 // --- screens: the address says which one, so the browser's back button works ---
 
+function share(song, station) {
+  const dialog = $('share');
+  const web = element('input', { type: 'checkbox', checked: new URLSearchParams(location.search).get('web') === '1' });
+  const field = element('input', { readOnly: true, ariaLabel: t('Paylaşım bağlantısı') });
+  const copy = element('button', {}, t('Kopyala'));
+  const send = element('button', { hidden: !navigator.share }, t('Cihazda paylaş'));
+  const title = element('p', { dir: 'auto' });
+  const note = element('p', { role: 'status' });
+  const kind = element('select', { ariaLabel: t('Paylaş') });
+  if (song) kind.add(new Option(t('Şarkı'), 'song'));
+  if (station) kind.add(new Option(t('İstasyon'), 'station'));
+  const update = () => {
+    const name = kind.value === 'song' ? song : station;
+    title.textContent = name;
+    field.value = shareLink(location.href, kind.value, name, web.checked);
+    copy.disabled = send.disabled = !field.value;
+    note.textContent = !field.value ? t('Bağlantı oluşturulamadı.') :
+      ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname) ? t('Yerel bağlantı yalnızca bu cihazda çalışır.') : '';
+  };
+  web.onchange = kind.onchange = update;
+  field.onclick = () => field.select();
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(field.value);
+      note.textContent = t('Bağlantı kopyalandı.');
+    } catch {
+      field.select();
+      note.textContent = t('Bağlantıyı elle kopyala.');
+    }
+  };
+  send.onclick = async () => {
+    try {
+      await navigator.share({ title: title.textContent, url: field.value });
+    } catch (error) {
+      if (error.name !== 'AbortError') note.textContent = t('Bağlantıyı elle kopyala.');
+    }
+  };
+  dialog.replaceChildren(element('h2', { id: 'share-title' }, t('Paylaş')), kind, title,
+    element('label', {}, web, ' ', t('Yalnızca web sürümünde aç')), field, note,
+    element('div', { className: 'actions' }, element('button', { onclick: () => dialog.close() }, t('Kapat')), copy, send));
+  update();
+  dialog.showModal();
+}
+
+async function preview({ kind, text }) {
+  const song = kind === 'song';
+  const local = song ? [] : stations().filter((s) => s.name === text);
+  const action = song ? t('Şarkıyı ara') + ' · ' + SERVICES[settings.service][0] :
+    local.length === 1 ? t('Çal') : t('İstasyon ara');
+  const label = song ? t('Paylaşılan şarkı · {}', text) : t('Paylaşılan istasyon · {}', text);
+  if (await ask(label, [t('Kapat'), action]) !== action) return;
+  if (song) look(text);
+  else if (local.length === 1) play(local[0]);
+  else {
+    sharedSearch = text;
+    open('search');
+  }
+}
+
+let sharedSearch = '';
 let opener = null;
 
 function open(screen) {
@@ -686,11 +750,12 @@ function route(event) {
   for (const id of ['main', 'search', 'history']) $(id).hidden = id !== screen;
   document.querySelector('dialog[open]:not([aria-busy=true])')?.close();
   if (screen === 'search') {
+    $('query').value = sharedSearch;
     submitted = '';
-    $('query').value = '';
     popular = homeOnly = false;
     show([]);
-    search();
+    search(false, !!sharedSearch);
+    sharedSearch = '';
     $('query').focus();
   } else if (screen === 'history') {
     renderSongs();
@@ -700,6 +765,12 @@ function route(event) {
     searching.abort();
     showPlayer();
     if (opener?.isConnected) opener.focus();
+    if (/^#(station|song)=/.test(location.hash)) {
+      const item = sharedItem(location.hash);
+      history.replaceState(null, '', location.pathname + location.search);
+      if (!item) toast(t('Geçersiz paylaşım bağlantısı.'));
+      else if (!document.querySelector('dialog[open]')) preview(item);
+    }
   }
 }
 
@@ -886,6 +957,7 @@ $('cancel').onclick = () => $('form').close();
 $('menu').onclick = settingsMenu;
 $('sleep').onclick = sleepMenu;
 $('service').onclick = serviceMenu;
+$('share-current').onclick = () => share(player.state.song, current()?.name);
 $('find').onclick = () => look(player.state.song);
 $('like').onclick = () => like(player.state.station.name, player.state.song);
 $('now').onclick = () => {

@@ -114,6 +114,9 @@ dialog input:focus { border-bottom-color: var(--accent); }
 #playlist label, #playlist code, #playlist p { display: block; margin-top: 0.75rem; }
 #playlist code { user-select: all; }
 #playlist .matches { max-height: 32vh; overflow: auto; }
-#playlist select { display: block; width: 100%; font: inherit; padding: 0.5rem; }
+#share p, #question { overflow-wrap: anywhere; }
+#share p, #share label, #share select { display: block; margin-top: 0.75rem; }
+#share input[type=checkbox] { width: 1.2rem; height: 1.2rem; margin: 0; vertical-align: middle; }
+#share select, #playlist select { display: block; width: 100%; font: inherit; padding: 0.5rem; }
 #playlist a { color: var(--accent); }
 #playlist button:disabled { opacity: 0.55; }
