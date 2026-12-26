@@ -211,6 +211,9 @@ $seen = foreach ($i in 1..10) {
   $got = foreach ($row in 1001, 1003) { Command $main $row; Start-Sleep -Milliseconds 500; [int][U]::SendMessage($bar, 0x400, [IntPtr]0, [NullString]::Value) }
   Check 'and keeps what the wheel set' ("$got" -eq '1 9') "$got"
   # The bar as it is on the screen against a full redraw, which PrintWindow asks for.
+  # A song notification still on the screen would cover the bar.
+  powershell.exe -NoProfile -Command "[void][Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]; [Windows.UI.Notifications.ToastNotificationManager]::History.Clear('Radiolet')"
+  Start-Sleep 2
   if (-not [U]::IsWindowVisible($panel)) { Command $main 14; Start-Sleep -Milliseconds 500 }
   $r = New-Object U+R; [void][U]::GetWindowRect($bar, [ref]$r); $size = New-Object Drawing.Size ($r.Rt - $r.L), ($r.B - $r.T)
   $wrong = foreach ($volume in 80, 10) {

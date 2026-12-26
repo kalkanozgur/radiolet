@@ -11,7 +11,6 @@ v0.2.x yayında (`radiolet.exe` + imzalı `radiolet.apk`). `main`de, yayımlanma
 - Web #34/#36/#37 ve iOS #35: yalnız uygulama içi Chromium / CI; `soak.ps1` yalnız çalan dakikaları sayar
 
 ## Açık sorun / blokaj
-- `e2e.ps1` bu PC'de ses çubuğu çizim kontrolünde kalıyor (değişikliksiz `main`de de); ekran ölçeği/tema mı, gerçek hata mı bakılacak
 - TV'de kablosuz hata ayıklama kendiliğinden kapanıyor (sebep bilinmiyor)
 - `ios` iş akışı 2026-12-26 13:11'de askıya alındı (kullanıcı; GitHub Mac sırasında hata veriyordu). Açmak: `gh workflow enable ios.yml`
 
