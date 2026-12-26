@@ -218,7 +218,9 @@ $seen = foreach ($i in 1..10) {
     $seen, $full = 1..2 | ForEach-Object { New-Object Drawing.Bitmap $size.Width, $size.Height }
     $g = [Drawing.Graphics]::FromImage($seen); $g.CopyFromScreen($r.L, $r.T, 0, 0, $size)
     $g = [Drawing.Graphics]::FromImage($full); $dc = $g.GetHdc(); [void][U]::PrintWindow($bar, $dc, 2); $g.ReleaseHdc($dc)
-    $n = 0; foreach ($x in 0..($size.Width - 1)) { foreach ($y in 0..($size.Height - 1)) { if ($seen.GetPixel($x, $y) -ne $full.GetPixel($x, $y)) { $n++ } } }; $n
+    $n = 0; foreach ($x in 0..($size.Width - 1)) { foreach ($y in 0..($size.Height - 1)) { if ($seen.GetPixel($x, $y) -ne $full.GetPixel($x, $y)) { $n++ } } }
+    if ($n) { $seen.Save("$Out\volume-$volume-screen.png"); $full.Save("$Out\volume-$volume-redrawn.png") }
+    $n
   }
   Check 'the volume bar is redrawn whole' ("$wrong" -eq '0 0') "$wrong pixels differ"
   Command $main 10; Start-Sleep 1; Check 'right click stops' ((Status) -eq 'Durdu') (Status)

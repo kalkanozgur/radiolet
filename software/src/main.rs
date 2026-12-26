@@ -617,6 +617,7 @@ fn note_titles(sends: bool) {
     if url.is_some_and(|url| titles::mark(&url, sends)) {
         let search = app(|a| a.search);
         search::relabel_rows(search);
+        panel::refresh_lists();
     }
 }
 

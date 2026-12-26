@@ -283,6 +283,7 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
                         panel::Mark::Song(LIKED.with_borrow(|l| l.contains(&h.song))),
                     )),
                     faded: false,
+                    sings: false,
                 })
             });
             panel::draw_row(item, row, item.itemState.0 & ODS_SELECTED.0 != 0);
