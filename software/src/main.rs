@@ -789,6 +789,7 @@ fn run() -> Result<()> {
         if GetLastError() == ERROR_ALREADY_EXISTS {
             return Ok(());
         }
+        popup::identify();
         let stations = stations::load().unwrap_or_else(|e| {
             error_box(&lang::with(lang::LIST_UNREADABLE, &e.to_string()));
             Vec::new()

@@ -12,7 +12,9 @@ use windows::{
     Win32::{
         Foundation::HWND,
         System::{Registry::*, SystemInformation::GetSystemTimeAsFileTime},
-        UI::WindowsAndMessaging::IsWindowVisible,
+        UI::{
+            Shell::SetCurrentProcessExplicitAppUserModelID, WindowsAndMessaging::IsWindowVisible,
+        },
     },
     core::{HSTRING, IInspectable, Interface, Result, h, w},
 };
@@ -22,8 +24,9 @@ const APP_ID: &HSTRING = h!("Radiolet");
 /// Gone from the notification centre after this long, in FILETIME's 100 ns.
 const KEPT: i64 = 3 * 60 * 10_000_000;
 
-/// The pictures on the two buttons.
-const PICTURES: [(&str, &[u8]); 2] = [
+/// The pictures on the two buttons, and the app's own beside its name.
+const PICTURES: [(&str, &[u8]); 3] = [
+    ("badge.png", include_bytes!("badge.png")),
     ("search.png", include_bytes!("search.png")),
     ("plus.png", include_bytes!("plus.png")),
 ];
@@ -42,23 +45,42 @@ thread_local! {
     static SONG: RefCell<(String, String)> = const { RefCell::new((String::new(), String::new())) };
 }
 
+/// Names this process to Windows, so the media card says the app's name, not "unknown app".
+pub fn identify() {
+    let exe = std::env::current_exe().unwrap_or_default();
+    let file = exe.file_name().unwrap_or_default().to_string_lossy();
+    // The end-to-end test's copy keeps a name of its own, to press its media buttons alone.
+    let id = if file.ends_with("-e2e.exe") {
+        HSTRING::from(file.as_ref())
+    } else {
+        APP_ID.clone()
+    };
+    // SAFETY: a string that lives through the call.
+    let _ = unsafe { SetCurrentProcessExplicitAppUserModelID(&id) };
+}
+
 /// Windows shows a notification only for a name it has been told.
 pub fn register() {
     let _ = std::fs::create_dir_all(stations::dir());
     for (name, picture) in PICTURES {
         let _ = std::fs::write(stations::dir().join(name), picture);
     }
-    let name = w!("RadioLet");
-    // SAFETY: static strings; the size covers the characters and the closing zero.
-    unsafe {
-        let _ = RegSetKeyValueW(
-            HKEY_CURRENT_USER,
-            w!("Software\\Classes\\AppUserModelId\\Radiolet"),
-            w!("DisplayName"),
-            REG_SZ.0,
-            Some(name.as_ptr().cast()),
-            (name.as_wide().len() as u32 + 1) * 2,
-        );
+    let icon = stations::dir().join("badge.png");
+    for (value, text) in [
+        (w!("DisplayName"), HSTRING::from("RadioLet")),
+        (w!("IconUri"), HSTRING::from(icon.as_os_str())),
+    ] {
+        // SAFETY: the size covers the characters and the closing zero.
+        unsafe {
+            let _ = RegSetKeyValueW(
+                HKEY_CURRENT_USER,
+                w!("Software\\Classes\\AppUserModelId\\Radiolet"),
+                value,
+                REG_SZ.0,
+                Some(text.as_ptr().cast()),
+                (text.len() as u32 + 1) * 2,
+            );
+        }
     }
 }
 
