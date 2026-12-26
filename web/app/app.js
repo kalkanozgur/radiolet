@@ -4,7 +4,7 @@ import { setLanguage, t } from './i18n.js';
 import { heard as addHeard, searchWords, toggled } from './logic.js';
 import { directory, facts } from './net.js';
 import { createPlayer } from './player.js';
-import { best, DEFAULT_INFO, ENOUGH_MINUTES, info, liked, nextPick, profile, record, today } from './suggest.js';
+import { best, DEFAULT_INFO, KEPT_DAYS, ENOUGH_MINUTES, favoriteVotes, info, liked, nextPick, profile, record, today } from './suggest.js';
 import { arrows, ask, element, icon, menu, toast } from './ui.js';
 
 // Same order as the Windows app; `settings.service` is a position in this list.
@@ -137,6 +137,8 @@ const unlisted = () => (player.state.station && !isListed(player.state.station.u
 const playing = () => player.state.status !== 'stopped';
 
 let discovery;
+const recentPicks = [];
+let pickCount = 0;
 
 function cancelDiscovery() {
   discovery?.abort();
@@ -147,6 +149,7 @@ function cancelDiscovery() {
 async function discover() {
   if (!settings.listening) return open('search');
   if (discovery) return;
+  const skipped = player.quickSkip();
   discovery = new AbortController();
   const { signal } = discovery;
   $('discover').setAttribute('aria-busy', 'true');
@@ -154,9 +157,14 @@ async function discover() {
   try {
     const { found } = await picks(AbortSignal.any([signal, AbortSignal.timeout(15_000)]));
     if (signal.aborted) return;
-    const next = nextPick(found, current()?.url);
-    if (next) listen(next);
-    else toast(found.length ? t('Başka öneri yok.') : t('Henüz öneri çıkmadı; biraz dinle.'));
+    const url = current()?.url;
+    const next = nextPick(found, url, recentPicks, (pickCount + 1) % 5 === 0);
+    if (!next) return toast(found.length ? t('Başka öneri yok.') : t('Henüz öneri çıkmadı; biraz dinle.'));
+    if (skipped && recentPicks[0]?.url === url) recentPicks[0].skipped = true;
+    recentPicks.unshift({ url: next.station.url, tags: next.info.tags });
+    if (recentPicks.length > 8) recentPicks.pop();
+    pickCount++;
+    listen(next);
   } catch {
     if (!signal.aborted) toast(t('Arama yapılamadı. İnternet bağlantını kontrol edip yeniden dene.'));
   } finally {
@@ -563,18 +571,17 @@ function add({ station, info: what }) {
 
 async function picks(signal) {
   const listed = stations();
-  const log = read('listened', []);
+  const day = today();
+  const log = read('listened', []).filter((l) => l.day + KEPT_DAYS > day);
   const favorites = read('favorites', []);
   // The station a favorite was heard on counts as listened to.
-  for (const favorite of favorites) {
-    const station = listed.find((s) => s.name === favorite.station);
-    if (station) log.push({ day: today(), url: station.url, minutes: ENOUGH_MINUTES });
-  }
+  const votes = favoriteVotes(favorites, listed, day);
+  log.push(...votes);
   // Until enough was heard, the list itself says what is liked.
   const enough = log.reduce((sum, l) => sum + l.minutes, 0) >= ENOUGH_MINUTES;
-  const key = JSON.stringify([enough, favorites.map((f) => f.song), listed.map((s) => s.url)]);
+  const key = JSON.stringify([enough, votes.map((v) => v.url), listed.map((s) => s.url)]);
   if (lastPicks?.key === key && Date.now() - lastPicks.at < 6 * 3_600_000) return lastPicks;
-  const heard = enough ? liked(log) : listed.map((s) => [s.url, 1]);
+  const heard = enough ? liked(log, day) : listed.map((s) => [s.url, 1]);
   const what = known();
   for (const [url] of heard.slice(0, 5)) {
     const station = listed.find((s) => s.url === url);
@@ -709,6 +716,7 @@ function settingsMenu() {
     checked: settings[key],
     run: () => {
       settings[key] = !settings[key];
+      if (key === 'listening' && settings.listening) player.resetListening();
       // Switching a history off also deletes it.
       if (!settings[key]) off?.();
       applySettings();
@@ -721,6 +729,9 @@ function settingsMenu() {
     { text: t('Öneri için geçmiş tut'), ...flip('listening', () => {
       cancelDiscovery();
       lastPicks = null;
+      recentPicks.length = 0;
+      pickCount = 0;
+      player.resetListening();
       settings.smartNext = false;
       forget('listened');
     }) },
@@ -833,6 +844,7 @@ $('keep').onclick = () => {
 $('first').onclick = () => choose(false);
 $('second').onclick = () => choose(true);
 $('allow').onclick = () => {
+  player.resetListening();
   settings.listening = true;
   applySettings();
   search();

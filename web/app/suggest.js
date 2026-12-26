@@ -1,6 +1,6 @@
-// Suggestions from what was heard, scored as the Android app scores them (Suggest.kt).
+// Base scores follow Android (Suggest.kt). Web discovery also uses recent choices in this tab.
 
-const KEPT_DAYS = 90;
+export const KEPT_DAYS = 90;
 const HALF_LIFE = 30;
 /** Less than this says too little about anyone's taste; a favorite says this much. */
 export const ENOUGH_MINUTES = 30;
@@ -49,7 +49,10 @@ const ranked = (map) => [...map].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1
 export function liked(log, day = today()) {
   const sums = new Map();
   for (const l of log) {
-    sums.set(l.url, (sums.get(l.url) ?? 0) + l.minutes * 0.5 ** (Math.max(day - l.day, 0) / HALF_LIFE));
+    if (l.day + KEPT_DAYS <= day) continue;
+    // A radio left on all day should not drown out a daily favorite.
+    const minutes = l.minutes <= 30 ? l.minutes : Math.sqrt(30 * l.minutes);
+    sums.set(l.url, (sums.get(l.url) ?? 0) + minutes * 0.5 ** (Math.max(day - l.day, 0) / HALF_LIFE));
   }
   return ranked(sums);
 }
@@ -103,11 +106,35 @@ export function balanced(found, home) {
   return found.filter((f) => left[f.info.country === home ? 'near' : 'far']-- > 0).slice(0, 7);
 }
 
-// Follow the ranking, wrapping only after the last suggestion.
-export function nextPick(found, url) {
-  const at = found.findIndex((f) => f.station.url === url);
-  const next = found[at + 1] ?? found[0];
-  return next?.station.url === url ? undefined : next;
+/** Multiple favorite songs from one station cast one station vote. */
+export function favoriteVotes(favorites, listed, day = today()) {
+  const names = new Set(favorites.map((f) => f.station));
+  const votes = [];
+  for (const { name, url } of listed) {
+    if (names.delete(name)) votes.push({ day, url, minutes: ENOUGH_MINUTES });
+  }
+  return votes;
+}
+
+// Keep the ranking cyclic. On short lists, relax cooldowns before repeating the current station.
+export function nextPick(found, url, recent = [], explore = false) {
+  const start = found.findIndex((f) => f.station.url === url) + 1;
+  const choices = [...found.slice(start), ...found.slice(0, start)].filter((f) => f.station.url !== url);
+  const preferred = choices.filter((f) => !recent.some((entry) => entry.skipped && entry.url === f.station.url));
+  const lastThree = recent.slice(0, 3);
+  const fresh = preferred.filter((f) => !lastThree.some((entry) => entry.url === f.station.url));
+  // A genre detour must not permanently jump over the same ranked stations.
+  const age = (f) => {
+    const at = recent.findIndex((entry) => entry.url === f.station.url);
+    return at < 0 ? recent.length : at;
+  };
+  fresh.sort((a, b) => age(b) - age(a));
+  if (explore && fresh.length > 1) {
+    const familiar = new Set(recent.slice(0, 2).flatMap((entry) => entry.tags));
+    const different = fresh.find((f) => f.info.tags.some((tag) => !EMPTY_TAGS.has(tag) && !familiar.has(tag)));
+    if (different) return different;
+  }
+  return fresh[0] ?? preferred[0] ?? choices[0];
 }
 
 /** The best of each broadcast that the list does not have, the best first. */

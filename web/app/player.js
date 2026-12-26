@@ -66,6 +66,7 @@ export function createPlayer(audio, { changed, heard, minute, isName, step, canc
   let since = 0; // when sound was last expected but missing
   let heardFor = 0; // milliseconds of sound not yet counted
   let ticked = Date.now();
+  let started = null; // first uninterrupted playback, excluding buffering and retries
 
   function show() {
     card();
@@ -106,6 +107,8 @@ export function createPlayer(audio, { changed, heard, minute, isName, step, canc
     cancelDiscovery();
     Object.assign(state, { station, song: '', cover: '', logo: '', noAnswer: false });
     round++;
+    heardFor = 0;
+    started = null;
     since = 0;
     tries = 0;
     asked = 0;
@@ -135,6 +138,7 @@ export function createPlayer(audio, { changed, heard, minute, isName, step, canc
   }
 
   function lost() {
+    started = false;
     if (state.status === 'stopped') return;
     reset();
     state.status = 'connecting';
@@ -252,6 +256,8 @@ export function createPlayer(audio, { changed, heard, minute, isName, step, canc
     since = 0;
     buffering = false;
     if (state.status === 'stopped') return;
+    if (state.status !== 'playing') ticked = Date.now();
+    if (started === null) started = performance.now();
     state.status = 'playing';
     state.noAnswer = false;
     show();
@@ -261,6 +267,7 @@ export function createPlayer(audio, { changed, heard, minute, isName, step, canc
     if (state.status === 'stopped') return;
     stall = setTimeout(lost, STALL);
     if (state.status !== 'playing') return;
+    started = false;
     state.status = 'connecting';
     buffering = true;
     since ||= Date.now();
@@ -275,6 +282,7 @@ export function createPlayer(audio, { changed, heard, minute, isName, step, canc
   });
   audio.addEventListener('ended', lost);
   audio.addEventListener('error', () => {
+    started = false;
     if (state.status === 'stopped') return;
     const hls = !feed && state.station.url.includes('.m3u8') && globalThis.MediaSource?.isTypeSupported('audio/aac');
     if (!hls) return lost();
@@ -306,6 +314,16 @@ export function createPlayer(audio, { changed, heard, minute, isName, step, canc
 
   return {
     state,
+    quickSkip() {
+      if (state.status !== 'playing' || typeof started !== 'number' || audio.paused || audio.error) return false;
+      const elapsed = performance.now() - started;
+      return elapsed >= 3000 && elapsed < 20_000;
+    },
+    resetListening() {
+      heardFor = 0;
+      ticked = Date.now();
+      started = false;
+    },
     play,
     stop,
     clear,
