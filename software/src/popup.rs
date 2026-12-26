@@ -86,7 +86,8 @@ fn shortcut() -> Result<()> {
     let Some(roaming) = std::env::var_os("APPDATA") else {
         return Ok(());
     };
-    let file = PathBuf::from(roaming).join("Microsoft/Windows/Start Menu/Programs/RadioLet.lnk");
+    let file =
+        PathBuf::from(roaming).join("Microsoft/Windows/Start Menu/Programs/RadioLet Radyo.lnk");
     // SAFETY: COM is up on this thread; every string lives through its call.
     unsafe {
         let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;

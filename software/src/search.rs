@@ -423,6 +423,7 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
                     )),
                     faded: waiting().is_some(),
                     sings: titles::sends(&found.station.url) == Some(true),
+                    cover: None,
                 })
             });
             let selected = item.itemState.0 & ODS_SELECTED.0 != 0;

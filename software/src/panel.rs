@@ -631,6 +631,8 @@ pub struct Row {
     pub faded: bool,
     /// Heard to name its songs; shown as a note at the right.
     pub sings: bool,
+    /// A picture to stand in the badge's place, when the file is there.
+    pub cover: Option<std::path::PathBuf>,
 }
 
 pub enum Mark {
@@ -674,9 +676,14 @@ pub fn draw_row(item: &DRAWITEMSTRUCT, row: Option<Row>, marked: bool) {
         right: r.left + px(34),
         bottom: middle + px(13),
     };
-    fill_round(dc, &badge, theme.card, px(6));
-    let color = if current { theme.accent } else { theme.dim };
-    text(dc, &row.badge, badge, fonts.small, color, DT_CENTER);
+    let pictured = row
+        .cover
+        .is_some_and(|file| logos::draw_file(dc, &file, &badge));
+    if !pictured {
+        fill_round(dc, &badge, theme.card, px(6));
+        let color = if current { theme.accent } else { theme.dim };
+        text(dc, &row.badge, badge, fonts.small, color, DT_CENTER);
+    }
     r.left += px(44);
     r.right -= px(8);
     let note = |r: &mut RECT| {
@@ -944,6 +951,7 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
                     result: None,
                     faded: false,
                     sings: titles::sends(&station.url) == Some(true),
+                    cover: None,
                 })
             });
             draw_row(item, row, false);

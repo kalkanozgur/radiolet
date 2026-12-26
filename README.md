@@ -18,7 +18,7 @@ Android (phone or TV, Android 6 or later): download `radiolet.apk` from the same
 
 Dev builds: the [`dev` pre-release](https://github.com/kalkanozgur/radiolet/releases/tag/dev) is rebuilt from `main` after every merge; the apps never offer it as an update. Each pull request gets its own build, `radiolet-pr<number>-<author>`, under Artifacts on its `ci` run (its APK is debug-signed, so uninstall the released app first).
 
-The interface is in Turkish. To remove it, turn off "Windows ile başlat", quit, then delete the exe, `%APPDATA%\radiolet` and the RadioLet Start menu entry (written at each start, for the media card).
+The interface is in Turkish. To remove it, turn off "Windows ile başlat", quit, then delete the exe, `%APPDATA%\radiolet` and the "RadioLet Radyo" Start menu entry (written at each start, for the media card).
 
 ## Usage
 - Left-click the tray icon: open the panel (stations, song, volume, search, and ⋮ for settings).
