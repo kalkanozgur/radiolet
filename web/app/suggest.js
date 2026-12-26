@@ -103,6 +103,13 @@ export function balanced(found, home) {
   return found.filter((f) => left[f.info.country === home ? 'near' : 'far']-- > 0).slice(0, 7);
 }
 
+// Follow the ranking, wrapping only after the last suggestion.
+export function nextPick(found, url) {
+  const at = found.findIndex((f) => f.station.url === url);
+  const next = found[at + 1] ?? found[0];
+  return next?.station.url === url ? undefined : next;
+}
+
 /** The best of each broadcast that the list does not have, the best first. */
 export function best(found, shares, listed, home) {
   const fit = found.filter((f) => allowed(f, shares, home));

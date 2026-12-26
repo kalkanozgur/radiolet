@@ -36,7 +36,7 @@ footer.bar { justify-content: center; min-height: 4.5rem; }
 .icon.big { width: 3.5rem; height: 3.5rem; margin: 0 0.75rem; }
 .icon.narrow { width: 2.5rem; }
 .icon.slim { width: 2rem; }
-.spacer { width: 3.5rem; }
+#next.smart, #discover[aria-busy="true"] { color: var(--accent); }
 #open-history { margin-left: 0.5rem; }
 h1 { margin-left: 0.625rem; }
 #hint { flex: 1; margin-left: 1rem; font-size: 0.75rem; color: var(--muted); }

@@ -1,5 +1,10 @@
 // The texts are written in Turkish, as on Android; this is their English column.
 export const EN = {
+  'İstasyon keşfet': 'Discover a station',
+  'Akıllı Next': 'Smart Next',
+  'Sonraki öneri': 'Next recommendation',
+  'Başka öneri yok.': 'No other recommendations.',
+  'Öneriler aranıyor…': 'Finding recommendations…',
   'İstasyon ara': 'Find stations',
   'Yeni istasyon': 'New station',
   'İstasyonu düzenle': 'Edit station',

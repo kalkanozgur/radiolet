@@ -4,7 +4,7 @@ import { setLanguage, t } from './i18n.js';
 import { heard as addHeard, searchWords, toggled } from './logic.js';
 import { directory, facts } from './net.js';
 import { createPlayer } from './player.js';
-import { best, DEFAULT_INFO, ENOUGH_MINUTES, info, liked, profile, record, today } from './suggest.js';
+import { best, DEFAULT_INFO, ENOUGH_MINUTES, info, liked, nextPick, profile, record, today } from './suggest.js';
 import { arrows, ask, element, icon, menu, toast } from './ui.js';
 
 // Same order as the Windows app; `settings.service` is a position in this list.
@@ -58,7 +58,7 @@ if (tv) {
 const core = await loadCore(fetch('core.wasm').then((r) => r.arrayBuffer()));
 let text = read('list', null) ?? core.defaults();
 // Suggestions are asked for on the search page; where an older version kept them unasked, they stay on.
-const settings = { theme: '', service: 0, cover: true, keep: true, listening: false, notify: false, lang: '', ...read('settings', {}) };
+const settings = { theme: '', service: 0, cover: true, keep: true, listening: false, smartNext: false, notify: false, lang: '', ...read('settings', {}) };
 document.documentElement.lang = setLanguage(settings.lang, navigator.language);
 translatePage();
 const saved = { last: '', volume: 100, volumes: {}, ...read('state', {}) };
@@ -116,6 +116,7 @@ const player = createPlayer(audio, {
   minute: (url) => settings.listening && write('listened', record(read('listened', []), url)),
   isName: core.isName,
   step,
+  cancelDiscovery,
 });
 
 function play(station) {
@@ -135,7 +136,37 @@ const isListed = (url) => stations().some((s) => s.url === url);
 const unlisted = () => (player.state.station && !isListed(player.state.station.url) ? player.state.station : null);
 const playing = () => player.state.status !== 'stopped';
 
+let discovery;
+
+function cancelDiscovery() {
+  discovery?.abort();
+  discovery = null;
+  $('discover').removeAttribute('aria-busy');
+}
+
+async function discover() {
+  if (!settings.listening) return open('search');
+  if (discovery) return;
+  discovery = new AbortController();
+  const { signal } = discovery;
+  $('discover').setAttribute('aria-busy', 'true');
+  const waiting = setTimeout(() => !signal.aborted && toast(t('Öneriler aranıyor…')), 300);
+  try {
+    const { found } = await picks(AbortSignal.any([signal, AbortSignal.timeout(15_000)]));
+    if (signal.aborted) return;
+    const next = nextPick(found, current()?.url);
+    if (next) listen(next);
+    else toast(found.length ? t('Başka öneri yok.') : t('Henüz öneri çıkmadı; biraz dinle.'));
+  } catch {
+    if (!signal.aborted) toast(t('Arama yapılamadı. İnternet bağlantını kontrol edip yeniden dene.'));
+  } finally {
+    clearTimeout(waiting);
+    if (!signal.aborted) cancelDiscovery();
+  }
+}
+
 function step(by) {
+  if (by === 1 && settings.smartNext && settings.listening) return discover();
   const all = stations();
   if (!all.length) return;
   const at = all.findIndex((s) => s.url === current()?.url);
@@ -558,7 +589,7 @@ async function picks(signal) {
   if (answers.length && answers.every((a) => a.status === 'rejected')) throw answers[0].reason;
   const found = best(answers.flatMap((a) => a.value ?? []), shares, listed, country);
   const result = { key, at: Date.now(), found, enough, tags: shares.slice(0, 2).map(([tag]) => tag).join(', ') };
-  if (found.length) lastPicks = result;
+  if (found.length && !signal.aborted) lastPicks = result;
   return result;
 }
 
@@ -664,6 +695,11 @@ function serviceMenu() {
 }
 
 function applySettings() {
+  const smart = settings.smartNext && settings.listening;
+  $('next').classList.toggle('smart', smart);
+  setIcon($('next'), 'next', smart ? t('Sonraki öneri') : t('Sonraki istasyon'));
+  $('next').title = $('next').getAttribute('aria-label');
+  $('discover').title = t('İstasyon keşfet');
   document.documentElement.dataset.theme = settings.theme;
   write('settings', settings);
 }
@@ -682,7 +718,13 @@ function settingsMenu() {
   menu($('menu'), [
     { text: t('Kapak ve şarkı bilgisi (iTunes)'), ...flip('cover') },
     { text: t('Şarkı geçmişi tut'), ...flip('keep', () => forget('history')) },
-    { text: t('Öneri için geçmiş tut'), ...flip('listening', () => forget('listened')) },
+    { text: t('Öneri için geçmiş tut'), ...flip('listening', () => {
+      cancelDiscovery();
+      lastPicks = null;
+      settings.smartNext = false;
+      forget('listened');
+    }) },
+    ...(settings.listening ? [{ text: t('Akıllı Next'), ...flip('smartNext', cancelDiscovery) }] : []),
     {
       text: t('Şarkı bildirimi'),
       checked: settings.notify,
@@ -758,6 +800,7 @@ $('toggle').onclick = () => {
   if (station) play(station);
 };
 $('previous').onclick = () => step(-1);
+$('discover').onclick = discover;
 $('next').onclick = () => step(1);
 $('volume').oninput = () => setVolume(Number($('volume').value));
 $('open-search').onclick = () => open('search');

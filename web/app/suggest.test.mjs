@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { balanced, best, info, liked, profile, record, sameAs } from './suggest.js';
+import { balanced, best, info, liked, nextPick, profile, record, sameAs } from './suggest.js';
 
 test('info keeps only what has the right shape', () => {
   assert.deepEqual(info('tr', ' Pop ,, a\tb ,x,y,z,w'), { country: 'TR', tags: ['pop', 'a b', 'x', 'y', 'z'] });
@@ -48,4 +48,13 @@ test('picks drop talk, weak streams, listed and second copies', () => {
   const picks = best(all, [['rock', 1]], [{ name: 'mine', url: 'x' }], 'TR');
   assert.deepEqual(picks.map((f) => f.station.url), ['u1']);
   assert.equal(sameAs('Rock FM (128k)'), 'rock');
+});
+
+test('discovery starts at the top, wraps and never replays the only pick', () => {
+  const picks = ['a', 'b', 'c'].map((url) => ({ station: { url } }));
+  assert.equal(nextPick(picks, 'listed'), picks[0]);
+  assert.equal(nextPick(picks, 'a'), picks[1]);
+  assert.equal(nextPick(picks, 'c'), picks[0]);
+  assert.equal(nextPick([picks[0]], 'a'), undefined);
+  assert.equal(nextPick([], 'a'), undefined);
 });

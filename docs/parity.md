@@ -7,6 +7,7 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 
 | Windows davranışı | Android | Web | iOS |
 |---|---|---|---|
+| Keşfet ve isteğe bağlı Akıllı Next (Windows’ta yok) | ○ | ✓ Öneri izni gerekir. Next varsayılan olarak listedeki sırayı izler. | ○ |
 | Aramada dokunma dinler, `+` ekler, sayfa açık kalır | ✓ (TV: OK'e uzun bas) | ✓ (`+` TV’de sağ ok ile) | ○ |
 | Denenen istasyonu ana ekrandan ekleme (Windows'ta yok) | ✓ | ✓ | ○ |
 | Yazarken arama, tek harfte beklemek | ✓ | ✓ | ○ |

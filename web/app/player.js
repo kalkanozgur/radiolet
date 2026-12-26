@@ -53,7 +53,7 @@ async function icy(url) {
  * `changed` follows every change, `heard` every new song, `minute` every minute of sound.
  * `isName` says whether a title only repeats the station's name.
  */
-export function createPlayer(audio, { changed, heard, minute, isName, step }) {
+export function createPlayer(audio, { changed, heard, minute, isName, step, cancelDiscovery }) {
   const state = { station: null, status: 'stopped', noAnswer: false, song: '', cover: '', sleepAt: 0 };
   let feed = null; // stops our own HLS reader
   let retry = 0;
@@ -103,6 +103,7 @@ export function createPlayer(audio, { changed, heard, minute, isName, step }) {
   }
 
   function play(station) {
+    cancelDiscovery();
     Object.assign(state, { station, song: '', cover: '', logo: '', noAnswer: false });
     round++;
     since = 0;
@@ -116,6 +117,7 @@ export function createPlayer(audio, { changed, heard, minute, isName, step }) {
   // The address stays loaded: without it the media card goes away and the next play key
   // reaches some other player. A live stream is loaded again on the next play.
   function stop() {
+    cancelDiscovery();
     round++;
     reset();
     since = 0;
