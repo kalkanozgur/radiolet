@@ -9,7 +9,7 @@ class StationsTest {
     fun parsesOnlyValidLines() {
         val text = "\uFEFF# not | http://x\r\nA | http://a/;\r\nboş\nB | file:///c:/x\n | http://c\n"
         assertEquals(listOf(Station("A", "http://a/;")), Stations.parse(text))
-        assertEquals(5, Stations.parse(Stations.DEFAULTS).size)
+        assertEquals(9, Stations.parse(Stations.DEFAULTS).size)
     }
 
     @Test

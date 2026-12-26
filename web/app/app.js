@@ -4,7 +4,7 @@ import { setLanguage, t } from './i18n.js';
 import { heard as addHeard, searchWords, toggled } from './logic.js';
 import { directory, facts } from './net.js';
 import { createPlayer } from './player.js';
-import { best, DEFAULT_TAGS, ENOUGH_MINUTES, info, liked, profile, record, today } from './suggest.js';
+import { best, DEFAULT_INFO, ENOUGH_MINUTES, info, liked, profile, record, today } from './suggest.js';
 import { arrows, ask, element, icon, menu, toast } from './ui.js';
 
 // Same order as the Windows app; `settings.service` is a position in this list.
@@ -87,7 +87,7 @@ const net = directory(clean);
 
 function known() {
   // The stations every new list starts with are all Turkish.
-  const defaults = core.parse(core.defaults()).map((s, i) => [s.url, info('TR', DEFAULT_TAGS[i])]);
+  const defaults = core.parse(core.defaults()).map((s, i) => [s.url, info(...DEFAULT_INFO[i])]);
   return { ...Object.fromEntries(defaults), ...read('info', {}) };
 }
 const learn = (url, what) => write('info', { ...read('info', {}), [url]: what });

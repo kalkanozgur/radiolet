@@ -9,11 +9,15 @@ struct Station: Codable, Equatable, Identifiable {
 /// Same list as android/.../Stations.kt and software/src/stations.rs.
 enum Stations {
     static let defaults: [Station] = [
-        Station(name: "Metro FM", url: "http://22193.live.streamtheworld.com/METRO_FMAAC_SC"),
-        Station(name: "Virgin Radio Türkiye", url: "http://29103.live.streamtheworld.com/VIRGIN_RADIO_SC"),
-        Station(name: "Süper FM", url: "http://25603.live.streamtheworld.com/SUPER_FMAAC_SC"),
-        Station(name: "Radyo Fenomen", url: "https://live.radyofenomen.com/fenomen/128/icecast.audio"),
-        Station(name: "Kral FM", url: "https://dygedge2.radyotvonline.net/kralfm/playlist.m3u8"),
+        Station(name: "Radio Paradise Rock", url: "https://stream.radioparadise.com/rock-192"),
+        Station(name: "ROCK FM", url: "https://rockfm.rockfm.com.tr:9450/stream"),
+        Station(name: "Rock Antenne Classic", url: "https://stream.rockantenne.de/classic-perlen/stream/mp3"),
+        Station(name: "SomaFM Left Coast 70s", url: "https://ice2.somafm.com/seventies-128-mp3"),
+        Station(name: "SomaFM Underground 80s", url: "https://ice6.somafm.com/u80s-128-mp3"),
+        Station(name: "Radyo Eksen", url: "https://dygedge.radyotvonline.net/radyoeksen/playlist.m3u8"),
+        Station(name: "Türk Rock FM", url: "https://yayin5.radyohizmeti.com/8090/stream;"),
+        Station(name: "Radyo Sputnik", url: "https://icecast-rian.cdnvideo.ru/voicestm"),
+        Station(name: "CGTN Türk Radyo", url: "https://criturk.radyotvonline.net/"),
     ]
 
     /// Typed or downloaded name and address, cleaned; nil when it would not play.

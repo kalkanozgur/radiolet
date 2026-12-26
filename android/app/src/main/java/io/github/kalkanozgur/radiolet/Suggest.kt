@@ -46,8 +46,19 @@ object Suggest {
     private val NOISE =
         setOf("radio", "radyo", "fm", "hd", "hq", "mp3", "aac", "kbps", "live", "64", "128", "192", "320")
 
-    /** Genres of the stations in [Stations.DEFAULTS], in the same order. */
-    private val DEFAULT_TAGS = listOf("pop", "pop,rock", "turkish pop", "pop", "turkish pop,arabesk")
+    /** Country and genres of the stations in [Stations.DEFAULTS], in the same order. */
+    private val DEFAULT_INFO = listOf(
+        "US" to "rock,classic rock",
+        "TR" to "rock,classic rock",
+        "DE" to "classic rock,rock",
+        "US" to "classic rock,70s",
+        "US" to "new wave,80s",
+        "TR" to "alternative,rock",
+        "TR" to "turkish rock,rock",
+        // News: no genre, so talk does not enter the suggestions.
+        "TR" to "",
+        "TR" to "",
+    )
 
     private fun log(context: Context) = File(context.filesDir, "listening.txt")
 
@@ -83,9 +94,8 @@ object Suggest {
 
     @Synchronized
     fun info(context: Context): Map<String, Info> {
-        // The stations every new list starts with are all Turkish.
-        val known = Stations.parse(Stations.DEFAULTS).zip(DEFAULT_TAGS)
-            .associate { (station, tags) -> station.url to Info.of("TR", tags) }.toMutableMap()
+        val known = Stations.parse(Stations.DEFAULTS).zip(DEFAULT_INFO)
+            .associate { (station, info) -> station.url to Info.of(info.first, info.second) }.toMutableMap()
         try {
             for (line in infoFile(context).readLines()) {
                 val part = line.split('\t')
