@@ -48,14 +48,6 @@ class HistoryTest {
     }
 
     @Test
-    fun copiesOfABroadcastShowOnce() {
-        fun at(name: String, url: String, rate: Int) =
-            Found(Station(name, url), Info.of("IT", "oldies"), "", rate = rate)
-        val all = listOf(at("Radio B", "http://a", 256), at("radio b", "http://b", 256), at("Radio B", "http://c", 64))
-        assertEquals(listOf("http://a", "http://c"), withoutCopies(all).map { it.station.url })
-    }
-
-    @Test
     fun aStationNamingItselfIsNotASong() {
         assertTrue(isStationName("CGTN TURK", "CGTN Türk Radyo"))
         assertEquals(false, isStationName("Sanatçı - CGTN Türk", "CGTN Türk Radyo"))

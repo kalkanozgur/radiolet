@@ -170,7 +170,8 @@ class SearchActivity : Activity() {
                 row.findViewById<ImageButton>(R.id.plus).run {
                     visibility = if (remote || item.station.url in mine) View.GONE else View.VISIBLE
                     contentDescription = getString(R.string.add_found, item.station.name)
-                    setOnClickListener { add(item) }
+                    // A bare add() is the adapter's own: it only repeats the row.
+                    setOnClickListener { this@SearchActivity.add(item) }
                 }
                 return row
             }
