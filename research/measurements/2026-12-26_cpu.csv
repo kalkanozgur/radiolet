@@ -1,0 +1,6 @@
+app,station,panel,seconds,cpu_pct_one_core,parts_5s,private_mb
+radiolet-a1ee855,Radyo Sputnik,open,15,1.45,1.25/1.88/1.25,11.2
+radiolet-a1ee855,Radyo Sputnik,closed,15,1.56,2.49/1.25/0.94,11.1
+radiolet-a1ee855,SomaFM Left Coast 70s,open,15,1.77,1.56/2.50/1.25,12.2
+radiolet-a1ee855,SomaFM Left Coast 70s,closed,15,1.25,1.87/1.25/0.62,12.1
+radiolet-a1ee855,e2e.ps1,open,8,2.15,,12.9
