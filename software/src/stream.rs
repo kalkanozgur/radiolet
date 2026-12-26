@@ -321,7 +321,11 @@ impl Reader {
         {
             return Err(Error::from_hresult(E_FAIL));
         }
-        let mut titles = Titles::new(net::title_interval(&response)? as usize);
+        let interval = net::title_interval(&response)? as usize;
+        if interval == 0 {
+            crate::post(self.player.hwnd, crate::WM_NO_SONG, id);
+        }
+        let mut titles = Titles::new(interval);
         let input = response.Content()?.ReadAsInputStreamAsync()?.join()?;
         let buffer = Buffer::Create(16384)?;
         let (mut audio, mut chunk) = (Vec::new(), Chunk::default());

@@ -179,6 +179,8 @@ $seen = foreach ($i in 1..10) {
   Command $main 101
   Command $main 1015; Start-Sleep 3; Screenshot $panel panel-scrolling
   Start-Sleep 2; Check 'song title shows in the panel' ((Status) -eq 'Şarkı & 1') (Status)
+  $marks = Get-Content "$Out\appdata\radiolet\songs.txt" -Raw; Check 'titled station is marked as sending song names' ($marks -match '/titled\t1') $marks
+  Check 'a station without titles is marked too' ($marks -match '/live\t0') $marks
   Check 'and its artist on the line below' ([U]::Text([U]::GetDlgItem($panel, 39)) -match 'sanatçı topluluğu$')
   Check 'song button and its service arrow show' ([U]::IsWindowVisible([U]::GetDlgItem($panel, 16)) -and [U]::IsWindowVisible([U]::GetDlgItem($panel, 20))); Screenshot $panel panel-song
   Command $panel 2; $told = ''; foreach ($i in 1..15) { Start-Sleep 1; $told = "$(Toasts)"; if ($told -match 'Şarkı &amp; 2') { break } }

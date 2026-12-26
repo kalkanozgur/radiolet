@@ -4,6 +4,7 @@ Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 ## Yayınlanmadı
 - Android: arama sonucuna dokununca listeye eklemeden dinlenir (ekleme: artı, TV’de OK’e uzun basma); yazarken arar; "Açılınca çal" ayarı; İngilizce arayüz (cihaz dili Türkçe değilse).
 - İlk açılış listesi (tüm platformlar): pop/arabesk yerine rock — Radio Paradise Rock, ROCK FM, Rock Antenne Classic, SomaFM Left Coast 70s ve Underground 80s, Radyo Eksen, Türk Rock FM; haber için Radyo Sputnik ve CGTN Türk. "Önerilen" de buna göre başlar.
+- Windows: aramada, daha önce dinlenen istasyonun satırında şarkı adı gönderip göndermediği yazar (`songs.txt`).
 - iOS: yayın kopunca ve görüşme bitince kendiliğinden yeniden bağlanır, 30 dk sonra vazgeçer; kulaklık çıkınca susar.
 - Web arayüzü Android telefon ve TV ekranlarıyla aynı: ana ekran, arama (Önerilen/Popüler), geçmiş, istasyon menüsü, uyku zamanlayıcısı, ayarlar, kumanda düzeni (`?tv=1`).
 - Web arayüzü: İngilizce (tarayıcı diline göre veya ayar menüsünden).

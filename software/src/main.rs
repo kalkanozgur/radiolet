@@ -14,6 +14,7 @@ mod settings;
 mod stations;
 mod stream;
 mod suggest;
+mod titles;
 mod tray;
 mod update;
 
@@ -62,6 +63,8 @@ const WM_MEDIA_KEY: u32 = WM_APP + 5;
 const WM_TOAST: u32 = WM_APP + 6;
 const WM_ART: u32 = WM_APP + 7;
 const WM_LOGOS: u32 = WM_APP + 8;
+/// The playing station sends no song names at all.
+const WM_NO_SONG: u32 = WM_APP + 9;
 
 const TIMER_WATCHDOG: usize = 1;
 const TIMER_BLINK: usize = 2;
@@ -500,7 +503,7 @@ fn post(hwnd: isize, msg: u32, id: u32) {
 fn watch_song(id: u32, url: &str, hwnd: isize) {
     while PLAY_ID.load(SeqCst) == id {
         match net::song_title(url) {
-            Ok(None) => return,
+            Ok(None) => return post(hwnd, WM_NO_SONG, id),
             Ok(Some(title)) => {
                 let mut song = lock(&SONG);
                 if PLAY_ID.load(SeqCst) == id && *song != title {
@@ -608,6 +611,15 @@ fn command(cmd: usize) {
     }
 }
 
+/// Remembers what the playing station does about song names, for the search results.
+fn note_titles(sends: bool) {
+    let url = app(|a| a.current.as_ref().map(|s| s.url.clone()));
+    if url.is_some_and(|url| titles::mark(&url, sends)) {
+        let search = app(|a| a.search);
+        search::relabel_rows(search);
+    }
+}
+
 extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
     match msg {
@@ -677,6 +689,10 @@ extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
             });
             refresh();
             let song = lock(&SONG).clone();
+            // A dash marks a song; a slogan alone proves nothing.
+            if song.contains(" - ") {
+                note_titles(true);
+            }
             // Station names and slogans have no dash; only songs are worth asking about.
             if details && song.contains(" - ") {
                 art::fetch(wp.0 as u32, song, hwnd);
@@ -684,6 +700,7 @@ extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
                 popup::song_changed(false);
             }
         }
+        WM_NO_SONG if wp.0 as u32 == PLAY_ID.load(SeqCst) => note_titles(false),
         WM_ART if wp.0 as u32 == PLAY_ID.load(SeqCst) => {
             let found = lock(&art::FOUND).take();
             let current = lock(&SONG).clone();
