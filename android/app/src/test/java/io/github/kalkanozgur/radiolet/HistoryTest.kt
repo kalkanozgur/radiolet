@@ -48,6 +48,14 @@ class HistoryTest {
     }
 
     @Test
+    fun suggestionsMixHomeAndAbroad() {
+        fun of(country: String, n: Int) = List(n) { Found(Station("S", "http://$country$it"), Info.of(country, "rock")) }
+        val countries = Suggest.balanced(of("TR", 6) + of("US", 6), "TR").map { it.info.country }
+        assertEquals(List(4) { "TR" } + List(3) { "US" }, countries)
+        assertEquals(4, Suggest.balanced(of("TR", 6), "TR").size)
+    }
+
+    @Test
     fun aStationNamingItselfIsNotASong() {
         assertTrue(isStationName("CGTN TURK", "CGTN Türk Radyo"))
         assertEquals(false, isStationName("Sanatçı - CGTN Türk", "CGTN Türk Radyo"))

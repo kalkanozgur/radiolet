@@ -47,9 +47,11 @@ picture 1-main
 gone 'Add this station'
 
 tap 'content-desc="Find stations"'
-sleep 2
+see 'Turn on' # suggestions wait for a yes
+picture 2-asked
 adb shell input text bergam
 if wait_for 'Radio Bergamo' 25; then
+    see 'Stations: '
     # A tap listens and changes nothing else.
     tap 'text="Radio Bergamo'
     see 'Playing ·'
@@ -70,10 +72,30 @@ if wait_for 'Radio Bergamo' 25; then
         see 'In the list: '
         picture 4-added
     fi
+    tap 'text="United States'
+    see 'text="US"'
+    picture 5-home
+    adb shell input keyevent DEL DEL DEL DEL DEL DEL
+    tap 'Turn on'
+    see 'From your stations: '
+    picture 6-suggested
 else
     echo 'the directory did not answer: search not tried'
     picture 2-no-answer
 fi
+
+adb shell am force-stop "$app"
+adb shell am start -W -n "$app/.MainActivity"
+tap 'content-desc="Settings"'
+see 'Search songs on'
+picture 7-settings
+adb shell input swipe 500 1800 500 400
+see 'radio-browser.info'
+picture 8-about
+adb shell input keyevent BACK
+tap 'content-desc="History"'
+sleep 2
+picture 9-history
 
 adb logcat -d -b crash > "$out/crash.txt"
 if grep -A 20 "Process: $app" "$out/crash.txt"; then exit 1; fi

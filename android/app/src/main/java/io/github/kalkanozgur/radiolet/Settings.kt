@@ -1,10 +1,16 @@
 package io.github.kalkanozgur.radiolet
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import kotlin.concurrent.thread
 
 /** Choices kept between starts. */
 object Settings {
@@ -22,7 +28,17 @@ object Settings {
     /** The order of the menu, as on Windows; what is stored are positions in [SERVICES]. */
     val MENU = listOf(2, 1, 0, 3, 4, 5, 6)
 
+    private const val YOUTUBE = 1
     private const val SPOTIFY = 2
+
+    /** Spotify, Apple Music, Qobuz: what no shop has is not worth looking up there. */
+    private val SHOPS = setOf(SPOTIFY, 3, 6)
+
+    /** A search waits for the catalogue's answer. */
+    private var asking = false
+
+    /** Tell about newer versions without being asked. */
+    const val UPDATES = "update_check"
 
     /** Ask Deezer for cover, genre and year of each song. */
     const val COVERS = "covers"
@@ -38,7 +54,15 @@ object Settings {
     /** Start the last station when the app is opened; the one choice that starts off. */
     const val PLAY_ON_OPEN = "play_on_open"
 
-    fun on(context: Context, key: String) = state(context).getBoolean(key, key != PLAY_ON_OPEN)
+    fun on(context: Context, key: String) = state(context).getBoolean(
+        key,
+        when (key) {
+            PLAY_ON_OPEN -> false
+            // Asked for on the search page; older versions kept it unasked, and there it stays on.
+            LISTENING -> Suggest.hasLog(context)
+            else -> true
+        },
+    )
 
     fun set(context: Context, key: String, value: Boolean) = state(context).edit().putBoolean(key, value).apply()
 
@@ -53,18 +77,45 @@ object Settings {
         return words(song.replace(Regex("\\([^()]*\\)?|\\[[^\\[\\]]*]?"), " ")).ifEmpty { words(song) }
     }
 
-    fun searchSong(context: Context, song: String, service: Int = service(context)) {
-        val words = Uri.encode(searchWords(song))
-        fun open(address: String) = try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address)))
-            true
-        } catch (_: ActivityNotFoundException) {
-            false
+    /** Looks a song up on the chosen service, or on YouTube when record shops do not know it. */
+    fun searchSong(activity: Activity, song: String, service: Int = service(activity)) {
+        val words = searchWords(song)
+        if (service !in SHOPS) return openSearch(activity, service, words)
+        if (asking) return
+        asking = true
+        val answer = FutureTask { isReleased(words) }
+        thread(block = answer::run)
+        thread {
+            // Slow or failed: go by the person's choice.
+            val known = try {
+                answer.get(3, TimeUnit.SECONDS)
+            } catch (_: ExecutionException) {
+                true
+            } catch (_: TimeoutException) {
+                true
+            }
+            activity.runOnUiThread {
+                asking = false
+                if (!activity.isFinishing) openSearch(activity, if (known) service else YOUTUBE, words)
+            }
         }
+    }
+
+    private fun openSearch(context: Context, service: Int, words: String) {
+        val encoded = Uri.encode(words)
         // Spotify's own address goes straight into the app, with the words filled in.
-        if (service == SPOTIFY && open("spotify:search:$words")) return
-        if (!open(SERVICES[service].second + words)) {
-            Toast.makeText(context, R.string.no_browser, Toast.LENGTH_LONG).show()
-        }
+        if (service == SPOTIFY && open(context, "spotify:search:$encoded")) return
+        openWeb(context, SERVICES[service].second + encoded)
+    }
+
+    fun openWeb(context: Context, address: String) {
+        if (!open(context, address)) Toast.makeText(context, R.string.no_browser, Toast.LENGTH_LONG).show()
+    }
+
+    private fun open(context: Context, address: String) = try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address)))
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
     }
 }

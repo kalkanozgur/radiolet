@@ -1,11 +1,15 @@
 package io.github.kalkanozgur.radiolet
 
 import android.app.Activity
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Bundle
+import android.util.LruCache
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.ListView
 import android.widget.TextView
 
@@ -14,6 +18,9 @@ class HistoryActivity : Activity() {
     private var favorites = false
     private var shown = emptyList<Heard>()
     private var liked = emptySet<String>()
+
+    /** A few screens of covers by song; each is 96 pixels square. */
+    private val covers = LruCache<String, Bitmap>(40)
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -88,6 +95,11 @@ class HistoryActivity : Activity() {
         override fun getView(position: Int, old: View?, parent: ViewGroup): View {
             val row = old ?: layoutInflater.inflate(R.layout.row_song, parent, false)
             val heard = shown[position]
+            val cover = covers[heard.song]
+                ?: BitmapFactory.decodeFile(Covers.file(this@HistoryActivity, heard.song).path)
+                    ?.also { covers.put(heard.song, it) }
+            row.findViewById<ImageView>(R.id.picture).setImageBitmap(cover)
+            row.findViewById<TextView>(R.id.badge).text = if (cover == null) heard.station.take(1).uppercase() else ""
             row.findViewById<TextView>(R.id.name).text = heard.song
             row.findViewById<TextView>(R.id.detail).text =
                 listOf(heard.station, heard.facts, heard.time.drop(5)).filter(String::isNotEmpty).joinToString(" · ")

@@ -29,6 +29,16 @@
         android:maxLines="2"
         android:textColor="@color/station" />
 
+    <ImageView
+        android:id="@+id/note"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_marginEnd="8dp"
+        android:contentDescription="@string/sends_songs"
+        android:src="@drawable/ic_note"
+        android:visibility="gone" />
+
     <!-- The row blocks its focus: a focusable child would swallow taps on the row, and ImageButton
          ignores focusable="false". Described in code. -->
     <ImageButton

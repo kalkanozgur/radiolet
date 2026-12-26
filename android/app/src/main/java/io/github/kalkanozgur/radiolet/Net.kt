@@ -57,7 +57,9 @@ private fun found(url: String): List<Found> {
 
 private fun inCountry(country: String) = if (country.isEmpty()) "" else "&countrycode=" + encode(country)
 
-fun searchStations(query: String): List<Found> = found(SEARCH + "100&name=" + encode(query))
+/** By name, everywhere or in one [country]. */
+fun searchStations(query: String, country: String): List<Found> =
+    found(SEARCH + "100&name=" + encode(query) + inCountry(country))
 
 /** The most played stations of a country. */
 fun popularStations(country: String): List<Found> = found(SEARCH + "40" + inCountry(country))

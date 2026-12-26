@@ -60,6 +60,7 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
     private var antennaState = 0
     private var shownPicture: ByteArray? = null
     private var info = emptyMap<String, Info>()
+    private var singing = emptySet<String>()
     private val logos = HashMap<String, ByteArray?>()
     private val remote by lazy { resources.getBoolean(R.bool.remote) }
     private var stations = emptyList<Station>()
@@ -95,7 +96,9 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
         badge = findViewById(R.id.badge)
         picture = findViewById(R.id.picture)
         antenna = findViewById(R.id.antenna)
-        findViewById<View>(R.id.menu).setOnClickListener { openSettings(it) }
+        findViewById<View>(R.id.menu).setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
         findViewById<View>(R.id.previous).setOnClickListener { controller?.seekToPrevious() }
         findViewById<View>(R.id.next).setOnClickListener { controller?.seekToNext() }
         findViewById<View>(R.id.history).setOnClickListener {
@@ -104,7 +107,7 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
         findViewById<View>(R.id.like).setOnClickListener { controller?.sendCustomCommand(LIKE, Bundle.EMPTY) }
         findViewById<View>(R.id.find).setOnClickListener { song()?.let { Settings.searchSong(this, it) } }
         findViewById<View>(R.id.service).setOnClickListener { openServices(it) }
-        Update.check(this, asked = false)
+        if (Settings.on(this, Settings.UPDATES)) Update.check(this, asked = false)
         // With nothing loaded the service starts the last station.
         toggle.setOnClickListener { controller?.run { if (playWhenReady) pause() else play() } }
         list = findViewById(R.id.list)
@@ -239,6 +242,7 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
             connectingSince = time
             status.postDelayed(::show, NO_ANSWER_MS)
         }
+        singing = Titles.known(this)
         val item = player?.currentMediaItem
         // A station being tried out from the search is not in the list.
         val tried = unlisted()
@@ -370,29 +374,6 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
         }
     }
 
-    private fun openSettings(anchor: View) {
-        PopupMenu(this, anchor).apply {
-            fun item(text: Int, key: String, off: () -> Unit = {}) {
-                val added = menu.add(text).setCheckable(true).setChecked(Settings.on(this@MainActivity, key))
-                added.setOnMenuItemClickListener {
-                    Settings.set(this@MainActivity, key, !it.isChecked)
-                    // Switching a history off also deletes it.
-                    if (it.isChecked) off()
-                    true
-                }
-            }
-            item(R.string.play_on_open, Settings.PLAY_ON_OPEN)
-            item(R.string.covers, Settings.COVERS)
-            item(R.string.keep_songs, Settings.SONG_HISTORY) { History.clear(this@MainActivity) }
-            item(R.string.keep_listening, Settings.LISTENING) { Suggest.forget(this@MainActivity) }
-            menu.add(R.string.check_update).setOnMenuItemClickListener {
-                Update.check(this@MainActivity, asked = true)
-                true
-            }
-            show()
-        }
-    }
-
     private fun copySong() {
         getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, song() ?: title.text))
         // Newer versions show it themselves.
@@ -502,6 +483,7 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
                 isActivated = isPlaying(station)
                 contentDescription = if (isActivated) getString(R.string.row_playing, station.name) else null
             }
+            row.findViewById<View>(R.id.note).visibility = if (station.url in singing) View.VISIBLE else View.GONE
             row.findViewById<View>(R.id.more).apply {
                 contentDescription = getString(R.string.more, station.name)
                 setOnClickListener { openMenu(it, position) }

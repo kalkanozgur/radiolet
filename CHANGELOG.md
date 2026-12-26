@@ -2,6 +2,13 @@
 Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 
 ## Yayınlanmadı
+- Android: ayarlar ayrı sayfada; Hakkında bölümü ve "Yeni sürümü haber ver" anahtarı.
+- Android: geçmişte ve favorilerde şarkı kapakları (küçük, yalnız listedekiler saklanır).
+- Android: Spotify, Apple Music ve Qobuz'da olmayan şarkı YouTube'da aranır.
+- Android: 15 sn veri göndermeyen yayına yeniden bağlanılır.
+- Android: arama Windows gibi: ülke süzgeci, sonuç sayısı ve önerinin nedeni, ülke rozeti, çalan vurgusu, beklerken solan liste ve 15 sn'de vazgeçme, tek harfte bekleme.
+- Android: şarkı adı gönderdiği dinlerken öğrenilen istasyonların sağında ♪.
+- Android: öneriler yeni kurulumda izinle açılır (kullananlarda açık kalır); en çok 7, yurt içi ve dışı dengeli, 6 saat saklanır.
 - Android: aramada `+` istasyonu ekler ve arama açık kalır (Windows gibi); eklenen satır ✓ olur. Denenen ama listede olmayan istasyon ana ekranda "Bu istasyonu listeye ekle" ile eklenir. Böyle bir istasyondan önceki/sonraki listenin başına gider.
 - Android: aramadaki `+` istasyonu listeye ekler (ekranda satırı çoğaltıyor, kaydetmiyordu).
 - Android: uygulama son uygulamalardan kaydırılınca radyo da kapanır (ana ekrana dönünce ve ekran kilitliyken çalmaya devam eder).

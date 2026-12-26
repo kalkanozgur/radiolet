@@ -4,45 +4,69 @@ import android.app.Activity
 import android.content.ComponentName
 import android.graphics.Typeface
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.KeyEvent
+import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
-import android.widget.ArrayAdapter
+import android.widget.BaseAdapter
+import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.ListView
 import android.widget.TextView
-import android.text.Editable
-import android.text.TextWatcher
-import android.view.View
+import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
-import java.util.Locale
 import org.json.JSONException
 import java.io.IOException
+import java.util.Locale
 import kotlin.concurrent.thread
 
-/** As long as the Windows app waits after the last typed letter. */
+/* The waits of the Windows app (software/src/search.rs). */
 private const val TYPING_MS = 400L
 
+/** An answer this quick shows no sign of waiting, which would only flicker. */
+private const val FADE_MS = 300L
+private const val SLOW_MS = 3_000L
+private const val GIVE_UP_MS = 15_000L
+
 /** Finds stations: a tap listens to one, the plus puts it in the list; the page stays open for both. */
-class SearchActivity : Activity() {
+class SearchActivity : Activity(), Player.Listener {
+    /** Stations, and what the line above them says. */
+    private class Answer(val found: List<Found>, val line: String)
+
     private lateinit var query: EditText
     private lateinit var status: TextView
     private lateinit var list: ListView
+    private lateinit var first: Button
+    private lateinit var second: Button
+    private lateinit var allow: View
     private var searchId = 0
-    private var suggesting = true
+
+    /** With an empty box: the popular stations instead of the suggested ones. */
+    private var popular = false
+
+    /** For typed words: only stations of this country. */
+    private var homeOnly = false
     private val remote by lazy { resources.getBoolean(R.bool.remote) }
     private var connection: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
+    private var results = emptyList<Found>()
 
-    /** The addresses in the list, for the mark on the results. */
+    /** The addresses in the list, and those heard to name their songs, for the marks on the results. */
     private var mine = emptySet<String>()
-
-    /** The result being listened to. */
-    private var tried: String? = null
+    private var singing = emptySet<String>()
     private val typed = Runnable { search(false) }
+    private val fade = Runnable { list.alpha = 0.4f }
+    private val slow = Runnable { status.setText(R.string.slow) }
+    private val giveUp = Runnable {
+        searchId++
+        endWait()
+        status.setText(R.string.search_failed)
+    }
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -50,29 +74,37 @@ class SearchActivity : Activity() {
         query = findViewById(R.id.query)
         status = findViewById(R.id.status)
         list = findViewById(R.id.list)
+        first = findViewById(R.id.first)
+        second = findViewById(R.id.second)
+        allow = findViewById(R.id.allow)
+        list.adapter = rows
         // Enter on a keyboard or a remote reports both its press and its release.
         query.setOnEditorActionListener { _, _, key ->
             if (key == null || key.action == KeyEvent.ACTION_DOWN) search(true)
             true
         }
-        list.setOnItemClickListener { _, _, position, _ -> listen(list.getItemAtPosition(position) as Found) }
+        list.setOnItemClickListener { _, _, position, _ -> listen(results[position]) }
         // A remote cannot reach the plus inside a row.
         list.setOnItemLongClickListener { _, _, position, _ ->
-            add(list.getItemAtPosition(position) as Found)
+            add(results[position])
             true
         }
-        findViewById<View>(R.id.suggested).setOnClickListener { browse(true) }
-        findViewById<View>(R.id.popular).setOnClickListener { browse(false) }
+        first.setOnClickListener { choose(false) }
+        second.setOnClickListener { choose(true) }
+        allow.setOnClickListener {
+            Settings.set(this, Settings.LISTENING, true)
+            search(false)
+        }
         // Emptying the box brings the two lists back.
         query.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(text: CharSequence, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(text: CharSequence, start: Int, before: Int, count: Int) = Unit
             override fun afterTextChanged(text: Editable) {
                 query.removeCallbacks(typed)
-                if (text.isEmpty()) browse(suggesting) else query.postDelayed(typed, TYPING_MS)
+                query.postDelayed(typed, if (text.isEmpty()) 0 else TYPING_MS)
             }
         })
-        browse(true)
+        search(false)
     }
 
     override fun onStart() {
@@ -81,7 +113,10 @@ class SearchActivity : Activity() {
         val future = MediaController.Builder(this, token).buildAsync()
         connection = future
         future.addListener({
-            if (connection === future && !future.isCancelled) controller = future.get()
+            if (connection === future && !future.isCancelled) {
+                controller = future.get().also { it.addListener(this) }
+                mark()
+            }
         }, Runnable::run)
     }
 
@@ -93,8 +128,27 @@ class SearchActivity : Activity() {
         super.onStop()
     }
 
+    override fun onDestroy() {
+        searchId++
+        endWait()
+        super.onDestroy()
+    }
+
+    /** Another station, or its first song. */
+    override fun onEvents(player: Player, events: Player.Events) = mark()
+
+    private fun mark() {
+        mine = Stations.load(this).map { it.url }.toSet()
+        singing = Titles.known(this)
+        rows.notifyDataSetChanged()
+    }
+
+    private fun isPlaying(found: Found) =
+        controller?.run { playWhenReady && currentMediaItem?.mediaId == found.station.url } == true
+
     private fun listen(found: Found) {
         val player = controller ?: return
+        if (isPlaying(found)) return
         val station = Bundle().apply {
             putString(PREVIEW_NAME, found.station.name)
             putString(PREVIEW_URL, found.station.url)
@@ -102,8 +156,6 @@ class SearchActivity : Activity() {
         player.sendCustomCommand(PREVIEW, station)
         // Kept, so that its country and genres are known if it is added later.
         Suggest.learn(this, found.station.url, found.info)
-        tried = found.station.url
-        (list.adapter as ArrayAdapter<*>).notifyDataSetChanged()
     }
 
     private fun add(found: Found) {
@@ -117,79 +169,145 @@ class SearchActivity : Activity() {
         Suggest.learn(this, station.url, found.info)
         // What is on already goes on; from now on it is a station of the list.
         if (controller?.currentMediaItem?.mediaId == station.url) Stations.saveLast(this, station.url)
-        mine = mine + station.url
         status.text = getString(R.string.listed, station.name)
-        (list.adapter as ArrayAdapter<*>).notifyDataSetChanged()
+        mark()
     }
 
     private fun country() = Locale.getDefault().country
 
-    /** The suggestions from what was heard, or the most played stations here. */
-    private fun browse(suggestions: Boolean) {
-        suggesting = suggestions
-        val country = country()
-        load { if (suggestions) Suggest.picks(this, country) else popularStations(country) }
+    private fun words() = query.text.trim().toString()
+
+    /** The buttons under the box are tabs while it is empty, and a country filter for a search. */
+    private fun showTabs() {
+        val empty = words().isEmpty()
+        val home = Locale.Builder().setRegion(country()).build().displayCountry
+        first.setText(if (empty) R.string.suggested else R.string.all_songs)
+        second.text = when {
+            !empty -> home
+            home.isEmpty() -> getString(R.string.popular)
+            else -> getString(R.string.popular_in, home)
+        }
+        second.visibility = if (empty || home.isNotEmpty()) View.VISIBLE else View.GONE
+        val chosen = if (empty) popular else homeOnly
+        first.isActivated = !chosen
+        second.isActivated = chosen
     }
 
-    /** [submitted] with Enter; otherwise the typing only paused and the keyboard stays. */
+    private fun choose(other: Boolean) {
+        if (words().isEmpty()) popular = other else homeOnly = other
+        // Another tab's rows would look like this one's.
+        show(emptyList())
+        search(false)
+    }
+
+    /** What is typed, or the chosen tab. [submitted] with Enter; else the typing only paused and the keyboard stays. */
     private fun search(submitted: Boolean) {
         query.removeCallbacks(typed)
-        val words = query.text.trim().toString()
-        if (words.isEmpty()) return
+        val words = words()
+        if (words.length == 1) return
+        showTabs()
+        val country = country()
+        val suggesting = words.isEmpty() && !popular
+        // Suggestions are asked for where they would show.
+        val ask = suggesting && !Settings.on(this, Settings.LISTENING)
+        allow.visibility = if (ask) View.VISIBLE else View.GONE
+        if (ask) {
+            searchId++
+            endWait()
+            show(emptyList())
+            status.setText(R.string.suggestions_off)
+            return
+        }
         if (submitted) {
             getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(query.windowToken, 0)
         }
         // With a remote the next press has to land on the results, not in the text box.
-        load(submitted) { searchStations(words) }
+        load(submitted) {
+            when {
+                suggesting -> suggested(country)
+                words.isEmpty() -> Answer(popularStations(country), getString(R.string.most_played))
+                else -> {
+                    val found = searchStations(words, if (homeOnly) country else "")
+                    val line = if (remote) R.string.found_hint else R.string.found
+                    Answer(found, if (found.isEmpty()) "" else getString(line, found.size))
+                }
+            }
+        }
     }
 
-    private fun load(focus: Boolean = false, ask: () -> List<Found>) {
+    private fun suggested(country: String): Answer {
+        val picks = Suggest.picks(this, country)
+        val reason = if (picks.fromList) R.string.by_list else R.string.by_history
+        val line = if (picks.found.isEmpty()) getString(R.string.nothing_yet) else getString(reason, picks.liked)
+        return Answer(picks.found, line)
+    }
+
+    private fun load(focus: Boolean, ask: () -> Answer) {
         val id = ++searchId
+        endWait()
         status.setText(R.string.searching)
-        findViewById<View>(R.id.tabs).visibility = if (query.text.isEmpty()) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.suggested).isActivated = suggesting
-        findViewById<View>(R.id.popular).isActivated = !suggesting
+        list.postDelayed(fade, FADE_MS)
+        list.postDelayed(slow, SLOW_MS)
+        list.postDelayed(giveUp, GIVE_UP_MS)
         thread {
-            var found = emptyList<Found>()
-            val message = try {
-                found = ask()
-                if (found.isEmpty()) getString(R.string.no_result) else ""
+            val answer = try {
+                ask()
             } catch (_: IOException) {
-                getString(R.string.search_failed)
+                Answer(emptyList(), getString(R.string.search_failed))
             } catch (_: JSONException) {
-                getString(R.string.search_failed)
+                Answer(emptyList(), getString(R.string.search_failed))
             }
-            runOnUiThread { if (id == searchId) show(found, message, focus) }
+            runOnUiThread {
+                if (id != searchId) return@runOnUiThread
+                endWait()
+                show(answer.found)
+                status.text = answer.line.ifEmpty { getString(R.string.no_result) }
+                if (focus && answer.found.isNotEmpty()) list.requestFocus()
+            }
         }
     }
 
-    private fun show(found: List<Found>, message: String, focus: Boolean) {
-        status.text = if (remote && found.isNotEmpty()) getString(R.string.found_hint) else message
-        mine = Stations.load(this).map { it.url }.toSet()
-        list.adapter = object : ArrayAdapter<Found>(this, R.layout.row_found, R.id.name, found) {
-            override fun getView(position: Int, old: View?, parent: ViewGroup): View {
-                val row = super.getView(position, old, parent)
-                val item = found[position]
-                val playing = item.station.url == tried
-                row.findViewById<TextView>(R.id.name).run {
-                    text = item.station.name
-                    setTypeface(null, if (playing) Typeface.BOLD else Typeface.NORMAL)
-                }
-                val added = item.station.url in mine
-                val listed = getString(R.string.in_list).takeIf { added }
-                val state = getString(R.string.playing).takeIf { playing }
-                row.findViewById<TextView>(R.id.detail).text =
-                    listOfNotNull(state, item.detail.takeIf(String::isNotEmpty), listed).joinToString(" · ")
-                row.findViewById<ImageButton>(R.id.plus).run {
-                    visibility = if (remote) View.GONE else View.VISIBLE
-                    setImageResource(if (added) R.drawable.ic_check else R.drawable.ic_add)
-                    contentDescription = getString(if (added) R.string.listed else R.string.add_found, item.station.name)
-                    // A bare add() is the adapter's own: it only repeats the row.
-                    setOnClickListener { this@SearchActivity.add(item) }
-                }
-                return row
+    private fun endWait() {
+        for (sign in listOf(fade, slow, giveUp)) list.removeCallbacks(sign)
+        list.alpha = 1f
+    }
+
+    private fun show(found: List<Found>) {
+        results = found
+        mark()
+        list.setSelection(0)
+    }
+
+    private val rows = object : BaseAdapter() {
+        override fun getCount() = results.size
+        override fun getItem(position: Int) = results[position]
+        override fun getItemId(position: Int) = position.toLong()
+
+        override fun getView(position: Int, old: View?, parent: ViewGroup): View {
+            val row = old ?: layoutInflater.inflate(R.layout.row_found, parent, false)
+            val item = results[position]
+            val playing = isPlaying(item)
+            val added = item.station.url in mine
+            row.findViewById<TextView>(R.id.badge).text =
+                item.info.country.ifEmpty { item.station.name.take(1).uppercase(Locale.ROOT) }
+            row.findViewById<TextView>(R.id.name).run {
+                text = item.station.name
+                setTypeface(null, if (playing) Typeface.BOLD else Typeface.NORMAL)
+                isActivated = playing
             }
+            val state = getString(R.string.playing).takeIf { playing }
+            val listed = getString(R.string.in_list).takeIf { added }
+            row.findViewById<TextView>(R.id.detail).text =
+                listOfNotNull(state, item.detail.takeIf(String::isNotEmpty), listed).joinToString(" · ")
+            row.findViewById<View>(R.id.note).visibility =
+                if (item.station.url in singing) View.VISIBLE else View.GONE
+            row.findViewById<ImageButton>(R.id.plus).run {
+                visibility = if (remote) View.GONE else View.VISIBLE
+                setImageResource(if (added) R.drawable.ic_check else R.drawable.ic_add)
+                contentDescription = getString(if (added) R.string.listed else R.string.add_found, item.station.name)
+                setOnClickListener { this@SearchActivity.add(item) }
+            }
+            return row
         }
-        if (focus && found.isNotEmpty()) list.requestFocus()
     }
 }

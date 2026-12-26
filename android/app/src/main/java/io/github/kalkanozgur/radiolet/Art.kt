@@ -81,6 +81,40 @@ fun findTrack(words: String): Track? = try {
     null
 }
 
+/** Whether Deezer's open catalogue knows the song: the shops themselves do not tell a program. */
+@Throws(IOException::class, JSONException::class)
+fun isReleased(words: String): Boolean =
+    deezer("search?limit=1&q=" + URLEncoder.encode(words, "UTF-8")).getInt("total") > 0
+
+/** A file name for something that comes from the network. */
+private fun nameOf(text: String) = MessageDigest.getInstance("SHA-256").digest(text.toByteArray())
+    .take(8).joinToString("") { "%02x".format(it) }
+
+/** Covers of the songs in the history and the favorites, small, for their rows. */
+object Covers {
+    private fun folder(context: Context) = File(context.filesDir, "covers")
+
+    fun file(context: Context, song: String) = File(folder(context), nameOf(song))
+
+    /** Keeps the cover of a song just heard. */
+    fun keep(context: Context, song: String, picture: ByteArray) {
+        prune(context)
+        try {
+            folder(context).mkdirs()
+            file(context, song).writeBytes(small(picture, 96, Bitmap.CompressFormat.JPEG) ?: return)
+        } catch (_: IOException) {
+            return // The row shows the station's letter.
+        }
+        History.changed?.invoke()
+    }
+
+    /** Removes the pictures of songs that are in neither list any more. */
+    fun prune(context: Context) {
+        val wanted = (History.songs(context) + History.favorites(context)).map { nameOf(it.song) }.toSet()
+        folder(context).listFiles()?.filter { it.name !in wanted }?.forEach(File::delete)
+    }
+}
+
 private val failed = HashSet<String>()
 
 /**
@@ -88,14 +122,12 @@ private val failed = HashSet<String>()
  * directory or the picture cannot be reached, the next start asks again.
  */
 fun stationLogo(context: Context, station: Station): ByteArray? {
-    val hash = MessageDigest.getInstance("SHA-256").digest(station.url.toByteArray())
-    val name = hash.take(8).joinToString("") { "%02x".format(it) }
-    val file = File(File(context.cacheDir, "logos").apply { mkdirs() }, name)
+    val file = File(File(context.cacheDir, "logos").apply { mkdirs() }, nameOf(station.url))
     if (file.exists()) return file.readBytes().takeIf { it.isNotEmpty() }
     synchronized(failed) { if (station.url in failed) return null }
     return try {
         val address = logoAddress(station)
-        val logo = address?.let { small(download(it)) }
+        val logo = address?.let { small(download(it), 192, Bitmap.CompressFormat.PNG) }
         file.writeBytes(logo ?: ByteArray(0))
         logo
     } catch (_: IOException) {
@@ -107,12 +139,12 @@ fun stationLogo(context: Context, station: Station): ByteArray? {
 }
 
 /** Decoded no larger than needed, and encoded again, so only a real picture is kept. */
-private fun small(bytes: ByteArray): ByteArray? {
+private fun small(bytes: ByteArray, side: Int, format: Bitmap.CompressFormat): ByteArray? {
     val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, size)
     if (size.outWidth !in 1..MOST_PIXELS || size.outHeight !in 1..MOST_PIXELS) return null
     val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
     val out = ByteArrayOutputStream()
-    Bitmap.createScaledBitmap(bitmap, 192, 192, true).compress(Bitmap.CompressFormat.PNG, 100, out)
+    Bitmap.createScaledBitmap(bitmap, side, side, true).compress(format, 90, out)
     return out.toByteArray()
 }

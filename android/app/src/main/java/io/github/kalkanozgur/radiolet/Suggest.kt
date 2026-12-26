@@ -1,10 +1,12 @@
 package io.github.kalkanozgur.radiolet
 
 import android.content.Context
+import android.os.SystemClock
 import org.json.JSONException
 import java.io.File
 import java.io.IOException
 import java.util.Locale
+import kotlin.concurrent.thread
 import kotlin.math.ln
 import kotlin.math.min
 import kotlin.math.pow
@@ -27,6 +29,9 @@ data class Info(val country: String, val tags: List<String>) {
 /** Minutes a station was heard on one day. */
 data class Listened(val day: Long, val url: String, val minutes: Int)
 
+/** Suggested stations and the genres they were chosen by; [fromList] until enough was heard. */
+class Picks(val found: List<Found>, val liked: String, val fromList: Boolean)
+
 /**
  * Suggestions from what was heard, scored as the Windows app scores them
  * (software/src/suggest.rs), without the artists' genres.
@@ -37,6 +42,12 @@ object Suggest {
 
     /** Less than this says too little about anyone's taste; a favorite says this much. */
     private const val ENOUGH_MINUTES = 30
+
+    /** Suggestions this young are shown again without asking. */
+    private const val FRESH_MS = 6 * 60 * 60_000L
+
+    /** The last suggestions, what they were made from and when. */
+    private var last: Triple<String, Long, Picks>? = null
     private val EMPTY_TAGS =
         setOf("radio", "radyo", "fm", "music", "müzik", "turkey", "türkiye", "turkiye", "live", "online")
     private val TALK = setOf(
@@ -61,6 +72,8 @@ object Suggest {
     )
 
     private fun log(context: Context) = File(context.filesDir, "listening.txt")
+
+    fun hasLog(context: Context) = log(context).exists()
 
     private fun today() = System.currentTimeMillis() / 86_400_000
 
@@ -169,17 +182,38 @@ object Suggest {
         words(name.substringBefore('(')).filter { it !in NOISE }.joinToString(" ")
             .ifEmpty { name.lowercase(Locale.ROOT) }
 
+    /** The answers of all questions, asked at once; fails only when every one did. */
+    private fun together(questions: List<() -> List<Found>>): List<Found> {
+        val answers = arrayOfNulls<Result<List<Found>>>(questions.size)
+        questions.mapIndexed { i, ask -> thread { answers[i] = runCatching(ask) } }.forEach(Thread::join)
+        val found = answers.mapNotNull { it?.getOrNull() }.flatten()
+        if (found.isEmpty()) answers.firstNotNullOfOrNull { it?.exceptionOrNull() }?.let { throw it }
+        return found
+    }
+
+    /** Neither home nor the rest of the world fills the whole page. */
+    fun balanced(found: List<Found>, home: String): List<Found> {
+        val (near, far) = found.partition { it.info.country == home }
+        val kept = (near.take(4) + far.take(4)).toSet()
+        return found.filter { it in kept }.take(7)
+    }
+
     /** The best of each broadcast that the list does not have, the best first; blocks. */
     @Throws(IOException::class, JSONException::class)
-    fun picks(context: Context, country: String): List<Found> {
+    fun picks(context: Context, country: String): Picks {
         val listed = Stations.load(context)
         val log = listened(context).toMutableList()
+        val favorites = History.favorites(context)
         // The station a favorite was heard on counts as listened to.
-        for (favorite in History.favorites(context)) {
+        for (favorite in favorites) {
             listed.find { it.name == favorite.station }?.let { log.add(Listened(today(), it.url, ENOUGH_MINUTES)) }
         }
         // Until enough was heard, the list itself says what is liked.
-        val heard = if (log.sumOf { it.minutes } < ENOUGH_MINUTES) listed.map { it.url to 1.0 } else liked(log, today())
+        val short = log.sumOf { it.minutes } < ENOUGH_MINUTES
+        val key = "$country $short ${favorites.map { it.song }} ${listed.map { it.url }}"
+        val time = SystemClock.elapsedRealtime()
+        last?.let { (from, since, picks) -> if (from == key && time - since < FRESH_MS) return picks }
+        val heard = if (short) listed.map { it.url to 1.0 } else liked(log, today())
         val info = info(context).toMutableMap()
         for ((url, _) in heard.take(5)) {
             val station = listed.find { it.url == url } ?: continue
@@ -191,14 +225,18 @@ object Suggest {
             }
         }
         val profile = profile(heard, info)
-        val found = profile.take(3).flatMap { (tag, _) ->
-            taggedStations(tag, null) + if (country.isEmpty()) emptyList() else taggedStations(tag, country)
-        }.filter { allowed(it, profile, country) }
+        val found = together(
+            profile.take(3).flatMap { (tag, _) ->
+                listOfNotNull({ taggedStations(tag, null) }, { taggedStations(tag, country) }.takeIf { country.isNotEmpty() })
+            },
+        ).filter { allowed(it, profile, country) }
         val most = found.maxOfOrNull { it.clicks } ?: 0
         val names = listed.map { sameAs(it.name) }.toMutableSet()
         val urls = listed.map { it.url }.toMutableSet()
-        return found.sortedByDescending { score(it, profile, country, most) }
+        val best = found.sortedByDescending { score(it, profile, country, most) }
             .filter { names.add(sameAs(it.station.name)) && urls.add(it.station.url) }
-            .take(40)
+        val picks = Picks(balanced(best, country), profile.take(2).joinToString(", ") { it.first }, short)
+        if (picks.found.isNotEmpty()) last = Triple(key, time, picks)
+        return picks
     }
 }
