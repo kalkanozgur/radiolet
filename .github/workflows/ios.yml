@@ -26,10 +26,11 @@ jobs:
       - name: Proje dosyası
         run: command -v xcodegen || brew install xcodegen; xcodegen generate
       - name: Birim testleri (simülatör)
-        run: >
-          xcodebuild test -project Radiolet.xcodeproj -scheme Radiolet
-          -destination 'platform=iOS Simulator,name=iPhone 16'
-          CODE_SIGNING_ALLOWED=NO
+        # Runner images differ in the simulators they carry: take the newest iPhone there is.
+        run: |
+          id=$(xcrun simctl list devices available | grep iPhone | grep -oE '[0-9A-F-]{36}' | tail -1)
+          xcodebuild test -project Radiolet.xcodeproj -scheme Radiolet \
+            -destination "platform=iOS Simulator,id=$id" CODE_SIGNING_ALLOWED=NO
       - name: İmzasız IPA
         run: |
           xcodebuild build -project Radiolet.xcodeproj -scheme Radiolet -configuration Release \
