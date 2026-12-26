@@ -35,7 +35,11 @@ test('search words, history and favorites', () => {
   assert.equal(searchWords('A - B (Radio Edit) [x]'), 'A B');
   const a = { song: 'x', station: 's' };
   assert.deepEqual(heard([a], { ...a }), [a]);
-  assert.equal(heard(Array(200).fill(a), { song: 'y', station: 's' }).length, 200);
+  const full = Array.from({ length: 200 }, (_, i) => ({ song: `${i}`, station: 's' }));
+  assert.deepEqual(heard(full, { song: 'y', station: 's' }).map((h) => h.song).slice(198), ['199', 'y']);
+  // Another station played in between: only the new copy stays, with what was known.
+  const b = { song: 'y', station: 's' };
+  assert.deepEqual(heard([{ ...a, facts: 'Pop' }, b], { song: 'x', station: 't' }), [b, { song: 'x', station: 't', facts: 'Pop' }]);
   assert.deepEqual(toggled([a], a), []);
   assert.deepEqual(toggled([], a), [a]);
 });

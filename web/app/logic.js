@@ -42,11 +42,14 @@ export function playlist(text, base) {
 export const searchWords = (song) =>
   song.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replaceAll(' - ', ' ').replace(/\s+/g, ' ').trim() || song;
 
-/** The history with a song added: oldest first, no immediate repeat, the last 200. */
+/** The history with a song added: oldest first, a song heard again only once, the last 200. */
 export function heard(all, entry) {
   const last = all.at(-1);
   if (last?.song === entry.song && last.station === entry.station) return all;
-  return [...all, entry].slice(-200);
+  // Copies written by older versions go too.
+  const seen = new Set();
+  const known = all.findLast((h) => h.song === entry.song);
+  return [...all, { ...known, ...entry }].reverse().filter((h) => !seen.has(h.song) && seen.add(h.song)).reverse().slice(-200);
 }
 
 /** The favorites with the song added, or taken out; a song is in them once. */

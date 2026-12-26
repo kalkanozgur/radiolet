@@ -36,7 +36,7 @@ Kaldırmak için "Windows ile başlat" ayarını kapat, çık, exe'yi ve `%APPDA
 - Yeni şarkı Windows bildirimiyle duyurulur: fare üstündeyken kapanmaz, "Şarkıyı ara" düğmesi vardır, tıklayınca panel açılır. "Rahatsız etmeyin" açıkken görünmez.
 - Bildirimde şarkının kapağı ve iki düğme bulunur: ara ve favorilere ekle; geçmişte her satırda aynı artı (Ctrl+Enter) ve bir Favoriler sekmesi vardır, `%APPDATA%\radiolet\favorites.txt` dosyasında saklanır ve önerilerde sayılır; geçmişe tarz ve yıl eklenir; çalan istasyonun logosu biliniyorsa üstteki kartta görünür.
 - Windows 11'de simge ilk çalıştırmada saatin yanına konur; gizli listeye alırsan orada kalır.
-- Sonraki düğmesinin yanındaki saat düğmesi geçmişi açar: istasyon ve şarkı, son 200 kayıt, yalnız bu bilgisayarda `%APPDATA%\radiolet\history.txt` dosyasında. Şarkıya (büyüteç) tıklayınca aranır; çöp kutusu siler, ayarlarda geçmişi kapatmak da siler.
+- Sonraki düğmesinin yanındaki saat düğmesi geçmişi açar: istasyon ve şarkı, son 200 kayıt, yalnız bu bilgisayarda `%APPDATA%\radiolet\history.txt` dosyasında. Bir şarkı bir kez, en son duyulduğu yerde durur. Şarkıya tıklayınca aranır; çöp kutusu siler, ayarlarda geçmişi kapatmak da siler.
 
 ## Web uygulaması
 `web/` aynı radyonun kurulabilir sayfa hâli; sunucusu ve paketi yok: istasyon listesi kodu Windows uygulamasınınki, WebAssembly'ye derlenir. Henüz yayında değil; `sh web/build.sh` (`rustup target add wasm32-unknown-unknown` gerekir) ve `python -m http.server --directory web/app` ile çalışır.

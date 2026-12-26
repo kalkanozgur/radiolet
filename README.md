@@ -36,7 +36,7 @@ The interface is in Turkish. To remove it, turn off "Windows ile başlat", quit,
 - A new song is told with a Windows notification: it stays while the mouse is over it, has a "search the song" button and opens the panel when clicked. It does not show while Do not disturb is on.
 - The notification shows the song's cover with two buttons, search and add to favorites; the history has the same plus on each row (Ctrl+Enter) and a Favorites tab, kept in `%APPDATA%\radiolet\favorites.txt` and counted in the suggestions; the history adds genre and year; the current station's card shows its logo where one is known.
 - On Windows 11 the icon is put beside the clock on the first run; if you move it to the hidden list, it stays there.
-- The clock button beside next opens the history: station and song, the last 200, kept only on this computer in `%APPDATA%\radiolet\history.txt`. Click a song (the magnifier) to look it up; the bin clears it, and turning the history off in the settings deletes it.
+- The clock button beside next opens the history: station and song, the last 200, kept only on this computer in `%APPDATA%\radiolet\history.txt`. A song is listed once, where it was last heard. Click a song to look it up; the bin clears it, and turning the history off in the settings deletes it.
 
 ## Web app
 `web/` is the same radio as an installable page, with no server and no packages: the station list code is the Windows app's, compiled to WebAssembly. Not published yet; run it with `sh web/build.sh` (needs `rustup target add wasm32-unknown-unknown`) and `python -m http.server --directory web/app`.

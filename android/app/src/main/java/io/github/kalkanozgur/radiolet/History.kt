@@ -29,10 +29,16 @@ object History {
     /** Names come from the network and must not break the lines. */
     fun clean(text: String) = text.map { if (it.isISOControl()) ' ' else it }.joinToString("")
 
-    /** The oldest first; null when the same song of the same station was just written. */
+    /**
+     * The oldest first; a song heard again moves to the end and keeps its facts. Null when the same
+     * song of the same station was just written.
+     */
     fun added(all: List<Heard>, new: Heard): List<Heard>? {
         val last = all.lastOrNull()
-        return if (last?.song == new.song && last.station == new.station) null else (all + new).takeLast(KEPT)
+        if (last?.song == new.song && last.station == new.station) return null
+        val facts = all.lastOrNull { it.song == new.song }?.facts.orEmpty()
+        // Copies written by older versions go too.
+        return (all + new.copy(facts = facts)).asReversed().distinctBy { it.song }.asReversed().takeLast(KEPT)
     }
 
     /** Genre and year for the last time the song was heard. */

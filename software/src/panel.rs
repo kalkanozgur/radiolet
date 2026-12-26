@@ -639,7 +639,7 @@ pub enum Mark {
     /// A station of the search results: not in the list yet, or already there.
     Add,
     Added,
-    /// A song of the history: look up, and whether it is a favorite.
+    /// A song of the history, and whether it is a favorite.
     Song(bool),
 }
 
@@ -713,14 +713,6 @@ pub fn draw_row(item: &DRAWITEMSTRUCT, row: Option<Row>, marked: bool) {
     };
     text(dc, glyph, add, fonts.icon, color, DT_CENTER);
     r.right -= px(30);
-    if matches!(mark, Mark::Song(_)) {
-        let find = RECT {
-            left: r.right - px(24),
-            ..r
-        };
-        text(dc, "\u{E721}", find, fonts.icon, theme.dim, DT_CENTER);
-        r.right -= px(30);
-    }
     note(&mut r);
     let name = RECT {
         top: r.top + px(2),

@@ -19,6 +19,7 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 | Öneriler 6 saat saklanır; en çok 7, yurt içi ve dışı dengeli | ✓ | ✓ | ○ |
 | Sanatçı türü (MusicBrainz) | — az fark, ek ağ isteği | — | — |
 | Dükkânda yoksa YouTube'da arama | ✓ | — Deezer tarayıcıya izin vermiyor | ○ |
+| Geçmişte bir şarkı bir kez (eski kopya kalkar) | ✓ | ✓ | ○ |
 | Geçmişte şarkı kapağı | ✓ | ✓ (iTunes adresi, dosya tutulmaz) | ○ |
 | İstasyon başına ses, sessiz | — telefonun ses tuşları | ✓ | — |
 | Tampon seçimi | — Media3 ayarlıyor | — tarayıcı ayarlıyor | — |
