@@ -90,12 +90,14 @@
     <button class="icon back" aria-label="Geri"><svg><use href="#i-back"/></svg></button>
     <button id="all">Tümü</button>
     <button id="favorites">Favoriler</button>
+    <button id="spotify-export" hidden aria-label="Spotify’a aktar">Spotify</button>
     <button id="clear">Sil</button>
   </div>
   <ul id="songs" class="rows"></ul>
   <p id="no-songs" class="empty" hidden></p>
 </section>
 
+<dialog id="playlist" aria-labelledby="playlist-title"></dialog>
 <dialog id="popup"></dialog>
 <dialog id="ask">
   <p id="question"></p>

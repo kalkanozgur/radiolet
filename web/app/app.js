@@ -1,4 +1,5 @@
 // The screens of the Android app: main (MainActivity), search and history, with its texts.
+import { exportFavorites } from './spotify-ui.js';
 import { load as loadCore } from './core.js';
 import { setLanguage, t } from './i18n.js';
 import { heard as addHeard, searchWords, toggled } from './logic.js';
@@ -637,7 +638,8 @@ function renderSongs() {
   $('all').setAttribute('aria-pressed', !favorites);
   $('favorites').setAttribute('aria-pressed', favorites);
   // Clearing the history leaves the favorites alone.
-  $('clear').style.visibility = favorites ? 'hidden' : 'visible';
+  $('clear').hidden = favorites;
+  $('spotify-export').hidden = !favorites;
   $('no-songs').hidden = shown.length > 0;
   $('no-songs').textContent = favorites ? t('Henüz favori yok.') : settings.keep ? t('Henüz şarkı yok.') : t('Şarkı geçmişi kapalı.');
   $('songs').replaceChildren(
@@ -682,7 +684,7 @@ function route(event) {
   const screen = ['search', 'history'].find((s) => location.hash === `#${s}`) ?? 'main';
   if (screen !== 'main' && inside) history.replaceState({ inside: true }, '');
   for (const id of ['main', 'search', 'history']) $(id).hidden = id !== screen;
-  document.querySelector('dialog[open]')?.close();
+  document.querySelector('dialog[open]:not([aria-busy=true])')?.close();
   if (screen === 'search') {
     submitted = '';
     $('query').value = '';
@@ -921,6 +923,8 @@ $('all').onclick = () => {
   favorites = false;
   renderSongs();
 };
+$('spotify-export').onclick = () => exportFavorites($('playlist'), read('favorites', []).toReversed(),
+  read('spotifyClientId', ''), (id) => write('spotifyClientId', id));
 $('favorites').onclick = () => {
   favorites = true;
   renderSongs();
@@ -940,7 +944,7 @@ document.addEventListener('keydown', (event) => {
   if (arrows(event)) return;
   const leave = event.key === 'GoBack' || (event.key === 'Escape' && !event.target.value);
   if (leave && event.target.id === 'query') return close();
-  if (event.target.tagName === 'INPUT' || event.ctrlKey || event.altKey || event.metaKey) return;
+  if (event.target.matches('input, select') || event.ctrlKey || event.altKey || event.metaKey) return;
   const onScreen = !document.querySelector('dialog[open]');
   if (event.key === 'ChannelUp') step(1);
   else if (event.key === 'ChannelDown') step(-1);

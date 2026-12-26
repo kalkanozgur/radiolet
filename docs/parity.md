@@ -8,6 +8,7 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 | Windows davranışı | Android | Web | iOS |
 |---|---|---|---|
 | Next önceliği ve tür tercihleri | ○ | ✓ Akıllı, Sanatçı, Tarz ve Tercihlerim | ○ |
+| Favorilerden özel Spotify listesi (Windows’ta yok) | ○ | ✓ [Kurulum ve test](spotify.md) | ○ |
 | Yerel sanatçı ve tür profili | ○ | ✓ [Keşif kuralları](discovery.md) | ○ |
 | Tek aramada istasyon, tür ve sanatçı (Windows’ta ayrı öneri ayarı) | ○ | ✓ Enter ile otomatik keşif, ülke filtresi korunur | ○ |
 | Keşfet ve isteğe bağlı Akıllı Next (Windows’ta yok) | ○ | ✓ Öneri izni gerekir. Next varsayılan olarak listedeki sırayı izler. Keşif son seçimleri ve hızlı geçişleri geçici olarak geri plana alır. Her beşinci seçimde farklı bir tür arar. | ○ |

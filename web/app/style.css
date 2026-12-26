@@ -109,3 +109,11 @@ dialog input:focus { border-bottom-color: var(--accent); }
 #toast { position: fixed; left: 50%; bottom: 6rem; transform: translateX(-50%); background: #323232; color: #fff; padding: 0.625rem 1rem; border-radius: 1.5rem; font-size: 0.875rem; z-index: 2; }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+#playlist { width: min(32rem, 94vw); overflow-wrap: anywhere; }
+#playlist label, #playlist code, #playlist p { display: block; margin-top: 0.75rem; }
+#playlist code { user-select: all; }
+#playlist .matches { max-height: 32vh; overflow: auto; }
+#playlist select { display: block; width: 100%; font: inherit; padding: 0.5rem; }
+#playlist a { color: var(--accent); }
+#playlist button:disabled { opacity: 0.55; }
