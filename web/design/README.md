@@ -1,5 +1,7 @@
 # Web arayüzü projesi: Android ekranlarının aynısı
 
+> **Durum (2026-12-26):** uygulandı (radiolet#36). Aşağıdaki başlangıç istemi ve aşamalar kayıt için duruyor.
+
 ## Başlangıç istemi (yeni oturuma yapıştır)
 > Önce radiolet PR 34 açıksa CI yeşilse squash-merge et ve güncel `main`den başla (değilse dal: `claude/relaxed-ptolemy-ce0d07`). `web/design/README.md` ve `HANDOFF.md`yi oku. Web arayüzünü Android telefon ve TV ekranlarının aynısı hâline getir; aşamaları sırayla uygula, her aşamayı kendin tarayıcıda doğrula. Benden elle test isteme; "Açık sorular"ı başta tek kartta sor.
 
