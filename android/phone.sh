@@ -105,7 +105,8 @@ picture 9-dark-turkish
 adb shell input keyevent BACK
 # The screen in the back follows too.
 see 'text="Radyo istasyonu ara"'
-tap 'text="Radio Paradise Rock"'
+# The list stands at the station played last, near its end.
+tap 'text="SomaFM Left Coast 70s"'
 if wait_for 'Favorilere ekle' 30; then
     tap 'Favorilere ekle'
     see 'Favorilerden çıkar'
