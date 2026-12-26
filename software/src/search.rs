@@ -307,16 +307,7 @@ fn show_found(hwnd: HWND) {
     set_status(hwnd, &status);
 }
 
-/// The second line of a result, led by a mark for what is known about its song names.
-fn detail(f: &Found) -> String {
-    match titles::sends(&f.station.url) {
-        Some(true) => format!("\u{266a} {}", f.detail),
-        Some(false) => format!("\u{266a}\u{2715} {}", f.detail),
-        None => f.detail.clone(),
-    }
-}
-
-/// The same in words, because a screen reader does not read the marks well.
+/// The whole row in words, which is what a screen reader reads.
 fn label(f: &Found) -> String {
     let words = match titles::sends(&f.station.url) {
         Some(true) => lang::t(lang::SENDS_SONGS),
@@ -423,7 +414,7 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
                     badge,
                     current: a.playing && a.is_current(&found.station),
                     result: Some((
-                        detail(found),
+                        found.detail.clone(),
                         if listed {
                             panel::Mark::Added
                         } else {
