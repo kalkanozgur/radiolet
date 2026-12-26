@@ -16,6 +16,8 @@ English: [README.md](README.md)
 
 Android (telefon veya TV, Android 6 ve üstü): aynı sürümden `radiolet.apk` dosyasını indirip aç; Android o kaynaktan kuruluma izin vermeni ister. Yeni sürümü uygulama kendisi önerir (ayrıca ⋮ > "Güncellemeyi denetle").
 
+Dev build: [`dev` ön sürümü](https://github.com/kalkanozgur/radiolet/releases/tag/dev) her merge'den sonra `main`den yeniden derlenir; uygulamalar onu güncelleme olarak önermez. Her PR'ın kendi derlemesi vardır: `ci` çalışmasının Artifacts bölümünde `radiolet-pr<no>-<geliştirici>` (APK'sı debug imzalıdır, önce yayındaki uygulamayı kaldır).
+
 Kaldırmak için "Windows ile başlat" ayarını kapat, çık, exe'yi ve `%APPDATA%\radiolet` klasörünü sil.
 
 ## Kullanım
