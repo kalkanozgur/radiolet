@@ -297,7 +297,8 @@ class RadioService : MediaSessionService() {
                 val url = player.currentMediaItem?.mediaId ?: Stations.last(this@RadioService)?.url
                 val now = stations.indexOfFirst { it.url == url }
                 this@RadioService.player.run {
-                    setMediaItem(mediaItem(stations[(now + step).mod(stations.size)]))
+                    // From a station that is only being tried out, either way leads to the first one.
+                    setMediaItem(mediaItem(stations[if (now < 0) 0 else (now + step).mod(stations.size)]))
                     prepare()
                     play()
                 }

@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Walks through the release build on a phone emulator by touch, as smoke.sh does on a television.
+# Needs smoke.sh to have run before, for its signed APK. The search asks the real station directory;
+# when that does not answer, the steps that need it are left out.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+app=io.github.kalkanozgur.radiolet
+image='system-images;android-34;default;x86_64'
+tools=$ANDROID_HOME/cmdline-tools/latest/bin
+out=build/smoke/phone
+export PATH="$ANDROID_HOME/platform-tools:$PATH" ANDROID_AVD_HOME="$PWD/build/avd"
+mkdir -p "$out" "$ANDROID_AVD_HOME"
+
+"$tools/sdkmanager" emulator "$image" < <(yes 2> /dev/null) > /dev/null
+timeout 30 adb wait-for-disconnect || true # the television of smoke.sh
+echo no | "$tools/avdmanager" create avd --force --name phone --device pixel_5 --package "$image"
+"$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$out/emulator.txt" 2>&1 &
+trap 'adb logcat -d > "$out/log.txt" || true; adb emu kill || true' EXIT
+timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+adb install build/smoke/app.apk
+adb logcat -b crash -c
+
+failed=0
+picture() { adb exec-out screencap -p > "$out/$1.png"; }
+# One line for each thing on the screen, words and place.
+screen() { adb exec-out uiautomator dump /dev/tty 2> /dev/null | tr '>' '\n' || true; }
+# Waits up to $2 seconds for words on the screen.
+wait_for() {
+    for _ in $(seq "${2:-10}"); do
+        if screen | grep -iF "$1" > "$out/found.txt"; then return 0; fi
+        sleep 1
+    done
+    return 1
+}
+see() { if wait_for "$1"; then echo "ok    $1"; else echo "MISSING $1"; picture "missing-$((++failed))"; fi; }
+gone() { if screen | grep -iF "$1" > /dev/null; then echo "STILL THERE $1"; picture "still-$((++failed))"; else echo "ok    no $1"; fi; }
+tap() {
+    if ! wait_for "$1"; then echo "NOTHING TO TAP $1"; picture "untapped-$((++failed))"; return; fi
+    read -r x1 y1 x2 y2 < <(head -1 "$out/found.txt" | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/')
+    adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
+}
+
+adb shell am start -W -n "$app/.MainActivity"
+see 'Radio Paradise Rock'
+picture 1-main
+gone 'Add this station'
+
+tap 'content-desc="Find stations"'
+sleep 2
+adb shell input text bergam
+if wait_for 'Radio Bergamo' 25; then
+    # A tap listens and changes nothing else.
+    tap 'text="Radio Bergamo'
+    see 'Playing ·'
+    picture 2-listening
+    adb shell input keyevent BACK
+    wait_for 'Add this station' 3 || adb shell input keyevent BACK # the first one closed the keyboard
+    see 'Add this station'
+    picture 3-unlisted
+    tap 'Add this station'
+    sleep 1
+    gone 'Add this station'
+    # Added from the search the page stays, and the row says so.
+    tap 'content-desc="Find stations"'
+    sleep 2
+    adb shell input text virgin
+    if wait_for ': add to the list' 25; then
+        tap ': add to the list'
+        see 'In the list: '
+        picture 4-added
+    fi
+else
+    echo 'the directory did not answer: search not tried'
+    picture 2-no-answer
+fi
+
+adb logcat -d -b crash > "$out/crash.txt"
+if grep -A 20 "Process: $app" "$out/crash.txt"; then exit 1; fi
+exit $((failed > 0))

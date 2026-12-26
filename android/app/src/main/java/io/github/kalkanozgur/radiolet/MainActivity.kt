@@ -18,6 +18,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
+import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -39,7 +40,6 @@ import com.google.common.util.concurrent.ListenableFuture
 import java.io.IOException
 import java.util.Date
 
-private const val SEARCH = 1
 private const val NO_ANSWER_MS = 20_000L
 
 /** Stations already asked about, so that the directory is asked once a run. */
@@ -52,6 +52,7 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
     private lateinit var toggle: ImageButton
     private lateinit var sleep: View
     private lateinit var list: ListView
+    private lateinit var keep: Button
     private lateinit var artist: TextView
     private lateinit var badge: TextView
     private lateinit var picture: ImageView
@@ -65,7 +66,7 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
     private var connection: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
 
-    /** Picked in the search while the player was not connected yet. */
+    /** Picked while the player was not connected yet. */
     private var pending: Station? = null
 
     /** Play once the player is connected, as the setting asks on opening the app. */
@@ -85,7 +86,7 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
         stations = Stations.load(this)
         playOnOpen = state == null && Settings.on(this, Settings.PLAY_ON_OPEN)
         findViewById<View>(R.id.search).setOnClickListener {
-            startActivityForResult(Intent(this, SearchActivity::class.java), SEARCH)
+            startActivity(Intent(this, SearchActivity::class.java))
         }
         findViewById<View>(R.id.add).setOnClickListener { edit(null) }
         sleep = findViewById(R.id.sleep)
@@ -122,6 +123,8 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
             Stations.last(this@MainActivity)?.let { setSelection(stations.indexOf(it)) }
             requestFocus()
         }
+        keep = findViewById(R.id.keep)
+        keep.setOnClickListener { keepStation() }
         if (remote) findViewById<TextView>(R.id.hint).setText(R.string.remote_hint)
     }
 
@@ -145,7 +148,8 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
 
     override fun onStart() {
         super.onStart()
-        // The search may have changed the list's countries meanwhile.
+        // The search may have changed the list and its countries meanwhile.
+        stations = Stations.load(this)
         info = Suggest.info(this)
         learnCountries()
         val token = SessionToken(this, ComponentName(this, RadioService::class.java))
@@ -170,22 +174,26 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
         super.onStop()
     }
 
-    @Deprecated("The platform Activity has no other way without androidx.activity")
-    override fun onActivityResult(request: Int, result: Int, data: Intent?) {
-        if (request != SEARCH || result != RESULT_OK || data == null) return
-        val name = data.getStringExtra(SearchActivity.NAME).orEmpty()
-        val station = Stations.fromInput(name, data.getStringExtra(SearchActivity.URL).orEmpty()) ?: return
-        val country = data.getStringExtra(SearchActivity.COUNTRY).orEmpty()
-        Suggest.learn(this, station.url, Info.of(country, data.getStringExtra(SearchActivity.TAGS).orEmpty()))
-        info = Suggest.info(this)
-        if (stations.any { it.url == station.url } || save(stations + station)) play(station)
+    /** The station on air that is not in the list: it was only tried out from the search. */
+    private fun unlisted(): Station? {
+        val item = controller?.currentMediaItem ?: return null
+        if (stations.any { it.url == item.mediaId }) return null
+        return item.mediaMetadata.station?.let { Station(it.toString(), item.mediaId) }
+    }
+
+    private fun keepStation() {
+        val station = unlisted() ?: return
+        if (!save(stations + station)) return
+        Stations.saveLast(this, station.url)
+        // The button goes away; a remote would be left without a focus.
+        list.setSelection(stations.lastIndex)
+        list.requestFocus()
+        show()
     }
 
     private fun play(station: Station) {
         val player = controller
         pending = if (player == null) station else null
-        // Added while being tried out in the search: it goes on without reconnecting.
-        if (isPlaying(station)) return Stations.saveLast(this, station.url)
         player?.run {
             setMediaItem(mediaItem(station))
             prepare()
@@ -233,9 +241,10 @@ class MainActivity : Activity(), Player.Listener, MediaController.Listener {
         }
         val item = player?.currentMediaItem
         // A station being tried out from the search is not in the list.
-        val shown = stations.find { it.url == item?.mediaId }
-            ?: item?.mediaMetadata?.station?.let { Station(it.toString(), item.mediaId) }
-            ?: Stations.last(this)
+        val tried = unlisted()
+        val shown = stations.find { it.url == item?.mediaId } ?: tried ?: Stations.last(this)
+        keep.visibility = if (tried == null) View.GONE else View.VISIBLE
+        list.nextFocusUpId = if (tried == null) R.id.search else R.id.keep
         val song = song()
         val words = song?.split(" - ", limit = 2)
         val heading = words?.last() ?: media?.title?.toString() ?: shown?.name ?: getString(R.string.app_name)

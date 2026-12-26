@@ -71,6 +71,13 @@ CGTN Türk Radyo | https://criturk.radyotvonline.net/
         }
     }
 
+    /** Puts it at the end of the list, unless its address is there already. */
+    @Throws(IOException::class)
+    fun add(context: Context, station: Station) {
+        val all = load(context)
+        if (all.none { it.url == station.url }) save(context, all + station)
+    }
+
     private fun state(context: Context) = context.getSharedPreferences("state", Context.MODE_PRIVATE)
 
     fun saveLast(context: Context, url: String) = state(context).edit().putString("last", url).apply()
