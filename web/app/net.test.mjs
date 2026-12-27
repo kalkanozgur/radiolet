@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { directory, discoverStations } from './net.js';
+import { directory, discoverStations, mayAsk } from './net.js';
 
 const station = (name, tags = '') => ({ name, url_resolved: 'https://example.org/' + name, tags });
 const net = directory((name, url) => ({ name, url }));
@@ -82,4 +82,38 @@ test('with song facts switched off a search stays with the station directory', a
   const requests = services(t, { apple: [{ artistName: 'Example', primaryGenreName: 'Jazz' }], tags: { jazz: [station('Blue', 'jazz')] } });
   assert.deepEqual(await run('Example', [], undefined, false), []);
   assert.ok(requests.every((r) => r.hostname === 'all.api.radio-browser.info'));
+});
+
+test('a private address is not sent, not even to ask for its genre or logo', async (t) => {
+  for (const url of [
+    'https://radio.example.com/live',
+    'http://46.20.3.204:80/',
+    'http://172.40.1.1/a',
+    'https://home.example.com/x',
+  ]) assert.ok(mayAsk(url), url);
+  const asked = [];
+  t.mock.method(globalThis, 'fetch', async (url) => (asked.push(String(url)), new Response('[]')));
+  const net = directory(() => null);
+  for (const url of [
+    'https://radio.example.com/live?token=abc',
+    'https://user:pass@radio.example.com/live',
+    'https://radio.example.com/live#key',
+    'http://192.168.1.20:8000/radio',
+    'http://10.0.0.5/a',
+    'http://127.0.0.1/a',
+    'http://172.16.0.9/a',
+    'http://172.31.0.9/a',
+    'http://nas:8000/radio',
+    'http://nas.LOCAL/radio',
+    'http://[fe80::1]:8000/a',
+    'not an address',
+  ]) {
+    assert.ok(!mayAsk(url), url);
+    await net.describe({ name: 'Mine', url }, 'TR');
+    await net.logo({ name: 'Mine', url });
+  }
+  assert.ok(asked.length && asked.every((url) => url.includes('name=Mine') && !url.includes('byurl')), asked.join('\n'));
+  asked.length = 0;
+  await net.logo({ name: 'Open', url: 'https://radio.example.com/live' });
+  assert.ok(asked[0].includes('byurl'));
 });

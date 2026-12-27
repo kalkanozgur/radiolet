@@ -19,6 +19,8 @@ public static class U {
  [DllImport("user32")] public static extern bool GetWindowRect(IntPtr h,out R r);
  [DllImport("user32")] public static extern bool PrintWindow(IntPtr h,IntPtr dc,uint f);
  public struct R{public int L,T,Rt,B;}
+ [DllImport("user32")] static extern IntPtr GetForegroundWindow();
+ public static int Front(){ int p; GetWindowThreadProcessId(GetForegroundWindow(),out p); return p; }
 }
 [ComImport,Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class DE{}
 [Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IDE{int a();int GetDefaultAudioEndpoint(int f,int r,out ID d);}
@@ -117,8 +119,12 @@ try {
   # Reopened first: a click elsewhere on the desktop closes it, as it should.
   Command $main 11; Start-Sleep -Milliseconds 400
   Screenshot $search search
-  $panel = [U]::Find($app.Id, 'RadioletPanel'); $was = [U]::IsWindowVisible($search); Command $search 2; Start-Sleep -Milliseconds 600
-  Check 'back returns from search to the panel' ($was -and -not [U]::IsWindowVisible($search) -and [U]::IsWindowVisible($panel))
+  $panel = [U]::Find($app.Id, 'RadioletPanel'); $was = [U]::IsWindowVisible($search); Command $search 2
+  function Pages { "search $([U]::IsWindowVisible($search)), panel $([U]::IsWindowVisible($panel))" }
+  # Looked at often: both close when another program comes to the front, which the line then names.
+  $end = (Get-Date).AddSeconds(3); while (($seen = Pages) -ne 'search False, panel True' -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 50 }
+  Check 'back returns from search to the panel' ($was -and $seen -eq 'search False, panel True') "search open before: $was; $seen; in front: $((Get-Process -Id ([U]::Front()) -ErrorAction SilentlyContinue).ProcessName)"
+  Start-Sleep -Milliseconds 600
   $got = Copied-Link $panel 30; Check 'a station gives its link' ($got -eq 'https://kalkanozgur.github.io/radiolet/#station=24%20Radyo') $got
 
   # What the directory suggests may be music, but it is heard at 1 % only.

@@ -260,8 +260,29 @@ pub fn tagged_english(tag: &str) -> Result<Vec<Found>> {
     ))
 }
 
+/// Whether the directory may be asked about a stream by its address: not when that has a password
+/// or a key in it, nor when it leads into a home network. The same rule as in Net.kt and net.js.
+/// shortcut: a key inside the path looks like any other path, ask by name alone if that matters.
+fn may_ask(url: &str) -> bool {
+    let address = url.to_ascii_lowercase();
+    let host = address.split('/').nth(2).unwrap_or_default();
+    let host = host.split(':').next().unwrap_or_default();
+    let second = |rest: &str| rest.split('.').next().and_then(|n| n.parse::<u8>().ok());
+    let at_home = ["10.", "127.", "192.168.", "169.254."]
+        .iter()
+        .any(|start| host.starts_with(start))
+        || [".local", ".lan", ".home", ".internal"]
+            .iter()
+            .any(|end| host.ends_with(end))
+        || matches!(host.strip_prefix("172.").and_then(second), Some(16..=31));
+    host.contains('.') && !at_home && !address.contains(['?', '#', '@'])
+}
+
 /// What the directory knows about an address; none when it is not listed there.
 pub fn info_of(url: &str) -> Result<Option<Info>> {
+    if !may_ask(url) {
+        return Ok(None);
+    }
     let found = stations_at(format!("{BY_URL}{}", escape(url)?))?;
     Ok(found
         .into_iter()
@@ -272,7 +293,9 @@ pub fn info_of(url: &str) -> Result<Option<Info>> {
 /// The address of the logo the directory has for a station: by its stream address, or else by
 /// its exact name, because the directory often knows another address.
 pub fn logo_of(url: &str, name: &str) -> Result<Option<String>> {
-    if let Some(logo) = logo_in(format!("{BY_URL}{}", escape(url)?))? {
+    if may_ask(url)
+        && let Some(logo) = logo_in(format!("{BY_URL}{}", escape(url)?))?
+    {
         return Ok(Some(logo));
     }
     logo_in(format!("{API}&nameExact=true&name={}", escape(name)?))
@@ -472,6 +495,34 @@ mod tests {
         assert_eq!(facts("Pop", "2001-07-05"), "Pop \u{b7} 2001");
         assert_eq!(facts("", "0000-00-00"), "");
         assert_eq!(facts("Po\tp", "soon"), "Pop");
+    }
+
+    #[test]
+    fn private_addresses_stay_here() {
+        for url in [
+            "https://radio.example.com/live",
+            "http://46.20.3.204:80/",
+            "http://172.40.1.1/a",
+            "https://home.example.com/x",
+        ] {
+            assert!(may_ask(url), "{url}");
+        }
+        for url in [
+            "https://radio.example.com/live?token=abc",
+            "https://user:pass@radio.example.com/live",
+            "https://radio.example.com/live#key",
+            "http://192.168.1.20:8000/radio",
+            "http://10.0.0.5/a",
+            "http://127.0.0.1/a",
+            "http://172.16.0.9/a",
+            "http://172.31.0.9/a",
+            "http://nas:8000/radio",
+            "http://nas.LOCAL/radio",
+            "http://[fe80::1]:8000/a",
+            "not an address",
+        ] {
+            assert!(!may_ask(url), "{url}");
+        }
     }
 
     #[test]

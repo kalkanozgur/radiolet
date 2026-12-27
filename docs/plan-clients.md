@@ -5,7 +5,7 @@
 
 | # | Adım | Platform | Kullanıcıdan gereken |
 |---|---|---|---|
-| 1 | Özel yayın adresi dışarı gitmesin | hepsi, TV dahil | yok |
+| 1 | ✓ Özel yayın adresi dışarı gitmesin | hepsi, TV dahil | yok |
 | 2 | Windows testini sağlamlaştır, tamamını koştur, uzun çalmayı ölç | Windows | "hazırım", ölçüm için izin |
 | 3 | Telefonda denenmeyenleri emülatör testine al | Android | sonunda bir kez Bluetooth kulaklık |
 | 4 | Web'i gerçek telefonda dene | web | Android telefon bağlantısı; iPhone'u olan biri |
@@ -18,11 +18,13 @@
 - **Çözüm:** Adreste kullanıcı adı/parola (`@`) veya `?` varsa ya da adres yerel ağdaysa adresle sorulmaz, yalnız adla sorulur. Platform başına tek küçük işlev, üçünde aynı test tablosu.
 - **Elenen:** Hep adla sormak. Varsayılan 9 istasyonda denendi (2026-12-27): adresle 7'si, tam adla 5'i bulundu; Rock Antenne Classic ve SomaFM Underground 80s logosuz ve türsüz kalırdı.
 - **Kalan sınır:** Anahtar yolun içindeyse (`/canli/ANAHTAR`) tanınmaz. İstasyonun adı yine gider.
+- **Yapıldı** (2026-12-27): `may_ask` / `mayAsk`, üç platformda aynı test tablosu.
 - **Bitti sayılır:** Üç platformun testi geçer; `?` içeren adres hiçbir istekte görünmez. TV yayınından önce birleşirse 0.3.1'e girer.
 
 ## 2. Windows
 1. `e2e.ps1` "back returns from search to the panel" 600 ms sabit bekliyor; pencere durumunu 3 sn'ye kadar yoklasın, kalırsa öndeki pencerenin adını yazsın. Sebep kanıtlanmadı: yine kalırsa uygulamada aranır.
-2. Tam e2e, arka arkaya 2 temiz koşu.
+   - Yapıldı: 50 ms'de bir bakar, öndeki programın adını yazar.
+2. Tam e2e, arka arkaya 2 temiz koşu. İlki 2026-12-27'de 72/72.
 3. `soak.ps1` ile 8 saat çalma (önceki kayıtta yalnız 1 sa 46 dk ses vardı). Eski `soak.local.csv` silinmez, kenara alınır.
 - **Bitti sayılır:** 2/2 temiz koşu; 8 saatte çökme yok, özel bellek ≤ 30 MB ve sürekli artmıyor.
 

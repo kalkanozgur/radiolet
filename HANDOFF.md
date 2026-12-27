@@ -12,7 +12,7 @@ v0.3.0 yayında (Windows, Android, web; 2026-12-27) ve telefonda kurulu; TV'lerd
 
 ## Açık sorun / blokaj
 - TV'de kablosuz hata ayıklama kendiliğinden kapanıyor (sebep bilinmiyor); bağlanınca kullanıcının onayıyla `adb tcpip 5555`, TV yeniden başlayana kadar açık kalır
-- Windows `e2e.ps1`: "back returns from search to the panel" bir kez kaldı, tek başına 12/12 geçti; Windows sürümünden önce tamamı yeniden
+- Windows `e2e.ps1` tamamı 72/72 (2026-12-27 19:49). "back returns from search to the panel" önceden bir kez kalmıştı, sebebi kanıtlanmadı; kalırsa öndeki programı yazar. Sürümden önce bir temiz koşu daha
 - `ios` iş akışı 2026-12-26 13:11'de askıya alındı (kullanıcı; GitHub Mac sırasında hata veriyordu). Açmak: `gh workflow enable ios.yml`
 
 ## Açık sorular
