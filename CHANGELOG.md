@@ -1,19 +1,19 @@
-# Changelog
+# Changelog — Windows (0.3.0 ve öncesi: bütün platformlar)
 Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 
 ## [Unreleased]
-- Android telefonun ve TV'nin artık kendi sürümleri ve notları var: `android/CHANGELOG-phone.md`, `android/CHANGELOG-tv.md`.
-- Web: "Yenilikler ve kullanım" sayfası. İlk açılışta ve metni yenilenince bir kez kendiliğinden açılır, sonra Hakkında'da durur. Türkçe ve İngilizce.
-- Windows: "Yenilikler ve kullanım" sayfası. Metni yenilenince paneli ilk açışında bir kez panelin yerine gelir, sonra Hakkında'da durur. Türkçe ve İngilizce.
-- Web ve Windows: "Sevdiğin tarzlar". 24 tarzdan en çok altısı seçilir (aramada "Sana göre" / "Önerilen" sekmesi veya Ayarlar > Keşif); öneriler onlardan gelir, dinleme kaydı gerekmez.
-- Web ve Windows: listede olmayan bir istasyon çalarken "Beğendim, ekle" ve "Beğenmedim, geç". Beğenilmeyen bir daha önerilmez; Ayarlar > Keşif > Önerilmeyenler geri alır.
-- Paylaşılan bağlantı önce uygulamayı açar: Windows'ta Chrome ve Edge RadioLet'i sorar (uygulama bu sürümle bir kez açılmış olmalı), Android'de bağlantıyı tarayıcı tuttuysa sayfada "Uygulamada aç" çıkar. Uygulama yoksa web'de kalır; onaylamadan bir şey çalmaz.
-- Web ve Windows: şarkı veya istasyon, Android telefondaki gibi kapaklı bir resim, adlar ve bağlantıyla paylaşılır. Web'de Paylaş penceresinde görünür, gönderilir veya kopyalanır; Windows'ta sağ tık > "Kapaklı resmiyle kopyala", sonra sohbete yapıştırılır.
-- Web ve Windows: şarkının kapağı, tarzı ve yılı artık MusicBrainz ve Cover Art Archive'dan gelir (iTunes ve Deezer yerine). Servis yoğunken kapak birkaç saniye geç gelebilir; bildirim en çok 4 saniye bekler.
-- Düzeltme (Windows): çalan şarkı bulunamayınca başka bir şarkının kapağı ve yılı gösteriliyordu. Artık yalnız sanatçısı ve adı tutan şarkınınki alınır.
-- Windows: paneldeki hoparlör simgesi artık düğme; tıklayınca ses kapanır, tekrar tıklayınca açılır.
-- Hakkında'da "Hata bildir veya öner": geri bildirim formunu tarayıcıda açar; platform, sürüm ve Android'de cihaz modeli yazılı gelir. Göndermek kişiye kalır, uygulama kendisi bir şey göndermez.
-- Gizlilik (Windows, Android, web): adresinde parola veya `?` ile gelen anahtar olan ya da ev ağındaki bir istasyonun adresi, türü ve logosu aranırken radio-browser.info'ya gönderilmez; yalnız adıyla sorulur.
+- Her platformun artık kendi notları var; bu dosya Windows'undur. Android: `android/CHANGELOG-phone.md`, `android/CHANGELOG-tv.md`. Web: `web/CHANGELOG.md`.
+- "Yenilikler ve kullanım" sayfası. Metni yenilenince paneli ilk açışında bir kez panelin yerine gelir, sonra Hakkında'da durur. Türkçe ve İngilizce.
+- "Sevdiğin tarzlar": aramada "Sana göre" sekmesinde veya Ayarlar > Keşif'te 24 tarzdan en çok altısı seçilir; öneriler onlardan gelir, dinleme kaydı gerekmez.
+- "Beğendim, ekle" ve "Beğenmedim, geç": listede olmayan bir istasyon çalarken panelde çıkar. Beğenilmeyen bir daha önerilmez; Ayarlar > Keşif > Önerilmeyenler geri alır.
+- Paylaşılan bağlantıyı RadioLet açar: Chrome ve Edge sorar (bu sürüm bir kez açılmış olmalı), RadioLet de çalmadan veya aramadan önce sorar.
+- Şarkıya veya istasyona sağ tık > "Kapaklı resmiyle kopyala": kapak, adlar ve bağlantı, sohbete yapıştırmak için.
+- Şarkının kapağı, tarzı ve yılı artık MusicBrainz ve Cover Art Archive'dan gelir (iTunes ve Deezer yerine). Servis yoğunken kapak birkaç saniye geç gelebilir; bildirim en çok 4 saniye bekler.
+- Düzeltme: çalan şarkı bulunamayınca başka bir şarkının kapağı ve yılı gösteriliyordu. Artık yalnız sanatçısı ve adı tutan şarkınınki alınır.
+- Düzeltme: menülerde "&" görünmüyordu ("R&B" → "RB").
+- Paneldeki hoparlör simgesi artık düğme; tıklayınca ses kapanır, tekrar tıklayınca açılır.
+- Hakkında'da "Hata bildir veya öner": geri bildirim formunu tarayıcıda açar; platform ve sürüm yazılı gelir. Göndermek kişiye kalır, uygulama kendisi bir şey göndermez.
+- Gizlilik: adresinde parola veya anahtar olan ya da ev ağındaki bir istasyonun adresi, türü ve logosu aranırken radio-browser.info'ya gönderilmez; yalnız adıyla sorulur.
 
 ## [0.3.0] - 2026-12-27
 - Windows ve Android (TV dahil): pusula düğmesi zevkine uyan bir istasyon çalar. Ayarlar > Keşif: "Akıllı Next" açılınca Sonraki kulaklıkta, bildirimde, kumandada ve tepside de önerilerde ilerler; öneri önceliği (Akıllı, Sanatçı, Tarz, Tercihlerim), müzik tarzları, favori desteği, tekrarı azaltma.

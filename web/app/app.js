@@ -796,9 +796,9 @@ function share(song, station = '', cover) {
   draw();
 }
 
-/** The page where the apps of this version are downloaded. */
-async function shareVersion() {
-  const url = `https://github.com/kalkanozgur/radiolet/releases/tag/v${$('version').textContent}`;
+/** The address of the app itself. */
+async function shareApp() {
+  const url = location.origin + location.pathname;
   try {
     if (navigator.share) return await navigator.share({ title: 'RadioLet', url });
     await navigator.clipboard.writeText(url);
@@ -1099,8 +1099,8 @@ $('menu').onclick = () => open('settings');
 $('open-about').onclick = () => open('about');
 $('open-guide').onclick = () => open('guide');
 $('guide-done').onclick = close;
-$('share-version').hidden = tv;
-$('share-version').onclick = shareVersion;
+$('share-app').hidden = tv;
+$('share-app').onclick = shareApp;
 $('feedback').href = `feedback#${tv ? 'tv' : 'web'}/${$('version').textContent}`;
 document.addEventListener('fullscreenchange', renderSettings);
 $('sleep').onclick = sleepMenu;
@@ -1227,12 +1227,13 @@ audio.volume = 0.5;
 $('volume-row').hidden = audio.volume !== 0.5;
 setVolume(saved.volumes[saved.last] ?? saved.volume, false);
 renderList();
+const cameTo = location.hash; // `route` takes a shared link out of the address
 route();
 // Nothing is new to who has just come.
 if (read('state', null) === null) $('guide-new').before($('guide-how'));
 // One more whenever its texts tell about something new: then the page opens by itself, once. A shared link has its own question.
 const GUIDE = 2;
-if (!location.hash && read('guide', 0) < GUIDE) {
+if (!cameTo && read('guide', 0) < GUIDE) {
   write('guide', GUIDE);
   open('guide');
 }

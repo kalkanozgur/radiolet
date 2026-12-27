@@ -227,6 +227,8 @@ const background = () => run('getComputedStyle(document.body).backgroundColor');
 try {
   await size(400, 860);
   const list = [['Bir', 'one'], ['İki', 'two'], ['Titled', 'titled']].map(([n, s]) => `${n} | ${stream(s)}`).join('\n');
+  await go(`${site}#station=Bir`);
+  if (part !== 'pages') check('who first comes by a link gets its question', (await run(`document.querySelector('#ask').open`)) && (await text('#question')).includes('Bir'), await run('location.hash'));
   await go(site);
   if (part !== 'pages') {
     check('the first visit tells how it is used', (await run('location.hash')) === '#guide' && (await text('#guide h2')) === 'Nasıl kullanılır' && (await fits()), await text('#guide h2'));
@@ -474,8 +476,8 @@ try {
     check('i opens About', (await run('location.hash')) === '#about' && (await text('#about')).includes('MIT') && (await fits()), await text('#version'));
     await shot('about');
     await run(`navigator.share = async ({ url }) => { window.shared = url; }`);
-    await click('#share-version');
-    check('About shares the version', (await run('window.shared')).endsWith(`/releases/tag/v${await text('#version')}`), await run('window.shared'));
+    await click('#share-app');
+    check('About shares the address of the app', (await run('window.shared')) === site, await run('window.shared'));
     check('About leads to the form', /\/feedback#web\/\d+\.\d+\.\d+$/.test(await run('document.getElementById("feedback").href')), await run('document.getElementById("feedback").href'));
     await click('#open-guide');
     check('the guide is found in About', (await run('location.hash')) === '#guide' && (await run(`document.querySelector('#guide-new').checkVisibility()`)));
