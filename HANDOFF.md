@@ -1,8 +1,8 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-27 23:51 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-27 23:56 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
-v0.3.0 yayında (Windows, Android, web; 2026-12-27) ve telefonda kurulu; TV'lerde imzalı deneme sürümü var (salon f10798a, mutfak b003d77; ikisi de MiTV-AYFR0). Üç platform aynı görünümde (`docs/parity.md`). Web: https://kalkanozgur.github.io/radiolet/ (`main`e giren `web/` değişikliği kendiliğinden yayımlanır).
+v0.3.0 yayında (Windows, Android, web; 2026-12-27), telefonun 0.3.1'i de (`phone-v0.3.1`, 2026-12-27 23:54; imza, sürüm ve sitedeki `radiolet.apk` denetlendi); TV'lerde imzalı deneme sürümü var (salon f10798a, mutfak b003d77; ikisi de MiTV-AYFR0). Üç platform aynı görünümde (`docs/parity.md`). Web: https://kalkanozgur.github.io/radiolet/ (`main`e giren `web/` değişikliği kendiliğinden yayımlanır).
 
 ## Son yapılanlar
 - Keşfet, Akıllı Next, dört öncelik ve Enter ile tür/sanatçı araması Android (`Taste.kt`, `Explore.kt`) ve Windows'ta (`taste.rs`, `explore.rs`, `discover.rs`). TV'de denenmedi. Spotify listesi: Android telefon ve Windows favorileri web uygulamasına aktarır (`docs/spotify.md`)
@@ -30,7 +30,7 @@ v0.3.0 yayında (Windows, Android, web; 2026-12-27) ve telefonda kurulu; TV'lerd
 
 ## Sıradaki adımlar (sırayla)
 1. **0.3.1, yalnız Android TV:** kod `main`de. Kalan: son imzalı `dev` sürümünü iki TV'ye kur; satır, kart, OK'e uzun basma, QR ve belleği dene; `android/CHANGELOG-tv.md`'ye tarih, onayla `tv-v0.3.1` etiketi, TV'lere bir kez elle kurulum (ADR-0008); indirme sayfası `/tv` o ana kadar 0.3.0 verir
-2. **0.3.1, Android telefon** (ADR-0009, TV'den bağımsız): yayın hazır (`release-android.yml`, `phone-v0.3.1`). Eksikler, beğen/beğenme, kapaklı paylaşım ve tanıtım sayfası kodda. Kapak MusicBrainz + Cover Art Archive'dan gelir (ADR-0011, üç platform). `a20f2d0` telefona kurulacak: kablosuz hata ayıklama kapanmış; sonra bellek ölçülecek. Notların tarihi 2026-12-28. Kalan: onayla etiket (kullanıcı bir an önce çıkmasını istiyor), sonra gerçek telefonda deneme ve Bluetooth kulaklık. Windows ve web sırası: `docs/plan-clients.md`
+2. **0.3.1, Android telefon** (ADR-0009, TV'den bağımsız): **yayında**. Kapak MusicBrainz + Cover Art Archive'dan gelir (ADR-0011, üç platform). Kalan: yayınlanan APK'yı gerçek telefonda deneme (paylaşım, bağlantının uygulamada açılması, bellek, Bluetooth kulaklık); kablosuz hata ayıklama kapalı. Hata çıkarsa 0.3.2. Windows ve web sırası: `docs/plan-clients.md`
 3. **"Sevdiğin tarzlar"** (sanatçı yerine; kullanıcı kararı), "Beğenmedim" ve kapaklı paylaşım (ADR-0010) Android telefonda, web'de ve Windows'ta. `e2e.ps1` kartla birlikte temiz. Spotify/YouTube girişiyle öneri elendi: Spotify politikası profil çıkarmayı yasaklıyor, kişisel uygulama en çok 5 kişi (2026-12-27'de bakıldı)
 4. Denenmemiş: gerçek TV'de açık tema, Google TV'nin ana ekran kartı; Spotify aktarımı gerçek hesapla. Hata çıkarsa ilgili platformun sürümünde. `main` kendini 0.3.0 sayar, sonraki sürüme kadar deneme kuranlara haber gitmez
 5. iOS: iTunes + iCloud ve Sideloadly kur, `ios` artifact'ındaki IPA'yı yükle (90 günde silinir), çalma/arka plan/kilit ekranını dene. Marka tescili taraması yapılmadı
