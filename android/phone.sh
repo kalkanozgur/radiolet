@@ -47,6 +47,34 @@ see 'Radio Paradise Rock'
 picture 1-main
 gone 'Add this station'
 
+# A shared link asks first; what is in the list is played, the rest is searched for.
+link='https://kalkanozgur.github.io/radiolet/'
+share() { adb shell "am start -W -n $app/.MainActivity -a android.intent.action.VIEW -d '$link$1'" > /dev/null; }
+adb shell "cmd package query-activities --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d '$link'" \
+    | grep -F "$app/" || { echo 'the link does not lead here'; : $((++failed)); }
+share '#station=Radyo+Eksen'
+see 'Shared station · Radyo Eksen'
+see 'text="Play"'
+picture 1-shared
+tap 'text="Close"'
+gone 'Playing'
+share '#song=Air+-+Kelly'
+see 'Open on Spotify'
+tap 'text="Close"'
+share '#station=Radio+Bergamo'
+tap 'text="Find'
+see 'text="Radio Bergamo"'
+adb shell am force-stop "$app"
+launch
+tap 'Radio Paradise Rock: options'
+tap 'text="Share"'
+sleep 3
+adb shell dumpsys activity activities | grep -iE 'resumed.*(chooser|resolver)' || { echo 'nothing to share with'; picture "missing-$((++failed))"; }
+picture 1-share
+adb shell input keyevent BACK
+adb shell am force-stop "$app"
+launch
+
 tap 'text="Search radio stations"'
 see 'Add by stream address'
 see 'Turn on' # suggestions wait for a yes

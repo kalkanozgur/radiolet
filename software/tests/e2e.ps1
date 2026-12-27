@@ -78,6 +78,13 @@ function Toasts {
     [Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory('Radiolet') | ForEach-Object { `$_.Content.GetXml() }
 "@
 }
+# The link the menu of a list's first row copies; the keyboard asks for the menu.
+function Copied-Link($window, $id) {
+  $rows = [U]::GetDlgItem($window, $id); [void][U]::SendMessage($rows, 0x186, [IntPtr]0, [NullString]::Value)
+  Set-Clipboard '-'; [void][U]::PostMessage($window, 0x7B, $rows, [IntPtr]-1); Pick-Item $window 1; Start-Sleep -Milliseconds 500
+  "$(Get-Clipboard -Raw)".Trim()
+}
+$clipboard = Get-Clipboard -Raw # put back at the end
 function Memory { $app.Refresh(); "$([math]::Round($app.PrivateMemorySize64/1MB,1)) MB private, $([math]::Round($app.WorkingSet64/1MB,1)) MB working set" }
 
 $clip = "$Out\clip.mp3"
@@ -112,6 +119,7 @@ try {
   Screenshot $search search
   $panel = [U]::Find($app.Id, 'RadioletPanel'); $was = [U]::IsWindowVisible($search); Command $search 2; Start-Sleep -Milliseconds 600
   Check 'back returns from search to the panel' ($was -and -not [U]::IsWindowVisible($search) -and [U]::IsWindowVisible($panel))
+  $got = Copied-Link $panel 30; Check 'a station gives its link' ($got -eq 'https://kalkanozgur.github.io/radiolet/#station=Radyo%20Sputnik') $got
 
   $bar = [U]::GetDlgItem($panel, 32); Command $main 150; Start-Sleep -Milliseconds 300
   function Volume { Start-Sleep -Milliseconds 300; [int][U]::SendMessage($bar, 0x400, [IntPtr]0, [NullString]::Value) }
@@ -189,6 +197,7 @@ $seen = foreach ($i in 1..10) {
   Check 'a new song is told to Windows' ($told -match 'Şarkı &amp; 2') $told
   Tray 0x202; Screenshot $panel panel-rested
   Command $main 21; Start-Sleep 1; $history = [U]::Find($app.Id, 'RadioletHistory'); Check 'history opens' ([U]::IsWindowVisible($history)); Screenshot $history history
+  $got = Copied-Link $history 60; Check 'a song gives its link' ($got -match '^https://kalkanozgur\.github\.io/radiolet/#song=\S+%20%26%20\d+$') $got
   [void][U]::PostMessage($history, 0x111, [IntPtr]2, [IntPtr]0); Start-Sleep -Milliseconds 600
 
   $options = [U]::Find($app.Id, 'RadioletSettings'); $rows = [U]::GetDlgItem($options, 50); $file = "$Out\appdata\radiolet\settings.txt"
@@ -234,6 +243,7 @@ $seen = foreach ($i in 1..10) {
   Check 'survives fast mixed commands' (-not $app.HasExited)
   Command $main 13; Check 'quits cleanly again' ($app.WaitForExit(4000))
 } finally {
+  if ($clipboard) { Set-Clipboard $clipboard }
   foreach ($p in $app, $server) { if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id } }
 }
 "$script:failed failed"; exit $script:failed

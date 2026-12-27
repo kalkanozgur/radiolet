@@ -106,6 +106,7 @@ class SearchActivity : Screen(), Player.Listener {
                 query.postDelayed(typed, if (text.isEmpty()) 0 else TYPING_MS)
             }
         })
+        if (state == null) query.setText(intent.getStringExtra(QUERY))
         search(false)
     }
 
@@ -315,5 +316,10 @@ class SearchActivity : Screen(), Player.Listener {
             }
             return row
         }
+    }
+
+    companion object {
+        /** What to search for at once, from a shared link. */
+        const val QUERY = "query"
     }
 }

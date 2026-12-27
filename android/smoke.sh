@@ -63,6 +63,13 @@ expect PopupWindow
 key BACK
 expect MainActivity
 
+# A shared station asks first, and the remote can answer.
+adb shell "am start -W -n $app/.MainActivity -a android.intent.action.VIEW -d 'https://kalkanozgur.github.io/radiolet/#station=Radyo+Eksen'"
+picture 6-shared
+adb exec-out uiautomator dump /dev/tty | grep -F 'Shared station · Radyo Eksen' > /dev/null || { echo 'no shared station'; failed=1; }
+key BACK
+expect MainActivity
+
 # The emulator's own TV apps crash too, so only this app counts.
 adb logcat -d -b crash > "$out/crash.txt"
 if grep -A 20 "Process: $app" "$out/crash.txt"; then exit 1; fi

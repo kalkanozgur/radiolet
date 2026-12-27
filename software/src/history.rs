@@ -1,5 +1,5 @@
 //! What was heard: songs and their stations, kept on this computer, and the page that lists them.
-use crate::{app, control, lang, panel, settings, stations};
+use crate::{app, control, lang, panel, settings, share, stations};
 use std::{
     cell::{Cell, RefCell},
     collections::HashSet,
@@ -398,6 +398,13 @@ extern "system" fn history_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
                 }
                 ID_BACK if code == BN_CLICKED => panel::open(),
                 _ => {}
+            }
+        }
+        WM_CONTEXTMENU if HWND(wp.0 as _) == control(hwnd, ID_LIST) => {
+            if let Some((row, at)) = panel::menu_row(control(hwnd, ID_LIST), lp)
+                && let Some(song) = SHOWN.with_borrow(|all| all.get(row).map(|h| h.song.clone()))
+            {
+                share::offer(hwnd, at, share::Kind::Song, &song);
             }
         }
         // SAFETY: WM_DRAWITEM always carries a valid DRAWITEMSTRUCT.

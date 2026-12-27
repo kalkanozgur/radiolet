@@ -89,6 +89,11 @@
     <string name="by_address">Yayın adresiyle ekle</string>
     <string name="open_on">%1$s ile aç</string>
     <string name="copy_song">Şarkı adını kopyala</string>
+    <string name="share">Paylaş</string>
+    <string name="close">Kapat</string>
+    <string name="shared_song">Paylaşılan şarkı · %1$s</string>
+    <string name="shared_station">Paylaşılan istasyon · %1$s</string>
+    <string name="bad_link">Geçersiz paylaşım bağlantısı.</string>
     <string name="theme">Tema</string>
     <string name="theme_system">Sistem</string>
     <string name="theme_dark">Koyu</string>

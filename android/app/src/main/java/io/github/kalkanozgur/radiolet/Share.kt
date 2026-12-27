@@ -1,0 +1,65 @@
+package io.github.kalkanozgur.radiolet
+
+import android.app.Activity
+import android.content.Intent
+import android.view.View
+import android.widget.PopupMenu
+import java.net.URLDecoder
+import java.net.URLEncoder
+
+/** Links to a song or a station; the web app opens the same ones (ADR-0006). */
+object Share {
+    private const val PAGE = "https://kalkanozgur.github.io/radiolet/"
+    private const val SONG = "song"
+    private const val STATION = "station"
+
+    data class Item(val isSong: Boolean, val text: String)
+
+    /** The same rule as `validTitle` of the web app: nothing that hides or turns the words around. */
+    private fun valid(text: String) = text.isNotBlank() && text.length <= 512 &&
+        text.none { it.isISOControl() || it in '\u202a'..'\u202e' || it in '\u2066'..'\u2069' || it == '\ufffd' }
+
+    fun link(item: Item): String? {
+        if (!valid(item.text)) return null
+        return "$PAGE#${if (item.isSong) SONG else STATION}=${URLEncoder.encode(item.text.trim(), "UTF-8")}"
+    }
+
+    /** Any app can send an address here, so nothing in it is trusted. */
+    private fun isOurs(address: String) = address.substringBefore('#').substringBefore('?') == PAGE
+
+    /** The sender wants it to stay in the browser. */
+    fun isWebOnly(address: String) =
+        isOurs(address) && "web=1" in address.substringBefore('#').substringAfter('?', "").split('&')
+
+    fun parse(address: String): Item? {
+        val (kind, value) = address.substringAfter('#', "").split('=', limit = 2).takeIf { it.size == 2 } ?: return null
+        if (!isOurs(address) || kind !in setOf(SONG, STATION) || '&' in value) return null
+        val text = try {
+            URLDecoder.decode(value, "UTF-8").trim()
+        } catch (_: IllegalArgumentException) {
+            return null
+        }
+        return Item(kind == SONG, text).takeIf { valid(text) }
+    }
+
+    fun send(activity: Activity, item: Item) {
+        val link = link(item) ?: return
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link)
+        activity.startActivity(Intent.createChooser(send, null))
+    }
+
+    /** What a long press on a song offers. */
+    fun openSongMenu(activity: Activity, anchor: View, song: String) {
+        PopupMenu(activity, anchor).apply {
+            menu.add(R.string.copy_song).setOnMenuItemClickListener {
+                Settings.copySong(activity, song)
+                true
+            }
+            menu.add(R.string.share).setOnMenuItemClickListener {
+                send(activity, Item(true, song))
+                true
+            }
+            show()
+        }
+    }
+}

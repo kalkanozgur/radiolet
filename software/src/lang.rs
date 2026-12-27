@@ -36,6 +36,7 @@ pub const SONG_DETAILS: Text = [
     "Kapak ve şarkı bilgisi (Deezer)",
     "Cover and song facts (Deezer)",
 ];
+pub const COPY_LINK: Text = ["Paylaşım bağlantısını kopyala", "Copy share link"];
 pub const SEARCH_BUTTON: Text = ["Şarkıyı ara", "Search the song"];
 pub const STATIONS: Text = ["İstasyonlar", "Stations"];
 pub const VOLUME: Text = ["Ses", "Volume"];

@@ -40,8 +40,8 @@ class HistoryActivity : Screen() {
             if (remote) toggle(shown[position]) else Settings.searchSong(this, shown[position].song)
         }
         if (!remote) {
-            list.setOnItemLongClickListener { _, _, position, _ ->
-                Settings.copySong(this, shown[position].song)
+            list.setOnItemLongClickListener { _, row, position, _ ->
+                Share.openSongMenu(this, row, shown[position].song)
                 true
             }
         }

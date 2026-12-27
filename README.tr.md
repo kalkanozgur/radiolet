@@ -16,7 +16,7 @@ English: [README.md](README.md)
 
 Android (telefon veya TV, Android 6 ve üstü): aynı sürümden `radiolet.apk` dosyasını indirip aç; Android o kaynaktan kuruluma izin vermeni ister. Yeni sürümü uygulama kendisi önerir (ayrıca Ayarlar > "i" > "Güncellemeyi denetle").
 
-Telefonda çalan şarkı, çalma düğmelerinin üstünde durur: adına dokununca ayarlarda seçili serviste (başta Spotify) açılır, basılı tutunca adı kopyalanır, kalp favorilere ekler. Ayarlarda koyu (AMOLED için siyah), açık veya sisteme uyan tema ve Türkçe, İngilizce veya cihazın dili seçilir.
+Telefonda çalan şarkı, çalma düğmelerinin üstünde durur: adına dokununca ayarlarda seçili serviste (başta Spotify) açılır, basılı tutunca adı kopyalanır veya bağlantısı paylaşılır, kalp favorilere ekler. Ayarlarda koyu (AMOLED için siyah), açık veya sisteme uyan tema ve Türkçe, İngilizce veya cihazın dili seçilir.
 
 Dev build: [`dev` ön sürümü](https://github.com/kalkanozgur/radiolet/releases/tag/dev) her merge'den sonra `main`den yeniden derlenir; uygulamalar onu güncelleme olarak önermez. Her PR'ın kendi derlemesi vardır: `ci` çalışmasının Artifacts bölümünde `radiolet-pr<no>-<geliştirici>` (APK'sı debug imzalıdır, önce yayındaki uygulamayı kaldır).
 
@@ -24,7 +24,8 @@ Kaldırmak için "Windows ile başlat" ayarını kapat, çık, exe'yi ve `%APPDA
 
 ## Kullanım
 - Tepsi simgesine sol tık: paneli açar (istasyonlar, şarkı, ses, arama ve ayarlar için ⋮).
-- Sağ tık: son istasyonu çalar veya durdurur. Kulaklıktaki veya klavyedeki oynat/duraklat tuşu da aynısını yapar.
+- İstasyona ya da oynatıcıdaki veya geçmişteki şarkıya sağ tık: bağlantısını kopyalar. Bağlantı web uygulamasında, uygulama kuruluysa Android'de açılır ve sen onaylamadan bir şey çalmaz.
+- Simgeye sağ tık: son istasyonu çalar veya durdurur. Kulaklıktaki veya klavyedeki oynat/duraklat tuşu da aynısını yapar.
 - Önceki ve sonraki (panelde, kulaklıkta veya klavyede): listede bir üstteki veya alttaki istasyonu çalar.
 - Simge (yayın kulesi): gri ve soluk dalgalı durdu, yeşil çalıyor, dalgaları dışa yayılan turuncu bağlanıyor, kırmızı ve çarpılı bağlantı yok.
 - Arama [radio-browser.info](https://www.radio-browser.info) kullanır. Sonuçlar yazarken gelir; kutu boşken iki sekme vardır: sana göre öneriler ve ülkendeki en çok dinlenenler. Tıklayınca istasyon dinlenir, sağdaki artı listeye ekler (klavye: Enter dinler, `+` veya Insert ekler). Her satırda ülke kodu, tür ve bit hızı görünür; bunlar `%APPDATA%\radiolet\info.txt` dosyasında tutulur. Dinlediğin istasyonun satırında şarkı adı gönderip göndermediği de yazar (sağında ♪); aynı klasördeki `songs.txt` dosyasında tutulur.
@@ -41,9 +42,9 @@ Kaldırmak için "Windows ile başlat" ayarını kapat, çık, exe'yi ve `%APPDA
 - Sonraki düğmesinin yanındaki saat düğmesi geçmişi açar: istasyon ve şarkı, son 200 kayıt, yalnız bu bilgisayarda `%APPDATA%\radiolet\history.txt` dosyasında. Bir şarkı bir kez, en son duyulduğu yerde durur. Şarkıya tıklayınca aranır; çöp kutusu siler, ayarlarda geçmişi kapatmak da siler.
 
 ## Web uygulaması
-`web/` aynı radyonun kurulabilir sayfa hâli; sunucusu ve paketi yok: istasyon listesi kodu Windows uygulamasınınki, WebAssembly'ye derlenir. Henüz yayında değil; `sh web/build.sh` (`rustup target add wasm32-unknown-unknown` gerekir) ve `python -m http.server --directory web/app` ile çalışır.
+`web/` aynı radyonun kurulabilir sayfa hâli; sunucusu ve paketi yok: istasyon listesi kodu Windows uygulamasınınki, WebAssembly'ye derlenir. Adresi: **<https://kalkanozgur.github.io/radiolet/>**. Kendi kopyan için: `sh web/build.sh` (`rustup target add wasm32-unknown-unknown` gerekir) ve `python -m http.server --directory web/app`.
 
-Windows uygulamasında olmayanlar: zevkine uyan istasyonu keşfetme ([nasıl](docs/discovery.md)), Enter'a basınca sanatçı veya türe göre istasyon bulma, favorileri kendi Client ID'nle özel bir Spotify listesine aktarma ([kurulum](docs/spotify.md)), şarkı veya istasyonu bağlantıyla paylaşma. Web uygulaması şunlara bağlanır: çaldığın istasyon, radio-browser.info, istasyon logoları, iTunes (şarkı bilgisi ve sanatçı türü) ve MusicBrainz (sanatçı türü, yalnız Enter'dan sonra); bu ikisi "Kapak, şarkı ve sanatçı bilgisi" ile kapanır; Spotify'a yalnız sen bağlayınca.
+Windows uygulamasında olmayanlar: zevkine uyan istasyonu keşfetme ([nasıl](docs/discovery.md)), Enter'a basınca sanatçı veya türe göre istasyon bulma, favorileri kendi Client ID'nle özel bir Spotify listesine aktarma ([kurulum](docs/spotify.md)). Web uygulaması şunlara bağlanır: çaldığın istasyon, radio-browser.info, istasyon logoları, iTunes (şarkı bilgisi ve sanatçı türü) ve MusicBrainz (sanatçı türü, yalnız Enter'dan sonra); bu ikisi "Kapak, şarkı ve sanatçı bilgisi" ile kapanır; Spotify'a yalnız sen bağlayınca.
 - Ekranlar Android uygulamasınınkidir: liste, önerili arama, geçmiş ve favoriler, uyku zamanlayıcısı. `?tv=1` televizyon düzenini açar; ok tuşlarıyla gezilir.
 - Aramada tıklama dinler, artı ekler (Windows gibi). Öneriler orada açılana kadar kapalıdır; dinleme süresi tarayıcıda kalır.
 - Aynı `stations.txt` içe ve dışa aktarılır; ikisi kendiliğinden eşitlenmez.

@@ -11,6 +11,7 @@ mod panel;
 mod popup;
 mod search;
 mod settings;
+mod share;
 mod stations;
 mod stream;
 mod suggest;

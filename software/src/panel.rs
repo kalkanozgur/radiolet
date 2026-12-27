@@ -2,8 +2,10 @@
 //! so keyboard use, scrolling and screen reader names come from Windows.
 use crate::{
     App, CMD_EDIT, CMD_HISTORY, CMD_LIKE, CMD_QUIT, CMD_SEARCH, CMD_SETTINGS, CMD_SONG,
-    CMD_STATION, CMD_TOGGLE, app, command, control, edit, history, lang, logos, marquee, search,
-    settings, stations, titles,
+    CMD_STATION, CMD_TOGGLE, app, command, control, edit, history, lang, lock, logos, marquee,
+    search, settings,
+    share::{self, Kind},
+    stations, titles,
 };
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::{cell::Cell, mem::size_of};
@@ -1206,6 +1208,73 @@ fn paint_panel(dc: HDC) {
     text(dc, speaker, rect(SPEAKER), icon, theme.text, DT_CENTER);
 }
 
+/// The row of a list at a point of the screen, or -1.
+fn row_at(list: HWND, mut p: POINT) -> i32 {
+    // SAFETY: the point is a local that outlives the call.
+    unsafe {
+        let _ = ScreenToClient(list, &mut p);
+    }
+    let at = (p.y << 16 | p.x & 0xffff) as isize;
+    let hit = send(list, LB_ITEMFROMPOINT, 0, at);
+    // The high word is set when the point is below the last row.
+    if hit >> 16 == 0 { hit as i32 } else { -1 }
+}
+
+/// Where the menu of a `WM_CONTEXTMENU` goes; none when it came from the keyboard.
+fn menu_point(lp: LPARAM) -> Option<POINT> {
+    (lp.0 != -1).then_some(POINT {
+        x: lp.0 as i16 as i32,
+        y: (lp.0 >> 16) as i16 as i32,
+    })
+}
+
+/// The row a right click or the menu key on a list is about, and where its menu goes.
+pub fn menu_row(list: HWND, lp: LPARAM) -> Option<(usize, POINT)> {
+    if let Some(at) = menu_point(lp) {
+        return Some((usize::try_from(row_at(list, at)).ok()?, at));
+    }
+    let row = usize::try_from(send(list, LB_GETCURSEL, 0, 0)).ok()?;
+    let mut r = RECT::default();
+    send(list, LB_GETITEMRECT, row, &raw mut r as isize);
+    Some((row, on_screen(list, r.left, r.bottom)))
+}
+
+fn on_screen(hwnd: HWND, x: i32, y: i32) -> POINT {
+    let mut at = POINT { x, y };
+    // SAFETY: the point is a local that outlives the call.
+    unsafe {
+        let _ = ClientToScreen(hwnd, &mut at);
+    }
+    at
+}
+
+/// Offers the link of the station or the song that was asked about.
+fn open_menu(panel: HWND, from: HWND, lp: LPARAM) {
+    let list = control(panel, ID_LIST);
+    if from == list {
+        let Some((row, at)) = menu_row(list, lp) else {
+            return;
+        };
+        if let Some(name) = app(|a| a.stations.get(row).map(|s| s.name.clone())) {
+            share::offer(panel, at, Kind::Station, &name);
+        }
+        return;
+    }
+    let area = rect(SONG_AREA);
+    let at = menu_point(lp).unwrap_or_else(|| on_screen(panel, area.left, area.bottom));
+    let corner = on_screen(panel, 0, 0);
+    let inside = POINT {
+        x: at.x - corner.x,
+        y: at.y - corner.y,
+    };
+    // SAFETY: the rectangle is a local that outlives the call.
+    let on_song = unsafe { PtInRect(&area, inside) }.as_bool();
+    if on_song || from == control(panel, CMD_SONG) {
+        let song = lock(&crate::SONG).clone();
+        share::offer(panel, at, Kind::Song, &song);
+    }
+}
+
 fn track_hover(child: HWND, panel: HWND) {
     let mut row = -1;
     // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
@@ -1221,15 +1290,7 @@ fn track_hover(child: HWND, panel: HWND) {
         {
             let mut p = POINT::default();
             let _ = GetCursorPos(&mut p);
-            let _ = ScreenToClient(child, &mut p);
-            let hit = send(
-                child,
-                LB_ITEMFROMPOINT,
-                0,
-                (p.y << 16 | p.x & 0xffff) as isize,
-            );
-            // The high word is set when the point is below the last row.
-            row = if hit >> 16 == 0 { hit as i32 } else { -1 };
+            row = row_at(child, p);
         }
     }
     let old = HOVER.replace((child, row));
@@ -1329,6 +1390,7 @@ extern "system" fn panel_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
                 _ => {}
             }
         }
+        WM_CONTEXTMENU => open_menu(hwnd, HWND(wp.0 as _), lp),
         // The two lines let the mouse through to the panel.
         WM_LBUTTONUP if over_song(hwnd) => command(CMD_SONG),
         // The wheel sets the volume anywhere on the panel but the list, which scrolls.

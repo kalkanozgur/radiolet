@@ -82,7 +82,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         toggle = findViewById(R.id.toggle)
         now = findViewById(R.id.now)
         now.setOnClickListener { song()?.let { Settings.searchSong(this, it) } }
-        now.setOnLongClickListener { song()?.let { Settings.copySong(this, it) } != null }
+        now.setOnLongClickListener { song()?.let { Share.openSongMenu(this, now, it) } != null }
         // TalkBack says what the two presses do.
         now.accessibilityDelegate = object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
@@ -90,11 +90,11 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
                 if (!host.isClickable) return
                 val open = getString(R.string.open_on, Settings.SERVICES[Settings.service(this@MainActivity)].first)
                 info.addAction(AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, open))
-                info.addAction(AccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, getString(R.string.copy_song)))
+                info.addAction(AccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, getString(R.string.more, song().orEmpty())))
             }
         }
         stations = Stations.load(this)
-        playOnOpen = state == null && Settings.on(this, Settings.PLAY_ON_OPEN)
+        playOnOpen = state == null && intent.data == null && Settings.on(this, Settings.PLAY_ON_OPEN)
         findViewById<View>(R.id.search).setOnClickListener {
             startActivity(Intent(this, SearchActivity::class.java))
         }
@@ -151,6 +151,45 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
                 findViewById<View>(id).run { tooltipText = contentDescription }
             }
         }
+        if (state == null) receive(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        receive(intent)
+    }
+
+    /** A shared link: says what it is about and does nothing before the answer. */
+    private fun receive(intent: Intent) {
+        val address = intent.dataString ?: return
+        // Back from the recent apps it is an old one.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (Share.isWebOnly(address)) return Settings.openBrowser(this, address)
+        val item = Share.parse(address)
+        if (item == null) {
+            if ('#' in address) Toast.makeText(this, R.string.bad_link, Toast.LENGTH_LONG).show()
+            return
+        }
+        val dialog = AlertDialog.Builder(this).setNegativeButton(R.string.close, null)
+        if (item.isSong) {
+            dialog.setMessage(getString(R.string.shared_song, item.text))
+            // A television has nothing to search with.
+            if (!remote) {
+                val service = Settings.SERVICES[Settings.service(this)].first
+                dialog.setPositiveButton(getString(R.string.open_on, service)) { _, _ -> Settings.searchSong(this, item.text) }
+            }
+        } else {
+            dialog.setMessage(getString(R.string.shared_station, item.text))
+            val station = Stations.load(this).filter { it.name == item.text }.singleOrNull()
+            if (station != null) {
+                dialog.setPositiveButton(R.string.play) { _, _ -> play(station) }
+            } else {
+                dialog.setPositiveButton(R.string.search_title) { _, _ ->
+                    startActivity(Intent(this, SearchActivity::class.java).putExtra(SearchActivity.QUERY, item.text))
+                }
+            }
+        }
+        dialog.show()
     }
 
     /** Remote keys that do not reach the player on their own. */
@@ -419,6 +458,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
                 true
             }
             item(R.string.edit) { edit(station) }
+            if (!remote) item(R.string.share) { Share.send(this@MainActivity, Share.Item(false, station.name)) }
             if (position > 0) item(R.string.move_up) { swap(position - 1) }
             if (position < stations.lastIndex) item(R.string.move_down) { swap(position + 1) }
             item(R.string.delete) { delete(station) }
