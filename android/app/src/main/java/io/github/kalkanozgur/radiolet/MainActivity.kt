@@ -109,7 +109,10 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
         findViewById<View>(R.id.previous).setOnClickListener { controller?.seekToPrevious() }
-        findViewById<View>(R.id.next).setOnClickListener { controller?.seekToNext() }
+        findViewById<View>(R.id.next).setOnClickListener {
+            if (Settings.smartNext(this)) discover(true) else controller?.seekToNext()
+        }
+        findViewById<View>(R.id.discover).setOnClickListener { discover(false) }
         findViewById<View>(R.id.history).setOnClickListener {
             startActivity(Intent(this, HistoryActivity::class.java))
         }
@@ -147,7 +150,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         }
         if (Build.VERSION.SDK_INT >= 26) {
             // A long press on a picture without words says what it is.
-            for (id in intArrayOf(R.id.sleep, R.id.menu, R.id.like, R.id.previous, R.id.next, R.id.history)) {
+            for (id in intArrayOf(R.id.sleep, R.id.menu, R.id.like, R.id.discover, R.id.previous, R.id.next, R.id.history)) {
                 findViewById<View>(id).run { tooltipText = contentDescription }
             }
         }
@@ -216,6 +219,13 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         stations = Stations.load(this)
         info = Suggest.info(this)
         learnCountries()
+        val smart = Settings.smartNext(this)
+        findViewById<ImageButton>(R.id.next).run {
+            contentDescription = getString(if (smart) R.string.next_pick else R.string.next)
+            if (Build.VERSION.SDK_INT >= 26) tooltipText = contentDescription
+            // Without a tint the icon is white, whatever the theme.
+            imageTintList = if (smart) ColorStateList.valueOf(getColor(R.color.accent)) else title.textColors
+        }
         val token = SessionToken(this, ComponentName(this, RadioService::class.java))
         val future = MediaController.Builder(this, token).setListener(this).buildAsync()
         connection = future
@@ -243,6 +253,22 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         val item = controller?.currentMediaItem ?: return null
         if (stations.any { it.url == item.mediaId }) return null
         return item.mediaMetadata.station?.let { Station(it.toString(), item.mediaId) }
+    }
+
+    /** Has the service play a suggestion, or with [orNext] the next station when there is none. */
+    private fun discover(orNext: Boolean) {
+        // Suggestions are switched on where they show.
+        if (!Settings.on(this, Settings.LISTENING)) return startActivity(Intent(this, SearchActivity::class.java))
+        val button = findViewById<View>(if (orNext) R.id.next else R.id.discover)
+        val answer = controller?.sendCustomCommand(DISCOVER, Bundle().apply { putBoolean(OR_NEXT, orNext) }) ?: return
+        button.alpha = 0.4f
+        answer.addListener({
+            val message = if (answer.isCancelled) 0 else answer.get().extras.getInt(MESSAGE)
+            runOnUiThread {
+                button.alpha = 1f
+                if (message != 0 && !isDestroyed) Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            }
+        }, Runnable::run)
     }
 
     private fun keepStation() {

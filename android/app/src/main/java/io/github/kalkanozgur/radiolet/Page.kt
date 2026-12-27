@@ -42,11 +42,13 @@ abstract class Page : Screen() {
             }
         }
 
-    protected fun row(name: String, value: String, click: (TextView) -> Unit) {
+    /** The view of the value, for changing it from elsewhere. */
+    protected fun row(name: String, value: String, click: (TextView) -> Unit): TextView {
         val row = line<View>(R.layout.setting_row)
         row.findViewById<TextView>(R.id.name).text = name
         val shown = row.findViewById<TextView>(R.id.value)
         shown.text = value
         row.setOnClickListener { click(shown) }
+        return shown
     }
 }

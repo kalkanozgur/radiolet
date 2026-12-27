@@ -198,10 +198,12 @@
         android:gravity="center"
         android:minHeight="84dp">
 
-        <!-- As wide as the history button, so that play stays in the middle. -->
-        <View
-            android:layout_width="68dp"
-            android:layout_height="1dp" />
+        <ImageButton
+            android:id="@+id/discover"
+            style="@style/RoundButton"
+            android:layout_marginEnd="20dp"
+            android:contentDescription="@string/discover"
+            android:src="@drawable/ic_discover" />
 
         <ImageButton
             android:id="@+id/previous"

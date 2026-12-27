@@ -109,6 +109,34 @@ if wait_for 'Radio Bergamo' 25; then
     tap 'Turn on'
     see 'From your stations: '
     picture 6-suggested
+    # Discovery plays something that is not in the list, and so does Next once the setting says so.
+    adb shell am force-stop "$app"
+    launch
+    tap 'content-desc="Discover a station"'
+    see 'Add this station'
+    sleep 5
+    picture 6-discovered
+    tap 'content-desc="Settings"'
+    sleep 1
+    adb shell input swipe 540 1900 540 300 300
+    tap 'text="Smart Next"'
+    tap 'text="Suggestions by"'
+    see 'My preferences'
+    picture 6-priority
+    adb shell input keyevent BACK
+    adb shell input keyevent BACK
+    tap 'content-desc="Next recommendation"'
+    sleep 6
+    see 'Add this station'
+    picture 6-smart-next
+    # What Enter adds: the genre itself, not only names.
+    tap 'text="Search radio stations"'
+    sleep 1
+    adb shell input text jazz
+    adb shell input keyevent ENTER
+    see 'Stations: '
+    see ' · jazz'
+    picture 6-genre
 else
     echo 'the directory did not answer: search not tried'
     picture 2-no-answer

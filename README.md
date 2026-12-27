@@ -18,6 +18,8 @@ Android (phone or TV, Android 6 or later): download `radiolet.apk` from the same
 
 On the phone the song on air sits above the play buttons: tap its name to open it on the service chosen in the settings (Spotify at first), hold it to copy the name or share a link, tap the heart to keep it in the favorites. The settings offer a dark (black, for AMOLED), light or system theme, and Turkish, English or the device's language.
 
+The compass button plays a station that fits your taste, and with "Smart Next" in the settings the next button, headset and remote go on through such suggestions ([how, in Turkish](docs/discovery.md)). In the search, Enter also finds stations by genre or artist.
+
 Dev builds: the [`dev` pre-release](https://github.com/kalkanozgur/radiolet/releases/tag/dev) is rebuilt from `main` after every merge; the apps never offer it as an update. Each pull request gets its own build, `radiolet-pr<number>-<author>`, under Artifacts on its `ci` run (its APK is debug-signed, so uninstall the released app first).
 
 The interface is in Turkish. To remove it, turn off "Windows ile başlat", quit, then delete the exe, `%APPDATA%\radiolet` and the "RadioLet Radyo" Start menu entry (written at each start, for the media card).
@@ -44,7 +46,7 @@ The interface is in Turkish. To remove it, turn off "Windows ile başlat", quit,
 ## Web app
 `web/` is the same radio as an installable page, with no server and no packages: the station list code is the Windows app's, compiled to WebAssembly. It is at **<https://kalkanozgur.github.io/radiolet/>**. To run your own copy: `sh web/build.sh` (needs `rustup target add wasm32-unknown-unknown`) and `python -m http.server --directory web/app`.
 
-Beyond the Windows app it can discover stations that fit your taste ([how, in Turkish](docs/discovery.md)), find stations by artist or genre when you press Enter, and copy your favorites into a private Spotify playlist with your own Client ID ([setup, in Turkish](docs/spotify.md)). The web app talks to: the station you play, radio-browser.info, station logos, iTunes (song facts and artist genres) and MusicBrainz (artist genres, only after Enter) — both switched off with "Cover, song and artist facts" — and Spotify, only when you connect it.
+Beyond the Windows app it can, like the Android app, discover stations that fit your taste ([how, in Turkish](docs/discovery.md)), find stations by artist or genre when you press Enter, and copy your favorites into a private Spotify playlist with your own Client ID ([setup, in Turkish](docs/spotify.md)). The web app talks to: the station you play, radio-browser.info, station logos, iTunes (song facts and artist genres) and MusicBrainz (artist genres, only after Enter) — both switched off with "Cover, song and artist facts" — and Spotify, only when you connect it.
 - The screens are the Android app's: the list, search with suggestions, history and favorites, sleep timer. `?tv=1` lays them out for a television, walked with the arrow keys.
 - In the search a click listens and the plus adds, as on Windows. Suggestions stay off until turned on there; the minutes heard stay in the browser.
 - It reads and writes the same `stations.txt` by import and export; the two do not sync by themselves.
@@ -57,7 +59,7 @@ Beyond the Windows app it can discover stations that fit your taste ([how, in Tu
 ## Network
 It connects only to the station you play, radio-browser.info (while the search page is open: what you type, your country, and with suggestions on the genres you hear and the addresses of stations without a genre), the station logos' addresses (radio-browser.info is asked once for each station in your list, by its address and else its name, then the picture is fetched from the address it gives), Deezer (the song name at every change, for the cover, genre and year; "Cover and song facts (Deezer)" turns it off; and when you click a song), MusicBrainz (artist names, only with its switch on) and GitHub (a daily version check; "Yeni sürümü haber ver" turns it off).
 
-The Android app connects to the station you play, radio-browser.info (search, popular and suggested stations, station logos), Deezer (the song name at every change for cover, genre and year, which the settings turn off; and when you tap the song), MusicBrainz (artist names, only with "Genres of artists" on), the addresses of the logos and GitHub (version check; "Tell about new versions" turns it off). Suggestions are off until turned on in the search. History, favorites and listening time stay on the device.
+The Android app connects to the station you play, radio-browser.info (search, popular and suggested stations, station logos), Deezer (the song name at every change for cover, genre and year, which the settings turn off; and when you tap the song), MusicBrainz (artist names, only with "Genres of artists" on), iTunes and MusicBrainz (what you search for with Enter, unless "Cover, song and artist facts" is off), the addresses of the logos and GitHub (version check; "Tell about new versions" turns it off). Suggestions are off until turned on in the search. History, favorites and listening time stay on the device.
 
 ## Folder structure
 ```

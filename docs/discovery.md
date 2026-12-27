@@ -1,4 +1,10 @@
-# Radiolet web keşfi
+# Radiolet keşfi (web ve Android)
+
+Kurallar iki platformda aynı (`web/app/suggest.js`, `net.js` ↔ `Taste.kt`, `Suggest.kt`, `Explore.kt`). Android'de farklı olanlar:
+
+- Akıllı Next serviste çalışır: bildirim, kulaklık ve kumanda da önerilerde ilerler. Ayarlar > Keşif altındadır.
+- "Sanatçı türleri (MusicBrainz)" açıksa istasyon profiline önce o türler karışır (%60), sonra aşağıdaki kurallar uygulanır.
+- Şarkı türü Deezer'den gelir; "Rap/Hip Hop" gibi adlar dizinin yazımına çevrilir.
 
 ## Deneyimleme
 

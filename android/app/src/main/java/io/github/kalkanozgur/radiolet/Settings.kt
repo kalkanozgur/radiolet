@@ -43,7 +43,7 @@ object Settings {
     /** Tell about newer versions without being asked. */
     const val UPDATES = "update_check"
 
-    /** Ask Deezer for cover, genre and year of each song. */
+    /** Ask Deezer for cover, genre and year of each song, and iTunes and MusicBrainz for an artist searched with Enter. */
     const val COVERS = "covers"
 
     /** Keep the list of songs heard. */
@@ -55,6 +55,17 @@ object Settings {
     /** Ask MusicBrainz what the artists heard play, for the suggestions; starts off as on Windows. */
     const val ARTISTS = "artist_genres"
 
+    /** Next goes on to a suggestion instead of the next station of the list. */
+    const val SMART_NEXT = "smart_next"
+
+    /** What suggestions are chosen by, one of the numbers in [Taste]. */
+    const val PRIORITY = "next_priority"
+
+    /** The genres picked by hand, a bit for each of [Taste.STYLES]. */
+    const val STYLES = "next_styles"
+    const val BOOST_FAVORITES = "boost_favorites"
+    const val REDUCE_REPEATS = "reduce_repeats"
+
     private fun state(context: Context) = context.getSharedPreferences("state", Context.MODE_PRIVATE)
 
     /** Start the last station when the app is opened; starts off. */
@@ -63,12 +74,14 @@ object Settings {
     fun on(context: Context, key: String) = state(context).getBoolean(
         key,
         when (key) {
-            PLAY_ON_OPEN, ARTISTS -> false
+            PLAY_ON_OPEN, ARTISTS, SMART_NEXT -> false
             // Asked for on the search page; older versions kept it unasked, and there it stays on.
             LISTENING -> Suggest.hasLog(context)
             else -> true
         },
     )
+
+    fun smartNext(context: Context) = on(context, SMART_NEXT) && on(context, LISTENING)
 
     fun set(context: Context, key: String, value: Boolean) = state(context).edit().putBoolean(key, value).apply()
 

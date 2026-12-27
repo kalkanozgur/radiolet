@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.AtomicFile
 import java.io.File
 import java.io.IOException
+import java.text.Normalizer
 import java.util.Locale
 
 data class Heard(val time: String, val station: String, val song: String, val facts: String = "")
@@ -31,7 +32,8 @@ object History {
     fun clean(text: String) = text.map { if (it.isISOControl()) ' ' else it }.joinToString("")
 
     /** What makes two titles the same song: stations differ in capitals and spaces. */
-    private fun sameAs(song: String) = song.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT)
+    fun normalize(text: String) = Normalizer.normalize(text, Normalizer.Form.NFC).replace('İ', 'i')
+        .trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
 
     /**
      * The oldest first; a song heard again moves to the end and keeps its facts. Null when the same
@@ -40,9 +42,9 @@ object History {
     fun added(all: List<Heard>, new: Heard): List<Heard>? {
         val last = all.lastOrNull()
         if (last?.song == new.song && last.station == new.station) return null
-        val facts = all.lastOrNull { sameAs(it.song) == sameAs(new.song) }?.facts.orEmpty()
+        val facts = all.lastOrNull { normalize(it.song) == normalize(new.song) }?.facts.orEmpty()
         // Copies written by older versions go too.
-        return (all + new.copy(facts = facts)).asReversed().distinctBy { sameAs(it.song) }.asReversed().takeLast(KEPT)
+        return (all + new.copy(facts = facts)).asReversed().distinctBy { normalize(it.song) }.asReversed().takeLast(KEPT)
     }
 
     /** Genre and year for the last time the song was heard. */
@@ -94,8 +96,11 @@ object History {
 
     fun isFavorite(context: Context, song: String) = favorites(context).any { it.song == clean(song) }
 
-    fun toggle(context: Context, heard: Heard) =
-        write(context, FAVORITES, toggled(favorites(context), heard))
+    /** With the genre and year known from the history, which outlive it there. */
+    fun toggle(context: Context, heard: Heard) {
+        val facts = heard.facts.ifEmpty { songs(context).lastOrNull { it.song == heard.song }?.facts.orEmpty() }
+        write(context, FAVORITES, toggled(favorites(context), heard.copy(facts = facts)))
+    }
 
     fun clear(context: Context) {
         file(context, SONGS).delete()
