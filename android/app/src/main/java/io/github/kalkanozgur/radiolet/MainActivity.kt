@@ -223,7 +223,8 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         findViewById<ImageButton>(R.id.next).run {
             contentDescription = getString(if (smart) R.string.next_pick else R.string.next)
             if (Build.VERSION.SDK_INT >= 26) tooltipText = contentDescription
-            imageTintList = if (smart) ColorStateList.valueOf(getColor(R.color.accent)) else null
+            // Without a tint the icon is white, whatever the theme.
+            imageTintList = if (smart) ColorStateList.valueOf(getColor(R.color.accent)) else title.textColors
         }
         val token = SessionToken(this, ComponentName(this, RadioService::class.java))
         val future = MediaController.Builder(this, token).setListener(this).buildAsync()
