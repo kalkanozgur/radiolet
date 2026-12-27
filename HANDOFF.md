@@ -2,22 +2,25 @@
 **Güncelleme:** 2026-12-27 · **Güncelleyen:** Codex
 
 ## Durum (1-2 cümle)
-v0.2.1 yayında (`radiolet.exe` + imzalı `radiolet.apk`). Windows davranışı Android'e ve web'e taşındı (`docs/parity.md`, konsey kararı); hepsi yayımlanmamış. Sırada kullanıcının telefonda denemesi ve 0.2.2.
+Bu not yalnızca `codex/plan` dalındaki `.claude/worktrees/codex-plan` kopyası içindir. Yerel `origin/main` kaydında v0.2.2 ve yeni web görünümü var, aşağıdaki işlevler henüz onunla birleşmedi.
 
 ## Son yapılanlar
-- Android (#51, #52): aramada `+` sayfayı açık tutar, süzgeç, bekleme, ♪, öneri izni, ayarlar sayfası, geçmişte kapak, YouTube yedeği, 15 sn takılma denetimi. CI telefon ve TV emülatöründe gezer (`phone.sh`, `smoke.sh`); gerçek telefonda denenmedi
-- Web: aynı arama davranışı, ♪, kapaklar; yerleşik tarayıcıda sessiz denendi
-- Windows (#47): medya kartı adı ve simgesi, Başlat kısayolu, geçmişte kapak (kullanıcı denedi)
+- Keşfet ve isteğe bağlı Akıllı Next dinleme süresi, hızlı geçiş, favoriler, tekrar ve tür çeşitliliğini kullanıyor. Enter ile sanatçı veya tür ara. Dört öncelik için `docs/discovery.md`.
+- Spotify Personal ve PKCE canlı denendi. İki tam eşleşme ve iki elle seçilen sürüm özel listeye eklendi (4/4). Kurulum `docs/spotify.md`.
+- Demo yol haritasında uygulamada açmanın web kısmı tamamlandı (`5aa9bde`). Şarkı ve istasyon önizlemesi otomatik çalmıyor. Yalnız web seçimi `web=1`. Karar `docs/decisions/ADR-0006-share-links.md`.
 
 ## Açık sorun / blokaj
+- Yerel `origin/main` (`e8d03be`) ve bu dal `web/app/` altında app.js, i18n.js, index.html, style.css ve ui.js dosyalarını değiştirdi. Birleştirme denenmedi.
 - TV'de kablosuz hata ayıklama kendiliğinden kapanıyor (sebep bilinmiyor)
 - `ios` iş akışı 2026-12-26 13:11'de askıya alındı (kullanıcı; GitHub Mac sırasında hata veriyordu). Açmak: `gh workflow enable ios.yml`
 
 ## Açık sorular
+- Uygulamada açma için hangi HTTPS alan adı kullanılacak? Seçilmedi. Yerel paylaşım yalnız aynı cihazda çalışır.
 - iOS kurulumu: karar Sideloadly (ücretsiz, arkadaşın kendi Apple kimliği, 7 günde bir yenileme); ilk eşleştirme kabloyla, sonrası aynı Wi-Fi. TestFlight (99 USD/yıl) seçilmedi. Arkadaş aynı Wi-Fi'da değilse uygulama 7 gün sonra açılmaz; Sideloadly Apple parolası ister (ayrı Apple kimliği önerildi)
 
 ## Yapılacaklar
-- Web (codex/plan) Keşfet ve Akıllı Next için hızlı geçiş, tür çeşitliliği ve tekrar kontrolü eklendi. Yerel sanatçı profili, dört Next önceliği ve test adımları docs/discovery.md içinde. Enter ile sanatçı ve tür araması çalışıyor. Favorilerden Spotify özel listesi eklendi (docs/spotify.md). Dashboard kaydı ve yerel canlı test tamamlandı (4/4). Paylaşım ve web önizlemesi eklendi (ADR-0006). Yeni arayüzde Enter yolunu, paylaşım ve Spotify düğmelerini koru. Tarayıcıda izin, ayarın yenileme sonrası korunması, medya tuşu, kumanda ve canlı yayın geçişini doğrula.
+- Spotify eşleştirmesinde birden çok sanatçı ve remaster desteğini değerlendir. Canlı kayıtları stüdyo sürümleriyle karıştırma.
+- Diğer platformların güncel devir notları için `git show origin/main:HANDOFF.md` ile tema, TV güncellemesi ve iOS işlerini kontrol et.
 - Web: Pages yayını (`pages.yml` hazır; Settings > Pages > GitHub Actions açılacak, onayla, sonra `gh workflow run pages`); sonra gerçek TV, telefon ve Chrome'da dene: kumanda tuşları, arka plan kartı, medya tuşu, bildirim düğmeleri, kurulum
 - iOS kalanları: `release.yml`'e `radiolet.ipa` (dikkat: macOS runner sırası yayını bekletebilir), uygulama ikonu
 - Todoist'teki 4 istek `claude/art-and-logos` dalında uygulandı (kapak, büyüteç, logo, tarz/yıl); denenince kapatılacak, radiolet#27 ile birleşti; panel konumu düzeltildi (kullanıcı denedi); favoriler ve bildirimde ara/+ düğmeleri (PR ile birleşti, kullanıcı denedi)
@@ -29,11 +32,12 @@ v0.2.1 yayında (`radiolet.exe` + imzalı `radiolet.apk`). Windows davranışı 
 - Uzun süre ölçümünü yinele (`soak.ps1`; önceki koşuda radyo yalnız 1 sa 46 dk çalmıştı)
 
 ## Sıradaki adımlar (sırayla)
-1. 0.2.2: kullanıcı Android `dev` sürümünü dener (`docs/parity.md` satırları), istediği UI değişikliklerini söyler; Windows e2e'de bir kez %4,49 çıkan işlemci ölçümü (sınır %3) yinelenir (önce haber ver); sonra `v0.2.2` etiketi (onayla)
-2. 0.2.2 güncellemesini telefonda ve TV'de uygulama içinden doğrula, sonra arkadaşlara gönder; marka tescili taraması (yapılmadı)
-3. iOS (boş zamanda): web sürümü iTunes + iCloud ve Sideloadly kur (bu PC'de yok), `ios` iş akışı artifact'ındaki IPA'yı yükle (90 günde silinir; Actions > `ios` > Run workflow), çalma/arka plan/şarkı adı/kilit ekranını dene
+1. Uzak dalın güncel durumunu doğrula. Yeni arayüz ve AMOLED temasını koruyarak keşif, Spotify ve paylaşım işlevlerini ayrı çalışma kopyasında bütünleştir.
+2. Web testlerini tekrarla. Enter, Akıllı Next, izinlerin kalıcılığı, medya tuşları, kumanda, Spotify önizlemesi, pano ve cihaz paylaşımını dene.
+3. Alan adı seçilince Android, iOS ve Windows bağlantı doğrulamasını planla. Kurulu, kurulu değil ve yalnız web akışlarını cihazda dene. Yayın ve DNS için ayrıca onay al.
 
 ## Dokunma
+- Ana çalışma kopyası, diğer ajanların dalları ve kullanıcı arayüzü çalışmaları. Spotify gizli anahtarını ve hesap verilerini depoya yazma.
 - `docs/rules/` (kopya; kaynağı ai-skill deposunda)
 
 ## Kritik dosyalar
@@ -41,6 +45,7 @@ v0.2.1 yayında (`radiolet.exe` + imzalı `radiolet.apk`). Windows davranışı 
 - `docs/requirements.md` — gereksinimler ve sınırlar
 
 ## Doğrulama
+- 2026-12-27 `node --test web/app/*.test.mjs` yeniden çalıştı, 37/37 geçti. Yerel adres `http://127.0.0.1:18741/`.
 - CI (`.github/workflows/ci.yml`) biçim, clippy, birim testi ve derlemeyi dener; ağ testleri ve e2e yalnız yerelde
 - `software/` içinde: `cargo clippy --all-targets -- -D warnings`, `cargo test -- --include-ignored`; ayrıca `software/tests/e2e.ps1` (sürerken test kopyasının tepsi simgesine tıklama; açık olan asıl Radiolet etkilenmez)
 - `ios/`: bu makinede Mac yok; testleri ve IPA'yı yalnız `.github/workflows/ios.yml` (macOS) derler
@@ -53,7 +58,3 @@ v0.2.1 yayında (`radiolet.exe` + imzalı `radiolet.apk`). Windows davranışı 
 - `MediaPlayer` yalnız kendi iş parçacığında çağrılır (`App::player`): arayüzde çağrılırsa araya mesaj girer ve uygulama çöker
 - Android'de `selector` içinde `?android:attr/...` çizimi kullanma: açılışta çöker
 - `.pls` / `.m3u` liste adresleri değil, doğrudan yayın adresi gerekir (`.m3u8` çalışır)
-
----
-## Geri dönüş (Claude Code'a döndüğünde)
-> HANDOFF.md'yi oku. Aşağıdaki çıktı <Gemini/OpenCode>'den geldi. Uygulamadan önce mevcut kodla çelişkileri kontrol et, sonra uygula, devlog'a ekle, HANDOFF.md'yi güncelle.
