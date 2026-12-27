@@ -11,6 +11,8 @@ Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 - Favorilerden özel Spotify listesi (kendi Client ID'nle; TV'de yok). Eşleştirme web uygulamasında yapılır; Windows ve Android telefonda Geçmiş > Favoriler'deki Spotify düğmesi favori adlarıyla onu tarayıcıda açar.
 - Şarkı ve istasyon paylaşım bağlantısı; açan kişi onaylamadan bir şey çalmaz. Web ve Android telefonda "Paylaş" (Android'de istasyonun menüsünde ve şarkıya basılı tutunca), Windows'ta sağ tık > "Paylaşım bağlantısını kopyala".
 - Android (TV dahil): paylaşım bağlantısı uygulamada açılır; listedeki istasyonu çalmayı, olmayanı aramayı, şarkıyı seçili serviste aramayı önerir.
+- Web: ayarlar açılır menü yerine Android ve Windows'taki gibi ayrı sayfada: başlıklı gruplar, anahtarlar, açıklamalar; Hakkında "i" ile. Arama ve Geçmiş de başlık satırı aldı; favori yokken Spotify düğmesi görünmez.
+- Android: çok müzik tarzı seçilince ayar satırının adı artık kaybolmuyor.
 - Web uygulaması yayında: https://kalkanozgur.github.io/radiolet/
 - Windows ve web: koyu tema yeniden gri; 0.2.2'deki tam siyah görünüm ayarlarda "AMOLED" teması. Android'de koyu tema siyah kalır.
 

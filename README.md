@@ -52,7 +52,7 @@ Like the other apps it can discover stations that fit your taste ([how, in Turki
 - In the search a click listens and the plus adds, as on Windows. Suggestions stay off until turned on there; the minutes heard stay in the browser.
 - It reads and writes the same `stations.txt` by import and export; the two do not sync by themselves.
 - Song names show only where the server lets a page read them (StreamTheWorld stations and some others).
-- No tray, start with Windows or buffer setting. The interface is Turkish or English, by the browser or the settings menu. It connects to the station, radio-browser.info, Triton (StreamTheWorld song names) and, if on, Apple's iTunes search (cover and genre).
+- No tray, start with Windows or buffer setting. The interface is Turkish or English, by the browser or the settings. It connects to the station, radio-browser.info, Triton (StreamTheWorld song names) and, if on, Apple's iTunes search (cover and genre).
 
 ## iPhone app
 `ios/` is a first version: station list, background playback, song names, lock screen buttons, reconnecting by itself. CI builds an unsigned IPA (`ios` workflow artifact) to install with Sideloadly; not yet tried on a real iPhone, and not attached to releases.
@@ -76,7 +76,7 @@ radiolet/
 Needs Rust (MSVC toolchain) on Windows. Run in `software/`:
 - Build: `cargo build --release`
 - Test: `cargo test` (add `-- --include-ignored` for the network tests)
-- End-to-end test: `software/tests/e2e.ps1` (usage is at the top of the file)
+- End-to-end tests: `software/tests/e2e.ps1` for Windows, `node web/e2e.mjs` for the web (needs only Chrome); usage is at the top of the files
 
 Android needs JDK 21 and the Android SDK (platform 37); put `sdk.dir` in `android/local.properties`. Run in `android/`:
 - Build and install on a connected device: `./gradlew installDebug`

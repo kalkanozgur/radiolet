@@ -76,7 +76,7 @@ radiolet/
 Windows'ta Rust (MSVC araçları) gerekir. `software/` içinde çalıştır:
 - Derle: `cargo build --release`
 - Test: `cargo test` (ağ testleri için `-- --include-ignored` ekle)
-- Uçtan uca test: `software/tests/e2e.ps1` (kullanımı dosyanın başında)
+- Uçtan uca test: Windows için `software/tests/e2e.ps1`, web için `node web/e2e.mjs` (yalnız Chrome ister); kullanımları dosyaların başında
 
 Android için JDK 21 ve Android SDK (platform 37) gerekir; `android/local.properties` içine `sdk.dir` yaz. `android/` içinde çalıştır:
 - Derle ve bağlı cihaza kur: `./gradlew installDebug`

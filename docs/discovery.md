@@ -15,7 +15,7 @@ Kurallar üç platformda aynı (`web/app/suggest.js`, `net.js` ↔ `Taste.kt`, `
 
 ## Beklemeden karşılaştırma
 
-Öneriler açıkken Ayarlar → Next önceliği → Tercihlerim yolundan indie rock seçip Tamam’a bas. “Radyo istasyonu ara” alanını aç ve boş bırak. Her satırda eşleşen etiketi kontrol et. Akıllı seçeneğine dönüp aynı listeyi yeniden aç. İstasyonlar ülkeye ve dizinin o anki içeriğine göre değişebilir.
+Öneriler açıkken Ayarlar → Öneri önceliği → Tercihlerim yolundan indie rock seçip Kaydet’e bas. “Radyo istasyonu ara” alanını aç ve boş bırak. Her satırda eşleşen etiketi kontrol et. Akıllı seçeneğine dönüp aynı listeyi yeniden aç. İstasyonlar ülkeye ve dizinin o anki içeriğine göre değişebilir.
 
 | Öncelik | Seçim ölçütü |
 |---|---|

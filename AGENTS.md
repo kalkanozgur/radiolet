@@ -29,8 +29,9 @@ Rol: senior yazılımcı; `research/` işlerinde araştırmacı-analist
 | `software/src/stations.rs` | `web/core` (aynı dosyayı derler): `web/build.sh`, `node --test web/app/*.test.mjs` |
 | Şarkı adı ayrıştırma, varsayılan istasyon sırası | `web/app/logic.js`, `player.js` |
 | Kullanıcının gördüğü bir davranış (herhangi bir platform) | `docs/parity.md` satırı |
+| Web'de düğme `id`'si, metni veya sayfası | `web/e2e.mjs` |
 | Web dosyası eklenir/silinir | `web/app/sw.js` içindeki `SHELL` |
-| Sürüm (`software/Cargo.toml`) | `Cargo.lock`, `CHANGELOG.md` başlığı, `v*` etiketi |
+| Sürüm (`software/Cargo.toml`) | `Cargo.lock`, `web/app/index.html` Hakkında satırı, `CHANGELOG.md` başlığı, `v*` etiketi |
 | Yayına APK eklenirse | Windows güncelleyicisi "latest" sürümde `radiolet.exe` arar: APK aynı sürüme konur, ayrı sürüm açılmaz |
 | Bellek/boyut sonucu | `research/measurements/`, `docs/requirements.md` |
 
