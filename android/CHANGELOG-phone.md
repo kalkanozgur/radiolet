@@ -3,6 +3,11 @@ Etiket `phone-vX.Y.Z` (ADR-0008, ADR-0009). 0.3.0 ve öncesi: kökteki `CHANGELO
 
 ## [0.3.1] - {{yayın tarihi}}
 - "Sevdiğin tarzlar". Arama sayfasının Önerilen sekmesinde 24 tarzdan en çok altısı seçilir (caz, türkü, arabesk, metal…); seçilen her tarzdan en az bir istasyon önerilir (uygun istasyon varsa), Keşfet de onlara göre çalar; dinleme kaydını açmak gerekmez. Önce 6 tarz vardı ve yalnız ayarlardaydı.
+- "Beğendim, ekle" ve "Beğenmedim, geç": listende olmayan bir istasyon çalarken kartın üstünde çıkar. İlki istasyonu listeye ekler ve benzerlerini öne çıkarır; ikincisi başka öneriye geçer, o istasyon bir daha önerilmez. Geri almak: Ayarlar > Keşif > Önerilmeyenler. Aramada ve listende bir şey silinmez.
+- Kalbe basılı tut: çalan şarkıyı paylaşır (geçmişte de). Paylaşılan, kapağı (yoksa istasyonun logosu), şarkıyı, sanatçıyı ve istasyonu gösteren bir resim; altında adlar ve bağlantı yazar. İstasyon paylaşımı da aynı biçimde. Yalnız bağlantı için "Bağlantıyı kopyala".
+- Ayarlar > İstasyon listesi: listeyi `stations.txt` olarak kaydeder veya bir liste dosyasını açar (sona ekle / değiştir). Windows ve web ile aynı dosya.
+- "Yenilikler ve kullanım" sayfası: yeni sürümden sonra bir kez kendiliğinden açılır, sonra Ayarlar > Hakkında'da durur.
 - Ayarlar > Hakkında > "Hata bildir veya öner": formu tarayıcıda açar; sürüm ve telefon modeli yazılı gelir. Göndermek sana kalır, uygulama kendisi bir şey göndermez.
 - Gizlilik: adresinde parola veya anahtar olan ya da ev ağındaki istasyonun adresi, türü ve logosu aranırken dışarı gönderilmez; yalnız adıyla sorulur.
+- Düzeltme: çalan şarkıyı bulamayınca Deezer başka bir şarkı döndürüyor, onun kapağı ve yılı gösteriliyordu. Artık yalnız sanatçısı ve adı tutan şarkınınki alınır; yoksa istasyonun logosu kalır.
 - Telefonun artık kendi sürümleri var; uygulama yalnız onları önerir. 0.3.0 ve öncesi bu sürümü kendisi göremez: `radiolet.apk` bir kez elle kurulur, istasyonlar ve favoriler kalır.

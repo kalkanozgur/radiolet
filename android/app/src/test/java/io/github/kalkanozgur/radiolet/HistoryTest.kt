@@ -38,6 +38,15 @@ class HistoryTest {
     }
 
     @Test
+    fun theCoverIsOfTheSongAskedFor() {
+        assertTrue(fits("Alessi London", "Alessi Brothers", "London (Remix)"))
+        assertTrue(fits("ISIN KARACA Yetinmeyi Bilir Misin", "Işın Karaca", "Yetinmeyi Bilir misin?"))
+        assertTrue(fits("Beyonce Halo", "Beyoncé", "Halo"))
+        assertEquals(false, fits("Alessi London", "Eros Ramazzotti", "Adesso tu (feat. London Session Orchestra)"))
+        assertEquals(false, fits("Winston Wright Any Day Now", "Elvis Presley", "Any Day Now"))
+    }
+
+    @Test
     fun suggestionsLeaveOutTalkAndPoorSound() {
         val info = mapOf("a" to Info("TR", listOf("pop", "rock")), "b" to Info("TR", listOf("pop")))
         val profile = Suggest.profile(listOf("a" to 1.0, "b" to 1.0), info)

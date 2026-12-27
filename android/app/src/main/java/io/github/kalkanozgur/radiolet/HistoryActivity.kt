@@ -11,6 +11,7 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.ListView
 import android.widget.TextView
+import java.io.File
 
 /** The songs heard, and the favorite ones. */
 class HistoryActivity : Screen() {
@@ -44,7 +45,8 @@ class HistoryActivity : Screen() {
         }
         if (!remote) {
             list.setOnItemLongClickListener { _, row, position, _ ->
-                Share.openSongMenu(this, row, shown[position].song)
+                val heard = shown[position]
+                Share.openSongMenu(this, row, heard.song, heard.station) { cover(heard) }
                 true
             }
         }
@@ -70,6 +72,12 @@ class HistoryActivity : Screen() {
     private fun open(tab: Boolean) {
         favorites = tab
         fill()
+    }
+
+    /** The one kept is small, so a larger one is asked for if songs may be sent; blocks. */
+    private fun cover(heard: Heard): ByteArray? {
+        val large = if (Settings.on(this, Settings.COVERS)) findTrack(Settings.searchWords(heard.song))?.cover else null
+        return large ?: Covers.file(this, heard.song).takeIf(File::exists)?.readBytes()
     }
 
     private fun toggle(heard: Heard) {
@@ -120,6 +128,13 @@ class HistoryActivity : Screen() {
                 setImageResource(if (on) R.drawable.ic_heart_filled else R.drawable.ic_heart)
                 contentDescription = getString(if (on) R.string.unlike else R.string.like, heard.song)
                 setOnClickListener { toggle(heard) }
+                if (!resources.getBoolean(R.bool.remote)) {
+                    setOnLongClickListener {
+                        setImageResource(R.drawable.ic_share)
+                        ShareCard.send(this@HistoryActivity, Share.Item(true, heard.song), heard.station) { cover(heard) }
+                        true
+                    }
+                }
             }
             return row
         }

@@ -49,6 +49,13 @@ CGTN Türk Radyo | https://criturk.radyotvonline.net/
         return parseLine(toLine(Station(name, address)))
     }
 
+    /** A list file from anywhere; what is not UTF-8 is no list. */
+    @Throws(IOException::class)
+    fun fromFile(bytes: ByteArray): List<Station> =
+        parse(bytes.decodeToString(throwOnInvalidSequence = true)).mapNotNull { fromInput(it.name, it.url) }.distinctBy { it.url }
+
+    fun toText(stations: List<Station>) = stations.joinToString("", transform = ::toLine)
+
     private fun file(context: Context) = AtomicFile(File(context.filesDir, "stations.txt"))
 
     fun load(context: Context): List<Station> = parse(
@@ -63,7 +70,7 @@ CGTN Türk Radyo | https://criturk.radyotvonline.net/
         val file = file(context)
         val out = file.startWrite()
         try {
-            out.write(stations.joinToString("", transform = ::toLine).toByteArray())
+            out.write(toText(stations).toByteArray())
             file.finishWrite(out)
         } catch (e: IOException) {
             file.failWrite(out)

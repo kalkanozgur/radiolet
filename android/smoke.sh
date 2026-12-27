@@ -55,6 +55,11 @@ adb logcat -b crash -c
 screen=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN \
     -c android.intent.category.LEANBACK_LAUNCHER "$app" | tail -1 | tr -d '\r')
 launch "$screen"
+# The first start tells how the app is used, once; one press closes it.
+shows 'How to use it'
+picture 0-guide
+key DPAD_CENTER
+expect MainActivity
 picture 1-start
 # The arrows work the radio itself: one press each to play, for the next station and back again.
 key DPAD_CENTER; sleep 5

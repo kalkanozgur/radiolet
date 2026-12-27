@@ -6,11 +6,13 @@ Etiket `tv-vX.Y.Z` (ADR-0008). 0.3.0 ve öncesi: kökteki `CHANGELOG.md`.
 - `↓` istasyonları dört sütunda açar, çalan istasyondan başlar; OK dinletir, Geri hiçbir şeyi değiştirmeden çalana döner.
 - `↑` menüyü açar: Favori, Ara, Keşfet, Geçmiş, Uyku, Düzenle, Ayarlar. Listede olmayan istasyonda Listeye ekle.
 - Sessize alma: çalan ekranda OK'e uzun bas; tekrar OK sesi açar. Başka istasyona geçince veya durdurunca ses kendiliğinden geri gelir. İstasyonu düzenleme artık menüdeki "Düzenle"de.
+- "Yenilikler ve kullanım" sayfası: yeni sürümden sonra bir kez kendiliğinden açılır, sonra Ayarlar > Hakkında'da durur.
 - Ayarlar > Hakkında > "Hata bildir veya öner": ekrana QR kod gelir, telefonla okutunca form açılır; sürüm ve TV modeli yazılı gelir. Uygulama kendisi bir şey göndermez.
 - `→` ile yanlışlıkla geçilen istasyondan `←` ile geri dönülür, Akıllı Next açıkken de.
 - TV'nin ana ekranında RadioLet satırı: Önceki, Çal / Durdur, Sonraki ve istasyonların. Uygulamayı açmadan, uygulama kapalıyken de çalışır. İlk açılıştan sonra en alta gelir; yukarı taşımak veya gizlemek TV'nin "Ana ekranınızı özelleştirme" bölümünden. Google TV'de görünmeyebilir.
 - Menüdeki düğmelerin yeri sabit: o an işe yaramayan (şarkı adı yokken Favori, radyo dururken Uyku) soluk durur, basılınca nedenini söyler.
 - Gizlilik: adresinde parola veya anahtar olan ya da ev ağındaki istasyonun adresi, türü ve logosu aranırken dışarı gönderilmez; yalnız adıyla sorulur.
 - Ayarlar > Keşif > "Sevdiğin tarzlar": 6 yerine 24 tarz (caz, türkü, arabesk, metal…), en çok altısı seçilir; seçilen her tarzdan en az bir istasyon önerilir (uygun istasyon varsa).
+- Düzeltme: çalan şarkıyı bulamayınca Deezer başka bir şarkı döndürüyor, onun kapağı ve yılı gösteriliyordu. Artık yalnız sanatçısı ve adı tutan şarkınınki alınır; yoksa istasyonun logosu kalır.
 - Düzeltme: radyo arka planda çalarken TV'nin ana ekranındaki kartta "Aç" ve "Durdur" çalışmıyordu.
 - TV'nin artık kendi sürümleri var; uygulama yalnız onları önerir. 0.3.0 ve öncesi bu sürümü kendisi göremez: `radiolet-tv.apk` bir kez elle kurulur, istasyonlar ve favoriler kalır.

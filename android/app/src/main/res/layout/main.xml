@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:layout_marginLeft="@dimen/edge_x"
@@ -83,16 +84,43 @@
     </FrameLayout>
 
     <!-- In words: the heart on the card is for the song. -->
-    <Button
-        android:id="@+id/keep"
-        style="@style/Tab"
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_marginStart="8dp"
-        android:layout_marginEnd="8dp"
-        android:layout_weight="0"
-        android:background="@drawable/field"
-        android:text="@string/keep_station"
-        android:visibility="gone" />
+        android:layout_height="wrap_content"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp">
+
+        <Button
+            android:id="@+id/keep"
+            style="@style/Tab"
+            android:layout_height="match_parent"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/field"
+            android:drawableStart="@drawable/ic_thumb_up"
+            android:drawablePadding="4dp"
+            android:minHeight="48dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="8dp"
+            android:text="@string/keep_station"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/never"
+            style="@style/Tab"
+            android:layout_height="match_parent"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/field"
+            android:drawableStart="@drawable/ic_thumb_down"
+            android:drawablePadding="4dp"
+            android:minHeight="48dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="8dp"
+            android:text="@string/never_suggest"
+            android:visibility="gone"
+            tools:ignore="InconsistentLayout" />
+    </LinearLayout>
 
     <!-- What is on. -->
     <LinearLayout

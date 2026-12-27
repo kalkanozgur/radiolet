@@ -18,7 +18,7 @@ Android TV: [kumandayla üç adım](https://kalkanozgur.github.io/radiolet/tv.ht
 
 Android telefon (Android 6 ve üstü): [radiolet.apk](https://kalkanozgur.github.io/radiolet/radiolet.apk) dosyasını indirip aç; Android o kaynaktan kuruluma izin vermeni ister. Yeni sürümü uygulama kendisi önerir (ayrıca Ayarlar > "i" > "Güncellemeyi denetle").
 
-Telefonda çalan şarkı, çalma düğmelerinin üstünde durur: adına dokununca ayarlarda seçili serviste (başta Spotify) açılır, basılı tutunca adı kopyalanır veya bağlantısı paylaşılır, kalp favorilere ekler. Ayarlarda koyu (AMOLED için siyah), açık veya sisteme uyan tema ve Türkçe, İngilizce veya cihazın dili seçilir.
+Telefonda çalan şarkı, çalma düğmelerinin üstünde durur: adına dokununca ayarlarda seçili serviste (başta Spotify) açılır, basılı tutunca adı veya bağlantısı kopyalanır; kalp favorilere ekler, basılı tutunca şarkıyı kapağıyla paylaşır. Ayarlarda koyu (AMOLED için siyah), açık veya sisteme uyan tema ve Türkçe, İngilizce veya cihazın dili seçilir.
 
 Pusula düğmesi zevkine uyan bir istasyon çalar; ayarlardaki "Akıllı Next" açılırsa Sonraki düğmesi, kulaklık ve kumanda da böyle önerilerde ilerler ([nasıl](docs/discovery.md)). Aramada Enter, tür veya sanatçıya göre de istasyon bulur.
 

@@ -94,6 +94,12 @@ object Settings {
 
     fun setNumber(context: Context, key: String, value: Int) = state(context).edit().putInt(key, value).apply()
 
+    /** The stations never to suggest again. */
+    fun unwanted(context: Context) = Stations.parse(state(context).getString("unwanted", "").orEmpty())
+
+    fun setUnwanted(context: Context, stations: List<Station>) =
+        state(context).edit().putString("unwanted", Stations.toText(stations)).apply()
+
     fun service(context: Context) = state(context).getInt("service", SPOTIFY).coerceIn(SERVICES.indices)
 
     fun setService(context: Context, service: Int) = state(context).edit().putInt("service", service).apply()
@@ -129,10 +135,10 @@ object Settings {
         }
     }
 
-    fun copySong(context: Context, song: String) {
-        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, song))
+    fun copy(context: Context, text: String, done: Int) {
+        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, text))
         // Newer versions show it themselves.
-        if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
+        if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, done, Toast.LENGTH_SHORT).show()
     }
 
     private fun openSearch(context: Context, service: Int, words: String) {

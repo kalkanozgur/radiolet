@@ -36,10 +36,20 @@ wait_for() {
 }
 see() { if wait_for "$1"; then echo "ok    $1"; else echo "MISSING $1"; picture "missing-$((++failed))"; fi; }
 gone() { if screen | grep -iF "$1" > /dev/null; then echo "STILL THERE $1"; picture "still-$((++failed))"; else echo "ok    no $1"; fi; }
+# A finger on the words $1, for $2 milliseconds.
 tap() {
     if ! wait_for "$1"; then echo "NOTHING TO TAP $1"; picture "untapped-$((++failed))"; return; fi
     read -r x1 y1 x2 y2 < <(head -1 "$out/found.txt" | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/')
-    adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
+    local at="$(((x1 + x2) / 2)) $(((y1 + y2) / 2))"
+    adb shell input swipe $at $at "${2:-50}"
+}
+# Whether Android asks which app to share with.
+asked_where() {
+    for _ in $(seq 15); do
+        if adb shell dumpsys activity activities | grep -iE 'resumed.*(chooser|resolver)'; then return; fi
+        sleep 1
+    done
+    echo "nothing to share with: $1"; picture "missing-$((++failed))"
 }
 # What can be pressed but has no words for a screen reader, which uiautomator marks itself.
 named() { if screen | grep 'NAF="true"'; then echo "NO WORDS on the page $1"; picture "wordless-$((++failed))"; fi; }
@@ -63,11 +73,16 @@ sound() {
     echo "SOUND is not $1: $2"; picture "sound-$((++failed))"
 }
 
+# The first start tells how the app is used, once.
 launch
+see 'How to use it'
+picture 0-guide
+named guide
+adb shell input keyevent BACK
 see 'Radio Paradise Rock'
 picture 1-main
 named main
-gone 'Add this station'
+gone 'I like it, add'
 
 # A shared link asks first; what is in the list is played, the rest is searched for.
 link='https://kalkanozgur.github.io/radiolet/'
@@ -90,8 +105,8 @@ adb shell am force-stop "$app"
 launch
 tap 'Radio Paradise Rock: options'
 tap 'text="Share"'
-sleep 3
-adb shell dumpsys activity activities | grep -iE 'resumed.*(chooser|resolver)' || { echo 'nothing to share with'; picture "missing-$((++failed))"; }
+asked_where 'a station'
+sleep 2
 picture 1-share
 adb shell input keyevent BACK
 adb shell am force-stop "$app"
@@ -110,12 +125,12 @@ if wait_for 'Radio Bergamo' 25; then
     see 'Playing ·'
     picture 2-listening
     adb shell input keyevent BACK
-    wait_for 'Add this station' 3 || adb shell input keyevent BACK # the first one closed the keyboard
-    see 'Add this station'
+    wait_for 'I like it, add' 3 || adb shell input keyevent BACK # the first one closed the keyboard
+    see 'I like it, add'
     picture 3-unlisted
-    tap 'Add this station'
+    tap 'I like it, add'
     sleep 1
-    gone 'Add this station'
+    gone 'I like it, add'
     # Added from the search the page stays, and the row says so.
     tap 'text="Search radio stations"'
     sleep 2
@@ -153,9 +168,12 @@ if wait_for 'Radio Bergamo' 25; then
     adb shell am force-stop "$app"
     launch
     tap 'content-desc="Discover a station"'
-    see 'Add this station'
+    see 'I like it, add'
     sleep 5
     picture 6-discovered
+    tap 'Not for me, next'
+    sleep 6
+    see 'Not for me, next' # of the station that came instead
     tap 'content-desc="Settings"'
     sleep 1
     adb shell input swipe 540 1900 540 300 300
@@ -164,11 +182,16 @@ if wait_for 'Radio Bergamo' 25; then
     see 'My preferences'
     picture 6-priority
     adb shell input keyevent BACK
+    tap 'text="Not suggested"'
+    picture 6-unwanted
+    tap 'checked="true"'
+    tap 'text="Save"'
+    see 'text="0"'
     see 'Boost favorite artists' # a key sent while the dialog closes is lost
     adb shell input keyevent BACK
     tap 'content-desc="Next recommendation"'
     sleep 6
-    see 'Add this station'
+    see 'I like it, add'
     picture 6-smart-next
     # What Enter adds: the genre itself, not only names.
     tap 'text="Search radio stations"'
@@ -189,6 +212,22 @@ tap 'content-desc="Settings"'
 see 'Search songs on'
 picture 7-settings
 named settings
+# The list goes to a file and comes back from it.
+tap 'text="Save the list to a file"'
+wait_for 'text="stations.txt"' 20 || true
+picture 7-export
+tap 'text="SAVE"'
+see 'text="Open a list file"'
+sleep 2
+adb shell cat /sdcard/Download/stations.txt | grep -F 'Radio Paradise Rock | https://' || { echo 'the list is not in the file'; : $((++failed)); }
+tap 'text="Open a list file"'
+sleep 3
+picture 7-import
+tap 'text="stations.txt"'
+see 'Stations in the file: '
+picture 7-import-asked
+tap 'text="Add to the end"'
+see 'Search songs on'
 tap 'content-desc="About"'
 see 'radio-browser.info'
 see 'text="Share this version"'
@@ -208,6 +247,13 @@ see 'text="Radyo istasyonu ara"'
 tap 'text="SomaFM Left Coast 70s"'
 if wait_for 'Favorilere ekle' 30; then
     tap 'Favorilere ekle'
+    see 'Favorilerden çıkar'
+    # Held, the heart shares the song with its picture.
+    tap 'Favorilerden çıkar' 900
+    asked_where 'a song'
+    sleep 2
+    picture 10-share-song
+    adb shell input keyevent BACK
     see 'Favorilerden çıkar'
 else
     echo 'no song came: the heart was not tried'
