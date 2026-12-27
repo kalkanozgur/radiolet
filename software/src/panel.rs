@@ -1010,7 +1010,15 @@ pub fn draw_button(item: &DRAWITEMSTRUCT, glyph: &str, labelled: bool, look: Loo
     }
     match (glyph.is_empty(), labelled) {
         (false, false) => text(dc, glyph, r, fonts.icon, color, DT_CENTER),
-        (true, _) => text(dc, &label, r, fonts.text, color, DT_CENTER),
+        (true, _) => {
+            // A long one ends before the round edges.
+            let inside = RECT {
+                left: r.left + px(10),
+                right: r.right - px(10),
+                ..r
+            };
+            text(dc, &label, inside, fonts.text, color, DT_CENTER)
+        }
         _ => {
             let middle = (r.left + r.right) / 2;
             let icon = RECT {

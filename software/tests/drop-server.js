@@ -24,4 +24,5 @@ require('http').createServer((q, r) => {
   const loop = setInterval(() => r.write(clip), 3000);
   r.on('close', () => clearInterval(loop));
 }).listen(18099, '127.0.0.1');
-setTimeout(() => process.exit(), 150000);
+// In case the test cannot stop it; longer than the test takes.
+setTimeout(() => process.exit(), 300000);
