@@ -1,12 +1,12 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-27 12:50 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-27 15:20 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
 v0.2.2 yayında; bilgisayarda, telefonda ve ikinci TV'de kurulu. Üç platform aynı görünümde (`docs/parity.md`). Web uygulaması yayında: https://kalkanozgur.github.io/radiolet/ (`main`e giren `web/` değişikliği kendiliğinden yayımlanır). Yayımlanmamış: `main`de gri koyu tema + "AMOLED" (#59) şarkı/istasyon paylaşımı, Windows ve Android'de Keşfet / Akıllı Next. Sürüm bekliyor: kullanıcı önce PC, web ve Android'i kendisi deneyecek.
 
 ## Son yapılanlar
 - Keşfet, Akıllı Next, dört öncelik ve Enter ile tür/sanatçı araması Android (`Taste.kt`, `Explore.kt`) ve Windows'ta (`taste.rs`, `explore.rs`, `discover.rs`). TV'de denenmedi. Spotify listesi: Android telefon ve Windows favorileri web uygulamasına aktarır (`docs/spotify.md`)
-- Paylaşım üç platformda (ADR-0007): Android "Paylaş" ve bağlantıyı uygulamada açma, Windows'ta sağ tıkla kopyalama. `assetlinks.json` `kalkanozgur.github.io` deposunda; gerçek telefonda ve TV'de denenmedi (0.2.2'de bu özellik yok, yeni sürüm gerekir)
+- Paylaşım üç platformda (ADR-0007): Android "Paylaş" ve bağlantıyı uygulamada açma, Windows'ta sağ tıkla kopyalama. `assetlinks.json` `kalkanozgur.github.io` deposunda; gerçek telefonda ve TV'de denenmedi (0.2.2'de bu özellik yok, yeni sürüm gerekir). Yeni tasarım fikri "Frekans bırak" uygulanmadı: `research/notes/2026-12-27_share-design.md`
 - `codex/plan` dalı `main`e alındı (yalnız web): Keşfet, Akıllı Next, dört öncelik, sanatçı/tür araması, Spotify listesi, paylaşım. Anlatım: `docs/discovery.md`, `docs/spotify.md`, ADR-0006; düzeltilenler ve denenenler devlog 2026-12-27'de. Dal ve `.claude/worktrees/codex-plan` duruyor, silinmesi kullanıcıya sorulacak
 - Tema: siyah görünüm Windows ve web'de "AMOLED" oldu, Koyu/Sistem yine gri; Android'de koyu siyah kalır (kullanıcı istedi)
 - Android (#51, #52): aramada `+` sayfayı açık tutar, süzgeç, bekleme, ♪, öneri izni, ayarlar sayfası, geçmişte kapak, YouTube yedeği, 15 sn takılma denetimi. CI telefon ve TV emülatöründe gezer (`phone.sh`, `smoke.sh`); gerçek telefonda denenmedi
@@ -30,7 +30,7 @@ v0.2.2 yayında; bilgisayarda, telefonda ve ikinci TV'de kurulu. Üç platform a
 - Uzun süre ölçümünü yinele (`soak.ps1`; önceki koşuda radyo yalnız 1 sa 46 dk çalmıştı)
 
 ## Sıradaki adımlar (sırayla)
-1. 0.3.0 = Windows + Android + web; iOS ayrı sürüm (kullanıcı kararı, 2026-12-27). Özellikler tamam. Windows e2e 0 hata (71 denetim). Web e2e 0 hata (76), telefon testi çökmesiz. Kalan: telefonda arka plan belleği (sınır 40 MB, ölçülen 43–55), TV denemesi (ayrı oturumda), Spotify aktarımı gerçek hesapla, kullanıcının kendi denemesi. Etiket yalnız onayla
+1. 0.3.0 = Windows + Android + web; iOS ayrı sürüm (kullanıcı kararı, 2026-12-27). Özellikler tamam. Windows e2e 0 hata (72 denetim). Web e2e 0 hata, telefon testi çökmesiz. Telefonda kayıtlı deneme sürümü (`dev`; Hakkında > Test kaydı). Taslak: PR #69, birleştirmek de onay ister. Kalan: TV denemesi (ayrı oturumda), Spotify aktarımı gerçek hesapla, kullanıcının kendi denemesi. Etiket yalnız onayla
 2. Yayından sonra paylaşım bağlantısını gerçek telefonda dene; eski TV'yi (`MiTV-AYFR0`) uygulama içinden güncelle, sonra arkadaşlara gönder; marka tescili taraması (yapılmadı)
 3. iOS (0.3.0'dan sonra): web sürümü iTunes + iCloud ve Sideloadly kur (bu PC'de yok), `ios` iş akışı artifact'ındaki IPA'yı yükle (90 günde silinir; Actions > `ios` > Run workflow), çalma/arka plan/şarkı adı/kilit ekranını dene
 
