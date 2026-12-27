@@ -10,7 +10,7 @@
 | 3 | Telefonda denenmeyenleri emülatör testine al | Android | sonunda bir kez Bluetooth kulaklık |
 | 4 | Web'i gerçek telefonda dene | web | Android telefon bağlantısı; iPhone'u olan biri |
 | 5 | Spotify aktarımı: kalsın mı | web, Android, Windows | karar |
-| 6 | "Sevdiğin sanatçılar" | web → Windows → Android | tasarım onayı |
+| 6 | "Sevdiğin tarzlar" | Android telefon yapıldı → web → Windows | yok |
 | 7 | İlk ayrı sürümler | Windows, telefon | güncelleme yolu kararı, yayın onayı |
 
 ## 1. Özel yayın adresi
@@ -41,9 +41,9 @@
 ## 5. Spotify aktarımı
 - Spotify'ın geliştirici kuralları yeniden okunur, üç seçenek sunulur: olduğu gibi kalsın (herkes kendi Client ID'siyle), gizlensin, kalksın. Kalırsa gerçek hesapla deneme ayrı onay ister.
 
-## 6. "Sevdiğin sanatçılar"
-- Girişsiz: ayarlarda 3-10 sanatçı seçilir, türleri Enter ile aramanın kullandığı kataloglardan bir kez öğrenilip cihazda saklanır, Keşfet ve Akıllı Next'te ağırlık alır. "Kapak, şarkı ve sanatçı bilgisi" kapalıysa sorulmaz. TV'de hazır listeden seçilir.
-- Önce ADR (ağırlık, saklama biçimi, hazır liste), sonra platform başına bir PR.
+## 6. "Sevdiğin tarzlar"
+- Kullanıcı kararı (2026-12-27): sanatçı yerine tarz seçilir, önce telefonda. Android: 24 tarz, Önerilen sekmesinden seçim, dinleme kaydı gerekmez (`docs/discovery.md`).
+- Kalan: aynı liste ve yer web'de (`suggest.js` `STYLES`), sonra Windows'ta (`taste.rs` `STYLES`). İlk altının sırası değişmez.
 
 ## 7. Sürümler
 - **Açık karar:** Kurulu 0.3.0'lar yalnız `releases/latest`e bakar (ADR-0008 > Tuzak). İlk `windows-v*` ve `phone-v*` sürümünü nasıl görecekleri yeni ADR ister.
