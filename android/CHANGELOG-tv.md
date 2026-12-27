@@ -13,5 +13,6 @@ Etiket `tv-vX.Y.Z` (ADR-0008). 0.3.0 ve öncesi: kökteki `CHANGELOG.md`.
 - Menüdeki düğmelerin yeri sabit: o an işe yaramayan (şarkı adı yokken Favori, radyo dururken Uyku) soluk durur, basılınca nedenini söyler.
 - Gizlilik: adresinde parola veya anahtar olan ya da ev ağındaki istasyonun adresi, türü ve logosu aranırken dışarı gönderilmez; yalnız adıyla sorulur.
 - Ayarlar > Keşif > "Sevdiğin tarzlar": 6 yerine 24 tarz (caz, türkü, arabesk, metal…), en çok altısı seçilir; seçilen her tarzdan en az bir istasyon önerilir (uygun istasyon varsa).
+- Düzeltme: çalan şarkıyı bulamayınca Deezer başka bir şarkı döndürüyor, onun kapağı ve yılı gösteriliyordu. Artık yalnız sanatçısı ve adı tutan şarkınınki alınır; yoksa istasyonun logosu kalır.
 - Düzeltme: radyo arka planda çalarken TV'nin ana ekranındaki kartta "Aç" ve "Durdur" çalışmıyordu.
 - TV'nin artık kendi sürümleri var; uygulama yalnız onları önerir. 0.3.0 ve öncesi bu sürümü kendisi göremez: `radiolet-tv.apk` bir kez elle kurulur, istasyonlar ve favoriler kalır.

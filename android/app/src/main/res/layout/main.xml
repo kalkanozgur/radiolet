@@ -98,7 +98,10 @@
             android:layout_marginEnd="4dp"
             android:background="@drawable/field"
             android:drawableStart="@drawable/ic_thumb_up"
+            android:drawablePadding="4dp"
             android:minHeight="48dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="8dp"
             android:text="@string/keep_station"
             android:visibility="gone" />
 
@@ -110,7 +113,10 @@
             android:layout_marginEnd="4dp"
             android:background="@drawable/field"
             android:drawableStart="@drawable/ic_thumb_down"
+            android:drawablePadding="4dp"
             android:minHeight="48dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="8dp"
             android:text="@string/never_suggest"
             android:visibility="gone"
             tools:ignore="InconsistentLayout" />

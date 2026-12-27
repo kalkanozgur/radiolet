@@ -12,6 +12,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.security.MessageDigest
+import java.text.Normalizer
+import java.util.Locale
 
 /* Song covers from Deezer and station logos from radio-browser.info; all of it blocks. */
 
@@ -55,10 +57,24 @@ fun songFacts(genre: String, date: String): String {
 
 private fun deezer(path: String) = JSONObject(download("https://api.deezer.com/$path", 500_000).decodeToString())
 
-/** What Deezer knows of the first song found for [words]; null when nothing, or it cannot be asked. */
+private val MARKS = Regex("\\p{Mn}+")
+private val BETWEEN_WORDS = Regex("[^\\p{L}\\p{N}]+")
+
+private fun wordsOf(text: String) = Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD)
+    .replace(MARKS, "").replace('ı', 'i').split(BETWEEN_WORDS).filter(String::isNotEmpty).toSet()
+
+/** Whether a song found is the one asked for: Deezer answers with another one rather than with nothing. */
+fun fits(words: String, artist: String, title: String): Boolean {
+    val asked = wordsOf(words)
+    return listOf(artist, Settings.searchWords(title)).all { wordsOf(it).any(asked::contains) }
+}
+
+/** What Deezer knows of the song in [words]; null when nothing, or it cannot be asked. */
 fun findTrack(words: String): Track? = try {
-    val album = deezer("search?limit=1&q=" + URLEncoder.encode(words, "UTF-8"))
-        .getJSONArray("data").getJSONObject(0).getJSONObject("album")
+    val songs = deezer("search?limit=5&q=" + URLEncoder.encode(words, "UTF-8")).getJSONArray("data")
+    val album = (0 until songs.length()).map(songs::getJSONObject)
+        .firstOrNull { fits(words, it.getJSONObject("artist").getString("name"), it.getString("title")) }
+        ?.getJSONObject("album") ?: throw JSONException("only other songs")
     val cover = try {
         download(album.getString("cover_medium"))
     } catch (_: IOException) {
