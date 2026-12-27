@@ -38,6 +38,14 @@ playing() { # the station the session is on, and optionally a pattern for its st
     grep "description=.*$1" "$out/session.txt" > /dev/null || { echo "expected $1"; failed=1; }
     [ -z "${2:-}" ] || grep "PlaybackState.*$2" "$out/session.txt" > /dev/null || { echo "expected $2"; failed=1; }
 }
+shows() { # a text on the screen; the dump comes back empty when something moves meanwhile
+    for _ in 1 2 3 4; do
+        adb exec-out uiautomator dump /dev/tty > "$out/screen.xml" || true
+        if grep -F "$1" "$out/screen.xml" > /dev/null; then return 0; fi
+        sleep 2
+    done
+    echo "not on the screen: $1"; head -c 300 "$out/screen.xml"; failed=1
+}
 failed=0
 # After a crash at launch the wait for the first picture never ends.
 launch() { timeout 60 adb shell am start -W -n "$1" || { echo "did not start"; failed=1; }; }
@@ -98,7 +106,7 @@ expect MainActivity
 # A shared station asks first, and the remote can answer.
 adb shell "am start -W -n $app/.MainActivity -a android.intent.action.VIEW -d 'https://kalkanozgur.github.io/radiolet/#station=Radyo+Eksen'"
 picture 7-shared
-adb exec-out uiautomator dump /dev/tty | grep -F 'Shared station · Radyo Eksen' > /dev/null || { echo 'no shared station'; failed=1; }
+shows 'Shared station · Radyo Eksen'
 key BACK
 expect MainActivity
 
@@ -106,20 +114,21 @@ expect MainActivity
 key BACK; key MEDIA_PLAY; sleep 5
 adb shell input swipe 960 880 960 880 1000
 picture 8-muted
-adb exec-out uiautomator dump /dev/tty | grep -F 'Muted' > /dev/null || { echo 'not muted'; failed=1; }
+shows Muted
 
 # About shows the address of the feedback form as a code for the phone.
 tap() {
-    at=$(adb exec-out uiautomator dump /dev/tty | sed -n "s/.*$1[^>]*bounds=\"\[\([0-9]*\),\([0-9]*\)\].*/\1 \2/p")
-    [ -n "$at" ] || { echo "no $1"; failed=1; return 0; }
-    adb shell input tap $((${at% *} + 20)) $((${at#* } + 20)); sleep 2
+    shows "$1"
+    at=$(sed -n "s|.*$1[^>]*bounds=\"\[\([0-9]*\),\([0-9]*\)\].*|\1 \2|p" "$out/screen.xml")
+    [ -z "$at" ] || adb shell input tap $((${at% *} + 20)) $((${at#* } + 20))
+    sleep 2
 }
 key MENU; sleep 1
-tap 'id\/menu"'
-tap 'id\/about"'
+tap 'id/menu"'
+tap 'id/about"'
 tap 'text="Report a fault'
 picture 9-feedback
-adb exec-out uiautomator dump /dev/tty | grep -F 'Scan this' > /dev/null || { echo 'no feedback code'; failed=1; }
+shows 'Scan this'
 
 # The emulator's own TV apps crash too, so only this app counts.
 adb logcat -d -b crash > "$out/crash.txt"
