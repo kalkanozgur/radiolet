@@ -3,6 +3,7 @@ Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 
 ## [Unreleased]
 - Windows: paneldeki hoparlör simgesi artık düğme; tıklayınca ses kapanır, tekrar tıklayınca açılır.
+- Hakkında'da "Hata bildir veya öner": geri bildirim formunu tarayıcıda açar; platform, sürüm ve Android'de cihaz modeli yazılı gelir. Göndermek kişiye kalır, uygulama kendisi bir şey göndermez.
 
 ## [0.3.0] - 2026-12-27
 - Windows ve Android (TV dahil): pusula düğmesi zevkine uyan bir istasyon çalar. Ayarlar > Keşif: "Akıllı Next" açılınca Sonraki kulaklıkta, bildirimde, kumandada ve tepside de önerilerde ilerler; öneri önceliği (Akıllı, Sanatçı, Tarz, Tercihlerim), müzik tarzları, favori desteği, tekrarı azaltma.

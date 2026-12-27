@@ -139,6 +139,9 @@
     <string name="no_styles">None</string>
     <string name="boost_favorites">Boost favorite artists</string>
     <string name="reduce_repeats">Reduce repeats</string>
+    <string name="feedback">Report a fault or suggest something</string>
+    <string name="write">Write</string>
+    <string name="feedback_scan">Scan this with your phone. The form gets the version and the model of this TV.</string>
     <string name="share_version">Share this version</string>
     <string name="test_log">Test log (%1$s)</string>
     <string name="test_log_note">This test build notes on this device what it does: screens, station and song names, connection errors. Searched words are left out. Nothing leaves until you share it.</string>

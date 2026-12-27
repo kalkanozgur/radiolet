@@ -108,6 +108,19 @@ adb shell input swipe 960 880 960 880 1000
 picture 8-muted
 adb exec-out uiautomator dump /dev/tty | grep -F 'Muted' > /dev/null || { echo 'not muted'; failed=1; }
 
+# About shows the address of the feedback form as a code for the phone.
+tap() {
+    at=$(adb exec-out uiautomator dump /dev/tty | sed -n "s/.*$1[^>]*bounds=\"\[\([0-9]*\),\([0-9]*\)\].*/\1 \2/p")
+    [ -n "$at" ] || { echo "no $1"; failed=1; return 0; }
+    adb shell input tap $((${at% *} + 20)) $((${at#* } + 20)); sleep 2
+}
+key MENU; sleep 1
+tap 'id\/menu"'
+tap 'id\/about"'
+tap 'text="Report a fault'
+picture 9-feedback
+adb exec-out uiautomator dump /dev/tty | grep -F 'Scan this' > /dev/null || { echo 'no feedback code'; failed=1; }
+
 # The emulator's own TV apps crash too, so only this app counts.
 adb logcat -d -b crash > "$out/crash.txt"
 if grep -A 20 "Process: $app" "$out/crash.txt"; then exit 1; fi

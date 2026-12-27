@@ -154,6 +154,8 @@ export const EN = {
   'Sürüm': 'Version',
   'Lisans': 'Licence',
   'Kaynak kod': 'Source code',
+  'Hata bildir veya öner': 'Report a fault or suggest something',
+  'Yaz': 'Write',
   'İstasyon verisi': 'Station data',
   'İstasyon listesi, geçmiş ve ayarlar yalnız bu tarayıcıda tutulur.': 'The station list, history and settings stay in this browser.',
   '{} istasyon · OK: dinle, +: ekle': 'Stations: {} · OK: listen, +: add',

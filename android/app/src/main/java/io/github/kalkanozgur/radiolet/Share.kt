@@ -50,6 +50,10 @@ object Share {
     fun versionLink(version: String) =
         "https://github.com/kalkanozgur/radiolet/releases/tag/" + if (TEST_BUILD.isEmpty()) "v$version" else "dev"
 
+    /** The page that opens the form for faults and ideas and fills in where they come from; short enough for a QR code. */
+    fun feedbackLink(place: String, version: String, device: String) =
+        "${PAGE}feedback#$place/$version/${device.replace(Regex("[^A-Za-z0-9._-]+"), "-")}".take(Qr.MOST)
+
     fun send(activity: Activity, item: Item) {
         send(activity, link(item) ?: return)
     }
