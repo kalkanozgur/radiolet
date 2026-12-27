@@ -14,6 +14,7 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 | Tek aramada istasyon, tür ve sanatçı | ✓ Enter ile; aynı ayarla kapanır | ✓ Enter ile otomatik keşif, ülke filtresi korunur; iTunes ve MusicBrainz "Kapak, şarkı ve sanatçı bilgisi" ayarıyla kapanır | ○ |
 | Keşfet ve isteğe bağlı Akıllı Next | ✓ Windows’ta tepsi ve kulaklık, Android’de bildirim, kulaklık ve kumandada da | ✓ Öneri izni gerekir. Next varsayılan olarak listedeki sırayı izler, öneri çıkmazsa da ona döner. Keşif son seçimleri ve hızlı geçişleri geçici olarak geri plana alır. Her beşinci seçimde farklı bir tür arar. | ○ |
 | Aramada dokunma dinler, `+` ekler, sayfa açık kalır | ✓ (TV: OK'e uzun bas) | ✓ (`+` TV’de sağ ok ile) | ○ |
+| Kumandayla tek tuş: `←` `→` istasyon, OK dur/çal, `↑` menü, `↓` istasyonlar; `←`, `→` ile geçileni geri alır (Windows'ta yok) | ✓ yalnız TV | — | — |
 | Denenen istasyonu ana ekrandan ekleme (Windows'ta yok) | ✓ | ✓ | ○ |
 | Yazarken arama, tek harfte beklemek | ✓ | ✓ | ○ |
 | Ülke süzgeci: Tümü / ülke | ✓ | ✓ | ○ |

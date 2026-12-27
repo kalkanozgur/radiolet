@@ -33,6 +33,8 @@ Rol: senior yazılımcı; `research/` işlerinde araştırmacı-analist
 | Web dosyası eklenir/silinir | `web/app/sw.js` içindeki `SHELL` |
 | Sürüm (`software/Cargo.toml`) | `Cargo.lock`, `web/app/index.html` Hakkında satırı, `CHANGELOG.md` başlığı, `v*` etiketi |
 | Yayına APK eklenirse | Windows güncelleyicisi "latest" sürümde `radiolet.exe` arar: APK aynı sürüme konur, ayrı sürüm açılmaz |
+| TV sürümü (`-Ptv`, `android/app/build.gradle.kts`) | `android/CHANGELOG-tv.md` başlığı, `tv-v*` etiketi (ADR-0008); `versionCode` telefonla ortak artar |
+| TV ana ekranı (`layout-television/main.xml`, `remoteKey`) | `android/smoke.sh` |
 | Bellek/boyut sonucu | `research/measurements/`, `docs/requirements.md` |
 
 ## Oturum sonu

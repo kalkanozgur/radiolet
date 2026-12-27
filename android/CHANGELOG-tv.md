@@ -1,0 +1,9 @@
+# Changelog — Android TV
+Etiket `tv-vX.Y.Z` (ADR-0008). 0.3.0 ve öncesi: kökteki `CHANGELOG.md`.
+
+## [0.3.1] - {{yayın tarihi}}
+- Yeni ana ekran: çalan radyo ekranı doldurur ve kumanda onu doğrudan yönetir. `←` önceki, `→` sonraki istasyon, OK durdurur veya çalar.
+- `↓` istasyonları dört sütunda açar, çalan istasyondan başlar; OK dinletir, Geri hiçbir şeyi değiştirmeden çalana döner.
+- `↑` menüyü açar: Favori, Ara, Keşfet, Geçmiş, Uyku, Düzenle, Ayarlar. Listede olmayan istasyonda Listeye ekle.
+- `→` ile yanlışlıkla geçilen istasyondan `←` ile geri dönülür, Akıllı Next açıkken de.
+- TV'nin artık kendi sürümleri var; uygulama yalnız onları önerir. 0.3.0 ve öncesi bu sürümü kendisi göremez: `radiolet-tv.apk` bir kez elle kurulur, istasyonlar ve favoriler kalır.

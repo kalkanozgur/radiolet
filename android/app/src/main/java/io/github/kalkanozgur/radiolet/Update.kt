@@ -10,6 +10,7 @@ import android.content.pm.PackageInstaller
 import android.os.Build
 import android.os.Handler
 import android.widget.Toast
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
@@ -18,9 +19,12 @@ import java.net.URL
 import java.security.MessageDigest
 import kotlin.concurrent.thread
 
-private const val LATEST = "https://api.github.com/repos/kalkanozgur/radiolet/releases/latest"
+private const val RELEASES = "https://api.github.com/repos/kalkanozgur/radiolet/releases"
 private const val FILES = "https://github.com/kalkanozgur/radiolet/releases/download/"
-private const val FILE_NAME = "radiolet.apk"
+
+/** The television has its own releases, which are never the "latest" one: that is for the others. */
+private val FILE_NAME = if (BuildConfig.TV) "radiolet-tv.apk" else "radiolet.apk"
+private val TAG = if (BuildConfig.TV) "tv-v" else "v"
 private const val MOST_APK = 32L * 1024 * 1024
 
 class Release(val version: String, val url: String, val sha256: String)
@@ -33,19 +37,27 @@ class Release(val version: String, val url: String, val sha256: String)
 object Update {
     private var checked = false
 
-    /** "v1.2.3" as numbers; anything else, such as a pre-release, is never offered. */
+    /** "1.2.3" as numbers; anything else, such as a pre-release, is never offered. */
     private fun numbers(version: String) =
-        version.removePrefix("v").split('.').map { it.toIntOrNull() ?: return null }.takeIf { it.size == 3 }
+        version.split('.').map { it.toIntOrNull() ?: return null }.takeIf { it.size == 3 }
 
-    fun newer(current: String, tag: String): Boolean {
+    /** Whether [tag] is a later release of this app; one of another platform has another [prefix]. */
+    fun newer(current: String, tag: String, prefix: String): Boolean {
         val old = numbers(current) ?: return false
-        val new = numbers(tag) ?: return false
+        val new = numbers(tag.removePrefix(prefix)) ?: return false
         val first = old.indices.firstOrNull { old[it] != new[it] } ?: return false
         return new[first] > old[first]
     }
 
     private fun latest(): Release? {
-        val release = JSONObject(download(LATEST, 1_000_000).decodeToString())
+        val release = if (BuildConfig.TV) {
+            // shortcut: only the newest 30 releases of all platforms, page on when the TV's could be older than that
+            val all = JSONArray(download(RELEASES, 1_000_000).decodeToString())
+            (0 until all.length()).map { all.getJSONObject(it) }
+                .firstOrNull { it.getString("tag_name").startsWith(TAG) } ?: return null
+        } else {
+            JSONObject(download("$RELEASES/latest", 1_000_000).decodeToString())
+        }
         val files = release.getJSONArray("assets")
         val file = (0 until files.length()).map { files.getJSONObject(it) }.firstOrNull {
             val url = it.optString("browser_download_url")
@@ -64,7 +76,7 @@ object Update {
         thread {
             var message = R.string.up_to_date
             val release = try {
-                latest()?.takeIf { newer(current, it.version) }
+                latest()?.takeIf { newer(current, it.version, TAG) }
             } catch (_: IOException) {
                 message = R.string.update_failed
                 null
@@ -85,7 +97,7 @@ object Update {
 
     private fun offer(activity: Activity, release: Release) {
         AlertDialog.Builder(activity)
-            .setMessage(activity.getString(R.string.update_found, release.version))
+            .setMessage(activity.getString(R.string.update_found, release.version.removePrefix("tv-")))
             .setPositiveButton(R.string.update_now) { _, _ -> install(activity.applicationContext, release) }
             .setNegativeButton(android.R.string.cancel, null)
             .show()

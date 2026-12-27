@@ -1,0 +1,51 @@
+# TV yayını: tv-v1.2.3 → TV sürümünü derle, imzala, android/CHANGELOG-tv.md bölümüyle sürüm sayfasına koy.
+# "latest" yapılmaz: telefon, Windows ve davet bağlantıları oraya bakar (ADR-0008).
+# TV uygulaması yalnız "tv-v" etiketli sürümdeki "radiolet-tv.apk" ile güncellenir (Update.kt).
+name: release-tv
+
+on:
+  push:
+    tags: ["tv-v*"]
+
+permissions:
+  contents: write
+  actions: write # sitedeki tv.apk'yı yenilemek için
+
+defaults:
+  run:
+    working-directory: android
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Sürüm, notlar ve imza anahtarı
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+        run: |
+          version="${GITHUB_REF_NAME#tv-v}"
+          grep -qF "versionName = if (tv) \"$version\"" app/build.gradle.kts || { echo "build.gradle.kts: etiket $version ile uyuşmuyor"; exit 1; }
+          awk -v head="## [$version]" 'index($0, "## [") == 1 { on = index($0, head) == 1; next } on' CHANGELOG-tv.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "CHANGELOG-tv.md içinde $version bölümü yok"; exit 1; }
+          [ -n "$KEYSTORE" ] || { echo "ANDROID_KEYSTORE gizlisi yok"; exit 1; }
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/radiolet.jks"
+      - uses: actions/setup-java@v6
+        with:
+          distribution: microsoft
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - name: İmzalı APK
+        env:
+          RADIOLET_KEYSTORE: ${{ runner.temp }}/radiolet.jks
+          RADIOLET_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew -Ptv :app:testDebugUnitTest :app:assembleRelease && cp app/build/outputs/apk/release/app-release.apk radiolet-tv.apk
+      - name: Yayımla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '\nSHA-256 (`radiolet-tv.apk`): `%s`\n' "$(sha256sum radiolet-tv.apk | cut -d' ' -f1)" >> notes.md
+          gh release create "$GITHUB_REF_NAME" radiolet-tv.apk --verify-tag --latest=false \
+            --title "Radiolet TV ${GITHUB_REF_NAME#tv-}" --notes-file notes.md
+          gh workflow run pages.yml --ref main

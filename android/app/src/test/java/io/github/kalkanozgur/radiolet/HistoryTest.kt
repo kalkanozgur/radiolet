@@ -69,11 +69,15 @@ class HistoryTest {
 
     @Test
     fun onlyALaterReleaseIsOffered() {
-        assertTrue(Update.newer("0.2.0", "v0.2.1"))
-        assertTrue(Update.newer("0.9.0", "v0.10.0"))
-        assertEquals(false, Update.newer("0.2.0", "v0.2.0"))
-        assertEquals(false, Update.newer("1.0.0", "v0.9.9"))
-        assertEquals(false, Update.newer("0.2.0", "v0.3.0-rc1"))
+        assertTrue(Update.newer("0.2.0", "v0.2.1", "v"))
+        assertTrue(Update.newer("0.9.0", "v0.10.0", "v"))
+        assertEquals(false, Update.newer("0.2.0", "v0.2.0", "v"))
+        assertEquals(false, Update.newer("1.0.0", "v0.9.9", "v"))
+        assertEquals(false, Update.newer("0.2.0", "v0.3.0-rc1", "v"))
+        // Each platform sees only its own releases.
+        assertTrue(Update.newer("0.3.1", "tv-v0.3.2", "tv-v"))
+        assertEquals(false, Update.newer("0.3.0", "tv-v0.3.1", "v"))
+        assertEquals(false, Update.newer("0.3.1", "v0.4.0", "tv-v"))
     }
 
     @Test

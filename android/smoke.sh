@@ -32,6 +32,12 @@ expect() { # the screen that must have the focus now
     adb shell dumpsys window | grep mCurrentFocus | tee "$out/focus.txt"
     grep "$1" "$out/focus.txt" > /dev/null || { echo "expected $1"; failed=1; }
 }
+playing() { # the station the session is on, and optionally a pattern for its state
+    adb shell dumpsys media_session | grep -A 25 "package=$app" > "$out/session.txt" || true
+    grep -E 'description=|state=' "$out/session.txt" || true
+    grep "description=.*$1" "$out/session.txt" > /dev/null || { echo "expected $1"; failed=1; }
+    [ -z "${2:-}" ] || grep "PlaybackState.*$2" "$out/session.txt" > /dev/null || { echo "expected $2"; failed=1; }
+}
 failed=0
 # After a crash at launch the wait for the first picture never ends.
 launch() { timeout 60 adb shell am start -W -n "$1" || { echo "did not start"; failed=1; }; }
@@ -42,30 +48,50 @@ screen=$(adb shell cmd package resolve-activity --brief -a android.intent.action
     -c android.intent.category.LEANBACK_LAUNCHER "$app" | tail -1 | tr -d '\r')
 launch "$screen"
 picture 1-start
-key DPAD_DOWN; key DPAD_CENTER; sleep 5
+# The arrows work the radio itself: one press each to play, for the next station and back again.
+key DPAD_CENTER; sleep 5
+playing 'Radio Paradise Rock'
 picture 2-playing
-key MENU
+key DPAD_RIGHT; sleep 2
+playing 'ROCK FM'
+key DPAD_LEFT; sleep 2
+playing 'Radio Paradise Rock'
+key DPAD_UP
 picture 3-menu
+key BACK
+# Down opens the stations at the one that is on; right runs over the end of the row to the fifth.
+key DPAD_DOWN; for _ in 1 2 3 4; do key DPAD_RIGHT; done
+picture 4-stations
+key MENU
 expect PopupWindow
 key BACK
 expect MainActivity
-key DPAD_UP; key DPAD_UP; key DPAD_CENTER # from the first row up to the search button
-picture 4-search
+key DPAD_CENTER; sleep 2
+playing 'SomaFM Underground 80s'
+# Walking the stations changes nothing, and Back returns to what is on: there OK stops it.
+key DPAD_DOWN; key DPAD_UP; key BACK; key DPAD_CENTER; sleep 2
+playing 'SomaFM Underground 80s' 'state=[0-2],'
+# Without a song the menu starts with the search.
+key DPAD_UP; key DPAD_CENTER
+picture 5-search
 expect SearchActivity
+key BACK; key BACK
+expect MainActivity
 
-# Android 9 cannot hold a key from here, so the long press is a touch on the first row.
+# Android 9 cannot hold a key from here, so the long press is a touch on the first station.
 adb shell am force-stop "$app"
 launch "$screen"
 sleep 2
-adb shell input swipe 960 510 960 510 1000
-picture 5-long-press
+key DPAD_DOWN; sleep 1
+adb shell input swipe 200 230 200 230 1000
+picture 6-long-press
 expect PopupWindow
 key BACK
 expect MainActivity
 
 # A shared station asks first, and the remote can answer.
 adb shell "am start -W -n $app/.MainActivity -a android.intent.action.VIEW -d 'https://kalkanozgur.github.io/radiolet/#station=Radyo+Eksen'"
-picture 6-shared
+picture 7-shared
 adb exec-out uiautomator dump /dev/tty | grep -F 'Shared station · Radyo Eksen' > /dev/null || { echo 'no shared station'; failed=1; }
 key BACK
 expect MainActivity
