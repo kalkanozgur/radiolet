@@ -3,6 +3,7 @@ package io.github.kalkanozgur.radiolet
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 
 /** What is new in this version and how the app is used; the texts are the phone's or the television's. */
 class GuideActivity : Page() {
@@ -15,7 +16,9 @@ class GuideActivity : Page() {
             heading(title)
             resources.getTextArray(lines).forEach(::paragraph)
         }
-        row(getString(R.string.guide_done), "") { finish() }
+        val done = row(getString(R.string.guide_done), "") { finish() }
+        // With a remote one press closes the page.
+        if (resources.getBoolean(R.bool.remote)) (done.parent as View).requestFocus()
         Settings.setNumber(this, SEEN, EDITION)
     }
 

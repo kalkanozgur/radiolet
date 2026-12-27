@@ -55,11 +55,9 @@ adb logcat -b crash -c
 screen=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN \
     -c android.intent.category.LEANBACK_LAUNCHER "$app" | tail -1 | tr -d '\r')
 launch "$screen"
-# The first start tells how the app is used, once; the remote walks its lines to the OK at the end.
+# The first start tells how the app is used, once; one press closes it.
 shows 'How to use it'
 picture 0-guide
-for _ in 1 2 3 4 5 6 7 8 9; do key DPAD_DOWN; done
-picture 0-guide-end
 key DPAD_CENTER
 expect MainActivity
 picture 1-start
