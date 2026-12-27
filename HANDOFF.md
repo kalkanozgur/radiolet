@@ -1,8 +1,8 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-27 11:43 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-27 12:22 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
-v0.2.2 yayında; bilgisayarda, telefonda ve ikinci TV'de kurulu. Üç platform aynı görünümde (`docs/parity.md`). Web uygulaması yayında: https://kalkanozgur.github.io/radiolet/ (`main`e giren `web/` değişikliği kendiliğinden yayımlanır). Yayımlanmamış: `main`de gri koyu tema + "AMOLED" (#59) ve şarkı/istasyon paylaşımı. Sırada: yeni sürüm.
+v0.2.2 yayında; bilgisayarda, telefonda ve ikinci TV'de kurulu. Üç platform aynı görünümde (`docs/parity.md`). Web uygulaması yayında: https://kalkanozgur.github.io/radiolet/ (`main`e giren `web/` değişikliği kendiliğinden yayımlanır). Yayımlanmamış: `main`de gri koyu tema + "AMOLED" (#59) ve şarkı/istasyon paylaşımı. Sürüm bekliyor: kullanıcı önce PC, web ve Android'i kendisi deneyecek.
 
 ## Son yapılanlar
 - Paylaşım üç platformda (ADR-0007): Android "Paylaş" ve bağlantıyı uygulamada açma, Windows'ta sağ tıkla kopyalama. `assetlinks.json` `kalkanozgur.github.io` deposunda; gerçek telefonda ve TV'de denenmedi (0.2.2'de bu özellik yok, yeni sürüm gerekir)
@@ -30,7 +30,7 @@ v0.2.2 yayında; bilgisayarda, telefonda ve ikinci TV'de kurulu. Üç platform a
 - Uzun süre ölçümünü yinele (`soak.ps1`; önceki koşuda radyo yalnız 1 sa 46 dk çalmıştı)
 
 ## Sıradaki adımlar (sırayla)
-1. Yeni sürüm (numara kullanıcıya önerilecek; önce Windows e2e, kullanıcı "hazırım" deyince; etiket yalnız onayla)
+1. Kullanıcı `dev` ön sürümünü (exe, APK) ve web'i dener; bulduklarını düzelt. Sonra yeni sürüm (öneri 0.3.0, karar kullanıcının; etiket yalnız onayla). Windows e2e 2026-12-27'de 0 hata; kod değişirse yinele
 2. Yayından sonra paylaşım bağlantısını gerçek telefonda dene; eski TV'yi (`MiTV-AYFR0`) uygulama içinden güncelle, sonra arkadaşlara gönder; marka tescili taraması (yapılmadı)
 3. iOS (boş zamanda): web sürümü iTunes + iCloud ve Sideloadly kur (bu PC'de yok), `ios` iş akışı artifact'ındaki IPA'yı yükle (90 günde silinir; Actions > `ios` > Run workflow), çalma/arka plan/şarkı adı/kilit ekranını dene
 
