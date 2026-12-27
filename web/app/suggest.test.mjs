@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { balanced, best, info, liked, profile, record, sameAs } from './suggest.js';
+import { balanced, best, favoriteVotes, info, liked, nextPick, personalProfile, priorityProfile, profile, record, sameAs, seeds, STYLES, today } from './suggest.js';
 
 test('info keeps only what has the right shape', () => {
   assert.deepEqual(info('tr', ' Pop ,, a\tb ,x,y,z,w'), { country: 'TR', tags: ['pop', 'a b', 'x', 'y', 'z'] });
@@ -48,4 +48,136 @@ test('picks drop talk, weak streams, listed and second copies', () => {
   const picks = best(all, [['rock', 1]], [{ name: 'mine', url: 'x' }], 'TR');
   assert.deepEqual(picks.map((f) => f.station.url), ['u1']);
   assert.equal(sameAs('Rock FM (128k)'), 'rock');
+});
+
+test('discovery starts at the top, wraps and never replays the only pick', () => {
+  const picks = ['a', 'b', 'c'].map((url) => ({ station: { url } }));
+  assert.equal(nextPick(picks, 'listed'), picks[0]);
+  assert.equal(nextPick(picks, 'a'), picks[1]);
+  assert.equal(nextPick(picks, 'c'), picks[0]);
+  assert.equal(nextPick([picks[0]], 'a'), undefined);
+  assert.equal(nextPick([], 'a'), undefined);
+});
+
+test('long listening adds weight with diminishing returns and expires after 90 days', () => {
+  const log = [30, 120].map((minutes) => ({ day: 100, url: String(minutes), minutes }));
+  assert.deepEqual(liked(log, 100), [['120', 60], ['30', 30]]);
+  assert.deepEqual(liked(log, 190), []);
+});
+
+test('favorite songs on one station count once and missing stations do not vote', () => {
+  const favorites = ['A', 'A', 'B'].map((station) => ({ station }));
+  assert.deepEqual(favoriteVotes(favorites, [{ name: 'A', url: 'a' }], 7), [{ day: 7, url: 'a', minutes: 30 }]);
+});
+
+test('discovery relaxes repetition before skips and never gets stuck on short lists', () => {
+  const picks = ['a', 'b', 'c', 'd'].map((url) => ({ station: { url } }));
+  const recent = [{ url: 'a' }, { url: 'b', skipped: true }, { url: 'c' }];
+  assert.equal(nextPick(picks, 'a', recent), picks[3]);
+  assert.equal(nextPick(picks.slice(0, 3), 'a', recent), picks[2]);
+  assert.equal(nextPick(picks.slice(0, 2), 'a', recent), picks[1]);
+  assert.equal(nextPick(picks, 'a', []), picks[1]);
+});
+
+test('exploration prefers a new genre over generic tags within eligible picks', () => {
+  const picks = ['rock', 'rock,fm', 'rock,jazz'].map((tags) => ({ station: { url: tags }, info: info('TR', tags) }));
+  const recent = [{ url: 'rock', tags: ['rock'] }];
+  assert.equal(nextPick(picks, 'rock', recent), picks[1]);
+  assert.equal(nextPick(picks, 'rock', recent, true), picks[2]);
+});
+
+test('genre detours and quick skips do not starve lower ranked stations', () => {
+  for (let size = 2; size <= 7; size++) {
+    const pool = Array.from({ length: size }, (_, i) => ({
+      station: { url: String(i) }, info: info('TR', i === size - 1 ? 'jazz' : 'rock'),
+    }));
+    const recent = [];
+    const chosen = new Set();
+    let current;
+    for (let i = 1; i <= 50; i++) {
+      const pick = nextPick(pool, current, recent, i % 5 === 0);
+      assert.notEqual(pick.station.url, current);
+      current = pick.station.url;
+      chosen.add(current);
+      recent.unshift({ url: current, tags: pick.info.tags, skipped: current === '0' });
+      if (recent.length > 8) recent.pop();
+    }
+    assert.equal(chosen.size, size);
+  }
+});
+
+const base = [['rock', 1]];
+const day = today(Date.parse('2026-12-26T12:00'));
+const track = (song, facts = 'Jazz · 1980', when = '2026-12-26 12:00') => ({ song, facts, when });
+
+test('personalization needs distinct titles or a favorite and never counts duplicates twice', () => {
+  const a = track('İz - One');
+  const copy = track('iz - ONE');
+  const b = track('iz - Two');
+  assert.deepEqual(personalProfile(base, [a, copy], [], day), base);
+  assert.deepEqual(personalProfile(base, [a, track('Other - Two')], [], day), base);
+  const expected = [['rock', 0.65], ['jazz', 0.35]];
+  assert.deepEqual(personalProfile(base, [a, b], [], day), expected);
+  assert.deepEqual(personalProfile(base, [a], [a], day), expected);
+  assert.deepEqual(personalProfile(base, [a], [], day), base);
+});
+
+test('old history fades, expires, and invalid genres never become queries', () => {
+  const songs = [track('Band - One'), track('Band - Two')];
+  assert.equal(personalProfile(base, songs, [], day + 30)[1][1], 0.175);
+  assert.deepEqual(personalProfile(base, songs, [], day + 90), base);
+  const bad = [null, {}, track('Radio'), track('X - Y', '1990'), track('X - Z', 'rock&url=bad')];
+  assert.deepEqual(personalProfile(base, [], bad, day), base);
+});
+
+test('one artist cannot dominate favorites and cold start works without station tags', () => {
+  const favorites = [track('A - One'), track('A - Two'), track('B - Three', 'Folk')];
+  assert.deepEqual(personalProfile([], [], favorites, day), [['folk', 0.5], ['jazz', 0.5]]);
+  const picks = personalProfile(base, [], favorites, day);
+  assert.deepEqual(picks, personalProfile(base, [], [...favorites].reverse(), day));
+  assert.ok(Math.abs(picks.reduce((sum, [, share]) => sum + share, 0) - 1) < 1e-12);
+});
+
+test('a favorite opens a new eligible genre without changing the saved list', () => {
+  const found = [{ station: { name: 'Blue', url: 'b' }, tags: 'jazz', info: info('TR', 'jazz'), clicks: 2, rate: 128 }];
+  assert.deepEqual(best(found, base, [], 'TR'), []);
+  const shares = personalProfile(base, [], [track('A - One')], day);
+  assert.deepEqual(best(found, shares, [], 'TR'), found);
+  assert.deepEqual(best(found, shares, [found[0].station], 'TR'), []);
+});
+
+test('Next priorities select current artist, station style or manual preferences with a smart fallback', () => {
+  const song = track('Artist - New');
+  const select = (priority, boostFavorites = true) => priorityProfile(base, [song], [track('B - Song', 'Folk')], day,
+    { priority, styles: ['dream pop', 'not a style'], boostFavorites }, song.song, ['radio', 'metal']);
+  assert.equal(select('smart')[0][0], 'rock');
+  assert.equal(select('artist')[0][0], 'jazz');
+  assert.deepEqual(select('style'), [['metal', 1]]);
+  assert.deepEqual(select('preferences'), [['dream pop', 0.8], ['folk', 0.2]]);
+  assert.deepEqual(select('preferences', false), [['dream pop', 1]]);
+  for (const priority of ['artist', 'style', 'preferences']) {
+    assert.deepEqual(priorityProfile(base, [], [], day, { priority, styles: [] }, '', []), base);
+  }
+});
+
+test('a recent station loses priority but is retained if it is the only candidate', () => {
+  const rows = ['A', 'B'].map((name) => ({ station: { name, url: name }, info: info('TR', 'rock'),
+    tags: 'rock', clicks: name === 'A' ? 30 : 1, rate: 128 }));
+  assert.equal(best(rows, base, [], 'TR')[0], rows[0]);
+  assert.equal(best(rows, base, [], 'TR', ['A'])[0], rows[1]);
+  assert.deepEqual(best(rows.slice(0, 1), base, [], 'TR', ['A']), [rows[0]]);
+});
+
+test('artist priority matches capitals in Turkish and leaves favorites out when they are switched off', () => {
+  const select = (boostFavorites) => priorityProfile(base, [], [track('İz - Track', 'Jazz')], day,
+    { priority: 'artist', styles: [], boostFavorites }, 'iz - track', []);
+  assert.equal(select(true)[0][0], 'jazz');
+  assert.deepEqual(select(false), base);
+});
+
+test('a genre from favorites never pushes a chosen one out of the questions', () => {
+  const shares = priorityProfile(base, [], [track('A - B', 'Jazz')], day, { priority: 'preferences', styles: STYLES, boostFavorites: true }, '', []);
+  assert.equal(shares[0][0], 'jazz');
+  assert.deepEqual(seeds(shares, { priority: 'preferences', styles: STYLES }), STYLES);
+  assert.deepEqual(seeds([['a', 1], ['b', 1], ['c', 1], ['d', 1]], { priority: 'smart', styles: STYLES }), ['a', 'b', 'c']);
 });

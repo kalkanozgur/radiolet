@@ -1,10 +1,11 @@
 // The screens of the Android app: main (MainActivity), search and history, with its texts.
+import { exportFavorites } from './spotify-ui.js';
 import { load as loadCore } from './core.js';
 import { setLanguage, t } from './i18n.js';
-import { heard as addHeard, searchWords, toggled } from './logic.js';
-import { directory, facts } from './net.js';
+import { heard as addHeard, searchWords, shareLink, sharedItem, toggled } from './logic.js';
+import { directory, discoverStations, facts } from './net.js';
 import { createPlayer } from './player.js';
-import { best, DEFAULT_INFO, ENOUGH_MINUTES, info, liked, profile, record, today } from './suggest.js';
+import { best, DEFAULT_INFO, KEPT_DAYS, ENOUGH_MINUTES, favoriteVotes, info, liked, nextPick, priorityProfile, profile, record, seeds, STYLES, today } from './suggest.js';
 import { arrows, ask, element, icon, menu, toast } from './ui.js';
 
 // Same order as the Windows app; `settings.service` is a position in this list.
@@ -59,7 +60,7 @@ if (tv) {
 const core = await loadCore(fetch('core.wasm').then((r) => r.arrayBuffer()));
 let text = read('list', null) ?? core.defaults();
 // Suggestions are asked for on the search page; where an older version kept them unasked, they stay on.
-const settings = { theme: '', service: 0, cover: true, keep: true, listening: false, notify: false, lang: '', ...read('settings', {}) };
+const settings = { theme: '', service: 0, cover: true, keep: true, listening: false, smartNext: false, priority: 'smart', styles: [], boostFavorites: true, reduceRepeats: true, notify: false, lang: '', ...read('settings', {}) };
 document.documentElement.lang = setLanguage(settings.lang, navigator.language);
 translatePage();
 const saved = { last: '', volume: 100, volumes: {}, ...read('state', {}) };
@@ -117,6 +118,7 @@ const player = createPlayer(audio, {
   minute: (url) => settings.listening && write('listened', record(read('listened', []), url)),
   isName: core.isName,
   step,
+  cancelDiscovery,
 });
 
 function play(station) {
@@ -136,7 +138,50 @@ const isListed = (url) => stations().some((s) => s.url === url);
 const unlisted = () => (player.state.station && !isListed(player.state.station.url) ? player.state.station : null);
 const playing = () => player.state.status !== 'stopped';
 
+let discovery;
+const recentPicks = [];
+let pickCount = 0;
+
+function cancelDiscovery() {
+  discovery?.abort();
+  discovery = null;
+  $('discover').removeAttribute('aria-busy');
+}
+
+/** Plays a suggestion; `otherwise` is told why there is none. */
+async function discover(otherwise = toast) {
+  if (!settings.listening) return open('search');
+  if (discovery) return;
+  const skipped = player.quickSkip();
+  discovery = new AbortController();
+  const { signal } = discovery;
+  $('discover').setAttribute('aria-busy', 'true');
+  const waiting = setTimeout(() => !signal.aborted && toast(t('Öneriler aranıyor…')), 300);
+  try {
+    const { found } = await picks(AbortSignal.any([signal, AbortSignal.timeout(15_000)]));
+    if (signal.aborted) return;
+    const url = current()?.url;
+    const next = nextPick(found, url, settings.reduceRepeats ? recentPicks : recentPicks.filter((p) => p.skipped), (pickCount + 1) % 5 === 0);
+    if (!next) return otherwise(found.length ? t('Başka öneri yok.') : t('Henüz öneri çıkmadı; biraz dinle.'));
+    if (skipped && recentPicks[0]?.url === url) recentPicks[0].skipped = true;
+    recentPicks.unshift({ url: next.station.url, tags: next.info.tags });
+    if (recentPicks.length > 8) recentPicks.pop();
+    pickCount++;
+    listen(next);
+  } catch {
+    if (!signal.aborted) otherwise(t('Arama yapılamadı. İnternet bağlantını kontrol edip yeniden dene.'));
+  } finally {
+    clearTimeout(waiting);
+    if (!signal.aborted) cancelDiscovery();
+  }
+}
+
 function step(by) {
+  if (by === 1 && settings.smartNext && settings.listening) return discover((why) => (stations().length ? walk(1) : toast(why)));
+  walk(by);
+}
+
+function walk(by) {
   const all = stations();
   if (!all.length) return;
   const at = all.findIndex((s) => s.url === current()?.url);
@@ -183,6 +228,7 @@ const setIcon = (button, name, label) => {
 function showPlayer() {
   const { status, noAnswer, song, sleepAt } = player.state;
   const station = current();
+  $('share-current').hidden = !station && !song;
   const [first, ...rest] = song.split(' - ');
   const heading = (rest.length ? rest.join(' - ') : song) || station?.name || 'RadioLet';
   // Setting it again would start the sliding of a long name over.
@@ -352,6 +398,7 @@ function stationMenu(anchor, station) {
   };
   menu(anchor, [
     { text: t('Düzenle'), run: () => edit(station) },
+    { text: t('Paylaş'), run: () => share('', station.name) },
     ...(at > 0 ? [{ text: t('Yukarı taşı'), run: () => move(core.up(text, station)) }] : []),
     ...(at < all.length - 1 ? [{ text: t('Aşağı taşı'), run: () => move(core.down(text, station)) }] : []),
     { text: t('Sil'), run: () => remove(station) },
@@ -392,6 +439,7 @@ function edit(old) {
 
 // --- search ---
 
+let submitted = '';
 let searching = new AbortController();
 let typed = 0;
 /** With an empty box: the popular stations instead of the suggested ones. */
@@ -424,19 +472,24 @@ function showTabs() {
 }
 
 /** What is typed, or the chosen tab; `focus` after Enter. */
-async function search(focus = false) {
+async function search(focus = false, shared = false) {
   clearTimeout(typed);
   const query = words();
-  // One letter finds everything and nothing.
-  if ([...query].length === 1) return;
-  showTabs();
   searching.abort();
+  if (focus) submitted = query;
+  showTabs();
+  $('by-address').hidden = Boolean(query);
+  if (!shared && [...query].length === 1 && submitted !== query) {
+    $('allow').hidden = true;
+    show([]);
+    $('search-status').textContent = '';
+    return;
+  }
   searching = new AbortController();
   const { signal } = searching;
   // Suggestions are asked for where they would show.
   const off = !query && !popular && !settings.listening;
   $('allow').hidden = !off;
-  $('by-address').hidden = Boolean(query);
   if (off) {
     show([]);
     $('search-status').textContent = t('Dinlediklerine göre öneri kapalı. Süreler yalnız bu tarayıcıda tutulur.');
@@ -467,13 +520,16 @@ async function search(focus = false) {
 /** Stations, and what the line above them says. */
 async function answerTo(query, signal) {
   if (query) {
-    const found = await net.search(query, homeOnly ? country : '', signal);
+    const region = homeOnly ? country : '';
+    const found = submitted === query
+      ? await discoverStations(net, query, region, [...read('history', []), ...read('favorites', [])], signal, settings.cover)
+      : await net.search(query, region, signal);
     return { found, line: found.length ? t('{} istasyon · dokun: dinle, +: ekle', found.length) : t('Sonuç yok.') };
   }
   if (popular) return { found: await net.popular(country, signal), line: t('En çok dinlenenler') };
   const { found, tags, enough } = await picks(signal);
   if (!found.length) return { found, line: t('Henüz öneri çıkmadı; biraz dinle.') };
-  return { found, line: enough ? t('Sana göre: {} dinliyorsun', tags) : t('Listendeki istasyonlara göre: {}', tags) };
+  return { found, line: enough ? t('Öneri türleri: {}', tags) : t('Listendeki istasyonlara göre: {}', tags) };
 }
 
 function show(found) {
@@ -536,36 +592,53 @@ function add({ station, info: what }) {
   markResults();
 }
 
+/** Asked about once while the page is open, whether or not the directory had genres for them. */
+const described = new Set();
+
 async function picks(signal) {
   const listed = stations();
-  const log = read('listened', []);
+  const day = today();
+  const log = read('listened', []).filter((l) => l.day + KEPT_DAYS > day);
   const favorites = read('favorites', []);
   // The station a favorite was heard on counts as listened to.
-  for (const favorite of favorites) {
-    const station = listed.find((s) => s.name === favorite.station);
-    if (station) log.push({ day: today(), url: station.url, minutes: ENOUGH_MINUTES });
-  }
+  const votes = favoriteVotes(favorites, listed, day);
+  log.push(...votes);
   // Until enough was heard, the list itself says what is liked.
   const enough = log.reduce((sum, l) => sum + l.minutes, 0) >= ENOUGH_MINUTES;
-  const key = JSON.stringify([enough, favorites.map((f) => f.song), listed.map((s) => s.url)]);
-  if (lastPicks?.key === key && Date.now() - lastPicks.at < 6 * 3_600_000) return lastPicks;
-  const heard = enough ? liked(log) : listed.map((s) => [s.url, 1]);
+  const heard = enough ? liked(log, day) : listed.map((s) => [s.url, 1]);
   const what = known();
   for (const [url] of heard.slice(0, 5)) {
     const station = listed.find((s) => s.url === url);
-    if (!station || what[url]?.tags.length) continue;
-    const found = await net.describe(station, country, signal);
+    if (!station || what[url]?.tags.length || described.has(url)) continue;
+    const found = await net.describe(station, country, signal).catch(() => undefined);
+    signal.throwIfAborted();
+    if (found !== undefined) described.add(url);
     if (found) learn(url, (what[url] = found));
   }
-  const shares = profile(heard, what);
-  const asked = shares.slice(0, 3).flatMap(([tag]) => [net.tagged(tag, null, signal), ...(country ? [net.tagged(tag, country, signal)] : [])]);
-  // One failed question does no harm while the others answered.
-  const answers = await Promise.allSettled(asked);
-  if (answers.length && answers.every((a) => a.status === 'rejected')) throw answers[0].reason;
-  const found = best(answers.flatMap((a) => a.value ?? []), shares, listed, country);
-  const result = { key, at: Date.now(), found, enough, tags: shares.slice(0, 2).map(([tag]) => tag).join(', ') };
-  if (found.length) lastPicks = result;
-  return result;
+  const weighted = profile(heard, what);
+  const base = weighted.length ? weighted : profile(listed.map((s) => [s.url, 1]), what);
+  const history = settings.keep ? read('history', []) : [];
+  const shares = priorityProfile(base, history, favorites, day, settings, player.state.song, what[current()?.url]?.tags ?? []);
+  const manual = settings.priority === 'preferences' && settings.styles.length > 0;
+  const genres = seeds(shares, settings);
+  const key = JSON.stringify([country, manual, ...genres]);
+  // Only cache directory candidates. Minutes, favorites and saved stations can change at any time.
+  let pool = lastPicks?.key === key && Date.now() - lastPicks.at < 6 * 3_600_000 ? lastPicks.pool : null;
+  if (!pool) {
+    const asked = manual ? genres.map((tag) => net.tagged(tag, '', signal)) :
+      genres.flatMap((tag) => [net.tagged(tag, null, signal), ...(country ? [net.tagged(tag, country, signal)] : [])]);
+    const answers = await Promise.allSettled(asked);
+    signal.throwIfAborted();
+    if (answers.length && answers.every((a) => a.status === 'rejected')) throw answers[0].reason;
+    pool = answers.flatMap((a) => a.value ?? []);
+    if (pool.length && answers.every((a) => a.status === 'fulfilled')) lastPicks = { key, at: Date.now(), pool };
+  }
+  const recent = settings.reduceRepeats ? recentPicks.slice(0, 3).map((p) => p.url) : [];
+  const found = best(pool, shares, listed, country, recent).map((row) => {
+    const match = shares.find(([tag]) => row.info.tags.includes(tag));
+    return match ? { ...row, detail: [t('Eşleşme: {}', match[0]), row.detail].filter(Boolean).join(' · ') } : row;
+  });
+  return { found, enough: (enough && weighted.length > 0) || shares !== base, tags: genres.slice(0, 2).join(', ') };
 }
 
 // --- history and favorites ---
@@ -578,11 +651,13 @@ function renderSongs() {
   const likedSongs = new Set(kept.map((f) => f.song));
   const shown = (favorites ? kept : read('history', [])).toReversed();
   const at = [...$('songs').children].findIndex((li) => li.contains(document.activeElement));
-  const column = document.activeElement?.classList.contains('row') ? 0 : 1;
+  const column = at < 0 ? 0 : [...$('songs').children[at].children].indexOf(document.activeElement);
   $('all').setAttribute('aria-pressed', !favorites);
   $('favorites').setAttribute('aria-pressed', favorites);
   // Clearing the history leaves the favorites alone.
-  $('clear').style.visibility = favorites ? 'hidden' : 'visible';
+  $('clear').hidden = favorites;
+  // It needs typing and a second window.
+  $('spotify-export').hidden = !favorites || tv;
   $('no-songs').hidden = shown.length > 0;
   $('no-songs').textContent = favorites ? t('Henüz favori yok.') : settings.keep ? t('Henüz şarkı yok.') : t('Şarkı geçmişi kapalı.');
   $('songs').replaceChildren(
@@ -601,7 +676,9 @@ function renderSongs() {
       const star = element('button', { className: `icon${on ? ' liked' : ''}`, type: 'button' }, icon(on ? 'hearted' : 'heart'));
       star.setAttribute('aria-label', on ? t('{}: favorilerden çıkar', h.song) : t('{}: favorilere ekle', h.song));
       star.onclick = () => like(h.station, h.song);
-      return element('li', {}, row, star);
+      const send = element('button', { className: 'icon', onclick: () => share(h.song, h.station) }, icon('share'));
+      send.setAttribute('aria-label', t('{} paylaş', h.song));
+      return element('li', {}, row, send, star);
     }),
   );
   if (at >= 0) $('songs').children[Math.min(at, shown.length - 1)]?.children[column].focus();
@@ -609,6 +686,67 @@ function renderSongs() {
 
 // --- screens: the address says which one, so the browser's back button works ---
 
+function share(song, station) {
+  const dialog = $('share');
+  const web = element('input', { type: 'checkbox', checked: new URLSearchParams(location.search).get('web') === '1' });
+  const field = element('input', { readOnly: true, ariaLabel: t('Paylaşım bağlantısı') });
+  const copy = element('button', {}, t('Kopyala'));
+  const send = element('button', { hidden: !navigator.share }, t('Cihazda paylaş'));
+  const title = element('p', { dir: 'auto' });
+  const note = element('p', { role: 'status' });
+  const kind = element('select', { ariaLabel: t('Paylaş') });
+  if (song) kind.add(new Option(t('Şarkı'), 'song'));
+  if (station) kind.add(new Option(t('İstasyon'), 'station'));
+  const update = () => {
+    const name = kind.value === 'song' ? song : station;
+    title.textContent = name;
+    field.value = shareLink(location.href, kind.value, name, web.checked);
+    copy.disabled = send.disabled = !field.value;
+    note.textContent = !field.value ? t('Bağlantı oluşturulamadı.') :
+      ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname) ? t('Yerel bağlantı yalnızca bu cihazda çalışır.') : '';
+  };
+  web.onchange = kind.onchange = update;
+  field.onclick = () => field.select();
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(field.value);
+      note.textContent = t('Bağlantı kopyalandı.');
+    } catch {
+      field.select();
+      note.textContent = t('Bağlantıyı elle kopyala.');
+    }
+  };
+  send.onclick = async () => {
+    try {
+      await navigator.share({ title: title.textContent, url: field.value });
+    } catch (error) {
+      if (error.name !== 'AbortError') note.textContent = t('Bağlantıyı elle kopyala.');
+    }
+  };
+  dialog.replaceChildren(element('h2', { id: 'share-title' }, t('Paylaş')), kind, title,
+    element('label', {}, web, ' ', t('Yalnızca web sürümünde aç')), field, note,
+    element('div', { className: 'actions' }, element('button', { onclick: () => dialog.close() }, t('Kapat')), copy, send));
+  update();
+  dialog.showModal();
+}
+
+async function preview({ kind, text }) {
+  const song = kind === 'song';
+  const local = song ? [] : stations().filter((s) => s.name === text);
+  // A television has nothing to search with.
+  const action = song ? !tv && t('Şarkıyı ara') + ' · ' + SERVICES[settings.service][0] :
+    local.length === 1 ? t('Çal') : t('İstasyon ara');
+  const label = song ? t('Paylaşılan şarkı · {}', text) : t('Paylaşılan istasyon · {}', text);
+  if (await ask(label, [t('Kapat'), action].filter(Boolean)) !== action) return;
+  if (song) look(text);
+  else if (local.length === 1) play(local[0]);
+  else {
+    sharedSearch = text;
+    open('search');
+  }
+}
+
+let sharedSearch = '';
 let opener = null;
 
 function open(screen) {
@@ -627,12 +765,14 @@ function route(event) {
   const screen = ['search', 'history'].find((s) => location.hash === `#${s}`) ?? 'main';
   if (screen !== 'main' && inside) history.replaceState({ inside: true }, '');
   for (const id of ['main', 'search', 'history']) $(id).hidden = id !== screen;
-  document.querySelector('dialog[open]')?.close();
+  document.querySelector('dialog[open]:not([aria-busy=true])')?.close();
   if (screen === 'search') {
-    $('query').value = '';
+    $('query').value = sharedSearch;
+    submitted = '';
     popular = homeOnly = false;
     show([]);
-    search();
+    search(false, !!sharedSearch);
+    sharedSearch = '';
     $('query').focus();
   } else if (screen === 'history') {
     renderSongs();
@@ -642,6 +782,12 @@ function route(event) {
     searching.abort();
     showPlayer();
     if (opener?.isConnected) opener.focus();
+    if (/^#(station|song)=/.test(location.hash)) {
+      const item = sharedItem(location.hash);
+      history.replaceState(null, '', location.pathname + location.search);
+      if (!item) toast(t('Geçersiz paylaşım bağlantısı.'));
+      else if (!document.querySelector('dialog[open]')) preview(item);
+    }
   }
 }
 
@@ -669,8 +815,46 @@ function serviceMenu() {
 }
 
 function applySettings() {
+  const smart = settings.smartNext && settings.listening;
+  $('next').classList.toggle('smart', smart);
+  setIcon($('next'), 'next', smart ? t('Sonraki öneri') : t('Sonraki istasyon'));
+  $('next').title = $('next').getAttribute('aria-label');
+  $('discover').title = t('İstasyon keşfet');
   document.documentElement.dataset.theme = settings.theme;
   write('settings', settings);
+}
+
+function priorityMenu() {
+  const options = { smart: t('Akıllı'), artist: t('Sanatçı'), style: t('Tarz'), preferences: t('Tercihlerim') };
+  const save = () => {
+    cancelDiscovery();
+    applySettings();
+  };
+  const styles = () => menu($('menu'), [...STYLES.map((tag, i) => ({
+    text: tag,
+    checked: settings.styles.includes(tag),
+    run: () => {
+      settings.styles = settings.styles.includes(tag) ? settings.styles.filter((s) => s !== tag) : [...settings.styles, tag];
+      settings.priority = 'preferences';
+      save();
+      styles();
+      $('popup').children[i].focus();
+    },
+  })), { text: t('Tamam'), run: () => $('menu').focus() }]);
+  menu($('menu'), [
+    ...Object.entries(options).map(([value, text]) => ({
+      text, checked: settings.priority === value,
+      run: () => {
+        settings.priority = value;
+        save();
+        if (value === 'preferences' && !settings.styles.length) styles();
+      },
+    })),
+    { text: t('Müzik tarzlarını seç'), run: styles },
+    ...[['boostFavorites', t('Favori sanatçıları öne çıkar')], ['reduceRepeats', t('Tekrarı azalt')]].map(([key, text]) => ({
+      text, checked: settings[key], run: () => { settings[key] = !settings[key]; save(); },
+    })),
+  ]);
 }
 
 function settingsMenu() {
@@ -678,6 +862,7 @@ function settingsMenu() {
     checked: settings[key],
     run: () => {
       settings[key] = !settings[key];
+      if (key === 'listening' && settings.listening) player.resetListening();
       // Switching a history off also deletes it.
       if (!settings[key]) off?.();
       applySettings();
@@ -686,9 +871,21 @@ function settingsMenu() {
   const theme = { '': t('Sistem'), dark: t('Koyu'), light: t('Açık'), amoled: 'AMOLED' };
   menu($('menu'), [
     ...(tv ? [] : [{ text: t('Şarkı arama servisi: {}', SERVICES[settings.service][0]), run: serviceMenu }]),
-    { text: t('Kapak ve şarkı bilgisi (iTunes)'), ...flip('cover') },
+    { text: t('Kapak, şarkı ve sanatçı bilgisi (iTunes, MusicBrainz)'), ...flip('cover') },
     { text: t('Şarkı geçmişi tut'), ...flip('keep', () => forget('history')) },
-    { text: t('Öneri için geçmiş tut'), ...flip('listening', () => forget('listened')) },
+    { text: t('Öneri için geçmiş tut'), ...flip('listening', () => {
+      cancelDiscovery();
+      lastPicks = null;
+      recentPicks.length = 0;
+      pickCount = 0;
+      player.resetListening();
+      settings.smartNext = false;
+      forget('listened');
+    }) },
+    ...(settings.listening ? [
+      { text: t('Akıllı Next'), ...flip('smartNext', cancelDiscovery) },
+      { text: t('Next önceliği'), run: priorityMenu },
+    ] : []),
     {
       text: t('Şarkı bildirimi'),
       checked: settings.notify,
@@ -764,6 +961,7 @@ $('toggle').onclick = () => {
   if (station) play(station);
 };
 $('previous').onclick = () => step(-1);
+$('discover').onclick = () => discover();
 $('next').onclick = () => step(1);
 $('volume').oninput = () => setVolume(Number($('volume').value));
 $('open-search').onclick = () => open('search');
@@ -776,6 +974,7 @@ $('by-address').onclick = () => edit(null);
 $('cancel').onclick = () => $('form').close();
 $('menu').onclick = settingsMenu;
 $('sleep').onclick = sleepMenu;
+$('share-current').onclick = () => share(player.state.song, current()?.name);
 $('like').onclick = () => like(player.state.station.name, player.state.song);
 $('song').onclick = () => player.state.song && !tv && look(player.state.song);
 // A long press or a right click.
@@ -797,6 +996,7 @@ $('keep').onclick = () => {
 $('first').onclick = () => choose(false);
 $('second').onclick = () => choose(true);
 $('allow').onclick = () => {
+  player.resetListening();
   settings.listening = true;
   applySettings();
   search();
@@ -804,6 +1004,9 @@ $('allow').onclick = () => {
 $('query').onkeydown = (event) => event.key === 'Enter' && search(true);
 // Emptying the box brings the two lists back.
 $('query').oninput = () => {
+  submitted = '';
+  searching.abort();
+  $('results').classList.remove('waiting');
   clearTimeout(typed);
   typed = setTimeout(search, $('query').value ? 400 : 0);
 };
@@ -811,6 +1014,8 @@ $('all').onclick = () => {
   favorites = false;
   renderSongs();
 };
+$('spotify-export').onclick = () => exportFavorites($('playlist'), read('favorites', []).toReversed(),
+  read('spotifyClientId', ''), (id) => write('spotifyClientId', id));
 $('favorites').onclick = () => {
   favorites = true;
   renderSongs();
@@ -830,7 +1035,7 @@ document.addEventListener('keydown', (event) => {
   if (arrows(event)) return;
   const leave = event.key === 'GoBack' || (event.key === 'Escape' && !event.target.value);
   if (leave && event.target.id === 'query') return close();
-  if (event.target.tagName === 'INPUT' || event.ctrlKey || event.altKey || event.metaKey) return;
+  if (event.target.matches('input, select') || event.ctrlKey || event.altKey || event.metaKey) return;
   const onScreen = !document.querySelector('dialog[open]');
   if (event.key === 'ChannelUp') step(1);
   else if (event.key === 'ChannelDown') step(-1);

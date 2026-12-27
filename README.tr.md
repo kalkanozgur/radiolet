@@ -42,6 +42,8 @@ Kaldırmak için "Windows ile başlat" ayarını kapat, çık, exe'yi ve `%APPDA
 
 ## Web uygulaması
 `web/` aynı radyonun kurulabilir sayfa hâli; sunucusu ve paketi yok: istasyon listesi kodu Windows uygulamasınınki, WebAssembly'ye derlenir. Henüz yayında değil; `sh web/build.sh` (`rustup target add wasm32-unknown-unknown` gerekir) ve `python -m http.server --directory web/app` ile çalışır.
+
+Windows uygulamasında olmayanlar: zevkine uyan istasyonu keşfetme ([nasıl](docs/discovery.md)), Enter'a basınca sanatçı veya türe göre istasyon bulma, favorileri kendi Client ID'nle özel bir Spotify listesine aktarma ([kurulum](docs/spotify.md)), şarkı veya istasyonu bağlantıyla paylaşma. Web uygulaması şunlara bağlanır: çaldığın istasyon, radio-browser.info, istasyon logoları, iTunes (şarkı bilgisi ve sanatçı türü) ve MusicBrainz (sanatçı türü, yalnız Enter'dan sonra); bu ikisi "Kapak, şarkı ve sanatçı bilgisi" ile kapanır; Spotify'a yalnız sen bağlayınca.
 - Ekranlar Android uygulamasınınkidir: liste, önerili arama, geçmiş ve favoriler, uyku zamanlayıcısı. `?tv=1` televizyon düzenini açar; ok tuşlarıyla gezilir.
 - Aramada tıklama dinler, artı ekler (Windows gibi). Öneriler orada açılana kadar kapalıdır; dinleme süresi tarayıcıda kalır.
 - Aynı `stations.txt` içe ve dışa aktarılır; ikisi kendiliğinden eşitlenmez.

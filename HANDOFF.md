@@ -1,11 +1,11 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-27 11:20 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-27 11:43 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
-v0.2.2 yayında; bilgisayarda, telefonda ve ikinci TV'de kurulu. Üç platform aynı görünümde (`docs/parity.md`). Yayımlanmamış: `main`de gri koyu tema + "AMOLED" (#59, bilgisayarda kurulu). Sırada: `codex/plan` dalındaki web özelliklerini yeni arayüze almak.
+v0.2.2 yayında; bilgisayarda, telefonda ve ikinci TV'de kurulu. Üç platform aynı görünümde (`docs/parity.md`). Yayımlanmamış: `main`de gri koyu tema + "AMOLED" (#59) ve web'in keşif, Spotify ve paylaşım özellikleri. Sırada: paylaşım adresi ve yeni sürüm.
 
 ## Son yapılanlar
-- `codex/plan` (yalnız web, yalnız bu bilgisayarda; GitHub'a gönderilmedi, `3322aa7`): Keşfet ve Akıllı Next, dört öncelik, sanatçı/tür araması, favorilerden Spotify listesi, paylaşım bağlantısı. Anlatım o dalda: `docs/discovery.md`, `docs/spotify.md`, ADR-0006
+- `codex/plan` dalı `main`e alındı (yalnız web): Keşfet, Akıllı Next, dört öncelik, sanatçı/tür araması, Spotify listesi, paylaşım. Anlatım: `docs/discovery.md`, `docs/spotify.md`, ADR-0006; düzeltilenler ve denenenler devlog 2026-12-27'de. Dal ve `.claude/worktrees/codex-plan` duruyor, silinmesi kullanıcıya sorulacak
 - TV `MiTV-AFKR0` (Android 14): 0.2.2 adb ile kuruldu ve açıldı; çalma ve kumanda denenmedi
 - Tema: siyah görünüm Windows ve web'de "AMOLED" oldu, Koyu/Sistem yine gri; Android'de koyu siyah kalır (kullanıcı istedi)
 - Yeni görünüm: Android (#55, telefona `dev` APK kuruldu), Windows (#56), web (#57). Önce/sonra görüntüleri: `~\Pictures\radiolet-once-sonra`. Windows e2e 0 hata; çalarken işlemci %1,3–2,2 (`research/measurements/2026-12-26_cpu.md`)
@@ -16,11 +16,11 @@ v0.2.2 yayında; bilgisayarda, telefonda ve ikinci TV'de kurulu. Üç platform a
 - `ios` iş akışı 2026-12-26 13:11'de askıya alındı (kullanıcı; GitHub Mac sırasında hata veriyordu). Açmak: `gh workflow enable ios.yml`
 
 ## Açık sorular
-- Paylaşım bağlantısı için HTTPS alan adı seçilmedi (`codex/plan`, ADR-0006); o zamana dek bağlantı yalnız aynı cihazda çalışır
+- Paylaşım bağlantısı için HTTPS alan adı seçilmedi (ADR-0006); o zamana dek bağlantı yalnız aynı cihazda çalışır
 - iOS kurulumu: karar Sideloadly (ücretsiz, arkadaşın kendi Apple kimliği, 7 günde bir yenileme); ilk eşleştirme kabloyla, sonrası aynı Wi-Fi. TestFlight (99 USD/yıl) seçilmedi. Arkadaş aynı Wi-Fi'da değilse uygulama 7 gün sonra açılmaz; Sideloadly Apple parolası ister (ayrı Apple kimliği önerildi)
 
 ## Yapılacaklar
-- Web: Pages yayını (`pages.yml` hazır; Settings > Pages > GitHub Actions açılacak, onayla, sonra `gh workflow run pages`); sonra gerçek TV, telefon ve Chrome'da dene: kumanda tuşları, arka plan kartı, medya tuşu, bildirim düğmeleri, kurulum
+- Web: Pages yayını (`pages.yml` hazır; Settings > Pages > GitHub Actions açılacak, onayla, sonra `gh workflow run pages`); sonra gerçek TV, telefon ve Chrome'da dene: kumanda tuşları, arka plan kartı, medya tuşu, bildirim düğmeleri, kurulum, paylaşım paneli. Spotify eşleştirmesinde birden çok sanatçı ve remaster desteğini değerlendir
 - iOS kalanları: `release.yml`'e `radiolet.ipa` (dikkat: macOS runner sırası yayını bekletebilir), uygulama ikonu
 - Android: M21'de imzalı sürüm; kullanıcının 3 istasyonu yeniden eklenecek (yedek: `~\radiolet-signing\phone-backup-2026-12-25`); gözle: geçmiş yenilenmesi, kartta logo, Spotify araması; bellek (telefon, TV)
 - Gözle bakılacaklar: koyu açılır menüler, tepside bağlanma animasyonu, Windows medya kartı, toast tıklaması ve düğmesi, simgenin ilk çalıştırmada görünmesi, animasyon kapalıyken ad ipucu, gri simgenin açık görev çubuğunda görünüşü; başka DPI ölçekleri ve açık temada arama/düzenleme sayfaları
@@ -30,8 +30,8 @@ v0.2.2 yayında; bilgisayarda, telefonda ve ikinci TV'de kurulu. Üç platform a
 - Uzun süre ölçümünü yinele (`soak.ps1`; önceki koşuda radyo yalnız 1 sa 46 dk çalmıştı)
 
 ## Sıradaki adımlar (sırayla)
-1. `codex/plan`ı birleştir: `origin/main`den yeni dal aç, `git merge codex/plan`. Dal #56-#59'dan önce ayrıldı; deneme birleştirmesinde çakışanlar: `web/app/{app.js,index.html,style.css}`, `HANDOFF.md`, `docs/devlog/2026-12-26.md`. `main`in görünümü ve temaları kalır, özellikler ona uyar; `HANDOFF.md`de bu sürüm esas. Sonra `node --test web/app/*.test.mjs` (dalın notunda 37/37), tarayıcıda telefon ve TV düzeni, PR
-2. 0.2.3 (etiket yalnız kullanıcı onayıyla); eski TV'yi (`MiTV-AYFR0`) uygulama içinden güncelle, sonra arkadaşlara gönder; marka tescili taraması (yapılmadı)
+1. Paylaşım adresini kullanıcı seçsin (GitHub Pages ya da kendi alan adı; `assetlinks.json` alan adının kökünde olmalı), onayla Pages yayını; sonra Android ve Windows'ta paylaşmanın kapsamını öner
+2. Yeni sürüm (numara kullanıcıya önerilecek; etiket yalnız kullanıcı onayıyla); eski TV'yi (`MiTV-AYFR0`) uygulama içinden güncelle, sonra arkadaşlara gönder; marka tescili taraması (yapılmadı)
 3. iOS (boş zamanda): web sürümü iTunes + iCloud ve Sideloadly kur (bu PC'de yok), `ios` iş akışı artifact'ındaki IPA'yı yükle (90 günde silinir; Actions > `ios` > Run workflow), çalma/arka plan/şarkı adı/kilit ekranını dene
 
 ## Dokunma

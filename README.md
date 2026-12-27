@@ -42,6 +42,8 @@ The interface is in Turkish. To remove it, turn off "Windows ile başlat", quit,
 
 ## Web app
 `web/` is the same radio as an installable page, with no server and no packages: the station list code is the Windows app's, compiled to WebAssembly. Not published yet; run it with `sh web/build.sh` (needs `rustup target add wasm32-unknown-unknown`) and `python -m http.server --directory web/app`.
+
+Beyond the Windows app it can discover stations that fit your taste ([how, in Turkish](docs/discovery.md)), find stations by artist or genre when you press Enter, copy your favorites into a private Spotify playlist with your own Client ID ([setup, in Turkish](docs/spotify.md)), and share a song or station as a link. The web app talks to: the station you play, radio-browser.info, station logos, iTunes (song facts and artist genres) and MusicBrainz (artist genres, only after Enter) — both switched off with "Cover, song and artist facts" — and Spotify, only when you connect it.
 - The screens are the Android app's: the list, search with suggestions, history and favorites, sleep timer. `?tv=1` lays them out for a television, walked with the arrow keys.
 - In the search a click listens and the plus adds, as on Windows. Suggestions stay off until turned on there; the minutes heard stay in the browser.
 - It reads and writes the same `stations.txt` by import and export; the two do not sync by themselves.

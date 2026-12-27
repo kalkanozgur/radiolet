@@ -58,7 +58,8 @@ export function ask(question, answers) {
         }),
       ),
     );
-    dialog.addEventListener('close', () => done(chosen), { once: true });
+    // The event comes late: a question asked meanwhile must not take it for its own.
+    dialog.onclose = () => dialog.open || done(chosen);
     dialog.showModal();
   });
 }
@@ -74,7 +75,7 @@ export function toast(text) {
 // A click beside a menu closes it.
 $('popup').addEventListener('click', (event) => event.target === $('popup') && $('popup').close());
 
-const focusable = 'button, input, a[href], [tabindex="0"]';
+const focusable = 'button, input, select, a[href], [tabindex="0"]';
 const ARROWS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 
 /** Arrow keys walk to the nearest control that way, as a remote does on Android. */
@@ -82,8 +83,8 @@ export function arrows(event) {
   const way = ARROWS[event.key];
   if (!way || event.ctrlKey || event.altKey || event.metaKey) return false;
   const from = document.activeElement;
-  // Left and right belong to the text box and the slider.
-  if (from?.tagName === 'INPUT' && way[0]) return false;
+  // Left and right belong to the text box, the slider and the closed choice.
+  if (['INPUT', 'SELECT'].includes(from?.tagName) && way[0]) return false;
   const scope = document.querySelector('dialog[open]') ?? document.querySelector('.screen:not([hidden])');
   const all = [...scope.querySelectorAll(focusable)].filter((e) => !e.disabled && e.getClientRects().length);
   if (!all.length) return false;
@@ -94,7 +95,7 @@ export function arrows(event) {
   }
   if (way[1] < 0 && from.matches('#list li:first-child *')) {
     // A television has the card above the list.
-    const above = 'tv' in document.documentElement.dataset ? all.find((e) => e.id === 'keep') ?? all.find((e) => e.id === 'like') : null;
+    const above = 'tv' in document.documentElement.dataset ? all.find((e) => e.id === 'keep') ?? all.find((e) => e.id === 'like') ?? all.find((e) => e.id === 'share-current') : null;
     (above ?? $('open-search')).focus();
     return true;
   }

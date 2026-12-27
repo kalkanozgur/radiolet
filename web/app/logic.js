@@ -43,7 +43,7 @@ export const searchWords = (song) =>
   song.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replaceAll(' - ', ' ').replace(/\s+/g, ' ').trim() || song;
 
 /** What makes two titles the same song: stations differ in capitals and spaces. */
-const sameAs = (song) => song.trim().replace(/\s+/g, ' ').toLowerCase();
+export const normalize = (text) => text.normalize('NFC').replaceAll('İ', 'i').trim().toLowerCase().replace(/\s+/g, ' ');
 
 /** The history with a song added: oldest first, a song heard again only once, the last 200. */
 export function heard(all, entry) {
@@ -51,12 +51,34 @@ export function heard(all, entry) {
   if (last?.song === entry.song && last.station === entry.station) return all;
   // Copies written by older versions go too.
   const seen = new Set();
-  const known = all.findLast((h) => sameAs(h.song) === sameAs(entry.song));
-  return [...all, { ...known, ...entry }].reverse().filter((h) => !seen.has(sameAs(h.song)) && seen.add(sameAs(h.song))).reverse().slice(-200);
+  const known = all.findLast((h) => normalize(h.song) === normalize(entry.song));
+  return [...all, { ...known, ...entry }].reverse().filter((h) => !seen.has(normalize(h.song)) && seen.add(normalize(h.song))).reverse().slice(-200);
 }
 
 /** The favorites with the song added, or taken out; a song is in them once. */
 export function toggled(all, entry) {
   const rest = all.filter((f) => f.song !== entry.song);
   return rest.length < all.length ? rest : [...all, entry];
+}
+
+// A fragment keeps the title out of HTTP requests and the service worker cache.
+function validTitle(text) {
+  return text && text.length <= 512 && text.trim() && !/[\p{Cc}\u202a-\u202e\u2066-\u2069\ufffd]/u.test(text);
+}
+
+export function shareLink(page, kind, text, webOnly) {
+  const url = new URL(page);
+  if (!validTitle(text) || !['song', 'station'].includes(kind)) return '';
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))) return '';
+  url.username = url.password = '';
+  url.search = webOnly ? '?web=1' : '';
+  url.hash = new URLSearchParams([[kind, text.trim()]]).toString();
+  return url.href;
+}
+
+export function sharedItem(hash) {
+  if (!/^#(station|song)=/.test(hash)) return null;
+  const params = new URLSearchParams(hash.slice(1));
+  const [kind, text] = params.entries().next().value;
+  return params.size === 1 && validTitle(text) ? { kind, text: text.trim() } : null;
 }
