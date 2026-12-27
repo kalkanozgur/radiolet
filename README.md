@@ -28,7 +28,7 @@ The interface is in Turkish. To remove it, turn off "Windows ile başlat", quit,
 
 ## Usage
 - Left-click the tray icon: open the panel (stations, song, volume, search, and ⋮ for settings).
-- Right-click a station, or a song in the player or the history, to copy a link to it. The link opens in the web app, or in the Android app where that is installed, and plays nothing before you say so.
+- Right-click a station, or a song in the player or the history, to copy a link to it, or a picture with its cover, its names and the link to paste in a chat. The link opens in the web app, or in the Android app where that is installed, and plays nothing before you say so.
 - Right-click the icon: play or stop the last station. The play/pause button of a headset or keyboard does the same.
 - Previous and next, in the panel or on a headset or keyboard: play the station above or below in the list.
 - Icon (a radio tower): grey with faint waves is stopped, green is playing, orange with the sound spreading outward is connecting, red with a cross is no connection.

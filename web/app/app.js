@@ -2,7 +2,8 @@
 import { exportFavorites } from './spotify-ui.js';
 import { load as loadCore } from './core.js';
 import { setLanguage, t } from './i18n.js';
-import { heard as addHeard, searchWords, shareLink, sharedFavorites, sharedItem, toggled } from './logic.js';
+import { drawCard } from './card.js';
+import { caption, heard as addHeard, searchWords, shareLink, sharedFavorites, sharedItem, toggled } from './logic.js';
 import { COVERS, directory, discoverStations, findFacts } from './net.js';
 import { createPlayer } from './player.js';
 import { best, chosenStyles, DEFAULT_INFO, KEPT_DAYS, ENOUGH_MINUTES, favoriteVotes, info, liked, MOST_STYLES, nextPick, priorityProfile, profile, record, seeds, STYLES, today } from './suggest.js';
@@ -709,7 +710,7 @@ function renderSongs() {
       const star = element('button', { className: `icon${on ? ' liked' : ''}`, type: 'button' }, icon(on ? 'hearted' : 'heart'));
       star.setAttribute('aria-label', on ? t('{}: favorilerden çıkar', h.song) : t('{}: favorilere ekle', h.song));
       star.onclick = () => like(h.station, h.song);
-      const send = element('button', { className: 'icon', onclick: () => share(h.song, h.station) }, icon('share'));
+      const send = element('button', { className: 'icon', onclick: () => share(h.song, h.station, h.cover) }, icon('share'));
       send.setAttribute('aria-label', t('{} paylaş', h.song));
       return element('li', {}, row, send, star);
     }),
@@ -719,26 +720,44 @@ function renderSongs() {
 
 // --- screens: the address says which one, so the browser's back button works ---
 
-function share(song, station) {
+function share(song, station = '', cover) {
   const dialog = $('share');
   const web = element('input', { type: 'checkbox', checked: new URLSearchParams(location.search).get('web') === '1' });
   const field = element('input', { readOnly: true, ariaLabel: t('Paylaşım bağlantısı') });
   const copy = element('button', {}, t('Kopyala'));
+  // The card as a file: made before the click, which a browser forgets while it waits.
+  let card = null;
+  const sends = Boolean(navigator.canShare?.({ files: [new File(['a'], 'radiolet.jpg', { type: 'image/jpeg' })] }));
   const send = element('button', { hidden: !navigator.share }, t('Cihazda paylaş'));
-  const title = element('p', { dir: 'auto' });
+  // Where a finger works the page, sending does the same.
+  const copyCard = element('button', { hidden: !window.ClipboardItem || (sends && matchMedia('(pointer: coarse)').matches) }, t('Resmi kopyala'));
+  const canvas = element('canvas', { role: 'img', dir: 'auto' });
   const note = element('p', { role: 'status' });
   const kind = element('select', { ariaLabel: t('Paylaş') });
   if (song) kind.add(new Option(t('Şarkı'), 'song'));
   if (station) kind.add(new Option(t('İstasyon'), 'station'));
   const update = () => {
     const name = kind.value === 'song' ? song : station;
-    title.textContent = name;
     field.value = shareLink(location.href, kind.value, name, web.checked);
-    copy.disabled = send.disabled = !field.value;
+    copy.disabled = send.disabled = copyCard.disabled = !field.value;
     note.textContent = !field.value ? t('Bağlantı oluşturulamadı.') :
       ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname) ? t('Yerel bağlantı yalnızca bu cihazda çalışır.') : '';
   };
-  web.onchange = kind.onchange = update;
+  const words = () => caption(kind.value, kind.value === 'song' ? song : station, station, field.value);
+  const draw = async () => {
+    card = null;
+    const asSong = kind.value === 'song';
+    const url = [current(), ...stations()].find((s) => s?.name === station)?.url;
+    const wanted = () => dialog.contains(canvas) && (kind.value === 'song') === asSong;
+    canvas.ariaLabel = asSong ? song : station;
+    const keep = () => canvas.toBlob((blob) => { if (wanted()) card = blob; }, 'image/jpeg', 0.9);
+    const drawn = drawCard(canvas, { song: asSong ? song : '', station }, [asSong && cover, logos[url]], wanted);
+    keep();
+    await drawn;
+    if (wanted()) keep();
+  };
+  web.onchange = update;
+  kind.onchange = () => { update(); draw(); };
   field.onclick = () => field.select();
   copy.onclick = async () => {
     try {
@@ -751,16 +770,30 @@ function share(song, station) {
   };
   send.onclick = async () => {
     try {
-      await navigator.share({ title: title.textContent, url: field.value });
+      await navigator.share(sends && card ?
+        { files: [new File([card], 'radiolet.jpg', { type: 'image/jpeg' })], text: words() } :
+        { title: canvas.ariaLabel, url: field.value });
     } catch (error) {
       if (error.name !== 'AbortError') note.textContent = t('Bağlantıyı elle kopyala.');
     }
   };
-  dialog.replaceChildren(element('h2', { id: 'share-title' }, t('Paylaş')), kind, title,
+  copyCard.onclick = async () => {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({
+        'image/png': new Promise((done) => canvas.toBlob(done)),
+        'text/plain': new Blob([words()], { type: 'text/plain' }),
+      })]);
+      note.textContent = t('Resim kopyalandı.');
+    } catch {
+      note.textContent = t('Resim kopyalanamadı.');
+    }
+  };
+  dialog.replaceChildren(element('h2', { id: 'share-title' }, t('Paylaş')), kind, canvas,
     element('label', {}, web, ' ', t('Yalnızca web sürümünde aç')), field, note,
-    element('div', { className: 'actions' }, element('button', { onclick: () => dialog.close() }, t('Kapat')), copy, send));
+    element('div', { className: 'actions' }, element('button', { onclick: () => dialog.close() }, t('Kapat')), copy, copyCard, send));
   update();
   dialog.showModal();
+  draw();
 }
 
 /** The page where the apps of this version are downloaded. */
@@ -1064,7 +1097,7 @@ $('share-version').onclick = shareVersion;
 $('feedback').href = `feedback#${tv ? 'tv' : 'web'}/${$('version').textContent}`;
 document.addEventListener('fullscreenchange', renderSettings);
 $('sleep').onclick = sleepMenu;
-$('share-current').onclick = () => share(player.state.song, current()?.name);
+$('share-current').onclick = () => share(player.state.song, current()?.name, player.state.cover);
 $('like').onclick = () => like(player.state.station.name, player.state.song);
 $('song').onclick = () => player.state.song && !tv && look(player.state.song);
 // A long press or a right click.

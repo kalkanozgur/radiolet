@@ -424,9 +424,10 @@ extern "system" fn history_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
         }
         WM_CONTEXTMENU if HWND(wp.0 as _) == control(hwnd, ID_LIST) => {
             if let Some((row, at)) = panel::menu_row(control(hwnd, ID_LIST), lp)
-                && let Some(song) = SHOWN.with_borrow(|all| all.get(row).map(|h| h.song.clone()))
+                && let Some((song, station)) = SHOWN
+                    .with_borrow(|all| all.get(row).map(|h| (h.song.clone(), h.station.clone())))
             {
-                share::offer(hwnd, at, share::Kind::Song, &song);
+                share::offer(hwnd, at, share::Kind::Song, &song, &station);
             }
         }
         // SAFETY: WM_DRAWITEM always carries a valid DRAWITEMSTRUCT.

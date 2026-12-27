@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 mod art;
+mod card;
 mod discover;
 mod edit;
 mod explore;

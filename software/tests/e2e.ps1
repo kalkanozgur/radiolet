@@ -42,7 +42,7 @@ $script:failed = 0
 function Check($name, $ok, $info) { if (-not $ok) { $script:failed++ }; "$(if ($ok) {'PASS'} else {'FAIL'})  $name  $info" }
 function Command($window, $id) { [void][U]::PostMessage($window, 0x111, [IntPtr]$id, [IntPtr]0) }
 function Peak([double]$sec) { [double]$m = 0; $end = (Get-Date).AddSeconds($sec); while ((Get-Date) -lt $end) { $m = [math]::Max($m, [double][A]::Peak($app.Id)); Start-Sleep -Milliseconds 100 }; $m }
-Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 function Screenshot($window, $name) {
   $r = New-Object U+R; [void][U]::GetWindowRect($window, [ref]$r)
   $bmp = New-Object Drawing.Bitmap ($r.Rt - $r.L), ($r.B - $r.T); $g = [Drawing.Graphics]::FromImage($bmp); $dc = $g.GetHdc()
@@ -80,11 +80,16 @@ function Toasts {
     [Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory('Radiolet') | ForEach-Object { `$_.Content.GetXml() }
 "@
 }
-# The link the menu of a list's first row copies; the keyboard asks for the menu.
-function Copied-Link($window, $id) {
+# What the menu of a list's first row copies: 1 the link, 2 the card; the keyboard asks for the menu.
+function Copied-Link($window, $id, $item = 1) {
   $rows = [U]::GetDlgItem($window, $id); [void][U]::SendMessage($rows, 0x186, [IntPtr]0, [NullString]::Value)
-  Set-Clipboard '-'; [void][U]::PostMessage($window, 0x7B, $rows, [IntPtr]-1); Pick-Item $window 1; Start-Sleep -Milliseconds 500
+  Set-Clipboard '-'; [void][U]::PostMessage($window, 0x7B, $rows, [IntPtr]-1); Pick-Item $window $item; Start-Sleep -Milliseconds 500
   "$(Get-Clipboard -Raw)".Trim()
+}
+# The words with the card and the size of its picture, which is kept to be looked at.
+function Copied-Card($window, $id, $name) {
+  $words = Copied-Link $window $id 2; $card = [System.Windows.Forms.Clipboard]::GetImage()
+  if ($card) { $card.Save("$Out\$name.png"); "$($card.Width)x$($card.Height) $words"; $card.Dispose() } else { "no picture $words" }
 }
 $clipboard = Get-Clipboard -Raw # put back at the end
 function Memory { $app.Refresh(); "$([math]::Round($app.PrivateMemorySize64/1MB,1)) MB private, $([math]::Round($app.WorkingSet64/1MB,1)) MB working set" }
@@ -126,6 +131,7 @@ try {
   Check 'back returns from search to the panel' ($was -and $seen -eq 'search False, panel True') "search open before: $was; $seen; in front: $((Get-Process -Id ([U]::Front()) -ErrorAction SilentlyContinue).ProcessName)"
   Start-Sleep -Milliseconds 600
   $got = Copied-Link $panel 30; Check 'a station gives its link' ($got -eq 'https://kalkanozgur.github.io/radiolet/#station=24%20Radyo') $got
+  $got = Copied-Card $panel 30 card-station; Check 'and its card with the words' ($got -match '^800x420 📻 24 Radyo\r\nhttps://\S+#station=24%20Radyo$') $got
 
   # What the directory suggests may be music, but it is heard at 1 % only.
   $options = [U]::Find($app.Id, 'RadioletSettings'); $rows = [U]::GetDlgItem($options, 50); $settings = "$Out\appdata\radiolet\settings.txt"
@@ -235,6 +241,7 @@ $seen = foreach ($i in 1..10) {
   Tray 0x202; Screenshot $panel panel-rested
   Command $main 21; Start-Sleep 1; $history = [U]::Find($app.Id, 'RadioletHistory'); Check 'history opens' ([U]::IsWindowVisible($history)); Screenshot $history history
   $got = Copied-Link $history 60; Check 'a song gives its link' ($got -match '^https://kalkanozgur\.github\.io/radiolet/#song=\S+%20%26%20\d+$') $got
+  $got = Copied-Card $history 60 card-song; Check 'and its card names the station too' ($got -match '^800x420 🎵 .+ & \d+\r\n📻 .+\r\nhttps://\S+#song=\S+$') $got
   $spotify = [U]::GetDlgItem($history, 65); Command $history 64; Start-Sleep -Milliseconds 300; $empty = [U]::IsWindowVisible($spotify); Command $main 22; Start-Sleep -Milliseconds 300; Command $history 64; Start-Sleep -Milliseconds 300
   Check 'favorites can go to Spotify once there are any' (-not $empty -and [U]::IsWindowVisible($spotify)); Screenshot $history history-favorites; Command $main 22; Command $history 63; Start-Sleep -Milliseconds 300
   [void][U]::PostMessage($history, 0x111, [IntPtr]2, [IntPtr]0); Start-Sleep -Milliseconds 600

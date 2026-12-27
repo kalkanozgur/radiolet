@@ -76,6 +76,12 @@ export function shareLink(page, kind, text, webOnly) {
   return url.href;
 }
 
+/** The words that go with a card: the song, where it was heard, and the link itself. */
+export function caption(kind, text, station, link) {
+  const heard = kind === 'song' && validTitle(station) && `📻 ${station.trim()}`;
+  return [`${kind === 'song' ? '🎵' : '📻'} ${text.trim()}`, heard, link].filter(Boolean).join('\n');
+}
+
 export function sharedItem(hash) {
   if (!/^#(station|song)=/.test(hash)) return null;
   const params = new URLSearchParams(hash.slice(1));

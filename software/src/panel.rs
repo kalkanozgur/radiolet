@@ -50,15 +50,15 @@ const LOGO: [i32; 4] = [12, 10, 12 + LOGO_SIZE, 10 + LOGO_SIZE];
 const NAME: [i32; 4] = [46, 6, 146, 42];
 
 #[derive(Clone, Copy, Default)]
-struct Theme {
-    back: COLORREF,
-    card: COLORREF,
-    hover: COLORREF,
-    text: COLORREF,
-    dim: COLORREF,
-    edge: COLORREF,
-    accent: COLORREF,
-    on_accent: COLORREF,
+pub struct Theme {
+    pub back: COLORREF,
+    pub card: COLORREF,
+    pub hover: COLORREF,
+    pub text: COLORREF,
+    pub dim: COLORREF,
+    pub edge: COLORREF,
+    pub accent: COLORREF,
+    pub on_accent: COLORREF,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -155,7 +155,7 @@ pub fn repaint_all(hwnd: HWND) {
     }
 }
 
-fn read_theme() -> (Theme, bool) {
+pub fn read_theme() -> (Theme, bool) {
     let key = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
     let choice = THEME_CHOICE.load(Relaxed);
     let dark = match choice {
@@ -245,7 +245,7 @@ fn font(size: i32, weight: i32, face: PCWSTR) -> HFONT {
     }
 }
 
-fn fill(dc: HDC, r: &RECT, color: COLORREF) {
+pub fn fill(dc: HDC, r: &RECT, color: COLORREF) {
     // SAFETY: `dc` is valid for the paint message being handled; DC_BRUSH is a stock object.
     unsafe {
         SetDCBrushColor(dc, color);
@@ -1364,7 +1364,7 @@ fn open_menu(panel: HWND, from: HWND, lp: LPARAM) {
             return;
         };
         if let Some(name) = app(|a| a.stations.get(row).map(|s| s.name.clone())) {
-            share::offer(panel, at, Kind::Station, &name);
+            share::offer(panel, at, Kind::Station, &name, &name);
         }
         return;
     }
@@ -1379,7 +1379,8 @@ fn open_menu(panel: HWND, from: HWND, lp: LPARAM) {
     let on_song = unsafe { PtInRect(&area, inside) }.as_bool();
     if on_song || from == control(panel, CMD_SONG) {
         let song = lock(&crate::SONG).clone();
-        share::offer(panel, at, Kind::Song, &song);
+        let station = app(|a| a.current.as_ref().map(|s| s.name.clone()));
+        share::offer(panel, at, Kind::Song, &song, &station.unwrap_or_default());
     }
 }
 

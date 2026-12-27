@@ -45,7 +45,7 @@
 
 ## 6. "Sevdiğin tarzlar"
 - Kullanıcı kararı (2026-12-27): sanatçı yerine tarz seçilir, önce telefonda. Android: 24 tarz, her seçilen tarzdan bir istasyon, Önerilen sekmesinden seçim, dinleme kaydı gerekmez (`docs/discovery.md`).
-- **Yapıldı** (2026-12-27): aynı liste, aynı kurallar web'de ve Windows'ta; yanında "Beğendim, ekle" / "Beğenmedim, geç".
+- **Yapıldı** (2026-12-27): aynı liste, aynı kurallar web'de ve Windows'ta; yanında "Beğendim, ekle" / "Beğenmedim, geç". Kapaklı paylaşım (ADR-0010) da ikisinde.
 
 ## 7. Sürümler
 - **Açık karar:** Kurulu 0.3.0'lar yalnız `releases/latest`e bakar (ADR-0008 > Tuzak). İlk `windows-v*` ve `phone-v*` sürümünü nasıl görecekleri yeni ADR ister.
