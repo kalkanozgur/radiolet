@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { balanced, best, favoriteVotes, info, liked, nextPick, personalProfile, priorityProfile, profile, record, sameAs, seeds, STYLES, today } from './suggest.js';
+import { MOST_STYLES, balanced, best, favoriteVotes, info, liked, nextPick, personalProfile, priorityProfile, profile, record, sameAs, seeds, STYLES, today } from './suggest.js';
 
 test('info keeps only what has the right shape', () => {
   assert.deepEqual(info('tr', ' Pop ,, a\tb ,x,y,z,w'), { country: 'TR', tags: ['pop', 'a b', 'x', 'y', 'z'] });
@@ -176,8 +176,25 @@ test('artist priority matches capitals in Turkish and leaves favorites out when 
 });
 
 test('a genre from favorites never pushes a chosen one out of the questions', () => {
-  const shares = priorityProfile(base, [], [track('A - B', 'Jazz')], day, { priority: 'preferences', styles: STYLES, boostFavorites: true }, '', []);
+  const styles = STYLES.slice(0, MOST_STYLES);
+  const shares = priorityProfile(base, [], [track('A - B', 'Jazz')], day, { priority: 'preferences', styles, boostFavorites: true }, '', []);
   assert.equal(shares[0][0], 'jazz');
-  assert.deepEqual(seeds(shares, { priority: 'preferences', styles: STYLES }), STYLES);
+  assert.deepEqual(seeds(shares, { priority: 'preferences', styles }), styles);
   assert.deepEqual(seeds([['a', 1], ['b', 1], ['c', 1], ['d', 1]], { priority: 'smart', styles: STYLES }), ['a', 'b', 'c']);
+});
+
+test('each style picked by hand shows its best station before any shows a second', () => {
+  const row = (name, tags, clicks) => ({ station: { name, url: name }, info: info('DE', tags), tags, language: 'english', clicks, rate: 128 });
+  const found = [row('R1', 'rock', 90), row('R2', 'rock', 80), row('R3', 'rock', 70), row('J', 'jazz', 1)];
+  const shares = [['rock', 0.9], ['jazz', 0.1]];
+  assert.deepEqual(best(found, shares, [], 'TR').map((f) => f.station.name), ['R1', 'R2', 'R3']);
+  assert.deepEqual(best(found, shares, [], 'TR', [], ['rock', 'jazz']).map((f) => f.station.name), ['R1', 'J', 'R2', 'R3']);
+});
+
+test('the styles are those of the other apps, in their order', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = (name) => readFileSync(new URL(name, import.meta.url), 'utf8');
+  const kotlin = read('../../android/app/src/main/java/io/github/kalkanozgur/radiolet/Taste.kt').match(/val STYLES = listOf\(([^)]*)\)/)[1];
+  const rust = read('../../software/src/taste.rs').match(/pub const STYLES: \[&str; \d+\] = \[([^\]]*)\]/)[1];
+  for (const other of [kotlin, rust]) assert.deepEqual([...other.matchAll(/"([^"]+)"/g)].map((m) => m[1]), STYLES);
 });

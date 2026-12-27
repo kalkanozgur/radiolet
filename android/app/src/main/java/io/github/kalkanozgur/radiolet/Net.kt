@@ -116,7 +116,7 @@ private var asked = 0L
  * way to reach its makers.
  */
 @Throws(IOException::class, JSONException::class)
-fun askBrainz(path: String, tries: Int = 1, wanted: () -> Boolean = { true }): JSONObject {
+fun askBrainz(path: String, tries: Int, wanted: () -> Boolean = { true }): JSONObject {
     repeat(tries) {
         synchronized(turn) {
             val left = asked + PAUSE_MS - SystemClock.elapsedRealtime()
@@ -150,7 +150,7 @@ fun artistTags(artist: String): List<String> {
 fun brainzArtists(artist: String, most: Int): JSONArray {
     // Quotes and backslashes would end the phrase in the service's query language.
     val phrase = "artist:\"" + artist.replace('"', ' ').replace('\\', ' ') + "\""
-    return askBrainz("artist?limit=$most&query=" + encode(phrase)).getJSONArray("artists")
+    return askBrainz("artist?limit=$most&query=" + encode(phrase), tries = 4).getJSONArray("artists")
 }
 
 /** The address of the station's logo: by its stream address, or else by its exact name. */

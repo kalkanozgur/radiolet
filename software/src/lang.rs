@@ -45,6 +45,8 @@ pub const PLAY: Text = ["Çal", "Play"];
 pub const STOP: Text = ["Durdur", "Stop"];
 pub const NEXT: Text = ["Sonraki istasyon", "Next station"];
 pub const NEXT_PICK: Text = ["Sonraki öneri", "Next recommendation"];
+pub const KEEP: Text = ["Beğendim, ekle", "I like it, add"];
+pub const NEVER: Text = ["Beğenmedim, geç", "Not for me, next"];
 pub const DISCOVER: Text = ["İstasyon keşfet", "Discover a station"];
 pub const NO_OTHER: Text = ["Başka öneri yok", "No other suggestion"];
 pub const HISTORY: Text = ["Dinleme geçmişi", "Listening history"];
@@ -111,6 +113,7 @@ pub const LISTED: Text = ["Listede: {}", "In the list: {}"];
 pub const NOT_WRITTEN: Text = ["Listeye yazılamadı: {}", "Cannot write the list: {}"];
 pub const BY_LIST: Text = ["Listendeki istasyonlara göre: {}", "From your stations: {}"];
 pub const BY_HISTORY: Text = ["Sana göre: {}", "For you: {}"];
+pub const BY_STYLES: Text = ["Sevdiğin tarzlara göre", "From the styles you love"];
 
 // The list editor.
 pub const MOVE_UP: Text = ["Yukarı taşı", "Move up"];
@@ -172,7 +175,37 @@ pub const BY_SMART: Text = ["Akıllı", "Smart"];
 pub const BY_ARTIST: Text = ["Sanatçı", "Artist"];
 pub const BY_STYLE: Text = ["Tarz", "Style"];
 pub const BY_PREFERENCES: Text = ["Tercihlerim", "My preferences"];
-pub const STYLES: Text = ["Müzik tarzlarım", "My music styles"];
+pub const STYLES: Text = ["Sevdiğin tarzlar", "Styles you love"];
+pub const CHOOSE_STYLES: Text = ["Sevdiğin tarzları seç", "Choose the styles you love"];
+pub const LOVED_STYLES: Text = ["Sevdiğin tarzlar: {}", "Styles you love: {}"];
+/// Of `taste::STYLES`, in the same order.
+pub const STYLE_NAMES: [Text; 24] = [
+    ["Indie rock", "Indie rock"],
+    ["Psikedelik pop", "Psychedelic pop"],
+    ["Alternatif rock", "Alternative rock"],
+    ["Elektronik", "Electronic"],
+    ["Klasik rock", "Classic rock"],
+    ["Dream pop", "Dream pop"],
+    ["Pop", "Pop"],
+    ["Rock", "Rock"],
+    ["Metal", "Metal"],
+    ["Caz", "Jazz"],
+    ["Blues", "Blues"],
+    ["Klasik müzik", "Classical"],
+    ["Hip hop", "Hip hop"],
+    ["R&B", "R&B"],
+    ["Soul", "Soul"],
+    ["House", "House"],
+    ["Ambient", "Ambient"],
+    ["Reggae", "Reggae"],
+    ["Latin", "Latin"],
+    ["Folk", "Folk"],
+    ["Eski şarkılar", "Oldies"],
+    ["Türkçe pop", "Turkish pop"],
+    ["Arabesk", "Arabesque (Turkish)"],
+    ["Türkü", "Turkish folk songs"],
+];
+pub const UNWANTED: Text = ["Önerilmeyenler", "Not suggested"];
 pub const NO_STYLES: Text = ["Seçilmedi", "None"];
 pub const SOME_STYLES: Text = ["{} tarz", "{} styles"];
 pub const BOOST_FAVORITES: Text = ["Favorilerim ağır bassın", "Favorites count more"];
@@ -195,7 +228,21 @@ pub const GUIDE: Text = ["Yenilikler ve kullanım", "What’s new and how to use
 pub const READ: Text = ["Oku", "Read"];
 pub const GUIDE_NEW: Text = ["Yeni neler var", "What is new"];
 pub const GUIDE_HOW: Text = ["Nasıl kullanılır", "How to use it"];
-pub const GUIDE_LINES: [(Text, Text); 8] = [
+pub const GUIDE_LINES: [(Text, Text); 10] = [
+    (
+        ["Sevdiğin tarzlar", "Styles you love"],
+        [
+            "Aramada, Sana göre sekmesinde 24 tarzdan en çok altısını seç; öneriler ona göre gelir.",
+            "In the search, under For you, pick up to six of 24 styles; the suggestions follow them.",
+        ],
+    ),
+    (
+        ["Beğendim / Beğenmedim", "I like it / Not for me"],
+        [
+            "Listende olmayan bir istasyon çalarken çıkar: biri ekler, öteki geçer ve bir daha önermez. Ayarlar geri alır.",
+            "They show while a station plays that is not in your list: one adds it, the other goes on for good. The settings take it back.",
+        ],
+    ),
     (
         ["Hoparlöre tıkla", "Click the speaker"],
         [
@@ -215,13 +262,6 @@ pub const GUIDE_LINES: [(Text, Text); 8] = [
         [
             "İstasyonun veya şarkının bağlantısını kopyalar.",
             "It copies a link to the station or the song.",
-        ],
-    ),
-    (
-        ["Bize yaz", "Write to us"],
-        [
-            "Hakkında’daki “Hata bildir veya öner” formu tarayıcıda açar.",
-            "“Report or suggest” in About opens the form in the browser.",
         ],
     ),
     (
@@ -250,6 +290,13 @@ pub const GUIDE_LINES: [(Text, Text); 8] = [
         [
             "stations.txt elle de düzenlenir, başka bilgisayara kopyalanır.",
             "stations.txt can be edited by hand and copied to another computer.",
+        ],
+    ),
+    (
+        ["Bize yaz", "Write to us"],
+        [
+            "Hakkında’daki “Hata bildir veya öner” formu tarayıcıda açar.",
+            "“Report or suggest” in About opens the form in the browser.",
         ],
     ),
 ];

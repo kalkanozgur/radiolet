@@ -97,10 +97,15 @@ function outside(address) {
       (!of('language') || s.language === of('language')));
   }
   if (url.hostname === 'itunes.apple.com') {
-    if (of('entity') === 'song') return { results: [{ primaryGenreName: 'Electronic', releaseDate: '1997-05-21' }] };
     return { results: of('term').toLowerCase() === 'radiohead' ? [{ artistName: 'Radiohead', primaryGenreName: 'Alternative' }] : [] };
   }
-  if (url.hostname === 'musicbrainz.org') return { artists: [] };
+  if (url.hostname === 'musicbrainz.org') {
+    if (url.pathname.endsWith('/artist')) return { artists: [] };
+    if (url.pathname.includes('/artist/')) return { genres: [{ name: 'electronic', count: 2 }] };
+    // Knows every song, on an album nobody scanned.
+    const [, title, name] = /recording:"([^"]*)" AND artist:\(([^)]*)\)/.exec(of('query'));
+    return { recordings: [{ title, 'artist-credit': [{ name, artist: { id: 'a' } }], 'first-release-date': '1997-05-21', releases: [] }] };
+  }
   return null;
 }
 
@@ -279,7 +284,7 @@ try {
     check('a new song replaces it', await until(`document.querySelector('#title').textContent === 'Şarkı 2'`, 20_000));
     await click('#open-history');
     check('history lists both, the newest first', (await run(`[...document.querySelectorAll('#songs .row')].map((r) => r.textContent.match(/Şarkı \\d/)[0]).join()`)) === 'Şarkı 2,Şarkı 1');
-    check('with genre and year', await until(`document.querySelector('#songs small').textContent.includes('Electronic · 1997')`), await text('#songs small'));
+    check('with genre and year', await until(`document.querySelector('#songs small').textContent.includes('Electronic · 1997')`, 10_000), await text('#songs small'));
     check('history fits its page', await fits());
     await shot('history');
     await click('#favorites');
@@ -372,6 +377,16 @@ try {
     // Suggestions and settings.
     await click('#discover');
     check('discover asks for the suggestions first', (await run(`document.querySelector('#allow').checkVisibility()`)) && !(await kept('settings')).listening);
+    await click('#styles');
+    await click('#choose .pick', 'Caz');
+    await click('#choose button', 'Kaydet');
+    check('a style alone brings suggestions', (await until(`document.querySelector('#results').textContent.includes('Caz Istanbul')`)) && !(await kept('settings')).listening, await text('#search-status'));
+    check('and is named above them', (await text('#styles')) === 'Sevdiğin tarzlar: Caz', await text('#styles'));
+    await shot('styles-search');
+    await click('#styles');
+    await click('#choose .pick', 'Caz');
+    await click('#choose button', 'Kaydet');
+    check('without one they are asked for again', (await until(`document.querySelector('#allow').checkVisibility()`)) && (await kept('settings')).priority === 'smart');
     await click('#search .back');
     await until(`document.querySelector('#main').checkVisibility()`);
     await click('#menu');
@@ -386,15 +401,16 @@ try {
     await click('.option', 'Öneri önceliği');
     await shot('priority');
     await click('#choose .pick', 'Tercihlerim');
-    check('preferences ask for the styles', await until(`document.querySelector('#choose[open]')?.textContent.includes('Müzik tarzları')`));
-    for (let i = 0; i < 6; i++) await run(`document.querySelectorAll('#choose .pick')[${i}].click()`);
+    check('preferences ask for the styles', await until(`document.querySelector('#choose[open]')?.textContent.includes('Sevdiğin tarzlar')`));
+    for (const name of ['Ambient', 'Blues', 'Dream pop', 'Elektronik', 'Folk', 'House']) await click('#choose .pick', name);
+    check('six styles are the most', (await run(`document.querySelectorAll('#choose .pick:disabled').length`)) === 18);
     await shot('styles');
     await click('#choose button', 'Kaydet');
     check('all styles are kept and shown', (await kept('settings')).styles.length === 6 && (await kept('settings')).priority === 'preferences');
     check('and their row still fits', await fits());
     await shot('settings-discovery');
-    await click('.option', 'Müzik tarzları');
-    await click('#choose .pick');
+    await click('.option', 'Sevdiğin tarzlar');
+    await click('#choose .pick', 'Folk');
     await click('#choose button', 'Vazgeç');
     check('cancel changes nothing', (await kept('settings')).styles.length === 6);
     await click('.option', 'Şarkı arama servisi');
@@ -453,8 +469,18 @@ try {
     const second = await until(`(() => { const now = document.querySelector('#title').textContent; return now !== ${JSON.stringify(found)} && now; })()`);
     check('Smart Next plays another suggestion', /Electronic/.test(second), second);
     await shot('discover');
+    await click('#never');
+    check('a refused one goes, another comes', (await until(`document.querySelector('#title').textContent === ${JSON.stringify(found)}`)) && (await kept('unwanted')).map((s) => s.name).join() === second, await text('#title'));
     await click('#keep');
-    check('the suggestion can be added', (await names()).endsWith(second));
+    check('the suggestion can be added', (await names()).endsWith(found));
+    check('then there is nothing left to refuse', !(await run(`document.querySelector('#never').checkVisibility()`)));
+    await click('#menu');
+    await click('.option', 'Önerilmeyenler');
+    await click('#choose .pick', second);
+    await click('#choose button', 'Kaydet');
+    check('the settings take a refusal back', (await kept('unwanted')).length === 0 && !(await text('#options')).includes('Önerilmeyenler'));
+    await key('Escape');
+    await until(`document.querySelector('#main').checkVisibility()`);
     await click('#previous');
     check('previous stays in the list', await until(`!!document.querySelector('#list [aria-current=true]')`), await playingNow());
     await click('#toggle');

@@ -70,7 +70,7 @@ export function ask(question, answers) {
  * A titled list to pick from; options are [value, name]. Resolves to the picked value,
  * to the ticked ones when `now` is a list, or to null.
  */
-export function choose(title, options, now) {
+export function choose(title, options, now, most = Infinity) {
   const many = Array.isArray(now);
   const ticked = new Set(many ? now : [now]);
   const dialog = $('choose');
@@ -88,9 +88,13 @@ export function choose(title, options, now) {
         if (!many) return finish(value);
         if (!ticked.delete(value)) ticked.add(value);
         row.setAttribute('aria-checked', ticked.has(value));
+        limit();
       };
       return row;
     });
+    // With enough ticked, the others wait until one is taken back.
+    const limit = () => rows.forEach((row, i) => (row.disabled = ticked.size >= most && !ticked.has(options[i][0])));
+    limit();
     const list = element('div', { className: 'picks' }, ...rows);
     list.setAttribute('role', many ? 'group' : 'radiogroup');
     list.setAttribute('aria-labelledby', 'choose-title');

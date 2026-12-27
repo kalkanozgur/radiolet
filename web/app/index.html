@@ -52,7 +52,10 @@
   <ul id="list" class="rows"></ul>
   <p id="empty" class="empty" hidden>Liste boş. Yukarıdan istasyon ara.</p>
   <!-- In words: the heart on the card is for the song. -->
-  <button id="keep" class="wide" hidden>Bu istasyonu listeye ekle</button>
+  <div id="verdict">
+    <button id="keep" class="wide" hidden>Beğendim, ekle</button>
+    <button id="never" class="wide" hidden>Beğenmedim, geç</button>
+  </div>
   <!-- A television shows it above the list, where the remote reaches it. -->
   <section id="card">
     <div id="picture"><span id="badge" aria-hidden="true"></span><img id="logo" alt="" hidden></div>
@@ -90,6 +93,7 @@
   </div>
   <button id="by-address" class="row"><svg><use href="#i-add"/></svg><b>Yayın adresiyle ekle</b></button>
   <p id="search-status" class="caption" aria-live="polite"></p>
+  <button id="styles" class="wide" aria-haspopup="dialog" hidden></button>
   <button id="allow" class="wide" hidden>Önerileri aç</button>
   <ul id="results" class="rows"></ul>
 </section>
@@ -145,6 +149,8 @@
   <div class="page">
     <div id="guide-new">
       <h2>Yeni neler var</h2>
+      <p><strong>Sevdiğin tarzlar.</strong> <span>Aramada, Önerilen sekmesinde 24 tarzdan en çok altısını seç; öneriler ve pusula ona göre gelir.</span></p>
+      <p><strong>Beğendim / Beğenmedim.</strong> <span>Listende olmayan bir istasyon çalarken çıkar: biri listene ekler, öteki geçer ve onu bir daha önermez.</span></p>
       <p><strong>Pusula.</strong> <span>Zevkine uyan bir istasyon çalar. Ayarlar’daki Akıllı Next ile Sonraki de önerilerde ilerler.</span></p>
       <p><strong>Sanatçı ve tür.</strong> <span>Aramada Enter, yazdığın sanatçıya veya türe uyan istasyonları da bulur.</span></p>
       <p><strong>Paylaş.</strong> <span>Şarkının veya istasyonun bağlantısını gönderir. Açan kişi onaylamadan bir şey çalmaz.</span></p>

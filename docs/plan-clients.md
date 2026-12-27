@@ -10,7 +10,7 @@
 | 3 | Telefonda denenmeyenleri emülatör testine al | Android | sonunda bir kez Bluetooth kulaklık |
 | 4 | Web'i gerçek telefonda dene | web | Android telefon bağlantısı; iPhone'u olan biri |
 | 5 | Spotify aktarımı: kalsın mı | web, Android, Windows | karar |
-| 6 | "Sevdiğin tarzlar" | Android telefon yapıldı → web → Windows | yok |
+| 6 | ✓ "Sevdiğin tarzlar" ve "Beğenmedim" | Android telefon, web, Windows | yok |
 | 7 | İlk ayrı sürümler | Windows, telefon | güncelleme yolu kararı, yayın onayı |
 
 ## 1. Özel yayın adresi
@@ -45,7 +45,7 @@
 
 ## 6. "Sevdiğin tarzlar"
 - Kullanıcı kararı (2026-12-27): sanatçı yerine tarz seçilir, önce telefonda. Android: 24 tarz, her seçilen tarzdan bir istasyon, Önerilen sekmesinden seçim, dinleme kaydı gerekmez (`docs/discovery.md`).
-- Kalan: aynı liste ve yer web'de (`suggest.js` `STYLES`), sonra Windows'ta (`taste.rs` `STYLES`). İlk altının sırası değişmez.
+- **Yapıldı** (2026-12-27): aynı liste, aynı kurallar web'de ve Windows'ta; yanında "Beğendim, ekle" / "Beğenmedim, geç".
 
 ## 7. Sürümler
 - **Açık karar:** Kurulu 0.3.0'lar yalnız `releases/latest`e bakar (ADR-0008 > Tuzak). İlk `windows-v*` ve `phone-v*` sürümünü nasıl görecekleri yeni ADR ister.

@@ -5,7 +5,7 @@ use crate::{
     lock, net, panel,
     panel::{Setting, Value},
     popup, post, share, stations, stream, suggest,
-    taste::{self, STYLES, Taste},
+    taste::{self, MOST_STYLES, STYLES, Taste},
     update,
 };
 use std::{
@@ -79,7 +79,7 @@ fn services() -> [&'static str; MENU.len() + 1] {
     std::array::from_fn(|i| MENU.get(i).map_or_else(|| t(lang::OFF), |s| SERVICES[*s].0))
 }
 /// One more whenever the guide's texts tell about something new: then it opens by itself, once.
-const GUIDE: usize = 1;
+const GUIDE: usize = 2;
 /// Below the version, its link and the guide, which are rows of their own.
 const ABOUT: [(Text, &str, &str); 4] = [
     // Opens the form for faults and ideas and fills the version in.
@@ -115,7 +115,7 @@ pub struct Settings {
     pub song_button: bool,
     pub autoplay: bool,
     pub popup: bool,
-    /// Ask Deezer for the cover, genre and year of each song.
+    /// Ask MusicBrainz for the cover, genre and year of each song.
     pub details: bool,
     /// Say when a new version is out.
     pub updates: bool,
@@ -282,6 +282,28 @@ impl Settings {
             priority: self.priority,
             styles: self.styles,
             boost_favorites: self.boost_favorites,
+        }
+    }
+
+    /// Styles picked by hand need nothing of what was heard.
+    pub fn suggests(&self) -> bool {
+        self.suggest || self.taste().by_hand()
+    }
+
+    /// The styles picked by hand, in the program's language.
+    pub fn style_names(&self) -> Vec<&'static str> {
+        let on = |i: &usize| self.styles >> i & 1 == 1;
+        let all = (0..STYLES.len()).filter(on);
+        all.map(|i| t(lang::STYLE_NAMES[i])).collect()
+    }
+
+    /// Picked to be used; without any, what was heard counts again.
+    fn love(&mut self, styles: usize) {
+        self.styles = styles;
+        if styles != 0 {
+            self.priority = taste::PREFERENCES;
+        } else if self.priority == taste::PREFERENCES {
+            self.priority = 0;
         }
     }
 
@@ -475,16 +497,13 @@ fn rows() -> Vec<Setting> {
     let s = app(|a| a.settings);
     let pick = |v: &str| Value::Choice(v.into());
     use Value::Switch;
-    let styles: Vec<_> = (0..STYLES.len())
-        .filter(|i| s.styles >> i & 1 == 1)
-        .map(|i| STYLES[i])
-        .collect();
-    let styles = match styles[..] {
+    let unwanted = app(|a| a.unwanted.len());
+    let styles = match s.style_names()[..] {
         [] => t(lang::NO_STYLES).into(),
         [one] => one.into(),
-        _ => lang::with(lang::SOME_STYLES, &styles.len().to_string()),
+        ref many => lang::with(lang::SOME_STYLES, &many.len().to_string()),
     };
-    vec![
+    let mut rows = vec![
         row(
             lang::START_WITH_WINDOWS,
             Switch(starts_with_windows()),
@@ -574,9 +593,14 @@ fn rows() -> Vec<Setting> {
             0,
             "",
             false,
-            true,
+            unwanted == 0,
         ),
-    ]
+    ];
+    if unwanted > 0 {
+        let count = pick(&unwanted.to_string());
+        rows.push(row(lang::UNWANTED, count, 0, "", false, true));
+    }
+    rows
 }
 
 fn fill(hwnd: HWND, row: usize) {
@@ -669,8 +693,8 @@ pub enum Marks {
     /// The entries are actions.
     None,
     One(usize),
-    /// One bit for each entry.
-    Any(usize),
+    /// One bit for each entry, and how many may be marked.
+    Any(usize, usize),
 }
 
 /// A menu under the row's value with the current one marked; none when closed without a pick.
@@ -678,12 +702,54 @@ fn choose(hwnd: HWND, row: usize, names: &[&str], current: usize) -> Option<usiz
     menu(hwnd, below(hwnd, row), names, Marks::One(current))
 }
 
-/// The styles with a mark each; the menu stays until it is closed without a pick.
-fn choose_styles(hwnd: HWND, row: usize, mut styles: usize) -> usize {
-    while let Some(picked) = menu(hwnd, below(hwnd, row), &STYLES, Marks::Any(styles)) {
-        styles ^= 1 << picked;
+/// The styles with a mark each, by name; the menu stays until it is closed without a pick.
+fn choose_styles(hwnd: HWND, at: POINT, mut styles: usize) -> usize {
+    let mut all: Vec<_> = lang::STYLE_NAMES.map(t).into_iter().enumerate().collect();
+    all.sort_by_key(|(_, name)| *name);
+    let names: Vec<_> = all.iter().map(|(_, name)| *name).collect();
+    loop {
+        let on = all.iter().map(|(style, _)| styles >> style & 1);
+        let marks = on.enumerate().map(|(i, on)| on << i).sum();
+        let Some(picked) = menu(hwnd, at, &names, Marks::Any(marks, MOST_STYLES)) else {
+            return styles;
+        };
+        styles ^= 1 << all[picked].0;
     }
-    styles
+}
+
+/// Those chosen here may be suggested again; the latest come first.
+fn choose_unwanted(hwnd: HWND, at: POINT) {
+    loop {
+        let names: Vec<_> = app(|a| a.unwanted.iter().rev().map(|s| s.name.clone()).collect());
+        let names: Vec<_> = names.iter().map(String::as_str).take(40).collect();
+        let all = Marks::Any(usize::MAX, usize::MAX);
+        if names.is_empty() {
+            return;
+        }
+        let Some(picked) = menu(hwnd, at, &names, all) else {
+            return;
+        };
+        app(|a| {
+            a.unwanted.remove(a.unwanted.len() - 1 - picked);
+            stations::save_unwanted(&a.unwanted);
+        });
+    }
+}
+
+/// Asked for on the search page, under one of its buttons.
+pub fn pick_styles(hwnd: HWND, button: HWND) {
+    let mut r = RECT::default();
+    // SAFETY: `r` is a local that outlives the call.
+    unsafe {
+        let _ = GetWindowRect(button, &mut r);
+    }
+    let at = POINT {
+        x: r.right,
+        y: r.bottom,
+    };
+    let mut s = app(|a| a.settings);
+    s.love(choose_styles(hwnd, at, s.styles));
+    store(s);
 }
 
 /// The lower right corner of a row.
@@ -709,11 +775,13 @@ pub fn menu(hwnd: HWND, at: POINT, names: &[&str], marks: Marks) -> Option<usize
     let picked = unsafe {
         let menu = CreatePopupMenu().ok()?;
         for (i, name) in names.iter().enumerate() {
-            let marked = matches!(marks, Marks::Any(bits) if bits >> i & 1 == 1);
-            let flags = if marked {
-                MF_STRING | MF_CHECKED
-            } else {
-                MF_STRING
+            let flags = match marks {
+                Marks::Any(bits, _) if bits >> i & 1 == 1 => MF_STRING | MF_CHECKED,
+                // With enough marked, the others wait until one is taken back.
+                Marks::Any(bits, most) if bits.count_ones() as usize >= most => {
+                    MF_STRING | MF_GRAYED
+                }
+                _ => MF_STRING,
             };
             let _ = AppendMenuW(menu, flags, i + 1, &HSTRING::from(*name));
         }
@@ -831,20 +899,17 @@ fn activate(hwnd: HWND) {
             Some(picked) => {
                 s.priority = picked;
                 if picked == taste::PREFERENCES && s.styles == 0 {
-                    s.styles = choose_styles(hwnd, row + 1, 0);
+                    s.love(choose_styles(hwnd, below(hwnd, row + 1), 0));
                 }
             }
             None => return,
         },
         16 => {
-            s.styles = choose_styles(hwnd, row, s.styles);
-            // Picked to be used.
-            if s.styles != 0 {
-                s.priority = taste::PREFERENCES;
-            }
+            s.love(choose_styles(hwnd, below(hwnd, row), s.styles));
         }
         17 => s.boost_favorites = !s.boost_favorites,
         18 => s.reduce_repeats = !s.reduce_repeats,
+        19 => choose_unwanted(hwnd, below(hwnd, row)),
         _ => return,
     }
     s.apply();

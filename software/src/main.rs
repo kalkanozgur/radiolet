@@ -86,6 +86,8 @@ const CMD_SONG: usize = 16;
 const CMD_HISTORY: usize = 21;
 const CMD_LIKE: usize = 22;
 const CMD_DISCOVER: usize = 23;
+const CMD_KEEP: usize = 24;
+const CMD_NEVER: usize = 25;
 const CMD_VOLUME: usize = 100; // + 0..=100
 const CMD_STATION: usize = 1000; // + index
 
@@ -112,6 +114,8 @@ struct App {
     stations: Vec<Station>,
     /// Country and genres by station address.
     info: HashMap<String, stations::Info>,
+    /// Never to be suggested again.
+    unwanted: Vec<Station>,
     results: Vec<Found>,
     current: Option<Station>,
     playing: bool,
@@ -624,8 +628,29 @@ fn command(cmd: usize) {
         settings::CMD_NEXT if app(|a| a.settings.smart_next) => discover::start(true),
         settings::CMD_NEXT | settings::CMD_PREVIOUS => step(cmd),
         // Suggestions are switched on where they show.
-        CMD_DISCOVER if !app(|a| a.settings.suggest) => search::open_suggestions(),
+        CMD_DISCOVER if !app(|a| a.settings.suggests()) => search::open_suggestions(),
         CMD_DISCOVER => discover::start(false),
+        CMD_KEEP => {
+            // The button stays when the list cannot be written.
+            if let Some(station) = app(|a| a.tried())
+                && stations::add(&station).is_ok()
+            {
+                app(|a| stations::save_info(&a.info));
+                panel::fill_list(app(|a| a.panel));
+                refresh();
+            }
+        }
+        // Goes on to another suggestion; this one comes back only through the settings.
+        CMD_NEVER => {
+            if let Some(station) = app(|a| a.tried()) {
+                app(|a| {
+                    a.unwanted.push(station);
+                    stations::save_unwanted(&a.unwanted);
+                });
+                refresh();
+                discover::start(false);
+            }
+        }
         settings::CMD_MUTE => {
             app(|a| a.mute(!a.muted));
             refresh();
@@ -740,18 +765,26 @@ extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
         }
         WM_NO_SONG if wp.0 as u32 == PLAY_ID.load(SeqCst) => note_titles(false),
         WM_ART if wp.0 as u32 == PLAY_ID.load(SeqCst) => {
-            let found = lock(&art::FOUND).take();
+            let found = std::mem::take(&mut *lock(&art::FOUND));
             let current = lock(&SONG).clone();
             // The next song may have begun while this one was looked up.
-            if let Some((_, art)) = found.filter(|(_, art)| art.song == current) {
-                if art.cover {
-                    history::keep_cover(&art.song, &art::cover());
+            for (id, art) in found {
+                if id != wp.0 as u32 || art.song != current {
+                    continue;
+                }
+                if let Some(picture) = &art.cover {
+                    history::keep_cover(&art.song, picture);
                     panel::repaint(control(app(|a| a.panel), CMD_SONG), None);
                 }
                 if !art.facts.is_empty() && app(|a| a.settings.history) {
                     history::describe(&art.song, &art.facts);
                 }
-                popup::song_changed(art.cover);
+                if art.tell {
+                    let cover = art
+                        .cover
+                        .is_some_and(|p| std::fs::write(art::cover(), p).is_ok());
+                    popup::song_changed(cover);
+                }
             }
         }
         WM_DISCOVERED => discover::answered(wp.0 as u32),
@@ -886,6 +919,7 @@ fn run() -> Result<()> {
             player,
             stations,
             info: stations::load_info(),
+            unwanted: stations::load_unwanted(),
             results: Vec::new(),
             current,
             playing: false,

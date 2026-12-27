@@ -108,7 +108,18 @@ export function personalProfile(base, history, favorites, day = today(), limit =
   return ranked(combined);
 }
 
-export const STYLES = ['indie rock', 'psychedelic pop', 'alternative rock', 'electronic', 'classic rock', 'dream pop'];
+/** As the station directory spells them, each with stations there: the list of Taste.kt, in its order. */
+export const STYLES = [
+  'indie rock', 'psychedelic pop', 'alternative rock', 'electronic', 'classic rock', 'dream pop',
+  'pop', 'rock', 'metal', 'jazz', 'blues', 'classical', 'hip hop', 'rnb', 'soul', 'house',
+  'ambient', 'reggae', 'latin', 'folk', 'oldies', 'turkish pop', 'arabesk', 'türkü',
+];
+
+/** Each one is a question to the directory. */
+export const MOST_STYLES = 6;
+
+/** The genres picked by hand, when they are what counts. */
+export const chosenStyles = ({ priority, styles }) => (priority === 'preferences' ? STYLES.filter((tag) => styles.includes(tag)) : []);
 
 /** Change the genre seed without sending an artist or a song to the directory. */
 export function priorityProfile(base, history, favorites, day, settings, song, stationTags) {
@@ -125,20 +136,15 @@ export function priorityProfile(base, history, favorites, day, settings, song, s
     const tags = stationTags.filter((tag) => !EMPTY_TAGS.has(tag) && !talk(tag));
     if (tags.length) return tags.slice(0, 3).map((tag, _, all) => [tag, 1 / all.length]);
   }
-  if (settings.priority === 'preferences') {
-    const styles = STYLES.filter((tag) => settings.styles.includes(tag));
-    if (styles.length) {
-      const chosen = styles.map((tag) => [tag, 1 / styles.length]);
-      return personalProfile(chosen, [], likedSongs, day, 0.2);
-    }
-  }
+  const styles = chosenStyles(settings);
+  if (styles.length) return personalProfile(styles.map((tag) => [tag, 1 / styles.length]), [], likedSongs, day, 0.2);
   return personal;
 }
 
 /** The genres to ask the directory for; what favorites add never pushes out a chosen one. */
 export function seeds(shares, settings) {
-  const styles = settings.priority === 'preferences' ? STYLES.filter((tag) => settings.styles.includes(tag)) : [];
-  return [...new Set([...styles, ...shares.map(([tag]) => tag)])].slice(0, styles.length ? STYLES.length : 3);
+  const styles = chosenStyles(settings);
+  return [...new Set([...styles, ...shares.map(([tag]) => tag)])].slice(0, styles.length ? MOST_STYLES : 3);
 }
 
 const words = (text) => text.replaceAll('İ', 'i').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
@@ -147,7 +153,8 @@ const talk = (text) => words(text).some((w) => TALK.has(w));
 const spoken = (language) => language.includes('turkish') || language.includes('english');
 const fits = (found, shares) => Math.min(shares.filter(([tag]) => found.info.tags.includes(tag)).reduce((a, [, s]) => a + s, 0), 1);
 
-export function allowed(found, shares, home) {
+/** `chosen` styles were picked by hand: one of them is enough. */
+export function allowed(found, shares, home, chosen = []) {
   const talked = shares.filter(([tag]) => talk(tag)).reduce((a, [, s]) => a + s, 0);
   const least = Math.min(shares[0]?.[1] ?? 0, 0.2);
   return (
@@ -155,7 +162,7 @@ export function allowed(found, shares, home) {
     found.tags.split(',').filter((t) => t.trim()).length <= 10 &&
     !(found.rate >= 1 && found.rate < 48) &&
     (found.info.country === home || spoken(found.language)) &&
-    fits(found, shares) >= least
+    (fits(found, shares) >= least || chosen.some((tag) => found.info.tags.includes(tag)))
   );
 }
 
@@ -209,9 +216,12 @@ export function nextPick(found, url, recent = [], explore = false) {
   return fresh[0] ?? preferred[0] ?? choices[0];
 }
 
-/** The best of each broadcast that the list does not have, the best first. */
-export function best(found, shares, listed, home, recent = []) {
-  const fit = found.filter((f) => allowed(f, shares, home));
+/**
+ * The best of each broadcast that is not `listed`, the best first. Of the styles `chosen` by hand
+ * each shows its best station before any shows a second.
+ */
+export function best(found, shares, listed, home, recent = [], chosen = []) {
+  const fit = found.filter((f) => allowed(f, shares, home, chosen));
   const most = Math.max(0, ...fit.map((f) => f.clicks));
   const names = new Set(listed.map((s) => sameAs(s.name)));
   const urls = new Set(listed.map((s) => s.url));
@@ -226,5 +236,7 @@ export function best(found, shares, listed, home, recent = []) {
       urls.add(f.station.url);
       return true;
     });
-  return balanced(ordered, home);
+  if (!chosen.length) return balanced(ordered, home);
+  const first = chosen.map((tag) => ordered.find((f) => f.info.tags.includes(tag))).filter(Boolean);
+  return [...new Set([...first, ...ordered])].slice(0, 7);
 }

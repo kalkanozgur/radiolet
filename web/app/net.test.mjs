@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { directory, discoverStations, mayAsk } from './net.js';
+import { directory, discoverStations, findFacts, likeliest, match, mayAsk } from './net.js';
 
 const station = (name, tags = '') => ({ name, url_resolved: 'https://example.org/' + name, tags });
 const net = directory((name, url) => ({ name, url }));
@@ -116,4 +116,56 @@ test('a private address is not sent, not even to ask for its genre or logo', asy
   asked.length = 0;
   await net.logo({ name: 'Open', url: 'https://radio.example.com/live' });
   assert.ok(asked[0].includes('byurl'));
+});
+
+const recording = (artist, title, date = '2001-07-05', releases = []) =>
+  ({ title, 'first-release-date': date, 'artist-credit': [{ name: artist, artist: { id: 'artist' } }], releases });
+const release = (id, date = '', kinds = [], type = 'Album') =>
+  ({ status: 'Official', date, 'release-group': { id, 'primary-type': type, 'secondary-types': kinds } });
+
+test('the cover is of the song asked for', () => {
+  for (const [song, artist, title] of [
+    ['Alessi - London (Radio Edit)', 'Alessi Brothers', 'London'],
+    ['ISIN KARACA - Yetinmeyi Bilir Misin', 'Işın Karaca', 'Yetinmeyi Bilir misin?'],
+    ['Duman feat. Someone - Halo ft. Other - Live', 'Duman', 'Halo'],
+    ['Kuzu Kuzu - Tarkan', 'Tarkan', 'Kuzu Kuzu'],
+  ]) assert.ok(match(song, [recording(artist, title)]), song);
+  for (const [song, artist, title] of [
+    ['Athena - Ben Böyleyim', 'Athena Ensemble', 'Ben'],
+    ['Işın Karaca - Yetinmeyi Bilir Misin', 'Kâni Karaca', 'Yetinmeyi Bilir Misin'],
+    ['Winston Wright - Any Day Now', 'Elvis Presley', 'Any Day Now'],
+    ['Haberler', 'Haberler', 'Haberler'],
+  ]) assert.equal(match(song, [recording(artist, title)]), null, song);
+});
+
+test('the artist\'s own first album gives the cover', () => {
+  const live = recording('A', 'B', '1999', [release('live', '1998', ['Live']), release('best', '1997', ['Compilation'])]);
+  const first = recording('A', 'B', '1984-02', [release('again', '2009'), release('undated'), release('first', '1984'), release('single', '1983', [], 'Single')]);
+  assert.deepEqual(match('A - B', [live, first, live]), { artist: 'artist', year: '1984', albums: ['first', 'again', 'undated', 'single', 'live', 'best'] });
+  assert.equal(likeliest([{ name: 'grunge', count: 2 }, { name: 'electronic', count: 2 }]), 'electronic');
+  assert.equal(likeliest([]), '');
+});
+
+test('a full service is asked again, and no longer once another song plays', async (t) => {
+  let now = 3_000_000;
+  t.mock.method(performance, 'now', () => (now += 2000));
+  const asked = [];
+  let refusals = 2;
+  t.mock.method(globalThis, 'fetch', async (address, { method } = {}) => {
+    const url = new URL(address);
+    asked.push(url.hostname + url.pathname);
+    if (method === 'HEAD') return new Response(null, { status: url.pathname.includes('second') ? 200 : 404 });
+    if (refusals-- > 0) return new Response(null, { status: 503 });
+    return Response.json(url.pathname.endsWith('/recording')
+      ? { recordings: [recording('A', 'B', '1984', [release('first', '1984'), release('second', '1985')])] }
+      : { genres: [{ name: 'new wave', count: 3 }] });
+  });
+  const shown = [];
+  await findFacts('A - B', () => true, (more) => shown.push(more));
+  const cover = 'https://coverartarchive.org/release-group/second/front-250';
+  assert.deepEqual(shown, [{ cover, facts: '1984' }, { cover, facts: 'New wave · 1984' }]);
+  assert.equal(asked.filter((one) => one.endsWith('/recording')).length, 3);
+  asked.length = 0;
+  await assert.rejects(findFacts('A - B', () => false, () => {}));
+  assert.equal(asked.length, 0);
 });
