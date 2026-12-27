@@ -29,6 +29,7 @@
     <string name="tv_not_playing">Önce bir istasyon çal.</string>
     <string name="tv_empty">Liste boş. Geri’ye, sonra ↑ ve Ara’ya bas.</string>
     <string name="play">Çal</string>
+    <string name="play_or_stop">Çal / Durdur</string>
     <string name="stop">Durdur</string>
     <string name="stopped">Durdu</string>
     <string name="playing">Çalıyor</string>

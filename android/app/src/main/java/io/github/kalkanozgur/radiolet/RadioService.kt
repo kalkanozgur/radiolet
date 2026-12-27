@@ -18,6 +18,7 @@ import androidx.media3.common.Metadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -160,6 +161,26 @@ class RadioService : MediaSessionService() {
     }
 
     override fun onGetSession(controller: ControllerInfo) = session
+
+    /** A press in the app's row on a television's home screen. Like everyone else, it can only play what is in the list. */
+    @OptIn(UnstableApi::class)
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val action = intent?.action
+        if (action in PRESSES) {
+            // Otherwise done when a controller connects; without it the radio would play without its notification.
+            addSession(session)
+            val now = player.currentMediaItem
+            when (action) {
+                PRESS_TOGGLE -> if (now == null) Stations.last(this)?.let(::tune) else Util.handlePlayPauseButtonAction(session.player)
+                PRESS_NEXT -> session.player.seekToNext()
+                PRESS_PREVIOUS -> session.player.seekToPrevious()
+                PRESS_STATION -> Stations.load(this).find { it.url == intent?.dataString }?.let {
+                    if (it.url != now?.mediaId || !player.playWhenReady) tune(it)
+                }
+            }
+        }
+        return super.onStartCommand(intent, flags, startId)
+    }
 
     // Swiping the app out of the recent apps closes the radio, as the person means it to.
     override fun onTaskRemoved(rootIntent: Intent?) = pauseAllPlayersAndStopSelf()

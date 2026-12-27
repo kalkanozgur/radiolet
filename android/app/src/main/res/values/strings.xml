@@ -30,6 +30,7 @@
     <string name="tv_not_playing">Play a station first.</string>
     <string name="tv_empty">The list is empty. Press Back, then ↑ and Search.</string>
     <string name="play">Play</string>
+    <string name="play_or_stop">Play or stop</string>
     <string name="stop">Stop</string>
     <string name="stopped">Stopped</string>
     <string name="playing">Playing</string>
