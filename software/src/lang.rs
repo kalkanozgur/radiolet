@@ -190,6 +190,70 @@ pub const LICENSE: Text = ["Lisans", "Licence"];
 pub const SOURCE: Text = ["Kaynak kod", "Source code"];
 pub const STATION_DATA: Text = ["İstasyon verisi", "Station data"];
 
+// What is new and how the program is used; `settings::GUIDE` counts the renewals.
+pub const GUIDE: Text = ["Yenilikler ve kullanım", "What’s new and how to use it"];
+pub const READ: Text = ["Oku", "Read"];
+pub const GUIDE_NEW: Text = ["Yeni neler var", "What is new"];
+pub const GUIDE_HOW: Text = ["Nasıl kullanılır", "How to use it"];
+pub const GUIDE_LINES: [(Text, Text); 8] = [
+    (
+        ["Hoparlöre tıkla", "Click the speaker"],
+        [
+            "Panelde sesi kapatır; bir daha tıklayınca açar.",
+            "It mutes the radio in the panel; another click brings the sound back.",
+        ],
+    ),
+    (
+        ["Pusula", "Compass"],
+        [
+            "Zevkine uyan bir istasyon çalar. Akıllı Next açıksa Sonraki de önerilerde ilerler.",
+            "Plays a station that fits your taste. With Smart Next on, Next goes through suggestions too.",
+        ],
+    ),
+    (
+        ["Sağ tıkla, paylaş", "Right click to share"],
+        [
+            "İstasyonun veya şarkının bağlantısını kopyalar.",
+            "It copies a link to the station or the song.",
+        ],
+    ),
+    (
+        ["Bize yaz", "Write to us"],
+        [
+            "Hakkında’daki “Hata bildir veya öner” formu tarayıcıda açar.",
+            "“Report or suggest” in About opens the form in the browser.",
+        ],
+    ),
+    (
+        ["Tepsi simgesi", "Tray icon"],
+        [
+            "Sol tık paneli açar, sağ tık çalar veya durdurur. Ayarlar’dan değişir.",
+            "A left click opens the panel, a right click plays or stops. Change it in the settings.",
+        ],
+    ),
+    (
+        ["İstasyona tıkla", "Click a station"],
+        [
+            "Çalar. Büyüteç yeni istasyon arar, kalem listeni düzenler.",
+            "It plays. The magnifier finds new stations, the pencil edits your list.",
+        ],
+    ),
+    (
+        ["Şarkıya tıkla", "Click the song"],
+        [
+            "Ayarlarda seçtiğin müzik servisinde arar. Kalp favorilere ekler.",
+            "It looks the song up on the music service of the settings. The heart keeps it in the favorites.",
+        ],
+    ),
+    (
+        ["Listen bir dosyada", "Your list is a file"],
+        [
+            "stations.txt elle de düzenlenir, başka bilgisayara kopyalanır.",
+            "stations.txt can be edited by hand and copied to another computer.",
+        ],
+    ),
+];
+
 // Updates.
 pub const CHECK: Text = ["Güncellemeyi denetle", "Check for updates"];
 pub const CHECKING: Text = ["Denetleniyor…", "Checking…"];

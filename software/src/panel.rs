@@ -339,6 +339,34 @@ fn text(dc: HDC, s: &str, mut r: RECT, font: HFONT, color: COLORREF, align: DRAW
     }
 }
 
+/// Small words over as many lines as they need, or with `DT_CALCRECT` only their height.
+fn words(dc: HDC, s: &str, r: &mut RECT, color: COLORREF, more: DRAW_TEXT_FORMAT) {
+    let mut wide: Vec<u16> = s.encode_utf16().collect();
+    // SAFETY: `dc` is valid while the caller holds it; the buffer and `r` outlive the call.
+    unsafe {
+        let old = SelectObject(dc, FONTS.get().small.into());
+        SetBkMode(dc, TRANSPARENT);
+        SetTextColor(dc, color);
+        DrawTextW(dc, &mut wide, r, DT_WORDBREAK | DT_NOPREFIX | more);
+        SelectObject(dc, old);
+    }
+}
+
+/// How much taller than others a settings row with these words is, beside a scroll bar too.
+pub fn words_height(hwnd: HWND, s: &str) -> i32 {
+    let mut r = RECT {
+        right: px(250),
+        ..Default::default()
+    };
+    // SAFETY: the window's own DC, given back at once.
+    unsafe {
+        let dc = GetDC(Some(hwnd));
+        words(dc, s, &mut r, COLORREF(0), DT_CALCRECT);
+        ReleaseDC(Some(hwnd), dc);
+    }
+    r.bottom + px(6)
+}
+
 pub fn send(hwnd: HWND, msg: u32, wp: usize, lp: isize) -> isize {
     // SAFETY: callers pass either plain numbers or pointers to locals that outlive the call.
     unsafe { SendMessageW(hwnd, msg, Some(WPARAM(wp)), Some(LPARAM(lp))).0 }
@@ -533,7 +561,7 @@ pub fn toggle() {
     };
     if was_open {
         flyouts.into_iter().for_each(hide);
-    } else {
+    } else if !settings::guide_once() {
         open();
     }
 }
@@ -773,6 +801,8 @@ pub enum Value {
     Choice(String),
     /// Opens a page, or only says something.
     Text(String),
+    /// A sentence or two under the name.
+    Words(&'static str),
 }
 
 /// One row of a settings card: what is above it, where it sits in the card, and its value.
@@ -828,8 +858,16 @@ pub fn draw_setting(item: &DRAWITEMSTRUCT, row: Option<&Setting>) {
     }
     r.left += px(12);
     r.right -= px(12);
+    if let Value::Words(under) = row.value {
+        let split = r.top + px(26);
+        let name = RECT { bottom: split, ..r };
+        text(dc, &row.name, name, fonts.bold, theme.text, DT_LEFT);
+        r.top = split;
+        return words(dc, under, &mut r, theme.dim, DT_LEFT);
+    }
     text(dc, &row.name, r, fonts.text, theme.text, DT_LEFT);
     match &row.value {
+        Value::Words(_) => {}
         Value::Switch(on) => {
             let middle = (r.top + r.bottom) / 2;
             let pill = RECT {

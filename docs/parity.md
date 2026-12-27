@@ -20,7 +20,7 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 | "Beğenmedim, geç": istasyon bir daha önerilmez, ayarlardan geri alınır (Windows'ta yok) | ✓ (TV: yok) | ○ | ○ |
 | Paylaşılan şeyin kapaklı resmi, adları ve bağlantısı; kalbe basılı tut (Windows'ta yok) | ✓ [ADR-0010](decisions/ADR-0010-share-card.md) (TV: yok) | ○ yalnız bağlantı | ○ |
 | Listeyi dosyaya kaydetme ve dosyadan açma | ✓ (TV: yok) | ✓ | ○ |
-| "Yenilikler ve kullanım" sayfası, sürüm başına bir kez açılır (Windows'ta yok) | ✓ | ○ | ○ |
+| "Yenilikler ve kullanım" sayfası, sürüm başına bir kez açılır | ✓ | ✓ | ○ |
 | Yazarken arama, tek harfte beklemek | ✓ | ✓ | ○ |
 | Ülke süzgeci: Tümü / ülke | ✓ | ✓ | ○ |
 | Sonuç sayısı, önerinin nedeni | ✓ | ✓ | ○ |

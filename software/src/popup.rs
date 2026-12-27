@@ -176,7 +176,7 @@ pub fn clicked(what: usize) {
     match CLICKS.get(what) {
         Some(&SEARCH) => settings::search_for(SONG.with_borrow(|s| s.1.clone())),
         Some(&LIKE) => SONG.with_borrow(|(station, song)| history::like(station, song)),
-        Some(&UPDATE) => settings::open_page(true),
+        Some(&UPDATE) => settings::open_about(),
         _ => panel::open(),
     }
 }

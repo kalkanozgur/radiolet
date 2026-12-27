@@ -36,7 +36,7 @@ $null = New-Item -ItemType Directory -Force "$Out\appdata\radiolet"
 $Exe = (Copy-Item $Exe "$Out\radiolet-e2e.exe" -PassThru).FullName # Windows lists media sessions by file name
 $env:APPDATA = "$Out\appdata"; $list = "$Out\appdata\radiolet\stations.txt"; $log = "$Out\server.log"
 Remove-Item $list, $log -ErrorAction SilentlyContinue
-Set-Content "$Out\appdata\radiolet\settings.txt" "update_check=0`nlanguage=2" # Turkish, as the checks read it # no release note
+Set-Content "$Out\appdata\radiolet\settings.txt" "update_check=0`nlanguage=2`nguide=1" # Turkish, as the checks read it # no release note
 $script:failed = 0
 [void][U]::SetProcessDPIAware() # else the screenshot is cropped on scaled displays
 function Check($name, $ok, $info) { if (-not $ok) { $script:failed++ }; "$(if ($ok) {'PASS'} else {'FAIL'})  $name  $info" }
@@ -172,6 +172,7 @@ try {
   Command $main 13; Check 'quits cleanly' ($app.WaitForExit(4000) -and $app.ExitCode -eq 0)
 
   Set-Content $list ("Drop | http://127.0.0.1:18099/drop`nLive | http://127.0.0.1:18099/live`nDead | http://127.0.0.1:1/x`n" + (1..12 | ForEach-Object { "Uzun listede çok uzun adlı istasyon $_ | http://127.0.0.1:1/$_`n" }) + "Titled | http://127.0.0.1:18099/titled`n")
+  $file = "$Out\appdata\radiolet\settings.txt"; Set-Content $file ((Get-Content $file) -replace 'guide=1', 'guide=0')
   $app = Start-Process $Exe -PassThru; Start-Sleep 1; $main = [U]::Find($app.Id, 'Radiolet')
   Command $main 1000; Start-Sleep 20
   Command $main 1001; $peak = Peak 5; Command $main 10; Start-Sleep 3
@@ -181,6 +182,9 @@ try {
   Check 'stop closes the stream' (@($lines -match 'open /live').Count -eq @($lines -match 'close /live').Count)
   Check 'silent after stop' ((Peak 1) -eq 0)
   $panel = [U]::Find($app.Id, 'RadioletPanel'); $rows = [U]::GetDlgItem($panel, 30)
+  $options = [U]::Find($app.Id, 'RadioletSettings')
+  Tray 0x202; Check 'new texts of the guide come in the place of the panel' ([U]::IsWindowVisible($options) -and -not [U]::IsWindowVisible($panel)); Screenshot $options guide-once
+  Command $options 2; Start-Sleep -Milliseconds 400; Check 'and its arrow leads to the panel' ([U]::IsWindowVisible($panel) -and -not [U]::IsWindowVisible($options)); Command $panel 2; Start-Sleep -Milliseconds 500
   Tray 0x202; Check 'left click opens the panel' ([U]::IsWindowVisible($panel)) "status: $(Status)"
   Check 'panel lists stations' ([int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value) -eq 16)
   Tray 0x205; Start-Sleep 2; Check 'right click plays the last station' ((Status) -eq 'Çalıyor: Live') (Status); Screenshot $panel panel-playing
@@ -234,7 +238,7 @@ $seen = foreach ($i in 1..10) {
   Command $options 2; Start-Sleep -Milliseconds 300; Tray 0x205; Check 'right click plays the next station' ((Status) -match 'Drop') (Status)
   Command $panel 18; Start-Sleep 4; Screenshot $panel panel-muted; Check 'the speaker on the panel mutes' ((Status) -eq 'Sessiz: Drop' -or (Status) -match 'Bağlanıyor') (Status); Command $main 18
   Command $main 15; Start-Sleep -Milliseconds 400; Choose 6; Pick-Item $options 2; $got = "$(Setting left_click) $(Setting right_click)"; Check 'one click always opens the panel' ($got -eq '1 0') $got
-  Command $options 51; Start-Sleep -Milliseconds 300; Check 'about page' ([int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value) -eq 6); Screenshot $options about
+  Command $options 51; Start-Sleep -Milliseconds 300; Check 'about page' ([int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value) -eq 7); Screenshot $options about; Choose 2; Start-Sleep -Milliseconds 300; Check 'the guide opens from About' ([int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value) -eq 8); Screenshot $options guide; Command $options 2; Start-Sleep -Milliseconds 300; Check 'and goes back to it' ([int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value) -eq 7)
   Set-Clipboard '-'; Choose 1; Start-Sleep -Milliseconds 500; $got = "$(Get-Clipboard -Raw)".Trim(); Check 'about page copies the link of the version' ($got -match '/releases/tag/(v\d|dev$)') $got
   Command $options 2; Command $options 2; Start-Sleep -Milliseconds 300
 

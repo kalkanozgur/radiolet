@@ -218,6 +218,10 @@ try {
   const list = [['Bir', 'one'], ['İki', 'two'], ['Titled', 'titled']].map(([n, s]) => `${n} | ${stream(s)}`).join('\n');
   await go(site);
   if (part !== 'pages') {
+    check('the first visit tells how it is used', (await run('location.hash')) === '#guide' && (await text('#guide h2')) === 'Nasıl kullanılır' && (await fits()), await text('#guide h2'));
+    await shot('guide');
+    await click('#guide-done');
+    check('and leads to the radio', (await run('location.hash')) === '' && (await run(`!document.querySelector('#main').hidden`)));
     check('the page opens with the default list', (await run(`document.querySelectorAll('#list .row').length`)) > 3, await names());
     await shot('main');
 
@@ -362,12 +366,14 @@ try {
     await key('Enter');
     check('the country button narrows it', await until(`(() => { const found = document.querySelector('#results').textContent; return found.includes('Caz Istanbul') && !found.includes('Jazz World'); })()`), await text('#second'));
     await click('#search .back');
-    check('back returns to the list', await run(`document.querySelector('#main').checkVisibility()`));
+    // The browser goes back a moment later, so every step back is waited for.
+    check('back returns to the list', await until(`document.querySelector('#main').checkVisibility()`));
 
     // Suggestions and settings.
     await click('#discover');
     check('discover asks for the suggestions first', (await run(`document.querySelector('#allow').checkVisibility()`)) && !(await kept('settings')).listening);
     await click('#search .back');
+    await until(`document.querySelector('#main').checkVisibility()`);
     await click('#menu');
     check('the gear opens the settings page', (await run('location.hash')) === '#settings' && (await run(`document.querySelectorAll('.option').length`)) >= 14);
     check('settings fit the page', await fits());
@@ -419,8 +425,12 @@ try {
     await click('#share-version');
     check('About shares the version', (await run('window.shared')).endsWith(`/releases/tag/v${await text('#version')}`), await run('window.shared'));
     check('About leads to the form', /\/feedback#web\/\d+\.\d+\.\d+$/.test(await run('document.getElementById("feedback").href')), await run('document.getElementById("feedback").href'));
+    await click('#open-guide');
+    check('the guide is found in About', (await run('location.hash')) === '#guide' && (await run(`document.querySelector('#guide-new').checkVisibility()`)));
+    await click('#guide .back');
+    check('back from the guide to About', await until(`location.hash === '#about' && document.activeElement.id === 'open-guide'`), await focused());
     await click('#about .back');
-    check('back from About to the settings', (await run('location.hash')) === '#settings' && (await focused()) === 'open-about', await focused());
+    check('back from About to the settings', await until(`location.hash === '#settings' && document.activeElement.id === 'open-about'`), await focused());
     await click('.option', 'Dil');
     await click('#choose .pick', 'English');
     check('the language changes in place', await until(`document.querySelector('#settings h1').textContent === 'Settings' && document.querySelector('#options').textContent.includes('Songs and suggestions')`));

@@ -34,7 +34,7 @@ Rol: senior yazılımcı; `research/` işlerinde araştırmacı-analist
 | Sürüm (`software/Cargo.toml`) | `Cargo.lock`, `web/app/index.html` Hakkında satırı, `CHANGELOG.md` başlığı, `v*` etiketi |
 | Yeni yayın türü | Windows güncelleyicisi "latest" sürümde `radiolet.exe` arar: başka platformun yayını "latest" yapılmaz |
 | Telefon veya TV (`-Ptv`) sürümü (`android/app/build.gradle.kts`) | `android/CHANGELOG-phone.md` / `-tv.md` başlığı, `phone-v*` / `tv-v*` etiketi (ADR-0008, 0009); `versionCode` ortak artar, TV'ninki büyük kalır |
-| Android'de kullanıcıya anlatılacak yenilik | `guide_*` metinleri (`values`, `values-tr` ve `-television` karşılıkları, satır sayıları eşit) ve `GuideActivity.EDITION` (artarsa sayfa bir kez açılır) |
+| Kullanıcıya anlatılacak yenilik ("Yenilikler ve kullanım" sayfası) | Android'de `guide_*` metinleri (`values`, `values-tr` ve `-television` karşılıkları, satır sayıları eşit) ve `GuideActivity.EDITION` (artarsa sayfa bir kez açılır). Web'de `index.html` > `guide`, `i18n.js`, `app.js` > `GUIDE`; Windows'ta `lang.rs` > `GUIDE_LINES`, `settings.rs` > `GUIDE` |
 | TV ana ekranı (`layout-television/main.xml`, `remoteKey`) | `android/smoke.sh` |
 | TV ana ekran satırı (`HomeRow.kt`: istek adları, `RowActivity`, `RowPictures`) | `RadioService.onStartCommand`, `AndroidManifest.xml` izinleri |
 | Bellek/boyut sonucu | `research/measurements/`, `docs/requirements.md` |

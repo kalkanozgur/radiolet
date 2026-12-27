@@ -3,6 +3,9 @@ Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 
 ## [Unreleased]
 - Android telefonun ve TV'nin artık kendi sürümleri ve notları var: `android/CHANGELOG-phone.md`, `android/CHANGELOG-tv.md`.
+- Web: "Yenilikler ve kullanım" sayfası. İlk açılışta ve metni yenilenince bir kez kendiliğinden açılır, sonra Hakkında'da durur. Türkçe ve İngilizce.
+- Windows: "Yenilikler ve kullanım" sayfası. Metni yenilenince paneli ilk açışında bir kez panelin yerine gelir, sonra Hakkında'da durur. Türkçe ve İngilizce.
+- Düzeltme (Windows): çalan şarkıyı bulamayınca Deezer başka bir şarkı döndürüyor, onun kapağı ve yılı gösteriliyordu. Artık yalnız sanatçısı ve adı tutan şarkınınki alınır.
 - Windows: paneldeki hoparlör simgesi artık düğme; tıklayınca ses kapanır, tekrar tıklayınca açılır.
 - Hakkında'da "Hata bildir veya öner": geri bildirim formunu tarayıcıda açar; platform, sürüm ve Android'de cihaz modeli yazılı gelir. Göndermek kişiye kalır, uygulama kendisi bir şey göndermez.
 - Gizlilik (Windows, Android, web): adresinde parola veya `?` ile gelen anahtar olan ya da ev ağındaki bir istasyonun adresi, türü ve logosu aranırken radio-browser.info'ya gönderilmez; yalnız adıyla sorulur.

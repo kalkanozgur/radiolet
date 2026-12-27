@@ -292,8 +292,11 @@ see 'Bekliyor'
 picture 14-call
 adb emu gsm cancel 5551234
 sound yes 'the call is over'
-# Only the system may say this, so as root.
-if adb root && sleep 3 && timeout 60 adb wait-for-device; then
+# Only the system may say this, so as root. The device is away for a moment, whatever adb answers.
+adb root || true
+sleep 3
+timeout 60 adb wait-for-device
+if [ "$(adb shell id -u | tr -d '\r')" = 0 ]; then
     adb shell am broadcast -a android.media.AUDIO_BECOMING_NOISY > /dev/null
     sound no 'the headset went away'
 fi

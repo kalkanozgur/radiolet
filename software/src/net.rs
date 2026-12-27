@@ -1,6 +1,7 @@
 //! Station search (radio-browser.info) and song titles (ICY metadata).
 use crate::{
     lock,
+    settings::search_words,
     stations::{Info, Station, is_stream_url},
 };
 use std::{
@@ -16,8 +17,8 @@ use windows::{
         HttpClient, HttpCompletionOption, HttpMethod, HttpRequestMessage, HttpResponseMessage,
     },
     Win32::Globalization::{
-        GEO_FRIENDLYNAME, GetGeoInfoEx, GetLocaleInfoEx, LOCALE_SISO3166CTRYNAME,
-        MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar,
+        FoldStringW, GEO_FRIENDLYNAME, GetGeoInfoEx, GetLocaleInfoEx, LOCALE_SISO3166CTRYNAME,
+        MAP_COMPOSITE, MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar,
     },
     core::{HSTRING, Result, h},
 };
@@ -354,13 +355,47 @@ fn deezer(path: &str) -> Result<JsonObject> {
     JsonObject::Parse(&response.Content()?.ReadAsStringAsync()?.join()?)
 }
 
+/// The words of a name in small letters without their accents.
+fn words_of(text: &str) -> Vec<String> {
+    let wide: Vec<u16> = text.encode_utf16().collect();
+    // One letter becomes at most four: itself and its accents.
+    let mut apart = vec![0; wide.len() * 4];
+    // SAFETY: both buffers are locals that outlive the call.
+    let length = unsafe { FoldStringW(MAP_COMPOSITE, &wide, Some(&mut apart)) };
+    let mut plain = String::from_utf16_lossy(&apart[..length.max(0) as usize]).to_lowercase();
+    plain.retain(|c| !('\u{300}'..='\u{36f}').contains(&c));
+    plain
+        .replace('ı', "i")
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(String::from)
+        .collect()
+}
+
+/// Whether a song found is the one asked for: Deezer answers with another one rather than with
+/// nothing.
+fn fits(words: &str, artist: &str, title: &str) -> bool {
+    let asked = words_of(words);
+    [artist, &search_words(title)]
+        .iter()
+        .all(|name| words_of(name).iter().any(|w| asked.contains(w)))
+}
+
 pub fn track(words: &str) -> Result<Option<Track>> {
-    let found = deezer(&format!("search?limit=1&q={}", escape(words)?))?;
+    let found = deezer(&format!("search?limit=5&q={}", escape(words)?))?;
     let songs = found.GetNamedArray(h!("data"))?;
-    if songs.Size()? == 0 {
+    let album = (0..songs.Size()?).find_map(|i| {
+        let song = songs.GetObjectAt(i).ok()?;
+        let artist = song.GetNamedObject(h!("artist")).ok()?;
+        let artist = artist.GetNamedString(h!("name")).ok()?.to_string_lossy();
+        let title = song.GetNamedString(h!("title")).ok()?.to_string_lossy();
+        fits(words, &artist, &title)
+            .then(|| song.GetNamedObject(h!("album")).ok())
+            .flatten()
+    });
+    let Some(album) = album else {
         return Ok(None);
-    }
-    let album = songs.GetObjectAt(0)?.GetNamedObject(h!("album"))?;
+    };
     let picture = album.GetNamedString(h!("cover_medium"));
     let cover = picture
         .ok()
@@ -541,6 +576,24 @@ mod tests {
         let track = track("Coldplay Yellow").unwrap().unwrap();
         println!("{}", track.facts);
         assert!(track.facts.contains("20") && track.cover.is_some());
+    }
+
+    #[test]
+    fn the_cover_is_of_the_song_asked_for() {
+        assert!(fits("Alessi London", "Alessi Brothers", "London (Remix)"));
+        assert!(fits(
+            "ISIN KARACA Yetinmeyi Bilir Misin",
+            "Işın Karaca",
+            "Yetinmeyi Bilir misin?"
+        ));
+        assert!(fits("Beyonce Halo", "Beyoncé", "Halo"));
+        let session = "Adesso tu (feat. London Session Orchestra)";
+        assert!(!fits("Alessi London", "Eros Ramazzotti", session));
+        assert!(!fits(
+            "Winston Wright Any Day Now",
+            "Elvis Presley",
+            "Any Day Now"
+        ));
     }
 
     #[test]
