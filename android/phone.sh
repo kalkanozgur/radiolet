@@ -124,6 +124,7 @@ if wait_for 'Radio Bergamo' 25; then
     see 'My preferences'
     picture 6-priority
     adb shell input keyevent BACK
+    see 'Boost favorite artists' # a key sent while the dialog closes is lost
     adb shell input keyevent BACK
     tap 'content-desc="Next recommendation"'
     sleep 6
@@ -149,6 +150,7 @@ see 'Search songs on'
 picture 7-settings
 tap 'content-desc="About"'
 see 'radio-browser.info'
+see 'text="Share this version"'
 picture 8-about
 adb shell input keyevent BACK
 tap 'text="Theme"'
@@ -177,6 +179,12 @@ picture 11-history
 tap 'text="Favoriler"'
 if wait_for 'Henüz favori yok' 2; then gone 'text="Spotify"'; else see 'text="Spotify"'; fi
 picture 12-favorites
+
+# What a tester would send: the screens and the station are in it.
+adb pull "/sdcard/Android/data/$app/files/test-log.txt" "$out/test-log.txt"
+for word in 'open MainActivity' 'station SomaFM Left Coast 70s' 'player ready' 'search: '; do
+    grep -q "$word" "$out/test-log.txt" || { echo "not in the test log: $word"; failed=1; }
+done
 
 adb logcat -d -b crash > "$out/crash.txt"
 if grep -A 20 "Process: $app" "$out/crash.txt"; then exit 1; fi

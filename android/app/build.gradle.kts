@@ -13,6 +13,9 @@ android {
         targetSdk = 37
         versionCode = 4
         versionName = "0.2.2"
+        // `-PtestBuild=<commit>` makes a build for testers, which keeps a log.
+        val testBuild = providers.gradleProperty("testBuild").getOrElse("")
+        buildConfigField("String", "TEST_BUILD", "\"$testBuild\"")
     }
 
     // The same key every time, or an installed app cannot be updated. It lives outside the repository;
@@ -27,12 +30,18 @@ android {
         }
     }
 
+    buildFeatures {
+        buildConfig = true
+    }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            // So that a tester's crash can be read.
+            if (providers.gradleProperty("testBuild").isPresent) proguardFiles("tester.pro")
         }
     }
 

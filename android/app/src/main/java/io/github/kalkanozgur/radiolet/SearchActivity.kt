@@ -3,6 +3,7 @@ package io.github.kalkanozgur.radiolet
 import android.content.ComponentName
 import android.graphics.Typeface
 import android.os.Bundle
+import android.os.SystemClock
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.KeyEvent
@@ -268,14 +269,18 @@ class SearchActivity : Screen(), Player.Listener {
         list.postDelayed(fade, FADE_MS)
         list.postDelayed(slow, SLOW_MS)
         list.postDelayed(giveUp, GIVE_UP_MS)
+        val began = SystemClock.elapsedRealtime()
         thread {
             val answer = try {
                 ask()
-            } catch (_: IOException) {
+            } catch (e: IOException) {
+                TestLog.add("search failed: $e")
                 Answer(emptyList(), getString(R.string.search_failed))
-            } catch (_: JSONException) {
+            } catch (e: JSONException) {
+                TestLog.add("search failed: $e")
                 Answer(emptyList(), getString(R.string.search_failed))
             }
+            TestLog.add("search: ${answer.found.size} in ${SystemClock.elapsedRealtime() - began} ms")
             runOnUiThread {
                 if (id != searchId) return@runOnUiThread
                 endWait()

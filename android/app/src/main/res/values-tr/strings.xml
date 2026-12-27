@@ -120,4 +120,7 @@
     <string name="no_styles">Seçilmedi</string>
     <string name="boost_favorites">Favori sanatçıları öne çıkar</string>
     <string name="reduce_repeats">Tekrarı azalt</string>
+    <string name="share_version">Bu sürümü paylaş</string>
+    <string name="test_log">Test kaydı (%1$s)</string>
+    <string name="test_log_note">Bu deneme sürümü ne yaptığını bu cihazda kaydeder: ekranlar, istasyon ve şarkı adları, bağlantı hataları. Aradığın sözler yazılmaz. Sen paylaşmadan bir yere gitmez.</string>
 </resources>

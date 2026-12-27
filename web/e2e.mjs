@@ -415,6 +415,9 @@ try {
     await click('#open-about');
     check('i opens About', (await run('location.hash')) === '#about' && (await text('#about')).includes('MIT') && (await fits()), await text('#version'));
     await shot('about');
+    await run(`navigator.share = async ({ url }) => { window.shared = url; }`);
+    await click('#share-version');
+    check('About shares the version', (await run('window.shared')).endsWith(`/releases/tag/v${await text('#version')}`), await run('window.shared'));
     await click('#about .back');
     check('back from About to the settings', (await run('location.hash')) === '#settings' && (await focused()) === 'open-about', await focused());
     await click('.option', 'Dil');

@@ -38,6 +38,8 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - run: cargo build --locked --release
+        env:
+          RELEASE_TAG: dev
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ env.BUILD }}-windows
@@ -57,7 +59,8 @@ jobs:
           distribution: microsoft
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+      # Builds from here go to testers; release.yml makes the one without a log.
+      - run: ./gradlew -PtestBuild=${GITHUB_SHA::7} :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
       # A crash at launch passes the tests and lint above. The pictures show the TV layout.
       - run: sudo chmod 666 /dev/kvm && ./smoke.sh
       - run: ./phone.sh
@@ -77,7 +80,7 @@ jobs:
             "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks "$RUNNER_TEMP/radiolet.jks" --ks-key-alias radiolet \
               --ks-pass env:KEY_PASSWORD --out radiolet.apk app/build/outputs/apk/release/app-release-unsigned.apk
           else
-            ./gradlew :app:assembleDebug
+            ./gradlew -PtestBuild=${GITHUB_SHA::7} :app:assembleDebug
             cp app/build/outputs/apk/debug/app-debug.apk radiolet.apk
           fi
       - uses: actions/upload-artifact@v7

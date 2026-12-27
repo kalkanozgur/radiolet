@@ -1,6 +1,7 @@
 // The texts are written in Turkish, as on Android; this is their English column.
 export const EN = {
   'Paylaş': 'Share',
+  'Bu sürümü paylaş': 'Share this version',
   '{} paylaş': 'Share {}',
   'Şarkı': 'Song',
   'İstasyon': 'Station',
