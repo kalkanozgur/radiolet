@@ -24,13 +24,13 @@ v0.3.0 yayında (Windows, Android, web; 2026-12-27) ve telefonda kurulu; TV'lerd
 - iOS kalanları: `release.yml`'e `radiolet.ipa` (dikkat: macOS runner sırası yayını bekletebilir), uygulama ikonu
 - Android: M21'de imzalı sürüm; kullanıcının 3 istasyonu yeniden eklenecek (yedek: `~\radiolet-signing\phone-backup-2026-12-25`); gözle: geçmiş yenilenmesi, kartta logo, Spotify araması; bellek (telefon, TV)
 - Gözle bakılacaklar: koyu açılır menüler, tepside bağlanma animasyonu, Windows medya kartı, toast tıklaması ve düğmesi, simgenin ilk çalıştırmada görünmesi, animasyon kapalıyken ad ipucu, gri simgenin açık görev çubuğunda görünüşü; başka DPI ölçekleri ve açık temada arama/düzenleme sayfaları
-- Telefonda kalanlar (gerçek cihaz): Bluetooth kulaklık, uyku zamanlayıcısının süre dolunca durdurması, şarkı kopyalama, TalkBack ile gezinme, 30 dk sonra durma. Emülatör turu arama, kulaklık, zamanlayıcı ve büyük yazıyı kapsıyor (`phone.sh`)
+- Telefonda kalanlar (gerçek cihaz): Bluetooth kulaklık, şarkı kopyalama, TalkBack ile gezinme, 30 dk sonra durma. Emülatör turu arama, kulaklık, zamanlayıcı ve büyük yazıyı kapsıyor (`phone.sh`)
 - `net.rs` `live_title` testi Virgin'in `29103...` adresini kullanır (ara sıra 503); varsayılan liste artık rock (CHANGELOG), Radyo Eksen HLS olduğundan şarkı adı ayrı bağlantıyla gelmeyebilir
 - Yeni diller ayrıca yürütülecek (`software/src/lang.rs`). Uzun süre ölçümünü yinele (`soak.ps1`; önceki koşuda radyo yalnız 1 sa 46 dk çalmıştı)
 
 ## Sıradaki adımlar (sırayla)
 1. **0.3.1, yalnız Android TV:** kod `main`de. Kalan: son imzalı `dev` sürümünü iki TV'ye kur; satır, kart, OK'e uzun basma, QR ve belleği dene; `android/CHANGELOG-tv.md`'ye tarih, onayla `tv-v0.3.1` etiketi, TV'lere bir kez elle kurulum (ADR-0008); indirme sayfası `/tv` o ana kadar 0.3.0 verir
-2. **Telefon, Windows ve web:** sıra ve ayrıntı `docs/plan-clients.md` (taslak; kullanıcının md'siyle eleştirilecek, ondan önce kod yok). Sürümleri ayrı çıkar (ADR-0008)
+2. **0.3.1, Android telefon** (ADR-0009, TV'den bağımsız): yayın hazır (`release-android.yml`, `phone-v0.3.1`). Kalan: eksikler (liste dışa/içe aktarma, "Bir daha önerme"), tanıtım sayfası, Bluetooth kulaklık denemesi, `android/CHANGELOG-phone.md`'ye tarih, onayla etiket. Windows ve web sırası: `docs/plan-clients.md`
 3. **"Sevdiğin tarzlar"** (sanatçı yerine; kullanıcı kararı) Android telefonda; web ve Windows'ta aynı liste kaldı. Spotify/YouTube girişiyle öneri elendi: Spotify politikası profil çıkarmayı yasaklıyor, kişisel uygulama en çok 5 kişi (2026-12-27'de bakıldı)
 4. Denenmemiş: gerçek TV'de açık tema, Google TV'nin ana ekran kartı; Spotify aktarımı gerçek hesapla. Hata çıkarsa ilgili platformun sürümünde. `main` kendini 0.3.0 sayar, sonraki sürüme kadar deneme kuranlara haber gitmez
 5. iOS: iTunes + iCloud ve Sideloadly kur, `ios` artifact'ındaki IPA'yı yükle (90 günde silinir), çalma/arka plan/kilit ekranını dene. Marka tescili taraması yapılmadı
@@ -48,7 +48,7 @@ v0.3.0 yayında (Windows, Android, web; 2026-12-27) ve telefonda kurulu; TV'lerd
 - `android/` içinde: `./gradlew testDebugUnitTest lintDebug assembleRelease` (bu makinede araçlar `E:\Android`: `JAVA_HOME=E:\Android\jdk`, `GRADLE_USER_HOME=E:\Android\gradle-home`)
 
 ## Kısıtlar / kararlar
-- Yeni sürüm: `Cargo.toml` + `Cargo.lock` + `build.gradle.kts` (versionName/Code) + `CHANGELOG.md` → PR → `v*` etiketi (onayla). Güncelleyiciler `radiolet.exe` / `radiolet.apk` adlarını arar.
+- Yeni sürüm: Windows `Cargo.toml` + `Cargo.lock` + `CHANGELOG.md` → `v*`; telefon/TV `build.gradle.kts` + `android/CHANGELOG-phone.md` / `-tv.md` → `phone-v*` / `tv-v*`. Hep PR ve onayla. `release.yml` hâlâ APK da derler, Windows'un ilk ayrı sürümünde ayrılacak.
 - APK imza anahtarı: `~\radiolet-signing` (yedeklenmeli) ve depo gizlileri; kaybolursa güncelleme biter
 - MP3 ve AAC (ADTS) yayını `stream.rs` okur, şarkı adı aynı bağlantıdan gelir; HLS ve diğerlerini Windows açar (tampon ayarı onlarda geçmez, ad için ikinci bağlantı)
 - `MediaPlayer` yalnız kendi iş parçacığında çağrılır (`App::player`): arayüzde çağrılırsa araya mesaj girer ve uygulama çöker

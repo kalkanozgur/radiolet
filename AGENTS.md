@@ -32,8 +32,8 @@ Rol: senior yazılımcı; `research/` işlerinde araştırmacı-analist
 | Web'de düğme `id`'si, metni veya sayfası | `web/e2e.mjs` |
 | Web dosyası eklenir/silinir | `web/app/sw.js` içindeki `SHELL` |
 | Sürüm (`software/Cargo.toml`) | `Cargo.lock`, `web/app/index.html` Hakkında satırı, `CHANGELOG.md` başlığı, `v*` etiketi |
-| Yayına APK eklenirse | Windows güncelleyicisi "latest" sürümde `radiolet.exe` arar: APK aynı sürüme konur, ayrı sürüm açılmaz |
-| TV sürümü (`-Ptv`, `android/app/build.gradle.kts`) | `android/CHANGELOG-tv.md` başlığı, `tv-v*` etiketi (ADR-0008); `versionCode` telefonla ortak artar |
+| Yeni yayın türü | Windows güncelleyicisi "latest" sürümde `radiolet.exe` arar: başka platformun yayını "latest" yapılmaz |
+| Telefon veya TV (`-Ptv`) sürümü (`android/app/build.gradle.kts`) | `android/CHANGELOG-phone.md` / `-tv.md` başlığı, `phone-v*` / `tv-v*` etiketi (ADR-0008, 0009); `versionCode` ortak artar, TV'ninki büyük kalır |
 | TV ana ekranı (`layout-television/main.xml`, `remoteKey`) | `android/smoke.sh` |
 | TV ana ekran satırı (`HomeRow.kt`: istek adları, `RowActivity`, `RowPictures`) | `RadioService.onStartCommand`, `AndroidManifest.xml` izinleri |
 | Bellek/boyut sonucu | `research/measurements/`, `docs/requirements.md` |
