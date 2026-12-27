@@ -16,7 +16,6 @@ use std::{
         Mutex,
         atomic::{AtomicBool, Ordering::SeqCst},
     },
-    thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use windows::core::Result;
@@ -251,10 +250,7 @@ pub fn learn_artists() -> bool {
         .filter(|(artist, _)| saved(&text, artist).is_none())
         .collect();
     let mut learned = false;
-    for (i, (artist, _)) in unknown.iter().enumerate() {
-        if i > 0 {
-            thread::sleep(Duration::from_millis(1100));
-        }
+    for (artist, _) in &unknown {
         // A busy service is asked again another time.
         if let Ok(tags) = net::artist_tags(artist) {
             text += &format!("{artist}\t{}\n", genres_of(&tags).join(","));
@@ -371,10 +367,14 @@ fn fits(info: &Info, profile: &[(String, f64)]) -> f64 {
     shares.map(|(_, share)| share).sum::<f64>().min(1.0)
 }
 
+fn is_tagged(f: &Found, tag: &str) -> bool {
+    f.info.tags.iter().any(|t| t == tag)
+}
+
 /// Whether a station may be suggested at all. Talk only to those who listen to it; no station
 /// tagged with everything, with a poor sound, abroad in a language not understood, or of a
-/// genre less liked than the favourite one by far.
-fn allowed(f: &Found, profile: &[(String, f64)], home: &str) -> bool {
+/// genre less liked than the favourite one by far, unless that was `chosen` by hand.
+fn allowed(f: &Found, profile: &[(String, f64)], home: &str, chosen: &[&str]) -> bool {
     let talked: f64 = profile.iter().filter(|p| talk(&p.0)).map(|p| p.1).sum();
     let tags = f.raw_tags.split(',').filter(|t| !t.trim().is_empty());
     let least = profile.first().map_or(0.0, |p| p.1.min(0.2));
@@ -382,7 +382,7 @@ fn allowed(f: &Found, profile: &[(String, f64)], home: &str) -> bool {
         && tags.count() <= 10
         && !(1..48).contains(&f.rate)
         && (f.info.country == home || spoken(&f.language))
-        && fits(&f.info, profile) >= least
+        && (fits(&f.info, profile) >= least || chosen.iter().any(|c| is_tagged(f, c)))
 }
 
 /// Mostly how well the genres fit and how much of the station is about them, a little the
@@ -454,6 +454,7 @@ fn look_up(url: &str, listed: &[Station], country: &str) -> Result<Option<Info>>
 pub struct Question {
     info: HashMap<String, Info>,
     listed: Vec<Station>,
+    unwanted: Vec<Station>,
     country: String,
     pub settings: Settings,
     /// What is on.
@@ -470,6 +471,7 @@ impl Question {
         app(|a| Self {
             info: a.info.clone(),
             listed: a.stations.clone(),
+            unwanted: a.unwanted.clone(),
             country,
             settings: a.settings,
             song,
@@ -489,6 +491,7 @@ pub fn picks(question: Question) -> Result<Picks> {
     let Question {
         mut info,
         listed,
+        unwanted,
         country,
         settings,
         song,
@@ -517,8 +520,11 @@ pub fn picks(question: Question) -> Result<Picks> {
         from_list.clone()
     };
     let mut learned = Vec::new();
+    let taste = settings.taste();
     // Stations typed in by hand have no genres yet; ask for the ones heard the most.
-    for (url, _) in stations.iter().take(5) {
+    // Styles picked by hand need nothing known about the stations.
+    let asked = if taste.by_hand() { 0 } else { 5 };
+    for (url, _) in stations.iter().take(asked) {
         let known = info.get(*url).is_some_and(|i| !i.tags.is_empty())
             || lock(&DESCRIBED).iter().any(|d| d == url);
         // The others may say enough when one cannot be asked about.
@@ -546,7 +552,6 @@ pub fn picks(question: Question) -> Result<Picks> {
     } else {
         weighted
     };
-    let taste = settings.taste();
     let shares = taste.shares(
         &base,
         &Listening {
@@ -559,10 +564,13 @@ pub fn picks(question: Question) -> Result<Picks> {
     );
     let seeds = taste.seeds(&shares);
     let pool = pool(&seeds, &country, taste.by_hand())?;
-    let found = best(pool, &shares, &listed, &country, &heard);
+    let known = [listed, unwanted].concat();
+    let found = best(pool, &shares, &known, &country, &heard, &taste.chosen());
     let liked = seeds[..seeds.len().min(2)].join(", ");
     let reason = if found.is_empty() {
         lang::t(lang::NOTHING_YET).into()
+    } else if taste.by_hand() {
+        lang::t(lang::BY_STYLES).into()
     } else if enough || shares != base {
         lang::with(lang::BY_HISTORY, &liked)
     } else {
@@ -630,8 +638,9 @@ fn best(
     listed: &[Station],
     country: &str,
     heard: &[String],
+    chosen: &[&str],
 ) -> Vec<Found> {
-    found.retain(|f| allowed(f, shares, country));
+    found.retain(|f| allowed(f, shares, country, chosen));
     let most = found.iter().map(|f| f.clicks).max().unwrap_or(0);
     let value = |f: &Found| {
         let again = if heard.contains(&f.station.url) {
@@ -648,6 +657,17 @@ fn best(
         let new_name = names.insert(same_as(&f.station.name));
         urls.insert(f.station.url.clone()) && new_name
     });
+    // Of the styles chosen by hand each shows its best station before any shows a second.
+    if !chosen.is_empty() {
+        let mut first: Vec<usize> = Vec::new();
+        for style in chosen {
+            let best = found.iter().position(|f| is_tagged(f, style));
+            first.extend(best.filter(|i| !first.contains(i)));
+        }
+        let rest = (0..found.len()).filter(|i| !first.contains(i));
+        let order: Vec<_> = first.iter().copied().chain(rest).take(7).collect();
+        return order.into_iter().map(|i| found[i].clone()).collect();
+    }
     // Neither home nor the rest of the world fills the whole page.
     let (mut home, mut abroad) = (0, 0);
     found.retain(|f| {
@@ -747,7 +767,7 @@ pub mod tests {
             loud.clicks = 30;
             let all = vec![loud, found("B", "rock", "", "TR")];
             let heard: Vec<_> = heard.iter().map(|h| h.to_string()).collect();
-            let best = best(all, &shares, listed, "TR", &heard);
+            let best = best(all, &shares, listed, "TR", &heard, &[]);
             let names: Vec<_> = best.into_iter().map(|f| f.station.name).collect();
             names.join(" ")
         };
@@ -759,9 +779,35 @@ pub mod tests {
     }
 
     #[test]
+    fn each_style_picked_by_hand_shows_its_best_station_first() {
+        let shares = vec![("rock".to_owned(), 0.9), ("jazz".to_owned(), 0.1)];
+        let station = |name: &str, tag: &str, clicks| {
+            let mut f = found(name, tag, "english", "DE");
+            f.clicks = clicks;
+            f
+        };
+        let all = [
+            ("R1", "rock", 90),
+            ("R2", "rock", 80),
+            ("R3", "rock", 70),
+            ("J", "jazz", 1),
+        ];
+        let all: Vec<_> = all.iter().map(|(n, t, c)| station(n, t, *c)).collect();
+        let names = |chosen: &[&str]| {
+            let best = best(all.clone(), &shares, &[], "TR", &[], chosen);
+            best.into_iter()
+                .map(|f| f.station.name)
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        assert_eq!(names(&[]), "R1 R2 R3");
+        assert_eq!(names(&["rock", "jazz"]), "R1 J R2 R3");
+    }
+
+    #[test]
     fn talk_spam_poor_sound_and_strange_tongues_are_not_suggested() {
         let profile = vec![("pop".to_owned(), 0.6), ("rock".to_owned(), 0.4)];
-        let ok = |f: &Found| allowed(f, &profile, "TR");
+        let ok = |f: &Found| allowed(f, &profile, "TR", &[]);
         assert!(ok(&found("A", "pop", "", "TR")));
         assert!(ok(&found("A", "pop", "english", "GB")));
         assert!(!ok(&found("A", "pop", "", "RS")));
@@ -778,7 +824,8 @@ pub mod tests {
         assert!(allowed(
             &found("A", "news,pop", "turkish", "TR"),
             &news,
-            "TR"
+            "TR",
+            &[]
         ));
         assert_eq!(same_as("Metro FM 128 kbps"), same_as("METRO (HD)"));
         assert_ne!(same_as("Radyo 7"), same_as("Radyo 45"));

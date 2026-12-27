@@ -15,14 +15,34 @@ const STYLE: usize = 2;
 pub const PREFERENCES: usize = 3;
 
 /// As the station directory spells them; the settings keep positions in here.
-pub const STYLES: [&str; 6] = [
+pub const STYLES: [&str; 24] = [
     "indie rock",
     "psychedelic pop",
     "alternative rock",
     "electronic",
     "classic rock",
     "dream pop",
+    "pop",
+    "rock",
+    "metal",
+    "jazz",
+    "blues",
+    "classical",
+    "hip hop",
+    "rnb",
+    "soul",
+    "house",
+    "ambient",
+    "reggae",
+    "latin",
+    "folk",
+    "oldies",
+    "turkish pop",
+    "arabesk",
+    "türkü",
 ];
+/// Each one is a question to the directory.
+pub const MOST_STYLES: usize = 6;
 
 /// A station that was discovered, for not coming back to it at once.
 pub struct Recent {
@@ -50,7 +70,7 @@ pub struct Listening<'a> {
 
 impl Taste {
     /// The genres picked by hand, when they are what counts.
-    fn chosen(&self) -> Vec<&'static str> {
+    pub fn chosen(&self) -> Vec<&'static str> {
         let on = |i: usize| self.priority == PREFERENCES && self.styles >> i & 1 == 1;
         let all = STYLES.iter().enumerate();
         all.filter(|(i, _)| on(*i)).map(|(_, s)| *s).collect()
@@ -103,7 +123,7 @@ impl Taste {
     /// The genres to ask the directory for; what favorites add never pushes out a chosen one.
     pub fn seeds(&self, shares: &Shares) -> Vec<String> {
         let mut seeds: Vec<String> = self.chosen().into_iter().map(String::from).collect();
-        let most = if seeds.is_empty() { 3 } else { STYLES.len() };
+        let most = if seeds.is_empty() { 3 } else { MOST_STYLES };
         for (tag, _) in shares {
             if !seeds.contains(tag) {
                 seeds.push(tag.clone());
@@ -384,7 +404,7 @@ mod tests {
             },
         );
         assert_eq!(shares[0].0, "jazz");
-        assert_eq!(all.seeds(&shares), STYLES);
+        assert_eq!(all.seeds(&shares), STYLES[..MOST_STYLES]);
     }
 
     fn recent(url: &str, skipped: bool) -> Recent {

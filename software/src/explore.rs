@@ -144,10 +144,7 @@ fn genres_of(words: &str, heard: &[Heard], ask: bool) -> Vec<String> {
     let end = Instant::now() + PATIENCE;
     let (itunes, brainz) = (words.to_owned(), words.to_owned());
     let primary = started(move || net::itunes_artists(&itunes).unwrap_or_default());
-    let tags = started(move || match net::may_ask_brainz() {
-        true => net::brainz_artists(&brainz, 10).unwrap_or_default(),
-        false => Vec::new(),
-    });
+    let tags = started(move || net::brainz_artists(&brainz, 10).unwrap_or_default());
     let primary = shared(&answer_by(end, &primary), &wanted);
     let tags = shared(&answer_by(end, &tags), &wanted);
     match primary.first() {

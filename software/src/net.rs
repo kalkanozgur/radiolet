@@ -1,10 +1,13 @@
 //! Station search (radio-browser.info) and song titles (ICY metadata).
 use crate::{
+    history::same_as,
     lock,
     settings::search_words,
     stations::{Info, Station, is_stream_url},
+    taste::STYLES,
 };
 use std::{
+    collections::BTreeSet,
     sync::Mutex,
     time::{Duration, Instant},
 };
@@ -15,6 +18,7 @@ use windows::{
     Web::Http::Filters::{HttpBaseProtocolFilter, HttpCacheReadBehavior, HttpCacheWriteBehavior},
     Web::Http::{
         HttpClient, HttpCompletionOption, HttpMethod, HttpRequestMessage, HttpResponseMessage,
+        HttpStatusCode,
     },
     Win32::Globalization::{
         FoldStringW, GEO_FRIENDLYNAME, GetGeoInfoEx, GetLocaleInfoEx, LOCALE_SISO3166CTRYNAME,
@@ -24,9 +28,12 @@ use windows::{
 };
 
 const API: &str = "https://all.api.radio-browser.info/json/stations/search?hidebroken=true&order=clickcount&reverse=true&limit=40";
-const ARTISTS: &str = "https://musicbrainz.org/ws/2/artist/?fmt=json";
-/// When MusicBrainz was asked last.
-static BRAINZ_ASKED: Mutex<Option<Instant>> = Mutex::new(None);
+/// When MusicBrainz may be asked next: it takes one question a second from an address.
+static BRAINZ_TURN: Mutex<Option<Instant>> = Mutex::new(None);
+/// Enough while the service refuses four questions of five, as it did when it was measured.
+const TRIES: u32 = 12;
+/// A hundred recordings of a famous song were 1.4 MB.
+const MOST_ANSWER: usize = 3_000_000;
 const BY_URL: &str = "https://all.api.radio-browser.info/json/stations/byurl?url=";
 
 /// Without this Windows stores streams on disk and answers a reconnect with the old audio.
@@ -184,15 +191,10 @@ pub fn artist_tags(artist: &str) -> Result<Vec<String>> {
     Ok(same.map(|(_, tags)| tags).unwrap_or_default())
 }
 
-/// MusicBrainz allows one request a second.
-pub fn may_ask_brainz() -> bool {
-    lock(&BRAINZ_ASKED).is_none_or(|t| t.elapsed() > Duration::from_millis(1100))
-}
-
-/// Names and tags, the tag given most often first, of up to `most` artists MusicBrainz finds. The
-/// service asks for a name with a way to reach the program.
-pub fn brainz_artists(artist: &str, most: u32) -> Result<Vec<Artist>> {
-    *lock(&BRAINZ_ASKED) = Some(Instant::now());
+/// One answer of MusicBrainz, which asks for a name with a way to reach the program. When the
+/// service is full it refuses most questions, so it is asked up to `tries` times, as long as the
+/// answer is `wanted`.
+fn ask_brainz(path: &str, tries: u32, wanted: &dyn Fn() -> bool) -> Result<Vec<u8>> {
     let client = client()?;
     let agent = HSTRING::from(concat!(
         "radiolet/",
@@ -203,12 +205,42 @@ pub fn brainz_artists(artist: &str, most: u32) -> Result<Vec<Artist>> {
         .DefaultRequestHeaders()?
         .UserAgent()?
         .TryParseAdd(&agent)?;
+    let url = HSTRING::from(format!("https://musicbrainz.org/ws/2/{path}&fmt=json"));
+    for _ in 0..tries {
+        let now = Instant::now();
+        let at = {
+            let mut turn = lock(&BRAINZ_TURN);
+            let at = turn.map_or(now, |next| next.max(now));
+            *turn = Some(at + Duration::from_millis(1100));
+            at
+        };
+        std::thread::sleep(at - now);
+        if !wanted() {
+            break;
+        }
+        let response = client
+            .GetWithOptionAsync(
+                &Uri::CreateUri(&url)?,
+                HttpCompletionOption::ResponseHeadersRead,
+            )?
+            .join()?;
+        if response.StatusCode()? == HttpStatusCode::ServiceUnavailable {
+            continue;
+        }
+        response.EnsureSuccessStatusCode()?;
+        return body(&response, MOST_ANSWER);
+    }
+    Err(windows::core::Error::from_hresult(
+        windows::Win32::Foundation::E_ABORT,
+    ))
+}
+
+/// Names and tags, the tag given most often first, of up to `most` artists MusicBrainz finds.
+pub fn brainz_artists(artist: &str, most: u32) -> Result<Vec<Artist>> {
     // Quotes and backslashes would end the phrase in the service's query language.
     let phrase = format!("artist:\"{}\"", artist.replace(['"', '\\'], " "));
-    let url = format!("{ARTISTS}&limit={most}&query={}", escape(&phrase)?);
-    let response = client.GetAsync(&Uri::CreateUri(&url.into())?)?.join()?;
-    response.EnsureSuccessStatusCode()?;
-    let answer = JsonObject::Parse(&response.Content()?.ReadAsStringAsync()?.join()?)?;
+    let path = format!("artist?limit={most}&query={}", escape(&phrase)?);
+    let answer = parsed(&ask_brainz(&path, 4, &|| true)?)?;
     let list = answer.GetNamedArray(h!("artists"))?;
     let mut artists = Vec::new();
     for i in 0..list.Size()? {
@@ -326,6 +358,11 @@ pub fn bytes(url: &str, most: usize) -> Result<Vec<u8>> {
         .GetWithOptionAsync(&uri, HttpCompletionOption::ResponseHeadersRead)?
         .join()?;
     response.EnsureSuccessStatusCode()?;
+    body(&response, most)
+}
+
+/// All of an answer; fails when there is nothing, or more than `most` bytes.
+fn body(response: &HttpResponseMessage, most: usize) -> Result<Vec<u8>> {
     let stream = response.Content()?.ReadAsInputStreamAsync()?.join()?;
     let mut all = Vec::new();
     loop {
@@ -342,21 +379,34 @@ pub fn bytes(url: &str, most: usize) -> Result<Vec<u8>> {
     }
 }
 
-/// What Deezer knows of the first song found for `words`.
+/// A song MusicBrainz knows: its artist, the year it came out, and the albums it is on, the
+/// likeliest cover first.
+#[derive(Debug, PartialEq)]
 pub struct Track {
-    pub facts: String,
-    pub cover: Option<Vec<u8>>,
+    artist: String,
+    pub year: String,
+    albums: Vec<String>,
 }
 
-fn deezer(path: &str) -> Result<JsonObject> {
-    let url = format!("https://api.deezer.com/{path}");
-    let response = client()?.GetAsync(&Uri::CreateUri(&url.into())?)?.join()?;
-    response.EnsureSuccessStatusCode()?;
-    JsonObject::Parse(&response.Content()?.ReadAsStringAsync()?.join()?)
+/// One of the recordings MusicBrainz answers with; `artist_id` is its own name for the first artist.
+struct Recording {
+    artist: String,
+    artist_id: String,
+    title: String,
+    date: String,
+    albums: Vec<Album>,
+}
+
+/// The lower the rank, the likelier it has the cover people know: an official album of the artist's
+/// own.
+struct Album {
+    id: String,
+    rank: u32,
+    date: String,
 }
 
 /// The words of a name in small letters without their accents.
-fn words_of(text: &str) -> Vec<String> {
+fn words_of(text: &str) -> BTreeSet<String> {
     let wide: Vec<u16> = text.encode_utf16().collect();
     // One letter becomes at most four: itself and its accents.
     let mut apart = vec![0; wide.len() * 4];
@@ -372,57 +422,223 @@ fn words_of(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// Whether a song found is the one asked for: Deezer answers with another one rather than with
-/// nothing.
-fn fits(words: &str, artist: &str, title: &str) -> bool {
-    let asked = words_of(words);
-    [artist, &search_words(title)]
-        .iter()
-        .all(|name| words_of(name).iter().any(|w| asked.contains(w)))
+/// Without guests and what stands in brackets, which only some write.
+fn bare(text: &str) -> String {
+    let words = search_words(text);
+    let guest = |w: &str| {
+        matches!(
+            w.trim_end_matches('.').to_lowercase().as_str(),
+            "feat" | "ft"
+        )
+    };
+    let own = words.split(' ').enumerate();
+    let own = own.take_while(|(i, w)| *i == 0 || !guest(w));
+    own.map(|(_, w)| w).collect::<Vec<_>>().join(" ")
 }
 
-pub fn track(words: &str) -> Result<Option<Track>> {
-    let found = deezer(&format!("search?limit=5&q={}", escape(words)?))?;
-    let songs = found.GetNamedArray(h!("data"))?;
-    let album = (0..songs.Size()?).find_map(|i| {
-        let song = songs.GetObjectAt(i).ok()?;
-        let artist = song.GetNamedObject(h!("artist")).ok()?;
-        let artist = artist.GetNamedString(h!("name")).ok()?.to_string_lossy();
-        let title = song.GetNamedString(h!("title")).ok()?.to_string_lossy();
-        fits(words, &artist, &title)
-            .then(|| song.GetNamedObject(h!("album")).ok())
-            .flatten()
-    });
-    let Some(album) = album else {
+/// The two names in "Artist - Title". What follows a second dash is a remark.
+fn names_in(song: &str) -> Option<(String, String)> {
+    let mut names = song.split(" - ").map(bare);
+    let (first, second) = (names.next()?, names.next()?);
+    let empty = words_of(&first).is_empty() || words_of(&second).is_empty();
+    (!empty).then_some((first, second))
+}
+
+/// The song among the recordings found: a catalogue this large always finds something. The whole
+/// title has to be the same, and one artist's words all among the other's. Some stations write the
+/// title first.
+fn matching(song: &str, found: &[Recording]) -> Option<Track> {
+    let (first, second) = names_in(song)?;
+    let (first, second) = (words_of(&first), words_of(&second));
+    let same = |artist: &BTreeSet<String>, title: &BTreeSet<String>| -> Vec<&Recording> {
+        let fits = |it: &&Recording| {
+            let credit = words_of(&it.artist);
+            words_of(&bare(&it.title)) == *title
+                && !credit.is_empty()
+                && (credit.is_superset(artist) || artist.is_superset(&credit))
+        };
+        found.iter().filter(fits).collect()
+    };
+    let mut same_songs = same(&first, &second);
+    if same_songs.is_empty() {
+        same_songs = same(&second, &first);
+    }
+    let mut albums: Vec<_> = same_songs.iter().flat_map(|it| &it.albums).collect();
+    // Those without a date last.
+    albums.sort_by_key(|a| (a.rank, a.date.is_empty(), &a.date));
+    let mut ids: Vec<String> = Vec::new();
+    for album in albums {
+        if !ids.contains(&album.id) {
+            ids.push(album.id.clone());
+        }
+    }
+    let dates = same_songs
+        .iter()
+        .map(|it| &it.date)
+        .filter(|d| !d.is_empty());
+    Some(Track {
+        artist: same_songs.first()?.artist_id.clone(),
+        year: dates.min().cloned().unwrap_or_default(),
+        albums: ids,
+    })
+}
+
+fn parsed(json: &[u8]) -> Result<JsonObject> {
+    JsonObject::Parse(&HSTRING::from(&*String::from_utf8_lossy(json)))
+}
+
+/// The objects one level inside an answer, one by one: a hundred recordings parsed together take
+/// 20 MB.
+fn inner_objects(json: &[u8]) -> Vec<&[u8]> {
+    let (mut depth, mut start) = (0, 0);
+    let (mut quoted, mut escaped) = (false, false);
+    let mut found = Vec::new();
+    for (i, byte) in json.iter().enumerate() {
+        match byte {
+            _ if escaped => escaped = false,
+            b'\\' => escaped = true,
+            b'"' => quoted = !quoted,
+            _ if quoted => {}
+            b'{' => {
+                depth += 1;
+                if depth == 2 {
+                    start = i;
+                }
+            }
+            b'}' => {
+                if depth == 2 {
+                    found.push(&json[start..=i]);
+                }
+                depth -= 1;
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
+/// A text of an answer, or nothing.
+fn text(it: &JsonObject, name: &HSTRING) -> String {
+    let text = it.GetNamedString(name).map(|s| s.to_string_lossy());
+    text.unwrap_or_default()
+}
+
+/// The objects of a list in an answer; none when there is no such list.
+fn objects(it: &JsonObject, name: &HSTRING) -> Vec<JsonObject> {
+    let Ok(list) = it.GetNamedArray(name) else {
+        return Vec::new();
+    };
+    let all = 0..list.Size().unwrap_or(0);
+    all.filter_map(|i| list.GetObjectAt(i).ok()).collect()
+}
+
+fn album(release: &JsonObject) -> Option<Album> {
+    let group = release.GetNamedObject(h!("release-group")).ok()?;
+    let kinds = group.GetNamedArray(h!("secondary-types"));
+    let kinds = kinds.and_then(|k| k.Stringify()).unwrap_or_default();
+    let kinds = kinds.to_string_lossy();
+    let by = objects(release, h!("artist-credit"));
+    let mixed = kinds.contains("Compilation")
+        || by.iter().any(|a| text(a, h!("name")) == "Various Artists");
+    let mut rank = match text(&group, h!("primary-type")).as_str() {
+        "Album" => 0,
+        "Single" | "EP" => 1,
+        _ => 2,
+    };
+    rank += if text(release, h!("status")) == "Official" {
+        0
+    } else {
+        12
+    };
+    rank += if mixed { 6 } else { 0 };
+    rank += if kinds.contains('"') { 3 } else { 0 };
+    Some(Album {
+        id: text(&group, h!("id")),
+        rank,
+        date: text(release, h!("date")),
+    })
+}
+
+fn recording(it: &JsonObject) -> Option<Recording> {
+    let artists = objects(it, h!("artist-credit"));
+    let first = artists.first()?.GetNamedObject(h!("artist")).ok()?;
+    let names: Vec<_> = artists.iter().map(|a| text(a, h!("name"))).collect();
+    Some(Recording {
+        artist: names.join(" "),
+        artist_id: text(&first, h!("id")),
+        title: text(it, h!("title")),
+        date: text(it, h!("first-release-date")),
+        albums: objects(it, h!("releases"))
+            .iter()
+            .filter_map(album)
+            .collect(),
+    })
+}
+
+/// What MusicBrainz knows of "Artist - Title". It may take as many seconds as there are tries.
+pub fn find_track(song: &str, wanted: &dyn Fn() -> bool) -> Result<Option<Track>> {
+    let Some((first, second)) = names_in(song) else {
         return Ok(None);
     };
-    let picture = album.GetNamedString(h!("cover_medium"));
-    let cover = picture
-        .ok()
-        .map(|s| s.to_string_lossy())
-        .filter(|s| s.starts_with("https://"))
-        .and_then(|s| bytes(&s, 200_000).ok());
-    // Genre and year are the album's; without them the cover still counts.
-    let facts = deezer(&format!("album/{}", album.GetNamedNumber(h!("id"))? as u64))
-        .map(|album| {
-            let genre = album
-                .GetNamedObject(h!("genres"))
-                .and_then(|g| g.GetNamedArray(h!("data")))
-                .and_then(|g| g.GetObjectAt(0))
-                .and_then(|g| g.GetNamedString(h!("name")))
-                .map(|s| s.to_string_lossy())
-                .unwrap_or_default();
-            let date = album.GetNamedString(h!("release_date"));
-            let date = date.map(|s| s.to_string_lossy()).unwrap_or_default();
-            facts(&genre, &date)
-        })
-        .unwrap_or_default();
-    Ok(Some(Track { facts, cover }))
+    // Without what means something in the service's query language.
+    let plain =
+        |name: &str| same_as(&name.replace(|c: char| "-+&|!(){}[]^\"~*?:\\/".contains(c), " "));
+    let (first, second) = (plain(&first), plain(&second));
+    let question =
+        |artist: &str, title: &str| format!("(recording:\"{title}\" AND artist:({artist}))");
+    let query = format!(
+        "{} OR {}",
+        question(&first, &second),
+        question(&second, &first)
+    );
+    // Famous songs have hundreds of recordings, and the one people know may be anywhere among the
+    // first hundred.
+    let path = format!("recording?limit=100&query={}", escape(&query)?);
+    let answer = ask_brainz(&path, TRIES, wanted)?;
+    let found = inner_objects(&answer).into_iter();
+    let found = found.filter_map(|json| recording(&parsed(json).ok()?));
+    let found: Vec<_> = found.collect();
+    Ok(matching(song, &found))
+}
+
+/// The genre most people give an artist, rather one the station directory has too.
+fn likeliest(genres: Vec<(f64, String)>) -> String {
+    let known = |name: &String| STYLES.contains(&name.as_str());
+    let most = genres
+        .into_iter()
+        // The first of equals.
+        .rev()
+        .max_by(|a, b| a.0.total_cmp(&b.0).then(known(&a.1).cmp(&known(&b.1))));
+    most.map(|(_, name)| name).unwrap_or_default()
+}
+
+pub fn genre_of(track: &Track, wanted: &dyn Fn() -> bool) -> Result<String> {
+    let path = format!("artist/{}?inc=genres", track.artist);
+    let answer = parsed(&ask_brainz(&path, TRIES, wanted)?)?;
+    let genres = objects(&answer, h!("genres"));
+    let genre = |g: &JsonObject| {
+        (
+            g.GetNamedNumber(h!("count")).unwrap_or(0.0),
+            text(g, h!("name")),
+        )
+    };
+    Ok(likeliest(genres.iter().map(genre).collect()))
+}
+
+/// The cover of the first album that has one in the Cover Art Archive.
+pub fn cover_of(track: &Track) -> Option<Vec<u8>> {
+    track.albums.iter().take(3).find_map(|id| {
+        let url = format!("https://coverartarchive.org/release-group/{id}/front-250");
+        bytes(&url, 200_000).ok()
+    })
 }
 
 /// Both come from the network: a short genre without control characters and a four-digit year.
-fn facts(genre: &str, date: &str) -> String {
-    let genre: String = genre.chars().filter(|c| !c.is_control()).take(24).collect();
+pub fn facts(genre: &str, date: &str) -> String {
+    let mut genre: String = genre.chars().filter(|c| !c.is_control()).take(24).collect();
+    if let Some(first) = genre.chars().next() {
+        genre.replace_range(..first.len_utf8(), &first.to_uppercase().to_string());
+    }
     let year = date
         .get(..4)
         .filter(|y| y.bytes().all(|b| b.is_ascii_digit()) && *y != "0000");
@@ -530,6 +746,7 @@ mod tests {
         assert_eq!(facts("Pop", "2001-07-05"), "Pop \u{b7} 2001");
         assert_eq!(facts("", "0000-00-00"), "");
         assert_eq!(facts("Po\tp", "soon"), "Pop");
+        assert_eq!(facts("indie rock", ""), "Indie rock");
     }
 
     #[test]
@@ -570,30 +787,142 @@ mod tests {
         }
     }
 
+    /// Also what the large answer about a famous song costs; the limit is 30 MB for everything.
     #[test]
     #[ignore = "network"]
-    fn deezer_knows_a_song_and_its_album() {
-        let track = track("Coldplay Yellow").unwrap().unwrap();
-        println!("{}", track.facts);
-        assert!(track.facts.contains("20") && track.cover.is_some());
+    fn the_catalogue_knows_famous_songs() {
+        for song in [
+            "Queen - Don't Stop Me Now",
+            "NIRVANA - Smells Like Teen Spirit",
+        ] {
+            let start = Instant::now();
+            let track = find_track(song, &|| true).unwrap().unwrap();
+            let cover = cover_of(&track).unwrap();
+            let genre = genre_of(&track, &|| true).unwrap();
+            let facts = facts(&genre, &track.year);
+            println!(
+                "{song}: {facts}, {} bytes, {:?}",
+                cover.len(),
+                start.elapsed()
+            );
+            assert!(facts.contains(" \u{b7} 19"));
+        }
+    }
+
+    #[test]
+    fn recordings_come_one_by_one() {
+        let answer =
+            r#"{"count":2,"recordings":[{"title":"a } \" {","of":{"id":"1"}},{"title":"b\\"}]}"#;
+        let found = inner_objects(answer.as_bytes()).into_iter();
+        let found: Vec<_> = found.map(|f| str::from_utf8(f).unwrap()).collect();
+        let first = r#"{"title":"a } \" {","of":{"id":"1"}}"#;
+        assert_eq!(found, [first, r#"{"title":"b\\"}"#]);
+        assert!(inner_objects(br#"}}{"error":"busy"}"#).is_empty());
+    }
+
+    fn by(artist: &str, title: &str, date: &str, albums: &[(&str, u32, &str)]) -> Recording {
+        let album = |a: &(&str, u32, &str)| Album {
+            id: a.0.into(),
+            rank: a.1,
+            date: a.2.into(),
+        };
+        Recording {
+            artist: artist.into(),
+            artist_id: "artist".into(),
+            title: title.into(),
+            date: date.into(),
+            albums: albums.iter().map(album).collect(),
+        }
     }
 
     #[test]
     fn the_cover_is_of_the_song_asked_for() {
-        assert!(fits("Alessi London", "Alessi Brothers", "London (Remix)"));
-        assert!(fits(
-            "ISIN KARACA Yetinmeyi Bilir Misin",
-            "Işın Karaca",
-            "Yetinmeyi Bilir misin?"
-        ));
-        assert!(fits("Beyonce Halo", "Beyoncé", "Halo"));
-        let session = "Adesso tu (feat. London Session Orchestra)";
-        assert!(!fits("Alessi London", "Eros Ramazzotti", session));
-        assert!(!fits(
-            "Winston Wright Any Day Now",
-            "Elvis Presley",
-            "Any Day Now"
-        ));
+        for (song, artist, title) in [
+            ("Alessi - London (Radio Edit)", "Alessi Brothers", "London"),
+            (
+                "ISIN KARACA - Yetinmeyi Bilir Misin",
+                "Işın Karaca",
+                "Yetinmeyi Bilir misin?",
+            ),
+            (
+                "Duman feat. Someone - Halo ft. Other - Live",
+                "Duman",
+                "Halo",
+            ),
+            ("Kuzu Kuzu - Tarkan", "Tarkan", "Kuzu Kuzu"),
+            ("Beyonce - Halo", "Beyoncé", "Halo"),
+        ] {
+            assert!(
+                matching(song, &[by(artist, title, "2001", &[])]).is_some(),
+                "{song}"
+            );
+        }
+        for (song, artist, title) in [
+            ("Athena - Ben Böyleyim", "Athena Ensemble", "Ben"),
+            (
+                "Işın Karaca - Yetinmeyi Bilir Misin",
+                "Kâni Karaca",
+                "Yetinmeyi Bilir Misin",
+            ),
+            (
+                "Winston Wright - Any Day Now",
+                "Elvis Presley",
+                "Any Day Now",
+            ),
+            ("Haberler", "Haberler", "Haberler"),
+        ] {
+            assert_eq!(
+                matching(song, &[by(artist, title, "2001", &[])]),
+                None,
+                "{song}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_first_album_of_the_artist_gives_the_cover() {
+        let found = [
+            by(
+                "A",
+                "B",
+                "1999",
+                &[("live", 3, "1998"), ("best", 9, "1997")],
+            ),
+            by(
+                "A",
+                "B",
+                "1984-02",
+                &[
+                    ("again", 0, "2009"),
+                    ("undated", 0, ""),
+                    ("first", 0, "1984"),
+                    ("again", 0, "2010"),
+                ],
+            ),
+        ];
+        let track = matching("A - B", &found).unwrap();
+        assert_eq!(track.albums, ["first", "again", "undated", "live", "best"]);
+        assert_eq!(facts("", &track.year), "1984");
+        let genres =
+            |all: &[(f64, &str)]| likeliest(all.iter().map(|g| (g.0, g.1.into())).collect());
+        assert_eq!(
+            genres(&[(2.0, "grunge"), (2.0, "electronic")]),
+            "electronic"
+        );
+        assert_eq!(genres(&[(2.0, "grunge"), (2.0, "hard rock")]), "grunge");
+        assert_eq!(genres(&[]), "");
+    }
+
+    #[test]
+    fn an_answer_is_read_as_the_service_writes_it() {
+        let answer = r#"{"title":"B","first-release-date":"1984","artist-credit":[{"name":"A","artist":{"id":"a"}},{"name":"C","artist":{"id":"c"}}],
+            "releases":[{"status":"Official","date":"1985","release-group":{"id":"own","primary-type":"Album"}},
+            {"status":"Official","artist-credit":[{"name":"Various Artists"}],"release-group":{"id":"mix","primary-type":"Album","secondary-types":["Compilation"]}},
+            {"release-group":{"id":"other","primary-type":"Single","secondary-types":[]}}]}"#;
+        let it = recording(&JsonObject::Parse(&HSTRING::from(answer)).unwrap()).unwrap();
+        assert_eq!((it.artist.as_str(), it.artist_id.as_str()), ("A C", "a"));
+        let ranks: Vec<_> = it.albums.iter().map(|a| (a.id.as_str(), a.rank)).collect();
+        assert_eq!(ranks, [("own", 0), ("mix", 9), ("other", 13)]);
     }
 
     #[test]
@@ -632,7 +961,9 @@ mod tests {
     #[test]
     #[ignore]
     fn live_artist() {
-        assert!(artist_tags("Tarkan").unwrap().iter().any(|t| t == "pop"));
+        // Full, the service refuses for a while; the program then asks another time.
+        let tags = (0..5).find_map(|_| artist_tags("Tarkan").ok()).unwrap();
+        assert!(tags.iter().any(|t| t == "pop"));
     }
 
     #[test]

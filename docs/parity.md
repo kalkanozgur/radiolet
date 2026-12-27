@@ -8,7 +8,7 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 | Windows davranışı | Android | Web | iOS |
 |---|---|---|---|
 | Next önceliği ve tür tercihleri | ✓ Ayarlar > Keşif | ✓ Akıllı, Sanatçı, Tarz ve Tercihlerim | ○ |
-| "Sevdiğin tarzlar": 24 tarz, Önerilen sekmesinden seçim, dinleme kaydı gerekmez (Windows'ta yok, orada 6 tarz) | ✓ (TV: yalnız ayarlardan) | ○ 6 tarz | ○ |
+| "Sevdiğin tarzlar": 24 tarz, en çok altısı, öneri sekmesinden seçim, dinleme kaydı gerekmez | ✓ (TV: yalnız ayarlardan) | ✓ | ○ |
 | Sağ tık (veya menü tuşu) istasyonun ve şarkının [paylaşım bağlantısını](decisions/ADR-0007-share-links-on-devices.md) kopyalar; gelen bağlantıyı açmaz | ◐ Paylaş menüsü; gelen bağlantı uygulamada açılır (TV: yalnız açar) | ✓ Kopyalar, paylaşır ve açar | ○ |
 | Favorilerden özel Spotify listesi | ◐ Favorileri web uygulamasına aktarır (TV: yok) | ✓ [Kurulum ve test](spotify.md) (TV: yok) | ○ |
 | Yerel sanatçı ve tür profili | ✓ | ✓ [Keşif kuralları](discovery.md) | ○ |
@@ -16,8 +16,8 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 | Keşfet ve isteğe bağlı Akıllı Next | ✓ Windows’ta tepsi ve kulaklık, Android’de bildirim, kulaklık ve kumandada da | ✓ Öneri izni gerekir. Next varsayılan olarak listedeki sırayı izler, öneri çıkmazsa da ona döner. Keşif son seçimleri ve hızlı geçişleri geçici olarak geri plana alır. Her beşinci seçimde farklı bir tür arar. | ○ |
 | Aramada dokunma dinler, `+` ekler, sayfa açık kalır | ✓ (TV: OK'e uzun bas) | ✓ (`+` TV’de sağ ok ile) | ○ |
 | Kumandayla tek tuş: `←` `→` istasyon, OK dur/çal, `↑` menü, `↓` istasyonlar; `←`, `→` ile geçileni geri alır (Windows'ta yok) | ✓ yalnız TV | — | — |
-| Denenen istasyonu ana ekrandan ekleme (Windows'ta yok) | ✓ | ✓ | ○ |
-| "Beğenmedim, geç": istasyon bir daha önerilmez, ayarlardan geri alınır (Windows'ta yok) | ✓ (TV: yok) | ○ | ○ |
+| Listede olmayan istasyon çalarken "Beğendim, ekle" ana ekranda | ✓ | ✓ | ○ |
+| "Beğenmedim, geç": istasyon bir daha önerilmez, ayarlardan geri alınır | ✓ (TV: yok) | ✓ (TV: yok) | ○ |
 | Paylaşılan şeyin kapaklı resmi, adları ve bağlantısı; kalbe basılı tut (Windows'ta yok) | ✓ [ADR-0010](decisions/ADR-0010-share-card.md) (TV: yok) | ○ yalnız bağlantı | ○ |
 | Listeyi dosyaya kaydetme ve dosyadan açma | ✓ (TV: yok) | ✓ | ○ |
 | "Yenilikler ve kullanım" sayfası, sürüm başına bir kez açılır | ✓ | ✓ | ○ |
@@ -32,7 +32,7 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 | Sanatçı türü (MusicBrainz), başta kapalı | ✓ | ◐ yalnız Enter ile aramada | — |
 | Dükkânda yoksa YouTube'da arama | ✓ | — Deezer tarayıcıya izin vermiyor | ○ |
 | Geçmişte bir şarkı bir kez (eski kopya kalkar) | ✓ | ✓ | ○ |
-| Geçmişte şarkı kapağı | ✓ | ✓ (iTunes adresi, dosya tutulmaz) | ○ |
+| Geçmişte şarkı kapağı ([kaynak](decisions/ADR-0011-cover-source.md)) | ✓ | ✓ (yalnız adresi tutulur) | ○ |
 | İstasyon başına ses | — cihazın ses tuşları | ✓ | — |
 | Tek hareketle sessiz | ✓ yalnız TV (OK'e uzun bas) | — | — |
 | Tampon seçimi | — Media3 ayarlıyor | — tarayıcı ayarlıyor | — |

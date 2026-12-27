@@ -29,6 +29,7 @@ const ID_ALL: usize = 24;
 const ID_HOME: usize = 25;
 const ID_SUGGEST: usize = 26;
 const ID_ADDRESS: usize = 27;
+const ID_STYLES: usize = 28;
 
 const QUERY_CARD: [i32; 4] = [12, 48, 308, 82];
 const ROW: i32 = 44;
@@ -43,6 +44,8 @@ const SLOW_AFTER_MS: u128 = 3_000;
 const GIVE_UP_MS: u128 = 15_000;
 const BUSY_LINE: [i32; 4] = [12, 87, 308, 89];
 const LIST_AREA: [i32; 4] = [12, 148, 308, 472];
+/// Under the styles, which stand above the suggestions.
+const SHORT_LIST: [i32; 4] = [12, 180, 308, 472];
 
 /// What a search brought back.
 struct Answer {
@@ -176,8 +179,18 @@ fn paint_waiting(dc: HDC) {
     let at = panel::animates().then_some((ms % 1200) as f32 / 1200.0);
     panel::draw_busy(dc, BUSY_LINE, at);
     if app(|a| a.results.is_empty()) {
-        panel::draw_skeleton(dc, LIST_AREA, ROW);
+        let area = if suggesting(app(|a| a.search)) {
+            SHORT_LIST
+        } else {
+            LIST_AREA
+        };
+        panel::draw_skeleton(dc, area, ROW);
     }
+}
+
+/// Whether the page is where the suggestions show.
+fn suggesting(hwnd: HWND) -> bool {
+    query(hwnd).is_empty() && !POPULAR.get()
 }
 
 /// The two buttons under the box are tabs while it is empty, and a country filter for a search.
@@ -196,11 +209,25 @@ fn show_tabs(hwnd: HWND) {
         panel::repaint(control(hwnd, button), None);
     }
     // Suggestions are asked for where they would show, in place of the list.
-    let ask = empty && !POPULAR.get() && !app(|a| a.settings.suggest);
+    let (here, settings) = (suggesting(hwnd), app(|a| a.settings));
+    let ask = here && !settings.suggests();
+    let styles = control(hwnd, ID_STYLES);
+    let names = settings.style_names();
+    if settings.taste().by_hand() {
+        panel::set_text(styles, &lang::with(lang::LOVED_STYLES, &names.join(", ")));
+    } else {
+        panel::set_text(styles, lang::t(lang::CHOOSE_STYLES));
+    }
+    panel::repaint(styles, None);
+    panel::move_to(
+        control(hwnd, ID_LIST),
+        if here { SHORT_LIST } else { LIST_AREA },
+    );
     let shown = |on: bool| if on { SW_SHOWNA } else { SW_HIDE };
     // SAFETY: shows or hides our own controls.
     unsafe {
         let _ = ShowWindow(control(hwnd, ID_SUGGEST), shown(ask));
+        let _ = ShowWindow(styles, shown(here));
         let _ = ShowWindow(control(hwnd, ID_LIST), shown(!ask));
         let _ = ShowWindow(control(hwnd, ID_HOME), shown(empty || !home.is_empty()));
     }
@@ -222,12 +249,12 @@ fn start_search(hwnd: HWND) {
         String::new()
     };
     show_tabs(hwnd);
-    let suggesting = query.is_empty() && !POPULAR.get();
+    let suggesting = suggesting(hwnd);
     let settings = app(|a| a.settings);
     let entered = ENTERED.with_borrow(|e| *e == query);
     // Also drops the answer of a search that is still on its way.
     let id = SEARCH_ID.fetch_add(1, SeqCst) + 1;
-    if suggesting && !settings.suggest {
+    if suggesting && !settings.suggests() {
         app(|a| a.results.clear());
         panel::set_rows(control(hwnd, ID_LIST), &[]);
         end_wait(hwnd);
@@ -437,7 +464,7 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
             let on = chosen.get() == (item.CtlID as usize == ID_HOME);
             panel::draw_button(item, "", true, panel::Look::Choice(on));
         }
-        ID_SUGGEST => panel::draw_button(item, "", true, panel::Look::Choice(true)),
+        ID_SUGGEST | ID_STYLES => panel::draw_button(item, "", true, panel::Look::Choice(true)),
         ID_ADDRESS => panel::draw_button(item, "\u{E710}", true, panel::Look::Pill),
         _ => panel::draw_button(item, "\u{E72B}", false, panel::Look::Plain),
     }
@@ -450,7 +477,7 @@ extern "system" fn search_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             // SAFETY: plain query of this thread's focus.
             let focus = unsafe { GetFocus() };
             let list = control(hwnd, ID_LIST);
-            let buttons = [ID_BACK, ID_ADDRESS, ID_ALL, ID_HOME, ID_SUGGEST];
+            let buttons = [ID_BACK, ID_ADDRESS, ID_ALL, ID_HOME, ID_SUGGEST, ID_STYLES];
             match id {
                 // Enter lands here too: act on whatever has the focus.
                 ID_ENTER if focus == list => listen(hwnd),
@@ -490,6 +517,10 @@ extern "system" fn search_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                 ID_ADD => add(hwnd),
                 ID_SUGGEST if code == BN_CLICKED => {
                     settings::allow_suggestions();
+                    start_search(hwnd);
+                }
+                ID_STYLES if code == BN_CLICKED => {
+                    settings::pick_styles(hwnd, control(hwnd, ID_STYLES));
                     start_search(hwnd);
                 }
                 ID_ADDRESS if code == BN_CLICKED => {
@@ -581,6 +612,13 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 ID_STATUS,
                 panel::LABEL,
                 [14, 124, 308, 144],
+            ),
+            (
+                w!("BUTTON"),
+                w!(""),
+                ID_STYLES,
+                panel::BUTTON,
+                [12, 148, 308, 176],
             ),
             (w!("LISTBOX"), w!("Sonuçlar"), ID_LIST, list, LIST_AREA),
             (

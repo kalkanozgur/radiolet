@@ -1,9 +1,9 @@
 //! The flyout above the tray icon. Native controls, owner-drawn to match the Windows theme,
 //! so keyboard use, scrolling and screen reader names come from Windows.
 use crate::{
-    App, CMD_DISCOVER, CMD_EDIT, CMD_HISTORY, CMD_LIKE, CMD_QUIT, CMD_SEARCH, CMD_SETTINGS,
-    CMD_SONG, CMD_STATION, CMD_TOGGLE, app, command, control, edit, history, lang, lock, logos,
-    marquee, search, settings,
+    App, CMD_DISCOVER, CMD_EDIT, CMD_HISTORY, CMD_KEEP, CMD_LIKE, CMD_NEVER, CMD_QUIT, CMD_SEARCH,
+    CMD_SETTINGS, CMD_SONG, CMD_STATION, CMD_TOGGLE, app, command, control, edit, history, lang,
+    lock, logos, marquee, search, settings,
     share::{self, Kind},
     stations, titles,
 };
@@ -39,6 +39,9 @@ const WIDTH: i32 = 320;
 const HEIGHT: i32 = 480;
 /// What is playing, between the list and the buttons: the cover, then title, artist and station.
 const CARD: [i32; 4] = [0, 308, WIDTH, 372];
+const LIST_AREA: [i32; 4] = [12, 90, 308, 304];
+/// With the two answers to a station that is not in the list under it.
+const SHORT_LIST: [i32; 4] = [12, 90, 308, 266];
 const TILE: [i32; 4] = [12, 316, 60, 364];
 /// Title and artist; a click there looks the song up.
 pub const SONG_AREA: [i32; 4] = [70, 312, 268, 350];
@@ -399,8 +402,41 @@ pub fn repaint(hwnd: HWND, r: Option<&RECT>) {
     }
 }
 
+pub fn move_to(hwnd: HWND, area: [i32; 4]) {
+    let (r, flags) = (rect(area), SWP_NOZORDER | SWP_NOACTIVATE);
+    // SAFETY: moves our own control.
+    unsafe {
+        let (width, height) = (r.right - r.left, r.bottom - r.top);
+        let _ = SetWindowPos(hwnd, None, r.left, r.top, width, height, flags);
+    }
+}
+
+/// The two answers to a station that is not in the list, and the room for them.
+fn show_answers(panel: HWND) {
+    let (tried, refusable) = app(|a| {
+        let tried = a.tried();
+        let new = |t: &stations::Station| !a.unwanted.iter().any(|s| s.url == t.url);
+        // Only where there are suggestions.
+        let refusable = a.settings.suggests() && tried.as_ref().is_some_and(new);
+        (tried.is_some(), refusable)
+    });
+    let list = control(panel, ID_LIST);
+    for (id, on) in [(CMD_KEEP, tried), (CMD_NEVER, refusable)] {
+        let button = control(panel, id);
+        // SAFETY: shows or hides our own controls; the keyboard goes on from the list.
+        unsafe {
+            if !on && GetFocus() == button {
+                let _ = SetFocus(Some(list));
+            }
+            let _ = ShowWindow(button, if on { SW_SHOWNA } else { SW_HIDE });
+        }
+    }
+    move_to(list, if tried { SHORT_LIST } else { LIST_AREA });
+}
+
 /// Brings the panel in line with the player. Must not be called from inside `app()`.
 pub fn refresh(panel: HWND) {
+    show_answers(panel);
     let ((line, state), playing, volume, muted, button, service, smart) = app(|a| {
         (
             a.card(),
@@ -528,7 +564,7 @@ pub fn reload_names() -> Vec<HSTRING> {
     app(|a| a.stations.iter().map(|s| HSTRING::from(&s.name)).collect())
 }
 
-fn fill_list(panel: HWND) {
+pub fn fill_list(panel: HWND) {
     let names = reload_names();
     set_rows(control(panel, ID_LIST), &names);
     let (stations, hwnd) = app(|a| (a.stations.clone(), a.hwnd.0 as isize));
@@ -1073,6 +1109,7 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
             let speaker = if muted { "\u{E74F}" } else { "\u{E767}" };
             draw_button(item, speaker, false, Look::Plain)
         }
+        CMD_KEEP | CMD_NEVER => draw_button(item, "", true, Look::Choice(true)),
         CMD_HISTORY => draw_button(item, "\u{E81C}", false, Look::Circle { main: false }),
         CMD_SONG => draw_tile(item),
         CMD_LIKE => {
@@ -1448,6 +1485,8 @@ extern "system" fn panel_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
                 | settings::CMD_MUTE
                 | CMD_HISTORY
                 | CMD_DISCOVER
+                | CMD_KEEP
+                | CMD_NEVER
                     if code == BN_CLICKED =>
                 {
                     command(id)
@@ -1664,7 +1703,15 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 [276, 8, 308, 40],
             ),
             (w!("BUTTON"), w!(""), CMD_SEARCH, BUTTON, [12, 48, 308, 82]),
-            (w!("LISTBOX"), w!(""), ID_LIST, LIST, [12, 90, 308, 304]),
+            (w!("LISTBOX"), w!(""), ID_LIST, LIST, LIST_AREA),
+            (w!("BUTTON"), w!(""), CMD_KEEP, BUTTON, [12, 270, 158, 302]),
+            (
+                w!("BUTTON"),
+                w!(""),
+                CMD_NEVER,
+                BUTTON,
+                [162, 270, 308, 302],
+            ),
             (w!("BUTTON"), w!(""), CMD_SONG, BUTTON, TILE),
             (w!("STATIC"), w!(""), ID_STATUS, LABEL, [70, 313, 268, 333]),
             (w!("STATIC"), w!(""), ID_ARTIST, LABEL, [70, 333, 268, 350]),
@@ -1757,6 +1804,8 @@ pub fn relabel(panel: HWND) {
         (ID_VOLUME, lang::VOLUME),
         (settings::CMD_PREVIOUS, lang::PREVIOUS),
         (CMD_DISCOVER, lang::DISCOVER),
+        (CMD_KEEP, lang::KEEP),
+        (CMD_NEVER, lang::NEVER),
         (CMD_HISTORY, lang::HISTORY),
     ] {
         set_text(control(panel, id), lang::t(text));
@@ -1772,6 +1821,13 @@ impl App {
             self.options,
             self.history,
         ]
+    }
+
+    /// The station on air that is not in the list.
+    pub fn tried(&self) -> Option<stations::Station> {
+        let on = self.current.as_ref().filter(|_| self.playing)?;
+        let listed = self.stations.iter().any(|s| s.url == on.url);
+        (!listed).then(|| on.clone())
     }
 
     pub fn is_current(&self, s: &stations::Station) -> bool {

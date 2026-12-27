@@ -36,7 +36,7 @@ $null = New-Item -ItemType Directory -Force "$Out\appdata\radiolet"
 $Exe = (Copy-Item $Exe "$Out\radiolet-e2e.exe" -PassThru).FullName # Windows lists media sessions by file name
 $env:APPDATA = "$Out\appdata"; $list = "$Out\appdata\radiolet\stations.txt"; $log = "$Out\server.log"
 Remove-Item $list, $log -ErrorAction SilentlyContinue
-Set-Content "$Out\appdata\radiolet\settings.txt" "update_check=0`nlanguage=2`nguide=1" # Turkish, as the checks read it # no release note
+Set-Content "$Out\appdata\radiolet\settings.txt" "update_check=0`nlanguage=2`nguide=2" # Turkish, as the checks read it # no release note
 $script:failed = 0
 [void][U]::SetProcessDPIAware() # else the screenshot is cropped on scaled displays
 function Check($name, $ok, $info) { if (-not $ok) { $script:failed++ }; "$(if ($ok) {'PASS'} else {'FAIL'})  $name  $info" }
@@ -132,11 +132,17 @@ try {
   function Row($row) { [void][U]::SendMessage($rows, 0x186, [IntPtr]$row, [NullString]::Value); Command $options 1; Start-Sleep -Milliseconds 400 }
   function Current { @(Get-Content "$Out\appdata\radiolet\state.txt")[1] }
   function Discovered($id) { $before = Current; Command $main $id; foreach ($i in 1..32) { Start-Sleep -Milliseconds 500; if ((Current) -ne $before) { break } }; $now = Current; if ($now -ne $before -and -not (Select-String -Path $list -SimpleMatch $now -Quiet)) { $now } }
-  Command $main 23; Start-Sleep -Milliseconds 600; Check 'without suggestions the compass opens the page that offers them' ([U]::IsWindowVisible([U]::GetDlgItem($search, 26))); Command $search 2; Start-Sleep -Milliseconds 500
+  Command $main 23; Start-Sleep -Milliseconds 600; Check 'without suggestions the compass opens the page that offers them' ([U]::IsWindowVisible([U]::GetDlgItem($search, 26))); $got = [U]::Text([U]::GetDlgItem($search, 28)); Check 'and the styles to choose from' ([U]::IsWindowVisible([U]::GetDlgItem($search, 28)) -and $got -eq 'Sevdiğin tarzları seç') $got; Screenshot $search search-styles; Command $search 2; Start-Sleep -Milliseconds 500
   Command $main 15; Start-Sleep -Milliseconds 500; Row 14; $got = (Get-Content $settings) -match '^(smart_next|suggestions)='; Check 'Smart Next turns the listening history on' ("$got" -eq 'suggestions=1 smart_next=1') "$got"; Screenshot $options settings-discovery
   Command $options 2; Start-Sleep -Milliseconds 500; $got = Discovered 23; Check 'the compass plays a station that is not in the list' $got "$got, $(Status)"; Screenshot $panel panel-discovered
   $got = Discovered 17; Check 'next goes on to another suggestion' $got "$got, $(Status)"; Screenshot $panel panel-smart
+  function Answers { "$([U]::IsWindowVisible([U]::GetDlgItem($panel, 24))) $([U]::IsWindowVisible([U]::GetDlgItem($panel, 25)))" }
+  $got = Answers; Check 'a station outside the list can be kept or refused' ($got -eq 'True True') $got
+  $refused = Current; $got = Discovered 25; Check 'refusing goes on and is remembered' ($got -and (Select-String -Path "$Out\appdata\radiolet\unwanted.txt" -SimpleMatch $refused -Quiet)) "$refused, then $got"
+  $kept = Current; Command $main 24; Start-Sleep -Milliseconds 500; $got = Answers; Check 'keeping writes it into the list' ($got -eq 'False False' -and (Select-String -Path $list -SimpleMatch $kept -Quiet)) "$kept, buttons $got"
   Command $main 15; Start-Sleep -Milliseconds 500; Row 11; $got = (Get-Content $settings) -match '^(smart_next|suggestions)='; Check 'without the history Smart Next is off' ("$got" -eq 'suggestions=0 smart_next=0') "$got"
+  $got = [int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value); Check 'the settings show the refused ones' ($got -eq 20) "$got rows"
+  [void][U]::SendMessage($rows, 0x186, [IntPtr]19, [NullString]::Value); Start-Sleep -Milliseconds 300; Screenshot $options settings-refused
   Command $options 2; Start-Sleep -Milliseconds 400; Command $main 11; Start-Sleep -Milliseconds 300; [void][U]::SendMessage($text, 0xC, [IntPtr]0, 'haber'); Command $search 1; Start-Sleep 8
   Check 'Enter looks for the genre too' ([U]::Text([U]::GetDlgItem($search, 23)) -match 'tıkla') ([U]::Text([U]::GetDlgItem($search, 23))); Screenshot $search search-genre
   Command $search 2; Start-Sleep -Milliseconds 500; Command $main 1000
@@ -172,7 +178,7 @@ try {
   Command $main 13; Check 'quits cleanly' ($app.WaitForExit(4000) -and $app.ExitCode -eq 0)
 
   Set-Content $list ("Drop | http://127.0.0.1:18099/drop`nLive | http://127.0.0.1:18099/live`nDead | http://127.0.0.1:1/x`n" + (1..12 | ForEach-Object { "Uzun listede çok uzun adlı istasyon $_ | http://127.0.0.1:1/$_`n" }) + "Titled | http://127.0.0.1:18099/titled`n")
-  $file = "$Out\appdata\radiolet\settings.txt"; Set-Content $file ((Get-Content $file) -replace 'guide=1', 'guide=0')
+  $file = "$Out\appdata\radiolet\settings.txt"; Set-Content $file ((Get-Content $file) -replace 'guide=2', 'guide=0')
   $app = Start-Process $Exe -PassThru; Start-Sleep 1; $main = [U]::Find($app.Id, 'Radiolet')
   Command $main 1000; Start-Sleep 20
   Command $main 1001; $peak = Peak 5; Command $main 10; Start-Sleep 3

@@ -3,9 +3,9 @@ import { exportFavorites } from './spotify-ui.js';
 import { load as loadCore } from './core.js';
 import { setLanguage, t } from './i18n.js';
 import { heard as addHeard, searchWords, shareLink, sharedFavorites, sharedItem, toggled } from './logic.js';
-import { directory, discoverStations, facts } from './net.js';
+import { COVERS, directory, discoverStations, findFacts } from './net.js';
 import { createPlayer } from './player.js';
-import { best, DEFAULT_INFO, KEPT_DAYS, ENOUGH_MINUTES, favoriteVotes, info, liked, nextPick, priorityProfile, profile, record, seeds, STYLES, today } from './suggest.js';
+import { best, chosenStyles, DEFAULT_INFO, KEPT_DAYS, ENOUGH_MINUTES, favoriteVotes, info, liked, MOST_STYLES, nextPick, priorityProfile, profile, record, seeds, STYLES, today } from './suggest.js';
 import { arrows, ask, choose, element, icon, menu, toast } from './ui.js';
 
 // Same order as the Windows app; `settings.service` is a position in this list.
@@ -53,7 +53,7 @@ if (asked !== null) write('tv', asked === '1');
 const tv = read('tv', false) === true;
 if (tv) {
   document.documentElement.dataset.tv = '';
-  $('list').before($('card'), $('keep'));
+  $('list').before($('card'), $('verdict'));
   $('hint').textContent = 'Düzenlemek için OK’e uzun bas'; // translated with the page
 }
 
@@ -65,6 +65,15 @@ document.documentElement.lang = setLanguage(settings.lang, navigator.language);
 translatePage();
 const saved = { last: '', volume: 100, volumes: {}, ...read('state', {}) };
 const logos = read('logos', {});
+/** Of `STYLES`, in the same order. */
+const STYLE_NAMES = [
+  'Indie rock', 'Psikedelik pop', 'Alternatif rock', 'Elektronik', 'Klasik rock', 'Dream pop', 'Pop', 'Rock', 'Metal', 'Caz', 'Blues', 'Klasik müzik',
+  'Hip hop', 'R&B', 'Soul', 'House', 'Ambient', 'Reggae', 'Latin', 'Folk', 'Eski şarkılar', 'Türkçe pop', 'Arabesk', 'Türkü',
+].map((name) => t(name));
+const styleNames = () => STYLES.map((tag, i) => settings.styles.includes(tag) && STYLE_NAMES[i]).filter(Boolean).join(', ');
+const byHand = () => chosenStyles(settings).length > 0;
+/** Styles picked by hand need nothing of what was heard. */
+const suggests = () => settings.listening || byHand();
 
 /** The page is written in Turkish; its texts and labels are changed where they stand. */
 function translatePage() {
@@ -150,7 +159,7 @@ function cancelDiscovery() {
 
 /** Plays a suggestion; `otherwise` is told why there is none. */
 async function discover(otherwise = toast) {
-  if (!settings.listening) return open('search');
+  if (!suggests()) return open('search');
   if (discovery) return;
   const skipped = player.quickSkip();
   discovery = new AbortController();
@@ -263,7 +272,10 @@ function showPlayer() {
   }
   $('card').classList.toggle('on', playing());
   $('sleep').hidden = !playing();
-  $('keep').hidden = !unlisted();
+  const tried = unlisted();
+  $('keep').hidden = !tried;
+  // Only where there are suggestions; a television has no room for it.
+  $('never').hidden = tv || !tried || !suggests() || read('unwanted', []).some((s) => s.url === tried.url);
   setIcon($('toggle'), playing() ? 'stop' : 'play', playing() ? t('Durdur') : t('Çal'));
   document.title = song ? `${song} · RadioLet` : 'RadioLet';
   for (const row of $('list').querySelectorAll('.row')) {
@@ -298,24 +310,40 @@ async function newSong({ station, song, cover }) {
   }
   if (settings.keep) write('history', addHeard(read('history', []), { when: now(), station: station.name, song }));
   renderSongs();
-  const more = settings.cover && song.includes(' - ') ? await facts(song).catch(() => ({})) : {};
-  if (more.cover) player.setCover(song, more.cover);
-  const picture = more.cover || cover;
-  if ((more.facts || picture) && settings.keep) {
-    const all = read('history', []);
-    const last = all.findLast((h) => h.song === song);
-    if (last) {
-      Object.assign(last, { facts: more.facts, cover: picture });
-      write('history', all);
-      renderSongs();
-    }
-  }
+  const known = settings.keep ? read('history', []).findLast((h) => h.song === song) : null;
+  // What was found before is there at once; older versions kept covers of another service.
+  const kept = settings.cover && known?.cover?.startsWith(COVERS) ? known.cover : '';
+  if (kept) player.setCover(song, kept);
+  else if (cover) remember(song, { cover });
+  await notify(station, song, cover || kept);
+  if (!settings.cover || ((kept || cover) && known?.facts)) return;
+  await findFacts(song, () => player.state.song === song, ({ cover: found, facts }) => {
+    if (found) player.setCover(song, found);
+    remember(song, { facts, cover: found || cover });
+    if (found && !cover) notify(station, song, found, true);
+  }).catch(() => {}); // Asked again when the song is heard again.
+}
+
+/** Adds what was found out about a song to its line in the history. */
+function remember(song, more) {
+  if (!settings.keep) return;
+  const all = read('history', []);
+  const last = all.findLast((h) => h.song === song);
+  if (!last) return;
+  for (const [key, value] of Object.entries(more)) if (value) last[key] = value;
+  write('history', all);
+  renderSongs();
+}
+
+/** The song as a notification; `again` only puts the cover on one that is still there. */
+async function notify(station, song, picture, again = false) {
   if (player.state.song !== song || !settings.notify || globalThis.Notification?.permission !== 'granted') return;
   const worker = await navigator.serviceWorker?.ready;
   if (!worker || player.state.song !== song) return;
+  if (again && !(await worker.getNotifications({ tag: 'song' })).length) return;
   await worker.showNotification(song, {
     body: station.name,
-    icon: cover || more.cover || logos[station.url] || 'icon.svg',
+    icon: picture || logos[station.url] || 'icon.svg',
     tag: 'song',
     silent: true,
     data: { song, station: station.name, search: searchUrl(song) },
@@ -479,6 +507,9 @@ async function search(focus = false, shared = false) {
   if (focus) submitted = query;
   showTabs();
   $('by-address').hidden = Boolean(query);
+  // A television has the styles in its settings.
+  $('styles').hidden = tv || Boolean(query) || popular;
+  $('styles').textContent = byHand() ? t('Sevdiğin tarzlar: {}', styleNames()) : t('Sevdiğin tarzları seç');
   if (!shared && [...query].length === 1 && submitted !== query) {
     $('allow').hidden = true;
     show([]);
@@ -488,7 +519,7 @@ async function search(focus = false, shared = false) {
   searching = new AbortController();
   const { signal } = searching;
   // Suggestions are asked for where they would show.
-  const off = !query && !popular && !settings.listening;
+  const off = !query && !popular && !suggests();
   $('allow').hidden = !off;
   if (off) {
     show([]);
@@ -529,6 +560,7 @@ async function answerTo(query, signal) {
   if (popular) return { found: await net.popular(country, signal), line: t('En çok dinlenenler') };
   const { found, tags, enough } = await picks(signal);
   if (!found.length) return { found, line: t('Henüz öneri çıkmadı; biraz dinle.') };
+  if (byHand()) return { found, line: t('Sevdiğin tarzlara göre') };
   return { found, line: enough ? t('Öneri türleri: {}', tags) : t('Listendeki istasyonlara göre: {}', tags) };
 }
 
@@ -607,7 +639,9 @@ async function picks(signal) {
   const enough = log.reduce((sum, l) => sum + l.minutes, 0) >= ENOUGH_MINUTES;
   const heard = enough ? liked(log, day) : listed.map((s) => [s.url, 1]);
   const what = known();
-  for (const [url] of heard.slice(0, 5)) {
+  const chosen = chosenStyles(settings);
+  // Styles picked by hand need nothing known about the stations.
+  for (const [url] of chosen.length ? [] : heard.slice(0, 5)) {
     const station = listed.find((s) => s.url === url);
     if (!station || what[url]?.tags.length || described.has(url)) continue;
     const found = await net.describe(station, country, signal).catch(() => undefined);
@@ -619,13 +653,12 @@ async function picks(signal) {
   const base = weighted.length ? weighted : profile(listed.map((s) => [s.url, 1]), what);
   const history = settings.keep ? read('history', []) : [];
   const shares = priorityProfile(base, history, favorites, day, settings, player.state.song, what[current()?.url]?.tags ?? []);
-  const manual = settings.priority === 'preferences' && settings.styles.length > 0;
   const genres = seeds(shares, settings);
-  const key = JSON.stringify([country, manual, ...genres]);
+  const key = JSON.stringify([country, chosen.length > 0, ...genres]);
   // Only cache directory candidates. Minutes, favorites and saved stations can change at any time.
   let pool = lastPicks?.key === key && Date.now() - lastPicks.at < 6 * 3_600_000 ? lastPicks.pool : null;
   if (!pool) {
-    const asked = manual ? genres.map((tag) => net.tagged(tag, '', signal)) :
+    const asked = chosen.length ? genres.map((tag) => net.tagged(tag, '', signal)) :
       genres.flatMap((tag) => [net.tagged(tag, null, signal), ...(country ? [net.tagged(tag, country, signal)] : [])]);
     const answers = await Promise.allSettled(asked);
     signal.throwIfAborted();
@@ -634,7 +667,7 @@ async function picks(signal) {
     if (pool.length && answers.every((a) => a.status === 'fulfilled')) lastPicks = { key, at: Date.now(), pool };
   }
   const recent = settings.reduceRepeats ? recentPicks.slice(0, 3).map((p) => p.url) : [];
-  const found = best(pool, shares, listed, country, recent).map((row) => {
+  const found = best(pool, shares, [...listed, ...read('unwanted', [])], country, recent, chosen).map((row) => {
     const match = shares.find(([tag]) => row.info.tags.includes(tag));
     return match ? { ...row, detail: [t('Eşleşme: {}', match[0]), row.detail].filter(Boolean).join(' · ') } : row;
   });
@@ -885,12 +918,24 @@ function setListening(on) {
 }
 
 async function pickStyles() {
-  const chosen = await choose(t('Müzik tarzları'), STYLES.map((tag) => [tag, tag]), settings.styles);
-  if (!chosen) return;
+  const options = STYLES.map((tag, i) => [tag, STYLE_NAMES[i]]).sort(([, a], [, b]) => a.localeCompare(b, document.documentElement.lang));
+  const chosen = await choose(t('Sevdiğin tarzlar (en çok {})', MOST_STYLES), options, settings.styles, MOST_STYLES);
+  if (!chosen) return false;
   settings.styles = chosen;
   if (chosen.length) settings.priority = 'preferences';
+  else if (settings.priority === 'preferences') settings.priority = 'smart';
   cancelDiscovery();
   applySettings();
+  renderSettings();
+  return true;
+}
+
+/** Those whose mark is taken away may be suggested again. */
+async function pickUnwanted() {
+  const all = read('unwanted', []);
+  const still = await choose(t('Önerilmeyenler'), all.map((s) => [s.url, s.name]), all.map((s) => s.url));
+  if (!still) return;
+  write('unwanted', all.filter((s) => still.includes(s.url)));
   renderSettings();
 }
 
@@ -901,8 +946,12 @@ function renderSettings() {
     cancelDiscovery();
   });
   const note = (words) => element('p', { className: 'caption' }, words);
-  const styles = optionRow(t('Müzik tarzları'), element('b', {}, settings.styles.join(', ') || t('Seçilmedi')), pickStyles);
-  styles.setAttribute('aria-haspopup', 'dialog');
+  const listRow = (name, value, run) => {
+    const row = optionRow(name, element('b', {}, value), run);
+    row.setAttribute('aria-haspopup', 'dialog');
+    return row;
+  };
+  const unwanted = read('unwanted', []).length;
   const groups = [
     [t('Genel'), [
       choiceRow(t('Tema'), [['', t('Sistem')], ['dark', t('Koyu')], ['light', t('Açık')], ['amoled', 'AMOLED']], settings.theme, (value) => (settings.theme = value)),
@@ -925,7 +974,7 @@ function renderSettings() {
       // A television has nothing to search with.
       ...(tv ? [] : [choiceRow(t('Şarkı arama servisi'), SERVICES.map(([name], i) => [i, name]), settings.service, (value) => (settings.service = value))]),
       flip('cover', t('Kapak, şarkı ve sanatçı bilgisi')),
-      note(t('Şarkı adını ve Enter ile aradığını iTunes’a, aradığını MusicBrainz’e de gönderir.')),
+      note(t('Şarkı adını MusicBrainz’e, Enter ile aradığını iTunes ve MusicBrainz’e gönderir. Kapaklar Cover Art Archive’dan gelir.')),
       // Switching a history off also deletes it.
       switchRow(t('Şarkı geçmişi tut'), settings.keep, (on) => {
         settings.keep = on;
@@ -945,9 +994,10 @@ function renderSettings() {
         cancelDiscovery();
         if (value === 'preferences' && !settings.styles.length) pickStyles();
       }),
-      styles,
+      listRow(t('Sevdiğin tarzlar'), styleNames() || t('Seçilmedi'), pickStyles),
       flip('boostFavorites', t('Favori sanatçıları öne çıkar')),
       flip('reduceRepeats', t('Tekrarı azalt')),
+      ...(unwanted ? [listRow(t('Önerilmeyenler'), String(unwanted), pickUnwanted)] : []),
     ]],
     [t('İstasyon listesi'), [
       optionRow(t('Listeyi içe aktar'), element('b', {}, 'stations.txt'), () => $('file').click()),
@@ -1033,6 +1083,15 @@ $('keep').onclick = () => {
   showPlayer();
   focusStation(station.url);
 };
+/** Goes on to another suggestion, and this one does not come back until the settings say so. */
+$('never').onclick = () => {
+  const { name, url } = unlisted();
+  write('unwanted', [...read('unwanted', []), { name, url }]);
+  toast(t('{} bir daha önerilmeyecek. Ayarlar > Keşif bunu geri alır.', name));
+  showPlayer();
+  discover();
+};
+$('styles').onclick = async () => (await pickStyles()) && search();
 $('first').onclick = () => chooseTab(false);
 $('second').onclick = () => chooseTab(true);
 $('allow').onclick = () => {
@@ -1132,7 +1191,7 @@ route();
 // Nothing is new to who has just come.
 if (read('state', null) === null) $('guide-new').before($('guide-how'));
 // One more whenever its texts tell about something new: then the page opens by itself, once. A shared link has its own question.
-const GUIDE = 1;
+const GUIDE = 2;
 if (!location.hash && read('guide', 0) < GUIDE) {
   write('guide', GUIDE);
   open('guide');

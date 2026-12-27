@@ -106,6 +106,13 @@ fn described(text: &str, song: &str, facts: &str) -> Option<String> {
     Some(written(&all))
 }
 
+/// Genre and year of a song in the history, if they were found.
+pub fn facts_of(song: &str) -> String {
+    let (key, all) = (same_as(song), songs());
+    let known = all.into_iter().rev().find(|h| same_as(&h.song) == key);
+    known.map(|h| h.facts).unwrap_or_default()
+}
+
 pub fn describe(song: &str, facts: &str) {
     let old = fs::read_to_string(path()).unwrap_or_default();
     // The history keeps the song with its control characters turned into spaces.
@@ -168,12 +175,12 @@ fn prune_covers(dir: &std::path::Path, songs: &[String]) {
 }
 
 /// Keeps the song's cover for its row on this page.
-pub fn keep_cover(song: &str, picture: &std::path::Path) {
+pub fn keep_cover(song: &str, picture: &[u8]) {
     let dir = covers();
     let _ = fs::create_dir_all(&dir);
     prune_covers(&dir, &kept_songs());
     // Without it the row shows the station's letter.
-    let _ = fs::copy(picture, cover_in(&dir, song));
+    let _ = fs::write(cover_in(&dir, song), picture);
 }
 
 fn read(file: std::path::PathBuf) -> Vec<Heard> {

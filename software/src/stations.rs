@@ -162,6 +162,20 @@ pub fn save_info(info: &HashMap<String, Info>) {
     let _ = fs::write(dir().join("info.txt"), text);
 }
 
+fn unwanted_path() -> PathBuf {
+    dir().join("unwanted.txt")
+}
+
+/// The stations never to be suggested again, written as in the list.
+pub fn load_unwanted() -> Vec<Station> {
+    parse(&fs::read_to_string(unwanted_path()).unwrap_or_default())
+}
+
+pub fn save_unwanted(all: &[Station]) {
+    // Without it one of them may be suggested again, so a failed write is ignored.
+    let _ = fs::write(unwanted_path(), all.iter().map(to_line).collect::<String>());
+}
+
 /// What to append to the list's text for a new station; none when its address is there already.
 pub fn appended(text: &str, s: &Station) -> Option<String> {
     if parse(text).iter().any(|x| x.url == s.url) {
