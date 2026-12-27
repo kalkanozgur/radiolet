@@ -24,7 +24,7 @@
 ## 2. Windows
 1. `e2e.ps1` "back returns from search to the panel" 600 ms sabit bekliyor; pencere durumunu 3 sn'ye kadar yoklasın, kalırsa öndeki pencerenin adını yazsın. Sebep kanıtlanmadı: yine kalırsa uygulamada aranır.
    - Yapıldı: 50 ms'de bir bakar, öndeki programın adını yazar.
-2. Tam e2e, arka arkaya 2 temiz koşu. İlki 2026-12-27'de 72/72.
+2. Tam e2e, arka arkaya 2 temiz koşu. ✓ 2026-12-28'de 0.3.1 ile iki kez 87/87.
 3. `soak.ps1` ile 8 saat çalma (önceki kayıtta yalnız 1 sa 46 dk ses vardı). Eski `soak.local.csv` silinmez, kenara alınır.
 - **Bitti sayılır:** 2/2 temiz koşu; 8 saatte çökme yok, özel bellek ≤ 30 MB ve sürekli artmıyor.
 
