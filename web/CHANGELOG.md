@@ -7,6 +7,7 @@ Adres: https://kalkanozgur.github.io/radiolet/. `main`e giren kendiliğinden yay
 - Paylaş penceresinde kapaklı bir resim: kapak (yoksa istasyonun logosu), şarkı, sanatçı, istasyon. Adlar ve bağlantıyla birlikte gönderilir veya kopyalanır.
 - Paylaşılan bağlantı önce uygulamayı açar: Windows'ta Chrome ve Edge RadioLet'i sorar (Windows'un 0.3.1'i gerekir), Android'de bağlantıyı tarayıcı tuttuysa "Uygulamada aç" çıkar. Uygulama yoksa web'de kalır; onaylamadan bir şey çalmaz.
 - Kapak, tarz ve yıl artık MusicBrainz ve Cover Art Archive'dan gelir (iTunes ve Deezer yerine); servis yoğunken birkaç saniye sonra gelebilir.
+- Düzeltme: RadioLet'i ilk kez paylaşılan bir bağlantıyla açan kişi, bağlantının sorusu yerine tanıtım sayfasını görüyordu.
 - "Yenilikler ve kullanım" sayfası: ilk açılışta ve metni yenilenince bir kez kendiliğinden açılır, sonra Hakkında'da durur.
 - Hakkında: "RadioLet'i paylaş" uygulamanın adresini verir; "Hata bildir veya öner" formu açar, göndermek sana kalır.
 - Gizlilik: adresinde parola veya anahtar olan ya da ev ağındaki istasyonun adresi, türü ve logosu aranırken dışarı gönderilmez; yalnız adıyla sorulur.

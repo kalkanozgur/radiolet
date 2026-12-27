@@ -1227,12 +1227,13 @@ audio.volume = 0.5;
 $('volume-row').hidden = audio.volume !== 0.5;
 setVolume(saved.volumes[saved.last] ?? saved.volume, false);
 renderList();
+const cameTo = location.hash; // `route` takes a shared link out of the address
 route();
 // Nothing is new to who has just come.
 if (read('state', null) === null) $('guide-new').before($('guide-how'));
 // One more whenever its texts tell about something new: then the page opens by itself, once. A shared link has its own question.
 const GUIDE = 2;
-if (!location.hash && read('guide', 0) < GUIDE) {
+if (!cameTo && read('guide', 0) < GUIDE) {
   write('guide', GUIDE);
   open('guide');
 }

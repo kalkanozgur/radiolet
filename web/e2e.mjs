@@ -227,6 +227,8 @@ const background = () => run('getComputedStyle(document.body).backgroundColor');
 try {
   await size(400, 860);
   const list = [['Bir', 'one'], ['İki', 'two'], ['Titled', 'titled']].map(([n, s]) => `${n} | ${stream(s)}`).join('\n');
+  await go(`${site}#station=Bir`);
+  if (part !== 'pages') check('who first comes by a link gets its question', (await run(`document.querySelector('#ask').open`)) && (await text('#question')).includes('Bir'), await run('location.hash'));
   await go(site);
   if (part !== 'pages') {
     check('the first visit tells how it is used', (await run('location.hash')) === '#guide' && (await text('#guide h2')) === 'Nasıl kullanılır' && (await fits()), await text('#guide h2'));
