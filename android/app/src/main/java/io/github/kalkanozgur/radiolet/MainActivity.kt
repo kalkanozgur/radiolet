@@ -390,7 +390,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
     /** Has the service play a suggestion, or with [orNext] the next station when there is none. */
     private fun discover(orNext: Boolean) {
         // Suggestions are switched on where they show.
-        if (!Settings.on(this, Settings.LISTENING)) return startActivity(Intent(this, SearchActivity::class.java))
+        if (!Settings.suggests(this)) return startActivity(Intent(this, SearchActivity::class.java))
         val button = findViewById<View>(if (orNext) R.id.next else R.id.discover)
         val answer = controller?.sendCustomCommand(DISCOVER, Bundle().apply { putBoolean(OR_NEXT, orNext) }) ?: return
         button.alpha = 0.4f

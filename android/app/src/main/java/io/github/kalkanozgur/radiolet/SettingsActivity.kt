@@ -56,36 +56,22 @@ class SettingsActivity : Page() {
         smart = switch(R.string.smart_next, Settings.SMART_NEXT) { on -> if (on) listening.isChecked = true }
         note(R.string.smart_next_note)
         val priorities = listOf(R.string.by_smart, R.string.by_artist, R.string.by_style, R.string.by_preferences).map(::getString)
-        lateinit var pickStyles: () -> Unit
+        lateinit var askStyles: () -> Unit
         val priority = choice(R.string.next_priority, priorities, { Settings.number(this, Settings.PRIORITY) }) {
             Settings.setNumber(this, Settings.PRIORITY, it)
-            if (it == Taste.PREFERENCES && Settings.number(this, Settings.STYLES) == 0) pickStyles()
+            if (it == Taste.PREFERENCES && Settings.number(this, Settings.STYLES) == 0) askStyles()
         }
-        val styles = row(getString(R.string.styles), styleNames()) { pickStyles() }
-        pickStyles = {
-            var chosen = Settings.number(this, Settings.STYLES)
-            AlertDialog.Builder(this)
-                .setTitle(R.string.styles)
-                .setMultiChoiceItems(Taste.STYLES.toTypedArray(), BooleanArray(Taste.STYLES.size) { chosen shr it and 1 == 1 }) { _, i, on ->
-                    chosen = if (on) chosen or (1 shl i) else chosen and (1 shl i).inv()
-                }
-                .setNegativeButton(R.string.cancel, null)
-                .setPositiveButton(R.string.save) { _, _ ->
-                    Settings.setNumber(this, Settings.STYLES, chosen)
-                    styles.text = styleNames()
-                    if (chosen != 0) {
-                        Settings.setNumber(this, Settings.PRIORITY, Taste.PREFERENCES)
-                        priority.text = priorities[Taste.PREFERENCES]
-                    }
-                }
-                .show()
+        fun chosenStyles() = styleNames().ifEmpty { getString(R.string.no_styles) }
+        val styles = row(getString(R.string.styles), chosenStyles()) { askStyles() }
+        askStyles = {
+            pickStyles {
+                styles.text = chosenStyles()
+                priority.text = priorities[Settings.number(this, Settings.PRIORITY)]
+            }
         }
         switch(R.string.boost_favorites, Settings.BOOST_FAVORITES)
         switch(R.string.reduce_repeats, Settings.REDUCE_REPEATS)
     }
-
-    private fun styleNames() = Taste.STYLES.filterIndexed { i, _ -> Settings.number(this, Settings.STYLES) shr i and 1 == 1 }
-        .joinToString(", ").ifEmpty { getString(R.string.no_styles) }
 
     /** A row that opens a list to pick from. */
     private fun choice(name: Int, names: List<String>, now: () -> Int, pick: (Int) -> Unit) =

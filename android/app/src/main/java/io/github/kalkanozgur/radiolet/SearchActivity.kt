@@ -44,6 +44,7 @@ class SearchActivity : Screen(), Player.Listener {
     private lateinit var first: Button
     private lateinit var second: Button
     private lateinit var allow: View
+    private lateinit var styles: Button
     private lateinit var byAddress: View
     private var searchId = 0
 
@@ -81,6 +82,8 @@ class SearchActivity : Screen(), Player.Listener {
         first = findViewById(R.id.first)
         second = findViewById(R.id.second)
         allow = findViewById(R.id.allow)
+        styles = findViewById(R.id.styles)
+        styles.setOnClickListener { pickStyles { search(false) } }
         byAddress = findViewById(R.id.by_address)
         byAddress.setOnClickListener { askStation(null) { add(Found(it, Info("", emptyList()))) } }
         list.adapter = rows
@@ -197,6 +200,10 @@ class SearchActivity : Screen(), Player.Listener {
         }
         second.visibility = if (empty || home.isNotEmpty()) View.VISIBLE else View.GONE
         byAddress.visibility = if (empty) View.VISIBLE else View.GONE
+        // A television has the styles in its settings.
+        styles.visibility = if (empty && !popular && !remote) View.VISIBLE else View.GONE
+        styles.text =
+            if (Settings.byHand(this)) getString(R.string.loved_styles, styleNames()) else getString(R.string.choose_styles)
         val chosen = if (empty) popular else homeOnly
         first.isActivated = !chosen
         second.isActivated = chosen
@@ -219,7 +226,7 @@ class SearchActivity : Screen(), Player.Listener {
         val country = country()
         val suggesting = words.isEmpty() && !popular
         // Suggestions are asked for where they would show.
-        val ask = suggesting && !Settings.on(this, Settings.LISTENING)
+        val ask = suggesting && !Settings.suggests(this)
         allow.visibility = if (ask) View.VISIBLE else View.GONE
         if (ask) {
             searchId++
@@ -257,8 +264,11 @@ class SearchActivity : Screen(), Player.Listener {
 
     private fun suggested(country: String, song: String, url: String?, heard: List<String>): Answer {
         val picks = Suggest.picks(this, country, song, url, heard)
-        val reason = if (picks.fromList) R.string.by_list else R.string.by_history
-        val line = if (picks.found.isEmpty()) getString(R.string.nothing_yet) else getString(reason, picks.liked)
+        val line = when {
+            picks.found.isEmpty() -> getString(R.string.nothing_yet)
+            Settings.byHand(this) -> getString(R.string.by_styles)
+            else -> getString(if (picks.fromList) R.string.by_list else R.string.by_history, picks.liked)
+        }
         return Answer(picks.found, line)
     }
 

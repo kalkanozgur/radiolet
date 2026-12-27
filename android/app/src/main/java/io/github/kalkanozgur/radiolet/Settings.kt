@@ -85,6 +85,11 @@ object Settings {
 
     fun set(context: Context, key: String, value: Boolean) = state(context).edit().putBoolean(key, value).apply()
 
+    /** Whether the styles picked by hand choose the suggestions; that needs no record of the listening. */
+    fun byHand(context: Context) = number(context, PRIORITY) == Taste.PREFERENCES && number(context, STYLES) != 0
+
+    fun suggests(context: Context) = on(context, LISTENING) || byHand(context)
+
     fun number(context: Context, key: String) = state(context).getInt(key, 0)
 
     fun setNumber(context: Context, key: String, value: Int) = state(context).edit().putInt(key, value).apply()

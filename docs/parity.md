@@ -8,6 +8,7 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 | Windows davranışı | Android | Web | iOS |
 |---|---|---|---|
 | Next önceliği ve tür tercihleri | ✓ Ayarlar > Keşif | ✓ Akıllı, Sanatçı, Tarz ve Tercihlerim | ○ |
+| "Sevdiğin tarzlar": 24 tarz, Önerilen sekmesinden seçim, dinleme kaydı gerekmez (Windows'ta yok, orada 6 tarz) | ✓ (TV: yalnız ayarlardan) | ○ 6 tarz | ○ |
 | Sağ tık (veya menü tuşu) istasyonun ve şarkının [paylaşım bağlantısını](decisions/ADR-0007-share-links-on-devices.md) kopyalar; gelen bağlantıyı açmaz | ◐ Paylaş menüsü; gelen bağlantı uygulamada açılır (TV: yalnız açar) | ✓ Kopyalar, paylaşır ve açar | ○ |
 | Favorilerden özel Spotify listesi | ◐ Favorileri web uygulamasına aktarır (TV: yok) | ✓ [Kurulum ve test](spotify.md) (TV: yok) | ○ |
 | Yerel sanatçı ve tür profili | ✓ | ✓ [Keşif kuralları](discovery.md) | ○ |

@@ -285,7 +285,9 @@ object Suggest {
         val enough = log.sumOf { it.minutes } >= ENOUGH_MINUTES
         val stations = if (enough) liked(log, today()) else listed.map { it.url to 1.0 }
         val info = info(context).toMutableMap()
-        for ((address, _) in stations.take(5)) {
+        val taste = taste(context)
+        // Styles picked by hand need nothing known about the stations.
+        for ((address, _) in if (taste.byHand) emptyList() else stations.take(5)) {
             val station = listed.find { it.url == address } ?: continue
             if (!info[address]?.tags.isNullOrEmpty() || address in described) continue
             try {
@@ -302,7 +304,6 @@ object Suggest {
         val artists = if (Settings.on(context, Settings.ARTISTS)) Artists.profile(context) else emptyList()
         val weighted = blend(artists, profile(stations, info))
         val base = weighted.ifEmpty { profile(listed.map { it.url to 1.0 }, info) }
-        val taste = taste(context)
         val history = if (Settings.on(context, Settings.SONG_HISTORY)) songs else emptyList()
         val shares = taste.shares(base, history, favorites, today(), song, info[url]?.tags.orEmpty())
         val seeds = taste.seeds(shares)
