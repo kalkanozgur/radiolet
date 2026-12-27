@@ -22,5 +22,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="12dp"
+        android:gravity="end"
+        android:maxWidth="200dp"
         android:textColor="@color/accent" />
 </LinearLayout>

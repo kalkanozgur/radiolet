@@ -1,0 +1,506 @@
+// End-to-end check of the web app in a real Chrome, with the steps of software/tests/e2e.ps1:
+// mouse and keys only, muted, own profile. The stations and the directory are stand-ins, so it
+// needs no network and sends nothing anywhere.
+// Usage: node web/e2e.mjs [folder for screenshots] [air | pages]; the two parts can run side by side.
+// CHROME names another browser.
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const out = resolve(process.argv[2] ?? mkdtempSync(join(tmpdir(), 'radiolet-web-')));
+const part = process.argv[3];
+mkdirSync(out, { recursive: true });
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+let failed = 0;
+let passed = 0;
+function check(name, ok, info = '') {
+  ok ? passed++ : failed++;
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}  ${info}`);
+}
+
+// --- the app's files and the stations ---
+
+const RATE = 44100; // Chrome reads 32 KB blocks, so a slow stream would start late
+const wav = Buffer.alloc(44);
+wav.write('RIFF', 0);
+wav.writeUInt32LE(0x7fffffff, 4);
+wav.write('WAVEfmt ', 8);
+[[16, 16], [22, 1], [24, RATE], [28, RATE], [32, 1], [34, 8]].forEach(([at, value]) => (at === 16 || at === 24 || at === 28 ? wav.writeUInt32LE(value, at) : wav.writeUInt16LE(value, at)));
+wav.writeUInt16LE(1, 20);
+wav.write('data', 36);
+wav.writeUInt32LE(0x7fffff00, 40);
+const tone = Buffer.from(Uint8Array.from({ length: RATE }, (_, i) => 128 + 20 * Math.sin((i * 2 * Math.PI * 440) / RATE)));
+
+const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', wasm: 'application/wasm', webmanifest: 'application/manifest+json' };
+const app = new URL('./app/', import.meta.url);
+const opened = {};
+let song = 'Sanatçı - Şarkı 1';
+let down = false;
+const server = createServer((request, response) => {
+  if (down) return request.socket.destroy();
+  const { pathname } = new URL(request.url, 'http://localhost');
+  const name = pathname === '/' ? 'index.html' : pathname.slice(1);
+  const file = new URL(name, app);
+  if (!file.href.startsWith(app.href) || !existsSync(file)) return response.writeHead(404).end();
+  response.writeHead(200, { 'Content-Type': TYPES[name.split('.').pop()] ?? 'application/octet-stream' });
+  response.end(readFileSync(file));
+});
+// On another address, as real stations are: the service worker keeps out of those.
+const radio = createServer((request, response) => {
+  const path = request.url;
+  response.setHeader('Access-Control-Allow-Origin', '*');
+  response.setHeader('Access-Control-Expose-Headers', 'icy-metaint');
+  if (request.method === 'OPTIONS') return response.writeHead(204, { 'Access-Control-Allow-Headers': 'icy-metadata' }).end();
+  if (path === '/dead') return; // takes the call, says nothing
+  if (request.headers['icy-metadata']) {
+    if (path !== '/titled') return response.writeHead(200, { 'Content-Type': 'audio/wav' }).end();
+    const title = Buffer.from(`StreamTitle='${song}';`);
+    const size = Math.ceil(title.length / 16);
+    response.writeHead(200, { 'Content-Type': 'audio/wav', 'icy-metaint': '1000' });
+    return response.end(Buffer.concat([tone.subarray(0, 1000), Buffer.from([size]), title, Buffer.alloc(size * 16 - title.length)]));
+  }
+  opened[path] = (opened[path] ?? 0) + 1;
+  response.writeHead(200, { 'Content-Type': 'audio/wav' });
+  response.write(Buffer.concat([wav, tone, tone, tone, tone]));
+  const more = setInterval(() => response.write(tone), 1000);
+  response.on('close', () => clearInterval(more));
+  if (path === '/drop') setTimeout(() => response.destroy(), 1500);
+});
+for (const one of [server, radio]) await new Promise((done) => one.listen(0, '127.0.0.1', done));
+const site = `http://127.0.0.1:${server.address().port}/`;
+// The app plays everything over https; the browser is sent from there to the server above.
+const RADIO = 'https://radio.test/';
+const stream = (name) => RADIO + name;
+
+const DIRECTORY = [
+  ['TRT Haber', 'news', 'TR', 'turkish'],
+  ['TRT Radyo Haber', 'news,talk', 'TR', 'turkish'],
+  ['Caz Istanbul', 'jazz', 'TR', 'turkish'],
+  ['Jazz World', 'jazz', 'US', 'english'],
+  ['Alternative One', 'alternative,rock', 'GB', 'english'],
+  ['Electronic Two', 'electronic', 'TR', 'english'],
+  ['Electronic Three', 'electronic', 'DE', 'english'],
+].map(([name, tags, countrycode, language], i) => ({ name, tags, countrycode, language, url_resolved: stream(`d${i}`), bitrate: 128, clickcount: 100 - i, favicon: '' }));
+
+/** What the outside world answers; null for an address the app has no business with. */
+function outside(address) {
+  const url = new URL(address);
+  const of = (name) => url.searchParams.get(name);
+  if (url.hostname === 'all.api.radio-browser.info') {
+    if (url.pathname.endsWith('/byurl')) return DIRECTORY.filter((s) => s.url_resolved === of('url'));
+    return DIRECTORY.filter((s) =>
+      (!of('name') || (of('nameExact') ? s.name === of('name') : s.name.toLowerCase().includes(of('name').toLowerCase()))) &&
+      (!of('tag') || s.tags.split(',').includes(of('tag'))) &&
+      (!of('countrycode') || s.countrycode === of('countrycode')) &&
+      (!of('language') || s.language === of('language')));
+  }
+  if (url.hostname === 'itunes.apple.com') {
+    if (of('entity') === 'song') return { results: [{ primaryGenreName: 'Electronic', releaseDate: '1997-05-21' }] };
+    return { results: of('term').toLowerCase() === 'radiohead' ? [{ artistName: 'Radiohead', primaryGenreName: 'Alternative' }] : [] };
+  }
+  if (url.hostname === 'musicbrainz.org') return { artists: [] };
+  return null;
+}
+
+// --- the browser ---
+
+const chromePath = process.env.CHROME ?? [
+  'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+].find(existsSync);
+if (!chromePath) throw new Error('No Chrome found; set CHROME');
+const profile = mkdtempSync(join(tmpdir(), 'radiolet-chrome-'));
+const chrome = spawn(chromePath, ['--headless=new', '--mute-audio', '--no-first-run', '--disable-gpu', '--disable-extensions', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
+for (let i = 0; i < 100 && !existsSync(join(profile, 'DevToolsActivePort')); i++) await wait(200);
+await wait(200);
+const [port] = readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n');
+const target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page');
+const socket = new WebSocket(target.webSocketDebuggerUrl);
+await new Promise((done) => (socket.onopen = done));
+const asked = new Map();
+const errors = [];
+const strangers = [];
+const listeners = {};
+let number = 0;
+const send = (method, params = {}) => new Promise((done, fail) => {
+  asked.set(++number, { done, fail, method });
+  socket.send(JSON.stringify({ id: number, method, params }));
+});
+socket.onmessage = ({ data }) => {
+  const { id, method, params, result, error } = JSON.parse(data);
+  if (id) {
+    const { done, fail, method: name } = asked.get(id);
+    asked.delete(id);
+    return error ? fail(new Error(`${name}: ${error.message}`)) : done(result);
+  }
+  listeners[method]?.(params);
+};
+listeners['Runtime.exceptionThrown'] = ({ exceptionDetails: e }) => errors.push(e.exception?.description ?? e.text);
+listeners['Log.entryAdded'] = ({ entry }) => entry.source === 'security' && errors.push(entry.text);
+listeners['Fetch.requestPaused'] = ({ requestId, request }) => {
+  if (request.url.startsWith(RADIO)) {
+    const url = request.url.replace(RADIO, `http://127.0.0.1:${radio.address().port}/`);
+    return send('Fetch.continueRequest', { requestId, url }).catch(() => {});
+  }
+  const answer = outside(request.url);
+  if (!answer) {
+    strangers.push(request.url);
+    return send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' }).catch(() => {});
+  }
+  send('Fetch.fulfillRequest', {
+    requestId, responseCode: 200, body: Buffer.from(JSON.stringify(answer)).toString('base64'),
+    responseHeaders: [{ name: 'Access-Control-Allow-Origin', value: '*' }, { name: 'Content-Type', value: 'application/json' }],
+  }).catch(() => {}); // The page gave up on it meanwhile.
+};
+for (const domain of ['Page', 'Runtime', 'Log', 'DOM']) await send(`${domain}.enable`);
+await send('Fetch.enable', { patterns: [{ urlPattern: 'https://*' }] });
+await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: out });
+const { userAgent } = await send('Browser.getVersion');
+await send('Emulation.setUserAgentOverride', { userAgent: userAgent.replace('Headless', ''), acceptLanguage: 'tr-TR' });
+await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
+// Song searches would open real sites; they are written down instead.
+await send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.went = []; window.open = (url) => { went.push(url); return null; };' });
+
+const size = (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+async function run(code) {
+  const { result, exceptionDetails: e } = await send('Runtime.evaluate', { expression: code, awaitPromise: true, returnByValue: true });
+  if (e) throw new Error(`${e.exception?.description ?? e.text} in ${code}`);
+  return result.value;
+}
+async function until(code, ms = 5000) {
+  for (const end = Date.now() + ms; ; await wait(100)) {
+    const value = await run(code).catch(() => false);
+    if (value || Date.now() > end) return value;
+  }
+}
+async function go(address) {
+  await send('Page.navigate', { url: 'about:blank' });
+  await send('Page.navigate', { url: address });
+  await until(`document.readyState === 'complete' && !!document.querySelector('#toggle')?.onclick`);
+  await wait(300);
+}
+async function shot(name) {
+  await wait(250);
+  writeFileSync(join(out, `${name}.png`), Buffer.from((await send('Page.captureScreenshot')).data, 'base64'));
+}
+/** A real click where the element is; one that is hidden or covered fails. `words` picks among several. */
+async function click(selector, words = '', { button = 'left', part = 0.5 } = {}) {
+  const find = `[...document.querySelectorAll(${JSON.stringify(selector)})].find((e) => e.checkVisibility() && (e.textContent + (e.ariaLabel ?? '')).includes(${JSON.stringify(words)}))`;
+  const at = await run(`(() => { const e = ${find}; if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); const x = r.left + r.width * ${part}, y = r.top + r.height / 2; const top = document.elementFromPoint(x, y); return { x, y, free: e === top || e.contains(top) }; })()`);
+  if (!at?.free) throw new Error(`${selector} "${words}" is ${at ? 'covered' : 'not there'}`);
+  for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button, clickCount: 1 });
+  await wait(250);
+}
+const CODES = { Enter: 13, Escape: 27, ' ': 32, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Backspace: 8 };
+async function key(name, times = 1) {
+  const event = { key: name, windowsVirtualKeyCode: CODES[name] ?? (name.length === 1 ? name.toUpperCase().charCodeAt(0) : 0), ...(name === 'Enter' && { text: '\r' }), ...(name.length === 1 && { text: name }) };
+  // Held down, a key repeats.
+  for (let i = 0; i < times; i++) await send('Input.dispatchKeyEvent', { type: 'keyDown', autoRepeat: i > 0, ...event });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', ...event, text: undefined });
+  await wait(150);
+}
+const type = (text) => send('Input.insertText', { text });
+const text = (selector) => run(`document.querySelector(${JSON.stringify(selector)}).textContent`);
+const kept = (name) => run(`JSON.parse(localStorage.getItem('radiolet.${name}'))`);
+const names = () => run(`[...document.querySelectorAll('#list .row')].map((r) => r.dataset.name).join()`);
+const focused = () => run(`document.activeElement.dataset.name ?? (document.activeElement.id || document.activeElement.textContent)`);
+const playingNow = () => run(`document.querySelector('#list [aria-current=true]')?.dataset.name ?? ''`);
+/** Sound moves on. */
+const plays = async (ms = 6000) => (await until(`document.querySelector('#status').textContent.includes('Çalıyor') && !document.querySelector('#audio').paused`, ms)) && run(`(async () => { const a = document.querySelector('#audio'), was = a.currentTime; await new Promise((d) => setTimeout(d, 700)); return a.currentTime > was; })()`);
+const fits = () => run(`document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.option, .title h1, .title button')].filter((e) => e.checkVisibility()).every((e) => { const r = e.getBoundingClientRect(); const s = e.querySelector('span')?.getBoundingClientRect(); return r.right <= innerWidth + 0.5 && r.height < 110 && (!s || s.height < 60); })`);
+const setting = (name) => run(`[...document.querySelectorAll('.option')].find((o) => o.textContent.includes(${JSON.stringify(name)}))?.getAttribute('aria-checked')`);
+const background = () => run('getComputedStyle(document.body).backgroundColor');
+
+try {
+  await size(400, 860);
+  const list = [['Bir', 'one'], ['İki', 'two'], ['Titled', 'titled']].map(([n, s]) => `${n} | ${stream(s)}`).join('\n');
+  await go(site);
+  if (part !== 'pages') {
+    check('the page opens with the default list', (await run(`document.querySelectorAll('#list .row').length`)) > 3, await names());
+    await shot('main');
+
+    await run(`localStorage.setItem('radiolet.list', JSON.stringify(${JSON.stringify(`# yorum\n${list}`)}))`);
+    await go(site);
+    for (const name of ['Bir', 'İki']) {
+      await click('#list .row', name);
+      check(`${name} plays`, (await plays()) && (await playingNow()) === name);
+    }
+    await click('#toggle');
+    check('stop is silent and says so', (await run(`document.querySelector('#audio').paused`)) && (await text('#status')).includes('Durdu'), await text('#status'));
+    await click('#toggle');
+    check('play goes on with the last station', (await plays()) && (await playingNow()) === 'İki');
+    await click('#list .row', 'İki');
+    check('a click on the playing row stops it', await run(`document.querySelector('#audio').paused`));
+
+    await click('#list .row', 'Bir');
+    await click('#previous');
+    const before = await playingNow();
+    await click('#next');
+    check('previous and next go around the list', before === 'Titled' && (await playingNow()) === 'Bir', `${before}, ${await playingNow()}`);
+
+    await click('#volume', '', { part: 0.3 });
+    const quiet = await run(`Math.round(document.querySelector('#audio').volume * 100)`);
+    await key('ArrowRight');
+    const louder = await run(`Math.round(document.querySelector('#audio').volume * 100)`);
+    await click('#list .row', 'İki');
+    const other = await run(`document.querySelector('#volume').value`);
+    await click('#list .row', 'Bir');
+    check('a click and the arrows set the volume', Math.abs(quiet - 30) < 5 && louder === quiet + 1, `${quiet}, ${louder}`);
+    check('every station keeps its volume', Number(await run(`document.querySelector('#volume').value`)) === louder && Number(other) !== quiet, `${other}, ${louder}`);
+    await run('document.activeElement.blur()');
+    await key('m');
+    const muted = await run(`document.querySelector('#audio').muted`);
+    await key('m');
+    check('m mutes and unmutes', muted && !(await run(`document.querySelector('#audio').muted`)));
+    await key(' ');
+    check('space stops', await run(`document.querySelector('#audio').paused`));
+
+    await click('#list .row', 'Bir');
+    await click('#sleep');
+    await shot('sleep');
+    await click('#popup button', '15 dakika');
+    check('the sleep timer shows on the card', (await text('#status')).includes('uyku'), await text('#status'));
+
+    // Titles, history and favorites.
+    await click('#list .row', 'Titled');
+    check('the song and its artist show', (await until(`document.querySelector('#title').textContent === 'Şarkı 1'`, 8000)) && (await text('#artist')) === 'Sanatçı');
+    check('the station is marked as naming songs', await run(`!!document.querySelector('#list .row[data-name=Titled] .note')`));
+    await click('#song');
+    check('a click looks the song up', (await run('went.at(-1)')).startsWith('https://open.spotify.com/search/Sanat'), await run('went.at(-1)'));
+    await click('#like');
+    await shot('playing');
+    song = 'Sanatçı - Şarkı 2';
+    check('a new song replaces it', await until(`document.querySelector('#title').textContent === 'Şarkı 2'`, 20_000));
+    await click('#open-history');
+    check('history lists both, the newest first', (await run(`[...document.querySelectorAll('#songs .row')].map((r) => r.textContent.match(/Şarkı \\d/)[0]).join()`)) === 'Şarkı 2,Şarkı 1');
+    check('with genre and year', await until(`document.querySelector('#songs small').textContent.includes('Electronic · 1997')`), await text('#songs small'));
+    check('history fits its page', await fits());
+    await shot('history');
+    await click('#favorites');
+    check('favorites has the liked one', (await run(`document.querySelectorAll('#songs .row').length`)) === 1 && (await text('#songs .row')).includes('Şarkı 1'));
+    await shot('favorites');
+    await click('#spotify-export');
+    check('Spotify asks before it connects', (await text('#playlist')).includes('Client ID') && (await text('#playlist')).includes('Sanatçı - Şarkı 1') && (await run('went.length')) === 1);
+    await shot('spotify');
+    await click('#playlist button', 'Kapat');
+    await click('#songs .icon', 'favorilerden çıkar');
+    check('without favorites Spotify is not offered', !(await run(`document.querySelector('#spotify-export').checkVisibility()`)));
+    await click('#all');
+    await click('#clear');
+    check('the history can be deleted', (await text('#no-songs')) === 'Henüz şarkı yok.');
+    await key('Escape');
+    check('Escape goes back to the list', await run(`document.querySelector('#main').checkVisibility()`));
+
+    // Trouble on the air.
+    await run(`localStorage.setItem('radiolet.list', JSON.stringify(${JSON.stringify(`${list}\nDrop | ${stream('drop')}\nDead | ${stream('dead')}`)}))`);
+    await go(site);
+    await click('#list .row', 'Drop');
+    for (const end = Date.now() + 15_000; (opened['/drop'] ?? 0) < 2 && Date.now() < end; ) await wait(200);
+    check('reconnects after a drop', opened['/drop'] >= 2, opened['/drop']);
+    await click('#list .row', 'Dead');
+    check('a dead station is connecting', (await text('#status')).includes('Bağlanıyor'), await text('#status'));
+    check('then says there is no answer', await until(`document.querySelector('#status').textContent.includes('yanıt vermiyor')`, 25_000));
+    await click('#toggle');
+  }
+  if (part !== 'air') {
+    await run(`localStorage.setItem('radiolet.list', JSON.stringify(${JSON.stringify(`${list}\nDrop | ${stream('drop')}\nDead | ${stream('dead')}`)}))`);
+    await go(site);
+    // The station's menu.
+    await click('#list .more', 'İki');
+    await click('#popup button', 'Yukarı taşı');
+    check('a station moves up', (await names()).startsWith('İki,Bir'), await names());
+    await click('#list .row', 'İki', { button: 'right' });
+    await click('#popup button', 'Düzenle');
+    await run(`document.querySelector('#name').select()`);
+    await type('Yeni ad');
+    await shot('edit');
+    await click('#save');
+    check('and is renamed', (await names()).startsWith('Yeni ad,Bir'), await names());
+    await click('#list .more', 'Dead');
+    await click('#popup button', 'Sil');
+    await click('#answers button', 'Vazgeç');
+    const still = await names();
+    await click('#list .more', 'Dead');
+    await click('#popup button', 'Sil');
+    await click('#answers button', 'Sil');
+    check('deleting asks first', still.includes('Dead') && !(await names()).includes('Dead'));
+    await click('#list .more', 'Yeni ad');
+    await click('#popup button', 'Paylaş');
+    const link = await run(`document.querySelector('#share input[readonly]').value`);
+    check('a station gives its link', link === `${site}#station=Yeni%20ad` || link === `${site}#station=Yeni+ad`, link);
+    await shot('share');
+    await click('#share button', 'Kapat');
+    await go(link);
+    check('the link asks before it plays', (await text('#question')).includes('Yeni ad') && (await run(`document.querySelector('#audio').paused`)));
+    await click('#answers button', 'Çal');
+    check('and plays after a yes', (await plays()) && (await playingNow()) === 'Yeni ad');
+    await click('#toggle');
+
+    // Search.
+    await click('#open-search');
+    await type('trt haber');
+    check('search finds stations while typing', await until(`document.querySelectorAll('#results .row').length === 1`), await text('#search-status'));
+    check('search fits its page', await fits());
+    const had = (await names()).split(',').length;
+    await click('#results .row');
+    check('a click listens to a result', await plays());
+    check('without adding it', (await names()).split(',').length === had);
+    await click('#results .icon');
+    check('the plus adds it', (await names()).endsWith('TRT Haber'), await names());
+    await shot('search');
+    for (const [words, station] of [['jazz', 'Jazz World'], ['Radiohead', 'Alternative One']]) {
+      await run(`document.querySelector('#query').select()`);
+      await type(words);
+      await key('Enter');
+      check(`Enter finds stations for ${words}`, await until(`document.querySelector('#results').textContent.includes(${JSON.stringify(station)})`), await text('#search-status'));
+    }
+    await click('#second');
+    await run(`document.querySelector('#query').select()`);
+    await type('jazz');
+    await key('Enter');
+    check('the country button narrows it', await until(`(() => { const found = document.querySelector('#results').textContent; return found.includes('Caz Istanbul') && !found.includes('Jazz World'); })()`), await text('#second'));
+    await click('#search .back');
+    check('back returns to the list', await run(`document.querySelector('#main').checkVisibility()`));
+
+    // Suggestions and settings.
+    await click('#discover');
+    check('discover asks for the suggestions first', (await run(`document.querySelector('#allow').checkVisibility()`)) && !(await kept('settings')).listening);
+    await click('#search .back');
+    await click('#menu');
+    check('the gear opens the settings page', (await run('location.hash')) === '#settings' && (await run(`document.querySelectorAll('.option').length`)) >= 14);
+    check('settings fit the page', await fits());
+    await shot('settings');
+    await click('.option', 'Akıllı Next');
+    check('Smart Next turns the suggestions on', (await setting('Akıllı Next')) === 'true' && (await setting('Öneri için geçmiş tut')) === 'true');
+    await click('.option', 'Öneri için geçmiş tut');
+    check('and goes off with them', (await setting('Akıllı Next')) === 'false');
+    await click('.option', 'Akıllı Next');
+    await click('.option', 'Öneri önceliği');
+    await shot('priority');
+    await click('#choose .pick', 'Tercihlerim');
+    check('preferences ask for the styles', await until(`document.querySelector('#choose[open]')?.textContent.includes('Müzik tarzları')`));
+    for (let i = 0; i < 6; i++) await run(`document.querySelectorAll('#choose .pick')[${i}].click()`);
+    await shot('styles');
+    await click('#choose button', 'Kaydet');
+    check('all styles are kept and shown', (await kept('settings')).styles.length === 6 && (await kept('settings')).priority === 'preferences');
+    check('and their row still fits', await fits());
+    await shot('settings-discovery');
+    await click('.option', 'Müzik tarzları');
+    await click('#choose .pick');
+    await click('#choose button', 'Vazgeç');
+    check('cancel changes nothing', (await kept('settings')).styles.length === 6);
+    await click('.option', 'Şarkı arama servisi');
+    await click('#choose .pick', 'YouTube Music');
+    check('the song service changes', (await kept('settings')).service === 2);
+    const looks = {};
+    for (const [name, value] of [['Koyu', 'dark'], ['AMOLED', 'amoled'], ['Açık', 'light']]) {
+      await click('.option', 'Tema');
+      await click('#choose .pick', name);
+      looks[value] = await background();
+      await shot(`theme-${value}`);
+    }
+    check('the themes differ: grey, black, white', Object.values(looks).join(' ') === 'rgb(32, 32, 32) rgb(0, 0, 0) rgb(255, 255, 255)', Object.values(looks).join(' '));
+    await click('.option', 'Listeyi dışa aktar');
+    for (let i = 0; i < 30 && !existsSync(join(out, 'stations.txt')); i++) await wait(100);
+    check('the list is exported', existsSync(join(out, 'stations.txt')) && readFileSync(join(out, 'stations.txt'), 'utf8') === (await kept('list')));
+    writeFileSync(join(out, 'import.txt'), `# benim\nİçeri | ${stream('in')}\n`);
+    const { root } = await send('DOM.getDocument');
+    const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: '#file' });
+    await send('DOM.setFileInputFiles', { nodeId, files: [join(out, 'import.txt')] });
+    await until(`document.querySelector('#ask').open`);
+    await click('#answers button', 'Sona ekle');
+    check('a list is imported', (await names()).endsWith('İçeri'), await names());
+    await click('#open-about');
+    check('i opens About', (await run('location.hash')) === '#about' && (await text('#about')).includes('MIT') && (await fits()), await text('#version'));
+    await shot('about');
+    await click('#about .back');
+    check('back from About to the settings', (await run('location.hash')) === '#settings' && (await focused()) === 'open-about', await focused());
+    await click('.option', 'Dil');
+    await click('#choose .pick', 'English');
+    check('the language changes in place', await until(`document.querySelector('#settings h1').textContent === 'Settings' && document.querySelector('#options').textContent.includes('Songs and suggestions')`));
+    check('English fits too', await fits());
+    await shot('settings-english');
+    await click('.option', 'Dil');
+    await click('#choose .pick', 'Türkçe');
+    await until(`document.querySelector('#settings h1').textContent === 'Ayarlar'`);
+    await key('Escape');
+    check('Escape leaves the settings', await run(`document.querySelector('#main').checkVisibility()`));
+
+    // Discovery.
+    await click('#list .row', 'Bir');
+    await plays();
+    await click('#discover');
+    const found = await until(`document.querySelector('#keep').checkVisibility() && document.querySelector('#title').textContent`);
+    check('discover plays a station of the styles', /Electronic/.test(found) && (await plays()), found);
+    check('Next is marked as smart', await run(`document.querySelector('#next').classList.contains('smart')`));
+    await click('#next');
+    const second = await until(`(() => { const now = document.querySelector('#title').textContent; return now !== ${JSON.stringify(found)} && now; })()`);
+    check('Smart Next plays another suggestion', /Electronic/.test(second), second);
+    await shot('discover');
+    await click('#keep');
+    check('the suggestion can be added', (await names()).endsWith(second));
+    await click('#previous');
+    check('previous stays in the list', await until(`!!document.querySelector('#list [aria-current=true]')`), await playingNow());
+    await click('#toggle');
+
+    // Off, wide and on a television.
+    await until('navigator.serviceWorker.controller || navigator.serviceWorker.ready.then(() => true)');
+    await wait(500);
+    down = true;
+    await go(site);
+    check('opens without a network', (await run(`document.querySelectorAll('#list .row').length`)) > 3);
+    down = false;
+    await size(1280, 800);
+    await go(`${site}#settings`);
+    check('settings open by their address on a wide screen', (await run(`document.querySelectorAll('.option').length`)) >= 14 && (await fits()));
+    await shot('wide-settings');
+    await size(1920, 1080);
+    await go(`${site}?tv=1`);
+    await key('ArrowDown');
+    const row = await focused();
+    await key('Enter');
+    check('the remote walks and plays', (await plays()) && (await playingNow()) === row, row);
+    await key('Enter', 4);
+    check('OK held down opens the menu', await run(`document.querySelector('#popup').open`));
+    await key('Escape');
+    await shot('tv');
+    for (let i = 0; i < 12 && (await focused()) !== 'open-search'; i++) await key('ArrowUp');
+    for (let i = 0; i < 3 && (await focused()) !== 'menu'; i++) await key(i ? 'ArrowRight' : 'ArrowUp');
+    await key('Enter');
+    check('the remote reaches the settings', (await run('location.hash')) === '#settings', await focused());
+    check('without a song search on a television', (await run(`document.querySelector('#options').textContent.includes('Şarkı arama servisi')`)) === false);
+    const seen = [];
+    for (let i = 0; i < 20; i++) {
+      seen.push(await focused());
+      await key('ArrowDown');
+    }
+    const all = await run(`document.querySelectorAll('#options .option').length`);
+    check('and walks through every row', new Set(seen).size === all, `${new Set(seen).size} of ${all}`);
+    await shot('tv-settings');
+    await key('Escape');
+    await go(`${site}?tv=0`);
+  }
+  check('no error in the page', !errors.length, errors.join('; '));
+  check('nothing else was asked for', !strangers.length, strangers.join(' '));
+} catch (error) {
+  await shot('failure').catch(() => {});
+  check('ran to the end', false, [error.message, ...errors].join('; '));
+} finally {
+  const gone = new Promise((done) => chrome.on('exit', done));
+  await Promise.race([send('Browser.close').catch(() => {}), wait(3000)]);
+  await Promise.race([gone, wait(3000)]);
+  chrome.kill();
+  for (const one of [server, radio]) {
+    one.close();
+    one.closeAllConnections();
+  }
+  try {
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+  } catch {
+    // Chrome still holds a file; it is in the temporary folder.
+  }
+}
+console.log(`${passed} passed, ${failed} failed; pictures in ${out}`);
+process.exit(failed ? 1 : 0);

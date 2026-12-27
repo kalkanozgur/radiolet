@@ -60,3 +60,4 @@ Windows 11 x64'te denendi. Windows 10 ve ARM64: doğrulanmadı.
 | Çalarken işlemci | bir çekirdeğin ≤ %3'ü |
 | MP3/AAC yayında çalarken kesinti (60 sn) | 0 |
 | `software/tests/e2e.ps1` | 0 hata |
+| `web/e2e.mjs` (CI) | 0 hata |

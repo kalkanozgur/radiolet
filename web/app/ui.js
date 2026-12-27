@@ -1,4 +1,6 @@
 // What Android gives for free: popup menus, questions, toasts and moving with arrow keys.
+import { t } from './i18n.js';
+
 const $ = (id) => document.getElementById(id);
 
 export function element(tag, properties = {}, ...children) {
@@ -61,6 +63,48 @@ export function ask(question, answers) {
     // The event comes late: a question asked meanwhile must not take it for its own.
     dialog.onclose = () => dialog.open || done(chosen);
     dialog.showModal();
+  });
+}
+
+/**
+ * A titled list to pick from; options are [value, name]. Resolves to the picked value,
+ * to the ticked ones when `now` is a list, or to null.
+ */
+export function choose(title, options, now) {
+  const many = Array.isArray(now);
+  const ticked = new Set(many ? now : [now]);
+  const dialog = $('choose');
+  return new Promise((done) => {
+    let answer = null;
+    const finish = (value) => {
+      answer = value;
+      dialog.close();
+    };
+    const rows = options.map(([value, name]) => {
+      const row = element('button', { type: 'button', className: 'pick' }, name);
+      row.setAttribute('role', many ? 'checkbox' : 'radio');
+      row.setAttribute('aria-checked', ticked.has(value));
+      row.onclick = () => {
+        if (!many) return finish(value);
+        if (!ticked.delete(value)) ticked.add(value);
+        row.setAttribute('aria-checked', ticked.has(value));
+      };
+      return row;
+    });
+    const list = element('div', { className: 'picks' }, ...rows);
+    list.setAttribute('role', many ? 'group' : 'radiogroup');
+    list.setAttribute('aria-labelledby', 'choose-title');
+    const button = (words, run) => element('button', { type: 'button', onclick: run }, words);
+    // In the order of the options, whatever the order of ticking.
+    const save = () => finish(options.map(([value]) => value).filter((value) => ticked.has(value)));
+    dialog.replaceChildren(
+      element('h2', { id: 'choose-title' }, title),
+      list,
+      element('div', { className: 'actions' }, button(t('Vazgeç'), () => dialog.close()), ...(many ? [button(t('Kaydet'), save)] : [])),
+    );
+    dialog.onclose = () => dialog.open || done(answer);
+    dialog.showModal();
+    (rows.find((row) => row.getAttribute('aria-checked') === 'true') ?? rows[0]).focus();
   });
 }
 

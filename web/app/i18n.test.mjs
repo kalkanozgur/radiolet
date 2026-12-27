@@ -10,10 +10,10 @@ test('every text of the page and the script has its English', () => {
     ...read('spotify-ui.js').matchAll(/\bt\('([^']+)'/g),
     ...read('app.js').matchAll(/\bt\('([^']+)'/g),
     ...read('index.html').matchAll(/(?:aria-label|placeholder)="([^"]+)"/g),
-    ...read('index.html').matchAll(/<(?:button|p)\b[^>]*>([^<\n]+)<\//g),
+    ...read('index.html').matchAll(/<(?:button|p|h1|span)\b[^>]*>([^<\n]+)<\//g),
   ].map((m) => m[1]);
   assert.ok(used.length > 60);
-  assert.deepEqual(used.filter((text) => !(text in EN)), []);
+  assert.deepEqual(used.filter((text) => text !== 'RadioLet' && !(text in EN)), []);
 });
 
 test('the language follows the choice, else the browser', () => {
@@ -21,4 +21,9 @@ test('the language follows the choice, else the browser', () => {
   assert.equal(t('{} silinsin mi?', '$& FM'), 'Delete $& FM?');
   assert.equal(setLanguage('tr', 'en-US'), 'tr');
   assert.equal(t('Sil'), 'Sil');
+});
+
+test('About shows the version of the release', () => {
+  const [, version] = read('../../software/Cargo.toml').match(/^version = "(.+)"$/m);
+  assert.ok(read('index.html').includes(`<b id="version">${version}</b>`));
 });

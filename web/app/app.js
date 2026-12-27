@@ -6,7 +6,7 @@ import { heard as addHeard, searchWords, shareLink, sharedFavorites, sharedItem,
 import { directory, discoverStations, facts } from './net.js';
 import { createPlayer } from './player.js';
 import { best, DEFAULT_INFO, KEPT_DAYS, ENOUGH_MINUTES, favoriteVotes, info, liked, nextPick, priorityProfile, profile, record, seeds, STYLES, today } from './suggest.js';
-import { arrows, ask, element, icon, menu, toast } from './ui.js';
+import { arrows, ask, choose, element, icon, menu, toast } from './ui.js';
 
 // Same order as the Windows app; `settings.service` is a position in this list.
 const SERVICES = [
@@ -451,7 +451,7 @@ let lastPicks = null;
 
 const words = () => $('query').value.trim();
 
-function choose(other) {
+function chooseTab(other) {
   if (words()) homeOnly = other;
   else popular = other;
   // Another tab's rows would look like this one's.
@@ -524,7 +524,7 @@ async function answerTo(query, signal) {
     const found = submitted === query
       ? await discoverStations(net, query, region, [...read('history', []), ...read('favorites', [])], signal, settings.cover)
       : await net.search(query, region, signal);
-    return { found, line: found.length ? t('{} istasyon · dokun: dinle, +: ekle', found.length) : t('Sonuç yok.') };
+    return { found, line: found.length ? t(tv ? '{} istasyon · OK: dinle, +: ekle' : '{} istasyon · dokun: dinle, +: ekle', found.length) : t('Sonuç yok.') };
   }
   if (popular) return { found: await net.popular(country, signal), line: t('En çok dinlenenler') };
   const { found, tags, enough } = await picks(signal);
@@ -657,7 +657,7 @@ function renderSongs() {
   // Clearing the history leaves the favorites alone.
   $('clear').hidden = favorites;
   // It needs typing and a second window.
-  $('spotify-export').hidden = !favorites || tv;
+  $('spotify-export').hidden = !favorites || !kept.length || tv;
   $('no-songs').hidden = shown.length > 0;
   $('no-songs').textContent = favorites ? t('Henüz favori yok.') : settings.keep ? t('Henüz şarkı yok.') : t('Şarkı geçmişi kapalı.');
   $('songs').replaceChildren(
@@ -751,10 +751,13 @@ async function preview({ kind, text }) {
 }
 
 let sharedSearch = '';
-let opener = null;
+const SCREENS = ['search', 'history', 'settings', 'about'];
+/** What each screen was opened with; it gets the focus back. */
+const openers = {};
+let shown = 'main';
 
 function open(screen) {
-  opener = document.activeElement;
+  openers[screen] = document.activeElement;
   location.hash = screen;
 }
 
@@ -766,9 +769,11 @@ function close() {
 
 function route(event) {
   const inside = event !== undefined;
-  const screen = ['search', 'history'].find((s) => location.hash === `#${s}`) ?? 'main';
+  const screen = SCREENS.find((s) => location.hash === `#${s}`) ?? 'main';
   if (screen !== 'main' && inside) history.replaceState({ inside: true }, '');
-  for (const id of ['main', 'search', 'history']) $(id).hidden = id !== screen;
+  for (const id of ['main', ...SCREENS]) $(id).hidden = id !== screen;
+  const opener = openers[shown];
+  shown = screen;
   document.querySelector('dialog[open]:not([aria-busy=true])')?.close();
   if (screen === 'search') {
     $('query').value = sharedSearch;
@@ -781,6 +786,11 @@ function route(event) {
   } else if (screen === 'history') {
     renderSongs();
     $('songs').querySelector('.row')?.focus();
+  } else if (screen === 'settings') {
+    renderSettings();
+    (opener?.isConnected && opener.checkVisibility() ? opener : $('options').querySelector('button')).focus();
+  } else if (screen === 'about') {
+    $('about').querySelector('a').focus();
   } else {
     clearTimeout(typed);
     searching.abort();
@@ -809,20 +819,6 @@ function sleepMenu() {
   );
 }
 
-function serviceMenu() {
-  menu(
-    $('menu'),
-    SERVICES.map(([name], i) => ({
-      text: name,
-      checked: settings.service === i,
-      run: () => {
-        settings.service = i;
-        write('settings', settings);
-      },
-    })),
-  );
-}
-
 function applySettings() {
   const smart = settings.smartNext && settings.listening;
   $('next').classList.toggle('smart', smart);
@@ -833,108 +829,120 @@ function applySettings() {
   write('settings', settings);
 }
 
-function priorityMenu() {
-  const options = { smart: t('Akıllı'), artist: t('Sanatçı'), style: t('Tarz'), preferences: t('Tercihlerim') };
-  const save = () => {
-    cancelDiscovery();
+// --- settings: the page of the Android app ---
+
+const optionRow = (name, end, run) => element('button', { className: 'option', type: 'button', onclick: run }, element('span', {}, name), end);
+
+/** A row that opens a list to pick from. */
+function choiceRow(name, options, now, pick) {
+  const row = optionRow(name, element('b', {}, options.find(([value]) => value === now)?.[1] ?? ''), async () => {
+    const chosen = await choose(name, options, now);
+    if (chosen === null || chosen === now) return;
+    pick(chosen);
     applySettings();
-  };
-  const styles = () => menu($('menu'), [...STYLES.map((tag, i) => ({
-    text: tag,
-    checked: settings.styles.includes(tag),
-    run: () => {
-      settings.styles = settings.styles.includes(tag) ? settings.styles.filter((s) => s !== tag) : [...settings.styles, tag];
-      settings.priority = 'preferences';
-      save();
-      styles();
-      $('popup').children[i].focus();
-    },
-  })), { text: t('Tamam'), run: () => $('menu').focus() }]);
-  menu($('menu'), [
-    ...Object.entries(options).map(([value, text]) => ({
-      text, checked: settings.priority === value,
-      run: () => {
-        settings.priority = value;
-        save();
-        if (value === 'preferences' && !settings.styles.length) styles();
-      },
-    })),
-    { text: t('Müzik tarzlarını seç'), run: styles },
-    ...[['boostFavorites', t('Favori sanatçıları öne çıkar')], ['reduceRepeats', t('Tekrarı azalt')]].map(([key, text]) => ({
-      text, checked: settings[key], run: () => { settings[key] = !settings[key]; save(); },
-    })),
-  ]);
+    renderSettings();
+  });
+  row.setAttribute('aria-haspopup', 'dialog');
+  return row;
 }
 
-function settingsMenu() {
-  const flip = (key, off) => ({
-    checked: settings[key],
-    run: () => {
-      settings[key] = !settings[key];
-      if (key === 'listening' && settings.listening) player.resetListening();
-      // Switching a history off also deletes it.
-      if (!settings[key]) off?.();
-      applySettings();
-    },
+function switchRow(name, on, run) {
+  const row = optionRow(name, element('i'), async () => {
+    await run(!on);
+    applySettings();
+    renderSettings();
   });
-  const theme = { '': t('Sistem'), dark: t('Koyu'), light: t('Açık'), amoled: 'AMOLED' };
-  menu($('menu'), [
-    ...(tv ? [] : [{ text: t('Şarkı arama servisi: {}', SERVICES[settings.service][0]), run: serviceMenu }]),
-    { text: t('Kapak, şarkı ve sanatçı bilgisi (iTunes, MusicBrainz)'), ...flip('cover') },
-    { text: t('Şarkı geçmişi tut'), ...flip('keep', () => forget('history')) },
-    { text: t('Öneri için geçmiş tut'), ...flip('listening', () => {
-      cancelDiscovery();
-      lastPicks = null;
-      recentPicks.length = 0;
-      pickCount = 0;
-      player.resetListening();
-      settings.smartNext = false;
-      forget('listened');
-    }) },
-    ...(settings.listening ? [
-      { text: t('Akıllı Next'), ...flip('smartNext', cancelDiscovery) },
-      { text: t('Next önceliği'), run: priorityMenu },
-    ] : []),
-    {
-      text: t('Şarkı bildirimi'),
-      checked: settings.notify,
-      run: async () => {
-        settings.notify = !settings.notify && (await globalThis.Notification?.requestPermission()) === 'granted';
-        applySettings();
-      },
-    },
-    {
-      text: t('Tema: {}', theme[settings.theme]),
-      run: () => menu($('menu'), Object.entries(theme).map(([value, name]) => ({
-        text: name,
-        checked: settings.theme === value,
-        run: () => {
-          settings.theme = value;
-          applySettings();
-        },
-      }))),
-    },
-    {
-      text: t('Dil: {}', { '': t('Sistem'), tr: 'Türkçe', en: 'English' }[settings.lang]),
-      run: () => menu($('menu'), [['', t('Sistem')], ['tr', 'Türkçe'], ['en', 'English']].map(([value, name]) => ({
-        text: name,
-        checked: settings.lang === value,
-        run: () => {
-          settings.lang = value;
-          write('settings', settings);
-          // Every text is put in place at the start.
-          location.reload();
-        },
-      }))),
-    },
-    ...(document.documentElement.requestFullscreen
-      ? [{ text: t('Tam ekran'), checked: Boolean(document.fullscreenElement), run: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()) }]
-      : []),
-    { text: t('Listeyi içe aktar (stations.txt)'), run: () => $('file').click() },
-    { text: t('Listeyi dışa aktar'), run: exportList },
-    { text: t('İstasyon verisi: {}', 'radio-browser.info'), run: () => window.open('https://www.radio-browser.info', '_blank', 'noopener') },
-    { text: t('Kaynak kodu (MIT)'), run: () => window.open('https://github.com/kalkanozgur/radiolet', '_blank', 'noopener') },
-  ]);
+  row.setAttribute('role', 'switch');
+  row.setAttribute('aria-checked', on);
+  return row;
+}
+
+/** Turning suggestions off also deletes the minutes; Smart Next cannot do without them. */
+function setListening(on) {
+  settings.listening = on;
+  player.resetListening();
+  if (on) return;
+  cancelDiscovery();
+  lastPicks = null;
+  recentPicks.length = 0;
+  pickCount = 0;
+  settings.smartNext = false;
+  forget('listened');
+}
+
+async function pickStyles() {
+  const chosen = await choose(t('Müzik tarzları'), STYLES.map((tag) => [tag, tag]), settings.styles);
+  if (!chosen) return;
+  settings.styles = chosen;
+  if (chosen.length) settings.priority = 'preferences';
+  cancelDiscovery();
+  applySettings();
+  renderSettings();
+}
+
+function renderSettings() {
+  if ($('settings').hidden) return;
+  const flip = (key, name) => switchRow(name, settings[key], (on) => {
+    settings[key] = on;
+    cancelDiscovery();
+  });
+  const note = (words) => element('p', { className: 'caption' }, words);
+  const styles = optionRow(t('Müzik tarzları'), element('b', {}, settings.styles.join(', ') || t('Seçilmedi')), pickStyles);
+  styles.setAttribute('aria-haspopup', 'dialog');
+  const groups = [
+    [t('Genel'), [
+      choiceRow(t('Tema'), [['', t('Sistem')], ['dark', t('Koyu')], ['light', t('Açık')], ['amoled', 'AMOLED']], settings.theme, (value) => (settings.theme = value)),
+      // In both languages, so that a wrong choice can be undone.
+      choiceRow('Dil / Language', [['', t('Sistem')], ['tr', 'Türkçe'], ['en', 'English']], settings.lang, (value) => {
+        settings.lang = value;
+        write('settings', settings);
+        // Every text is put in place at the start.
+        location.reload();
+      }),
+      switchRow(t('Şarkı bildirimi'), settings.notify, async (on) => {
+        settings.notify = on && (await globalThis.Notification?.requestPermission()) === 'granted';
+        if (on && !settings.notify) toast(t('Tarayıcı bildirime izin vermiyor.'));
+      }),
+      ...(document.documentElement.requestFullscreen
+        ? [switchRow(t('Tam ekran'), Boolean(document.fullscreenElement), (on) => (on ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => {}))]
+        : []),
+    ]],
+    [t('Şarkılar ve öneriler'), [
+      // A television has nothing to search with.
+      ...(tv ? [] : [choiceRow(t('Şarkı arama servisi'), SERVICES.map(([name], i) => [i, name]), settings.service, (value) => (settings.service = value))]),
+      flip('cover', t('Kapak, şarkı ve sanatçı bilgisi')),
+      note(t('Şarkı adını ve Enter ile aradığını iTunes’a, aradığını MusicBrainz’e de gönderir.')),
+      // Switching a history off also deletes it.
+      switchRow(t('Şarkı geçmişi tut'), settings.keep, (on) => {
+        settings.keep = on;
+        if (!on) forget('history');
+      }),
+      switchRow(t('Öneri için geçmiş tut'), settings.listening, setListening),
+    ]],
+    [t('Keşif'), [
+      switchRow(t('Akıllı Next'), settings.smartNext, (on) => {
+        if (on && !settings.listening) setListening(true);
+        settings.smartNext = on;
+        cancelDiscovery();
+      }),
+      note(t('Sonraki, listedeki istasyon yerine bir öneriye geçer. Önceki listede kalır.')),
+      choiceRow(t('Öneri önceliği'), [['smart', t('Akıllı')], ['artist', t('Sanatçı')], ['style', t('Tarz')], ['preferences', t('Tercihlerim')]], settings.priority, (value) => {
+        settings.priority = value;
+        cancelDiscovery();
+        if (value === 'preferences' && !settings.styles.length) pickStyles();
+      }),
+      styles,
+      flip('boostFavorites', t('Favori sanatçıları öne çıkar')),
+      flip('reduceRepeats', t('Tekrarı azalt')),
+    ]],
+    [t('İstasyon listesi'), [
+      optionRow(t('Listeyi içe aktar'), element('b', {}, 'stations.txt'), () => $('file').click()),
+      optionRow(t('Listeyi dışa aktar'), element('b', {}, 'stations.txt'), exportList),
+    ]],
+  ];
+  const at = [...$('options').querySelectorAll('button')].indexOf(document.activeElement);
+  $('options').replaceChildren(...groups.flatMap(([title, rows]) => [element('h2', {}, title), element('div', { className: 'group' }, ...rows)]));
+  $('options').querySelectorAll('button')[at]?.focus();
 }
 
 // --- stations.txt ---
@@ -952,7 +960,9 @@ async function importList(file) {
   if (!found.length) return ask(t('Dosyada istasyon bulunamadı.'), [t('Tamam')]);
   const answer = await ask(t('{} istasyon bulundu.', found.length), [t('Vazgeç'), t('Sona ekle'), t('Listeyi değiştir')]);
   if (answer === t('Listeyi değiştir')) setList(content);
-  if (answer === t('Sona ekle')) setList(found.reduce((all, s) => core.add(all, s.name, s.url) ?? all, text));
+  else if (answer === t('Sona ekle')) setList(found.reduce((all, s) => core.add(all, s.name, s.url) ?? all, text));
+  else return;
+  toast(t('Liste güncellendi.'));
 }
 
 function exportList() {
@@ -981,7 +991,9 @@ $('open-history').onclick = () => {
 for (const back of document.querySelectorAll('.back')) back.onclick = close;
 $('by-address').onclick = () => edit(null);
 $('cancel').onclick = () => $('form').close();
-$('menu').onclick = settingsMenu;
+$('menu').onclick = () => open('settings');
+$('open-about').onclick = () => open('about');
+document.addEventListener('fullscreenchange', renderSettings);
 $('sleep').onclick = sleepMenu;
 $('share-current').onclick = () => share(player.state.song, current()?.name);
 $('like').onclick = () => like(player.state.station.name, player.state.song);
@@ -1002,11 +1014,10 @@ $('keep').onclick = () => {
   showPlayer();
   focusStation(station.url);
 };
-$('first').onclick = () => choose(false);
-$('second').onclick = () => choose(true);
+$('first').onclick = () => chooseTab(false);
+$('second').onclick = () => chooseTab(true);
 $('allow').onclick = () => {
-  player.resetListening();
-  settings.listening = true;
+  setListening(true);
   applySettings();
   search();
 };

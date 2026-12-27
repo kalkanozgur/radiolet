@@ -101,6 +101,16 @@ jobs:
         working-directory: web/core
       - run: sh build.sh
       - run: node --test app/*.test.mjs
+      - name: End-to-end in Chrome
+        run: |
+          node e2e.mjs "$RUNNER_TEMP/e2e/air" air & air=$!
+          node e2e.mjs "$RUNNER_TEMP/e2e/pages" pages
+          wait $air
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ github.sha }}-web-e2e
+          path: ${{ runner.temp }}/e2e/**/*.png
 
   dev:
     if: github.ref == 'refs/heads/main'

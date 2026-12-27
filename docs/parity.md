@@ -29,7 +29,7 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 | Geçmişte şarkı kapağı | ✓ | ✓ (iTunes adresi, dosya tutulmaz) | ○ |
 | İstasyon başına ses, sessiz | — telefonun ses tuşları | ✓ | — |
 | Tampon seçimi | — Media3 ayarlıyor | — tarayıcı ayarlıyor | — |
-| Ayarlar ve Hakkında sayfası | ✓ (Hakkında "i" ile) | ◐ menü; kaynak kodu ve veri satırları | ○ |
+| Ayarlar ve Hakkında sayfası | ✓ (Hakkında "i" ile) | ✓ (Hakkında "i" ile); ayrıca bildirim, tam ekran, listeyi içe/dışa aktarma | ○ |
 | Tema ve dil seçimi | ✓ | ✓ | — sistemi izler |
 | Koyu tema gri, tam siyah ayrı "AMOLED" seçeneği | ◐ koyu tema siyah (kullanıcı kararı) | ✓ | — sistemi izler |
 | Yeni sürüm bildirimini kapatma | ✓ | — | — |
