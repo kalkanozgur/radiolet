@@ -29,7 +29,7 @@
 - **Bitti sayılır:** 2/2 temiz koşu; 8 saatte çökme yok, özel bellek ≤ 30 MB ve sürekli artmıyor.
 
 ## 3. Android telefon
-1. `phone.sh`'a: uyku zamanlayıcısı, büyük yazı (`font_scale`), simge düğmelerinde ekran okuyucu metni, gelen arama (`adb emu gsm call`; emülatörde çalıştığı doğrulanmadı).
+1. `phone.sh`'a: uyku zamanlayıcısı, büyük yazı (`font_scale`), simge düğmelerinde ekran okuyucu metni, gelen arama (`adb emu gsm call`), kulaklık tuşu ve kulaklığın çıkması. Yapıldı (2026-12-27).
 2. Gerçek telefonda: çok tarz seçilince ayar satırı, paylaşım bağlantısının uygulamada açılması.
 3. Kullanıcı: Bluetooth kulaklıkta tuşlar ve bağlantı kopunca susma.
 - **Bitti sayılır:** CI'daki tur yeni adımlarla geçer, gerçek telefonda çökme yok.
