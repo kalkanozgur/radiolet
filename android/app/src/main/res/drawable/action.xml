@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A choice in the menu of the television; the focus must be plain from across the room. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape>
+            <corners android:radius="10dp" />
+            <solid android:color="@color/focus" />
+            <stroke
+                android:width="3dp"
+                android:color="@color/accent" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <corners android:radius="10dp" />
+            <solid android:color="@color/bar" />
+        </shape>
+    </item>
+</selector>

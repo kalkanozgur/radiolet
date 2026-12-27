@@ -1,5 +1,6 @@
 package io.github.kalkanozgur.radiolet
 
+import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
@@ -16,14 +17,16 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import android.view.View
 import android.view.ViewGroup
+import android.widget.AbsListView
 import android.widget.BaseAdapter
 import android.widget.Button
 import android.widget.ImageButton
 import android.widget.ImageView
-import android.widget.ListView
 import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import java.util.Locale
 import kotlin.concurrent.thread
 import org.json.JSONException
@@ -40,6 +43,12 @@ import java.util.Date
 
 private const val NO_ANSWER_MS = 20_000L
 
+/** What the OK key of a remote may be called. */
+private val CONFIRM = intArrayOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
+
+/** What the television shows: what is on, the same with the menu open, or all the stations. */
+private enum class Part { PLAYER, MENU, GUIDE }
+
 /** Stations already asked about, so that the directory is asked once a run. */
 private val asked = HashSet<String>()
 
@@ -49,7 +58,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
     private lateinit var now: View
     private lateinit var toggle: ImageButton
     private lateinit var sleep: View
-    private lateinit var list: ListView
+    private lateinit var list: AbsListView
     private lateinit var keep: Button
     private lateinit var artist: TextView
     private lateinit var badge: TextView
@@ -61,6 +70,13 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
     private var singing = emptySet<String>()
     private val logos = HashMap<String, ByteArray?>()
     private val remote by lazy { resources.getBoolean(R.bool.remote) }
+    private var part = Part.PLAYER
+
+    /** On a television: the stations left with Next, as Smart Next does not follow the list. */
+    private val trail = ArrayDeque<Station>()
+
+    /** From Android 16 on the Back key no longer comes as a key. */
+    private val back by lazy { OnBackInvokedCallback { showPart(Part.PLAYER) } }
     private var stations = emptyList<Station>()
     private var connection: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
@@ -108,10 +124,8 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         findViewById<View>(R.id.menu).setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
-        findViewById<View>(R.id.previous).setOnClickListener { controller?.seekToPrevious() }
-        findViewById<View>(R.id.next).setOnClickListener {
-            if (Settings.smartNext(this)) discover(true) else controller?.seekToNext()
-        }
+        findViewById<View>(R.id.previous).setOnClickListener { previous() }
+        findViewById<View>(R.id.next).setOnClickListener { next() }
         findViewById<View>(R.id.discover).setOnClickListener { discover(false) }
         findViewById<View>(R.id.history).setOnClickListener {
             startActivity(Intent(this, HistoryActivity::class.java))
@@ -126,27 +140,34 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
             adapter = rows
             setOnItemClickListener { _, _, position, _ ->
                 val station = stations[position]
-                if (isPlaying(station)) controller?.pause() else play(station)
+                if (remote) {
+                    trail.clear()
+                    if (!isPlaying(station)) play(station)
+                    showPart(Part.PLAYER)
+                } else if (isPlaying(station)) {
+                    controller?.pause()
+                } else {
+                    play(station)
+                }
             }
             setOnItemLongClickListener { _, row, position, _ ->
                 openMenu(row, position)
                 true
             }
-            // On a TV one press then plays the last station.
             Stations.last(this@MainActivity)?.let { setSelection(stations.indexOf(it)) }
-            requestFocus()
+            if (!remote) requestFocus()
         }
         keep = findViewById(R.id.keep)
         keep.setOnClickListener { keepStation() }
         if (remote) {
-            findViewById<TextView>(R.id.hint).setText(R.string.remote_hint)
-            // Below the list a remote would reach these only after the last station.
-            val main = findViewById<ViewGroup>(R.id.main)
-            val at = main.indexOfChild(findViewById(R.id.search)) + 1
-            for (view in listOf<View>(keep, findViewById(R.id.card))) {
-                main.removeView(view)
-                main.addView(view, at)
+            findViewById<View>(R.id.menu_hint).setOnClickListener { showPart(Part.MENU) }
+            findViewById<View>(R.id.stations_hint).setOnClickListener { showPart(Part.GUIDE) }
+            findViewById<View>(R.id.edit_station).setOnClickListener { openCurrentMenu(it) }
+            toggle.setOnLongClickListener {
+                openCurrentMenu(it)
+                true
             }
+            toggle.requestFocus()
         }
         if (Build.VERSION.SDK_INT >= 26) {
             // A long press on a picture without words says what it is.
@@ -195,11 +216,111 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         dialog.show()
     }
 
+    private fun next() {
+        if (remote) onAir()?.let { if (it != trail.lastOrNull()) trail.addLast(it) }
+        if (Settings.smartNext(this)) discover(true) else controller?.seekToNext()
+    }
+
+    /** On a television back to the station that Next left, so that a wrong press costs one press. */
+    private fun previous() {
+        val now = onAir()
+        while (true) {
+            val station = trail.removeLastOrNull() ?: break
+            // Next found nothing, and it still plays.
+            if (station == now) continue
+            if (station in stations) return play(station)
+            controller?.sendCustomCommand(PREVIEW, Bundle().apply {
+                putString(PREVIEW_NAME, station.name)
+                putString(PREVIEW_URL, station.url)
+            })
+            return
+        }
+        controller?.seekToPrevious()
+    }
+
+    /** Only on a television. */
+    private fun showPart(to: Part) {
+        val from = part
+        part = to
+        fun show(id: Int, on: Boolean) = findViewById<View>(id).run { visibility = if (on) View.VISIBLE else View.INVISIBLE }
+        show(R.id.player, to != Part.GUIDE)
+        show(R.id.guide, to == Part.GUIDE)
+        show(R.id.actions, to == Part.MENU)
+        show(R.id.menu_hint, to != Part.MENU)
+        findViewById<TextView>(R.id.stations_hint).setText(if (to == Part.MENU) R.string.tv_open else R.string.tv_stations)
+        // The menu keeps the focus to itself.
+        toggle.isFocusable = to != Part.MENU
+        when (to) {
+            Part.PLAYER -> toggle.requestFocus()
+            Part.MENU -> findViewById<ViewGroup>(R.id.actions).run {
+                (0 until childCount).map(::getChildAt).firstOrNull { it.visibility == View.VISIBLE }?.requestFocus()
+            }
+            Part.GUIDE -> {
+                val now = stations.indexOf(onAir() ?: Stations.last(this))
+                if (now >= 0) list.setSelection(now)
+                list.requestFocus()
+            }
+        }
+        if (Build.VERSION.SDK_INT < 33 || (from == Part.PLAYER) == (to == Part.PLAYER)) return
+        if (to == Part.PLAYER) {
+            onBackInvokedDispatcher.unregisterOnBackInvokedCallback(back)
+        } else {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, back)
+        }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (remote && remoteKey(event)) return true
+        // Read before: the key may open or close the menu.
+        val chosen = part == Part.MENU && event.action == KeyEvent.ACTION_UP && event.keyCode in CONFIRM
+        val used = super.dispatchKeyEvent(event)
+        if (chosen) showPart(Part.PLAYER)
+        return used
+    }
+
+    /**
+     * The arrows work the radio itself: left and right change the station, up opens the menu and down
+     * the stations. Only in those two do they move a focus. A held key counts once, but for walking the stations.
+     */
+    @SuppressLint("GestureBackNavigation") // Where Back is no key any more, showPart() has registered for it.
+    private fun remoteKey(event: KeyEvent): Boolean {
+        val down = event.action == KeyEvent.ACTION_DOWN
+        val pressed = down && event.repeatCount == 0
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_BACK -> {
+                if (part == Part.PLAYER) return false
+                if (pressed) showPart(Part.PLAYER)
+            }
+            KeyEvent.KEYCODE_DPAD_UP -> {
+                if (part == Part.GUIDE) return false
+                if (pressed) showPart(Part.MENU)
+            }
+            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                if (part == Part.GUIDE) return false
+                if (pressed) showPart(if (part == Part.MENU) Part.PLAYER else Part.GUIDE)
+            }
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                val forward = event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
+                when (part) {
+                    Part.MENU -> return false
+                    Part.PLAYER -> if (pressed) { if (forward) next() else previous() }
+                    // Runs on over the ends of the rows, which the grid itself does not.
+                    Part.GUIDE -> if (down) {
+                        val to = list.selectedItemPosition + if (forward) 1 else -1
+                        if (to in stations.indices) list.setSelection(to)
+                    }
+                }
+            }
+            else -> return false
+        }
+        return true
+    }
+
     /** Remote keys that do not reach the player on their own. */
     override fun onKeyDown(code: Int, event: KeyEvent): Boolean {
         when (code) {
-            KeyEvent.KEYCODE_CHANNEL_UP -> controller?.seekToNext()
-            KeyEvent.KEYCODE_CHANNEL_DOWN -> controller?.seekToPrevious()
+            KeyEvent.KEYCODE_CHANNEL_UP -> if (remote) next() else controller?.seekToNext()
+            KeyEvent.KEYCODE_CHANNEL_DOWN -> if (remote) previous() else controller?.seekToPrevious()
             KeyEvent.KEYCODE_MENU -> Unit // on release, below
             else -> return super.onKeyDown(code, event)
         }
@@ -209,7 +330,8 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
     override fun onKeyUp(code: Int, event: KeyEvent): Boolean {
         if (code != KeyEvent.KEYCODE_MENU) return super.onKeyUp(code, event)
         // Opened on the press, the menu would get the release itself, and it closes on that.
-        list.selectedView?.takeIf { list.hasFocus() }?.let { openMenu(it, list.selectedItemPosition) }
+        val row = list.selectedView?.takeIf { list.hasFocus() }
+        if (row != null) openMenu(row, list.selectedItemPosition) else if (remote) showPart(Part.MENU)
         return true
     }
 
@@ -220,11 +342,12 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         info = Suggest.info(this)
         learnCountries()
         val smart = Settings.smartNext(this)
-        findViewById<ImageButton>(R.id.next).run {
+        findViewById<View>(R.id.next).run {
             contentDescription = getString(if (smart) R.string.next_pick else R.string.next)
             if (Build.VERSION.SDK_INT >= 26) tooltipText = contentDescription
             // Without a tint the icon is white, whatever the theme.
-            imageTintList = if (smart) ColorStateList.valueOf(getColor(R.color.accent)) else title.textColors
+            if (this is ImageButton) imageTintList = if (smart) ColorStateList.valueOf(getColor(R.color.accent)) else title.textColors
+            if (this is TextView) setText(if (smart) R.string.tv_smart_next else R.string.tv_next)
         }
         val token = SessionToken(this, ComponentName(this, RadioService::class.java))
         val future = MediaController.Builder(this, token).setListener(this).buildAsync()
@@ -255,6 +378,9 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         return item.mediaMetadata.station?.let { Station(it.toString(), item.mediaId) }
     }
 
+    /** The station that is loaded, from the list or only tried out. */
+    private fun onAir() = stations.find(::isLoaded) ?: unlisted()
+
     /** Has the service play a suggestion, or with [orNext] the next station when there is none. */
     private fun discover(orNext: Boolean) {
         // Suggestions are switched on where they show.
@@ -277,7 +403,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         Stations.saveLast(this, station.url)
         // The button goes away; a remote would be left without a focus.
         list.setSelection(stations.lastIndex)
-        list.requestFocus()
+        if (!remote) list.requestFocus()
         show()
     }
 
@@ -387,6 +513,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         now.isClickable = song != null && !remote
         now.isLongClickable = now.isClickable
         sleep.visibility = if (playing) View.VISIBLE else View.GONE
+        if (remote) findViewById<View>(R.id.edit_station).visibility = if (shown in stations) View.VISIBLE else View.GONE
         rows.notifyDataSetChanged()
     }
 
@@ -430,9 +557,11 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
     }
 
     private fun showLike(song: String?) {
-        val like = findViewById<ImageButton>(R.id.like)
+        val like = findViewById<View>(R.id.like)
         val on = song != null && History.isFavorite(this, song)
-        like.setImageResource(if (on) R.drawable.ic_heart_filled else R.drawable.ic_heart)
+        val heart = if (on) R.drawable.ic_heart_filled else R.drawable.ic_heart
+        if (like is ImageButton) like.setImageResource(heart)
+        if (like is Button) like.setCompoundDrawablesRelativeWithIntrinsicBounds(0, heart, 0, 0)
         like.contentDescription = getString(if (on) R.string.unlike_song else R.string.like_song)
         like.visibility = if (song == null) View.GONE else View.VISIBLE
     }
@@ -469,6 +598,13 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         stations = changed
         rows.notifyDataSetChanged()
         return true
+    }
+
+    /** Of the station that is on, or was last; one that is only tried out is added instead. */
+    private fun openCurrentMenu(anchor: View) {
+        if (unlisted() != null) return keepStation()
+        val at = stations.indexOf(onAir() ?: Stations.last(this))
+        if (at >= 0) openMenu(anchor, at)
     }
 
     private fun openMenu(row: View, position: Int) {
@@ -523,6 +659,11 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
             val row = old ?: layoutInflater.inflate(R.layout.row, parent, false)
             val station = stations[position]
             row.findViewById<TextView>(R.id.badge).text = badgeOf(station)
+            if (remote) {
+                // Four cells in a row; the name needs the room of the badge.
+                row.findViewById<View>(R.id.badge).visibility = View.GONE
+                row.setBackgroundResource(R.drawable.badge)
+            }
             row.findViewById<TextView>(R.id.name).apply {
                 text = station.name
                 setTypeface(null, if (isPlaying(station)) Typeface.BOLD else Typeface.NORMAL)

@@ -1,0 +1,277 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What is on fills the television: there the arrows work the radio itself (MainActivity.remoteKey).
+     The menu and the stations only come when asked for, so no button is ever behind the list.
+     Code asks for the ids that the phone lacks only where the resource "remote" is true, which is here. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layout_marginLeft="@dimen/edge_x"
+    android:layout_marginTop="@dimen/edge_y"
+    android:layout_marginRight="@dimen/edge_x"
+    android:layout_marginBottom="@dimen/edge_y"
+    android:orientation="vertical"
+    tools:ignore="InconsistentLayout">
+
+    <!-- The antenna changes with the state, so it cannot be a drawable of the name. -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:gravity="center_vertical"
+        tools:ignore="UseCompoundDrawables">
+
+        <ImageView
+            android:id="@+id/antenna"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_antenna_3" />
+
+        <TextView
+            style="@android:style/TextAppearance.Material.Title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:text="@string/app_name" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:id="@+id/player"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:baselineAligned="false"
+                android:gravity="center_vertical"
+                android:paddingStart="32dp"
+                android:paddingEnd="32dp">
+
+                <FrameLayout
+                    android:id="@+id/cover"
+                    android:layout_width="208dp"
+                    android:layout_height="208dp"
+                    android:background="@drawable/badge">
+
+                    <TextView
+                        android:id="@+id/badge"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:gravity="center"
+                        android:importantForAccessibility="no"
+                        android:textSize="64sp" />
+
+                    <ImageView
+                        android:id="@+id/picture"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:importantForAccessibility="no"
+                        android:scaleType="fitCenter" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:id="@+id/now"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="32dp"
+                    android:focusable="false"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/status"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:accessibilityLiveRegion="polite"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:textColor="?android:attr/textColorSecondary"
+                        android:textSize="18sp" />
+
+                    <TextView
+                        android:id="@+id/title"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif-medium"
+                        android:maxLines="2"
+                        android:textColor="?android:attr/textColorPrimary"
+                        android:textSize="34sp" />
+
+                    <TextView
+                        android:id="@+id/artist"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textColor="?android:attr/textColorPrimary"
+                        android:textSize="22sp" />
+
+                    <View
+                        android:id="@+id/line"
+                        android:layout_width="64dp"
+                        android:layout_height="3dp"
+                        android:layout_marginTop="16dp"
+                        android:background="@color/accent" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="68dp">
+
+                <TextView
+                    android:id="@+id/menu_hint"
+                    style="@style/Arrow"
+                    android:layout_gravity="bottom|center_horizontal"
+                    android:text="@string/tv_menu" />
+
+                <LinearLayout
+                    android:id="@+id/actions"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:visibility="invisible">
+
+                    <Button
+                        android:id="@+id/like"
+                        style="@style/Action"
+                        android:drawableTop="@drawable/ic_heart"
+                        android:text="@string/tv_like"
+                        android:visibility="gone" />
+
+                    <Button
+                        android:id="@+id/keep"
+                        style="@style/Action"
+                        android:drawableTop="@drawable/ic_add"
+                        android:text="@string/tv_keep"
+                        android:visibility="gone" />
+
+                    <Button
+                        android:id="@+id/search"
+                        style="@style/Action"
+                        android:drawableTop="@drawable/ic_search"
+                        android:text="@string/tv_search" />
+
+                    <Button
+                        android:id="@+id/discover"
+                        style="@style/Action"
+                        android:drawableTop="@drawable/ic_discover"
+                        android:text="@string/tv_discover" />
+
+                    <Button
+                        android:id="@+id/history"
+                        style="@style/Action"
+                        android:drawableTop="@drawable/ic_history"
+                        android:text="@string/history" />
+
+                    <Button
+                        android:id="@+id/sleep"
+                        style="@style/Action"
+                        android:drawableTop="@drawable/ic_sleep"
+                        android:text="@string/tv_sleep"
+                        android:visibility="gone" />
+
+                    <Button
+                        android:id="@+id/edit_station"
+                        style="@style/Action"
+                        android:drawableTop="@drawable/ic_more"
+                        android:text="@string/edit" />
+
+                    <Button
+                        android:id="@+id/menu"
+                        style="@style/Action"
+                        android:drawableTop="@drawable/ic_settings"
+                        android:text="@string/menu" />
+                </LinearLayout>
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="80dp"
+                android:gravity="center">
+
+                <TextView
+                    android:id="@+id/previous"
+                    style="@style/Arrow"
+                    android:layout_width="220dp"
+                    android:contentDescription="@string/previous"
+                    android:gravity="end"
+                    android:text="@string/tv_previous"
+                    android:textColor="?android:attr/textColorPrimary"
+                    android:textSize="20sp" />
+
+                <ImageButton
+                    android:id="@+id/toggle"
+                    style="@style/RoundButton"
+                    android:layout_width="68dp"
+                    android:layout_height="68dp"
+                    android:layout_marginStart="48dp"
+                    android:layout_marginEnd="48dp"
+                    android:background="@drawable/round_main"
+                    android:contentDescription="@string/play"
+                    android:src="@drawable/ic_play" />
+
+                <TextView
+                    android:id="@+id/next"
+                    style="@style/Arrow"
+                    android:layout_width="220dp"
+                    android:text="@string/tv_next"
+                    android:textColor="?android:attr/textColorPrimary"
+                    android:textSize="20sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/stations_hint"
+                style="@style/Arrow"
+                android:text="@string/tv_stations" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/guide"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:visibility="invisible">
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="8dp"
+                android:layout_weight="1">
+
+                <GridView
+                    android:id="@+id/list"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:drawSelectorOnTop="true"
+                    android:horizontalSpacing="8dp"
+                    android:listSelector="@drawable/focus"
+                    android:numColumns="4"
+                    android:verticalSpacing="6dp" />
+
+                <TextView
+                    android:id="@+id/empty"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:text="@string/tv_empty"
+                    android:textSize="20sp" />
+            </FrameLayout>
+
+            <TextView
+                style="@style/Arrow"
+                android:layout_gravity="center_horizontal"
+                android:text="@string/remote_hint" />
+        </LinearLayout>
+    </FrameLayout>
+</LinearLayout>

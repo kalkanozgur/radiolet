@@ -11,8 +11,12 @@ android {
         applicationId = "io.github.kalkanozgur.radiolet"
         minSdk = 23
         targetSdk = 37
-        versionCode = 5
-        versionName = "0.3.0"
+        // `-Ptv` makes the television's release: the same app under its own version, updated from its own releases (ADR-0008).
+        // The code grows with every release of either, as both are installed over each other.
+        val tv = providers.gradleProperty("tv").isPresent
+        versionCode = if (tv) 6 else 5
+        versionName = if (tv) "0.3.1" else "0.3.0"
+        buildConfigField("boolean", "TV", "$tv")
         // `-PtestBuild=<commit>` makes a build for testers, which keeps a log.
         val testBuild = providers.gradleProperty("testBuild").getOrElse("")
         buildConfigField("String", "TEST_BUILD", "\"$testBuild\"")
