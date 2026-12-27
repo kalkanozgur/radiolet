@@ -212,6 +212,8 @@ $seen = foreach ($i in 1..10) {
   Tray 0x202; Screenshot $panel panel-rested
   Command $main 21; Start-Sleep 1; $history = [U]::Find($app.Id, 'RadioletHistory'); Check 'history opens' ([U]::IsWindowVisible($history)); Screenshot $history history
   $got = Copied-Link $history 60; Check 'a song gives its link' ($got -match '^https://kalkanozgur\.github\.io/radiolet/#song=\S+%20%26%20\d+$') $got
+  $spotify = [U]::GetDlgItem($history, 65); Command $history 64; Start-Sleep -Milliseconds 300; $empty = [U]::IsWindowVisible($spotify); Command $main 22; Start-Sleep -Milliseconds 300; Command $history 64; Start-Sleep -Milliseconds 300
+  Check 'favorites can go to Spotify once there are any' (-not $empty -and [U]::IsWindowVisible($spotify)); Screenshot $history history-favorites; Command $main 22; Command $history 63; Start-Sleep -Milliseconds 300
   [void][U]::PostMessage($history, 0x111, [IntPtr]2, [IntPtr]0); Start-Sleep -Milliseconds 600
 
   $options = [U]::Find($app.Id, 'RadioletSettings'); $rows = [U]::GetDlgItem($options, 50); $file = "$Out\appdata\radiolet\settings.txt"

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { shareLink, sharedItem } from './logic.js';
+import { shareLink, sharedFavorites, sharedItem } from './logic.js';
 
 test('share only the selected name and web preference, preserving the installation path', () => {
   const page = 'https://example.org/app/?tv=1&code=private#history';
@@ -23,4 +23,14 @@ test('reject ambiguous, oversized and misleading links without touching normal n
   assert.equal(shareLink('http://example.org/', 'song', 'X'), '');
   assert.equal(shareLink('https://example.org/', 'url', 'X'), '');
   assert.equal(shareLink('http://127.0.0.1:18741/#search', 'station', 'FM'), 'http://127.0.0.1:18741/#station=FM');
+});
+
+test('take over the favorites of the other apps, and nothing misleading', () => {
+  // As Android and as Windows write them.
+  for (const hash of ['#favorites=A%26B+-+%C3%87%2B1%0AC+-+D', '#favorites=A%26B%20-%20%C3%87%2B1%0AC%20-%20D']) {
+    assert.deepEqual(sharedFavorites(hash), ['A&B - Ç+1', 'C - D']);
+  }
+  for (const hash of ['#favorites=', '#favorites=a&song=b', '#favorites=a%0A%E2%80%AEb', '#favorites=' + 'x'.repeat(513), '#song=a']) {
+    assert.deepEqual(sharedFavorites(hash), []);
+  }
 });

@@ -39,6 +39,7 @@
     <string name="all_songs">Tümü</string>
     <string name="favorites">Favoriler</string>
     <string name="clear_history">Sil</string>
+    <string name="to_spotify">Spotify’a aktar</string>
     <string name="no_songs">Henüz şarkı yok.</string>
     <string name="no_favorites">Henüz favori yok.</string>
     <string name="history_off">Şarkı geçmişi kapalı.</string>

@@ -32,6 +32,13 @@ class ShareTest {
     }
 
     @Test
+    fun favoritesGoToTheBrowserWithoutWhatItRefuses() {
+        val link = Share.favoritesLink(listOf("A&B - Ç+1", "a\u202eb", " C - D "))
+        assertEquals("$page?web=1#favorites=A%26B+-+%C3%87%2B1%0AC+-+D", link)
+        assertTrue(Share.isWebOnly(link))
+    }
+
+    @Test
     fun onlyTheAddressSaysThatALinkStaysOnTheWeb() {
         assertTrue(Share.isWebOnly("$page?web=1#song=a"))
         assertFalse(Share.isWebOnly("$page#song=?web=1"))

@@ -30,6 +30,13 @@
             android:id="@+id/clear"
             style="@style/Tab"
             android:text="@string/clear_history" />
+
+        <Button
+            android:id="@+id/spotify"
+            style="@style/Tab"
+            android:contentDescription="@string/to_spotify"
+            android:text="@string/spotify"
+            android:visibility="gone" />
     </LinearLayout>
 
     <FrameLayout
