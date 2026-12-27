@@ -43,12 +43,21 @@ tap() {
 }
 # What can be pressed but has no words for a screen reader, which uiautomator marks itself.
 named() { if screen | grep 'NAF="true"'; then echo "NO WORDS on the page $1"; picture "wordless-$((++failed))"; fi; }
-# Waits until the app gives sound, or does not: sound yes|no 'why'.
+# Whether the app gives sound; nothing when the device does not say.
+sounds() {
+    local pid players
+    pid=$(adb shell pidof "$app") && players=$(adb shell dumpsys audio) && [ -n "$pid" ] || return 0
+    case $players in
+        *"/$pid state:started"*) echo yes ;;
+        *'players:'*) echo no ;;
+    esac
+}
+# Waits until the app gives sound, or does not, twice in a row: sound yes|no 'why'.
 sound() {
+    local same=0
     for _ in $(seq 20); do
-        now=no
-        if adb shell dumpsys audio | grep "u/pid:[0-9]*/$(adb shell pidof "$app") state:started" > /dev/null; then now=yes; fi
-        if [ "$now" = "$1" ]; then echo "ok    sound $1: $2"; return 0; fi
+        if [ "$(sounds)" = "$1" ]; then : $((++same)); else same=0; fi
+        if [ "$same" = 2 ]; then echo "ok    sound $1: $2"; return 0; fi
         sleep 1
     done
     echo "SOUND is not $1: $2"; picture "sound-$((++failed))"
@@ -229,6 +238,7 @@ adb shell cmd media_session dispatch play
 sound yes 'play on the headset'
 adb emu gsm call 5551234
 sound no 'the phone rings'
+see 'Bekliyor'
 picture 14-call
 adb emu gsm cancel 5551234
 sound yes 'the call is over'
@@ -242,7 +252,8 @@ fi
 adb shell settings put system font_scale 2.0
 sleep 3
 launch
-see 'Radio Paradise Rock'
+see 'text="SomaFM Left Coast 70s"'
+see 'content-desc="Çal"'
 picture 15-large-main
 tap 'text="Radyo istasyonu ara"'
 see 'Sevdiğin tarzları seç'
