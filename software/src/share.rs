@@ -44,7 +44,7 @@ fn copy(text: &str) -> Result<()> {
 /// The menu of a right click on a song or a station.
 pub fn offer(hwnd: HWND, at: POINT, kind: Kind, text: &str) {
     let Some(link) = link(kind, text) else { return };
-    if settings::menu(hwnd, at, &[lang::t(lang::COPY_LINK)], None).is_some() {
+    if settings::menu(hwnd, at, &[lang::t(lang::COPY_LINK)], settings::Marks::None).is_some() {
         // Another program can hold the clipboard; the menu is there to try again.
         let _ = copy(&link);
     }

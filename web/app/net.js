@@ -80,7 +80,8 @@ async function artistGenres(query, history, signal, ask) {
   const primary = itunes.value ?? [];
   const tags = brainz?.value ?? [];
   if (!primary.length) return tags.slice(0, 2);
-  return tags.length && !tags.includes(primary[0]) ? [] : primary;
+  // "Alternative" and "alternative rock" agree.
+  return tags.length && !tags.some((tag) => tag.includes(primary[0]) || primary[0].includes(tag)) ? [] : primary;
 }
 
 // Preserve directory popularity within each group. Long tag lists give weak evidence.

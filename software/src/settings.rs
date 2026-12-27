@@ -4,7 +4,9 @@ use crate::{
     lang::{Text, t},
     lock, net, panel,
     panel::{Setting, Value},
-    popup, post, stations, stream, suggest, update,
+    popup, post, stations, stream, suggest,
+    taste::{self, STYLES, Taste},
+    update,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -49,6 +51,13 @@ const THEMES: [Text; 4] = [lang::SYSTEM, lang::DARK, lang::LIGHT, lang::AMOLED];
 fn languages() -> [&'static str; 3] {
     [t(lang::SYSTEM), "English", "Türkçe"]
 }
+/// What the next suggestion is chosen by.
+const PRIORITIES: [Text; 4] = [
+    lang::BY_SMART,
+    lang::BY_ARTIST,
+    lang::BY_STYLE,
+    lang::BY_PREFERENCES,
+];
 /// Where the song button searches; the song name goes at the end.
 const SERVICES: [(&str, &str); 7] = [
     ("YouTube Music", "https://music.youtube.com/search?q="),
@@ -105,6 +114,14 @@ pub struct Settings {
     pub artists: bool,
     /// Keep the songs heard, to look at later.
     pub history: bool,
+    /// The next station is a suggestion, not the next one of the list.
+    pub smart_next: bool,
+    /// A position in `PRIORITIES`.
+    priority: usize,
+    /// One bit for each of `STYLES`.
+    styles: usize,
+    boost_favorites: bool,
+    pub reduce_repeats: bool,
     /// A position in `THEMES`.
     theme: usize,
     /// System, English or Turkish.
@@ -126,6 +143,11 @@ impl Default for Settings {
             suggest: false,
             artists: false,
             history: true,
+            smart_next: false,
+            priority: 0,
+            styles: 0,
+            boost_favorites: true,
+            reduce_repeats: true,
             theme: 0,
             language: 0,
         }
@@ -155,6 +177,11 @@ impl Settings {
                 "suggestions" => s.suggest = value == 1,
                 "artist_genres" => s.artists = value == 1,
                 "song_history" => s.history = value == 1,
+                "smart_next" => s.smart_next = value == 1,
+                "next_priority" if value < PRIORITIES.len() => s.priority = value,
+                "styles" if value < 1 << STYLES.len() => s.styles = value,
+                "boost_favorites" => s.boost_favorites = value == 1,
+                "reduce_repeats" => s.reduce_repeats = value == 1,
                 "theme" if value < THEMES.len() => s.theme = value,
                 "language" if value < 3 => s.language = value,
                 _ => {}
@@ -166,7 +193,7 @@ impl Settings {
 
     fn text(&self) -> String {
         format!(
-            "left_click={}\nright_click={}\nbuffer={}\nsong_search={}\nplay_on_open={}\nsong_popup={}\nupdate_check={}\nsuggestions={}\nsong_button={}\nartist_genres={}\nsong_history={}\ntheme={}\nlanguage={}\nsong_details={}\n",
+            "left_click={}\nright_click={}\nbuffer={}\nsong_search={}\nplay_on_open={}\nsong_popup={}\nupdate_check={}\nsuggestions={}\nsong_button={}\nartist_genres={}\nsong_history={}\ntheme={}\nlanguage={}\nsong_details={}\nsmart_next={}\nnext_priority={}\nstyles={}\nboost_favorites={}\nreduce_repeats={}\n",
             self.left,
             self.right,
             self.buffer,
@@ -180,7 +207,12 @@ impl Settings {
             self.history as u8,
             self.theme,
             self.language,
-            self.details as u8
+            self.details as u8,
+            self.smart_next as u8,
+            self.priority,
+            self.styles,
+            self.boost_favorites as u8,
+            self.reduce_repeats as u8
         )
     }
 
@@ -216,6 +248,14 @@ impl Settings {
     fn service_row(&self) -> usize {
         let at = MENU.iter().position(|i| *i == self.service);
         at.filter(|_| self.song_button).unwrap_or(MENU.len())
+    }
+
+    pub fn taste(&self) -> Taste {
+        Taste {
+            priority: self.priority,
+            styles: self.styles,
+            boost_favorites: self.boost_favorites,
+        }
     }
 
     pub fn service_name(&self) -> &'static str {
@@ -374,6 +414,15 @@ fn rows() -> Vec<Setting> {
     let s = app(|a| a.settings);
     let pick = |v: &str| Value::Choice(v.into());
     use Value::Switch;
+    let styles: Vec<_> = (0..STYLES.len())
+        .filter(|i| s.styles >> i & 1 == 1)
+        .map(|i| STYLES[i])
+        .collect();
+    let styles = match styles[..] {
+        [] => t(lang::NO_STYLES).into(),
+        [one] => one.into(),
+        _ => lang::with(lang::SOME_STYLES, &styles.len().to_string()),
+    };
     vec![
         row(
             lang::START_WITH_WINDOWS,
@@ -433,6 +482,39 @@ fn rows() -> Vec<Setting> {
         // Names where the artists go, because they leave the computer.
         row(lang::ASK_ARTISTS, Switch(s.artists), 0, "", false, false),
         row(lang::SONG_DETAILS, Switch(s.details), 0, "", false, true),
+        row(
+            lang::SMART_NEXT,
+            Switch(s.smart_next),
+            HEADING,
+            t(lang::DISCOVERY),
+            true,
+            false,
+        ),
+        row(
+            lang::NEXT_PRIORITY,
+            pick(t(PRIORITIES[s.priority])),
+            0,
+            "",
+            false,
+            false,
+        ),
+        row(lang::STYLES, pick(&styles), 0, "", false, false),
+        row(
+            lang::BOOST_FAVORITES,
+            Switch(s.boost_favorites),
+            0,
+            "",
+            false,
+            false,
+        ),
+        row(
+            lang::REDUCE_REPEATS,
+            Switch(s.reduce_repeats),
+            0,
+            "",
+            false,
+            true,
+        ),
     ]
 }
 
@@ -499,8 +581,30 @@ pub fn open_page(about: bool) {
     panel::hide(panel);
 }
 
+/// Which entries of a menu are marked.
+pub enum Marks {
+    /// The entries are actions.
+    None,
+    One(usize),
+    /// One bit for each entry.
+    Any(usize),
+}
+
 /// A menu under the row's value with the current one marked; none when closed without a pick.
 fn choose(hwnd: HWND, row: usize, names: &[&str], current: usize) -> Option<usize> {
+    menu(hwnd, below(hwnd, row), names, Marks::One(current))
+}
+
+/// The styles with a mark each; the menu stays until it is closed without a pick.
+fn choose_styles(hwnd: HWND, row: usize, mut styles: usize) -> usize {
+    while let Some(picked) = menu(hwnd, below(hwnd, row), &STYLES, Marks::Any(styles)) {
+        styles ^= 1 << picked;
+    }
+    styles
+}
+
+/// The lower right corner of a row.
+fn below(hwnd: HWND, row: usize) -> POINT {
     let list = control(hwnd, ID_LIST);
     let mut r = RECT::default();
     panel::send(list, LB_GETITEMRECT, row, &raw mut r as isize);
@@ -512,22 +616,30 @@ fn choose(hwnd: HWND, row: usize, names: &[&str], current: usize) -> Option<usiz
     unsafe {
         let _ = ClientToScreen(list, &mut at);
     }
-    menu(hwnd, at, names, Some(current))
+    at
 }
 
 /// A menu at `at`: a choice with its top right corner there and the current one marked, or, with
 /// nothing to mark, one of actions beside the mouse.
-pub fn menu(hwnd: HWND, at: POINT, names: &[&str], current: Option<usize>) -> Option<usize> {
+pub fn menu(hwnd: HWND, at: POINT, names: &[&str], marks: Marks) -> Option<usize> {
     // SAFETY: the menu is destroyed before returning; the names outlive their calls.
     let picked = unsafe {
         let menu = CreatePopupMenu().ok()?;
         for (i, name) in names.iter().enumerate() {
-            let _ = AppendMenuW(menu, MF_STRING, i + 1, &HSTRING::from(*name));
+            let marked = matches!(marks, Marks::Any(bits) if bits >> i & 1 == 1);
+            let flags = if marked {
+                MF_STRING | MF_CHECKED
+            } else {
+                MF_STRING
+            };
+            let _ = AppendMenuW(menu, flags, i + 1, &HSTRING::from(*name));
         }
         let last = names.len() as u32;
         let mut flags = TPM_RETURNCMD | TPM_NONOTIFY;
-        if let Some(current) = current {
+        if let Marks::One(current) = marks {
             let _ = CheckMenuRadioItem(menu, 1, last, current as u32 + 1, MF_BYCOMMAND.0);
+        }
+        if !matches!(marks, Marks::None) {
             flags |= TPM_RIGHTALIGN;
         }
         let picked = TrackPopupMenu(menu, flags, at.x, at.y, None, hwnd, None);
@@ -605,6 +717,7 @@ fn activate(hwnd: HWND) {
             s.suggest = !s.suggest;
             if !s.suggest {
                 s.artists = false;
+                s.smart_next = false;
                 suggest::forget();
             }
         }
@@ -617,6 +730,29 @@ fn activate(hwnd: HWND) {
             }
         }
         13 => s.details = !s.details,
+        14 => {
+            s.smart_next = !s.smart_next;
+            // It has little to go by without the listening history.
+            s.suggest |= s.smart_next;
+        }
+        15 => match choose(hwnd, row, &PRIORITIES.map(t), s.priority) {
+            Some(picked) => {
+                s.priority = picked;
+                if picked == taste::PREFERENCES && s.styles == 0 {
+                    s.styles = choose_styles(hwnd, row + 1, 0);
+                }
+            }
+            None => return,
+        },
+        16 => {
+            s.styles = choose_styles(hwnd, row, s.styles);
+            // Picked to be used.
+            if s.styles != 0 {
+                s.priority = taste::PREFERENCES;
+            }
+        }
+        17 => s.boost_favorites = !s.boost_favorites,
+        18 => s.reduce_repeats = !s.reduce_repeats,
         _ => return,
     }
     s.apply();
@@ -798,6 +934,11 @@ mod tests {
             suggest: true,
             artists: true,
             history: false,
+            smart_next: true,
+            priority: 2,
+            styles: 5,
+            boost_favorites: false,
+            reduce_repeats: false,
             theme: 3,
             language: 1,
             details: false,

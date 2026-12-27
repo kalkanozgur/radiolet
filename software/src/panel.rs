@@ -1,9 +1,9 @@
 //! The flyout above the tray icon. Native controls, owner-drawn to match the Windows theme,
 //! so keyboard use, scrolling and screen reader names come from Windows.
 use crate::{
-    App, CMD_EDIT, CMD_HISTORY, CMD_LIKE, CMD_QUIT, CMD_SEARCH, CMD_SETTINGS, CMD_SONG,
-    CMD_STATION, CMD_TOGGLE, app, command, control, edit, history, lang, lock, logos, marquee,
-    search, settings,
+    App, CMD_DISCOVER, CMD_EDIT, CMD_HISTORY, CMD_LIKE, CMD_QUIT, CMD_SEARCH, CMD_SETTINGS,
+    CMD_SONG, CMD_STATION, CMD_TOGGLE, app, command, control, edit, history, lang, lock, logos,
+    marquee, search, settings,
     share::{self, Kind},
     stations, titles,
 };
@@ -68,6 +68,7 @@ struct Fonts {
     icon: HFONT,
     big: HFONT,
     chevron: HFONT,
+    needle: HFONT,
 }
 
 thread_local! {
@@ -373,7 +374,7 @@ pub fn repaint(hwnd: HWND, r: Option<&RECT>) {
 
 /// Brings the panel in line with the player. Must not be called from inside `app()`.
 pub fn refresh(panel: HWND) {
-    let ((line, state), playing, volume, muted, button, service) = app(|a| {
+    let ((line, state), playing, volume, muted, button, service, smart) = app(|a| {
         (
             a.card(),
             a.playing,
@@ -381,8 +382,13 @@ pub fn refresh(panel: HWND) {
             a.muted,
             a.settings.song_button,
             a.settings.service_name(),
+            a.settings.smart_next,
         )
     });
+    set_text(
+        control(panel, settings::CMD_NEXT),
+        lang::t(if smart { lang::NEXT_PICK } else { lang::NEXT }),
+    );
     // Screen readers say which service the button goes to.
     set_text(
         control(panel, CMD_SONG),
@@ -873,6 +879,8 @@ pub enum Look {
     Circle {
         main: bool,
     },
+    /// Round, with its glyph in the accent colour.
+    Lit,
     Accent,
     Card,
     Plain,
@@ -889,7 +897,7 @@ pub fn draw_button(item: &DRAWITEMSTRUCT, glyph: &str, labelled: bool, look: Loo
     let (back, color) = match look {
         _ if has(ODS_DISABLED) => (theme.card, theme.dim),
         Look::Accent | Look::Circle { main: true } => (theme.accent, theme.on_accent),
-        Look::Heart(true) => (if hot { theme.hover } else { theme.card }, theme.accent),
+        Look::Heart(true) | Look::Lit => (if hot { theme.hover } else { theme.card }, theme.accent),
         Look::Choice(true) => (theme.hover, theme.accent),
         _ if hot => (theme.hover, theme.text),
         Look::Card | Look::Heart(false) | Look::Circle { .. } => (theme.card, theme.text),
@@ -900,7 +908,9 @@ pub fn draw_button(item: &DRAWITEMSTRUCT, glyph: &str, labelled: bool, look: Loo
     let edge = if hot { theme.accent } else { theme.edge };
     match look {
         Look::Circle { main: true } => fill_smooth(dc, &r, back, behind, height, None),
-        Look::Circle { .. } | Look::Pill => fill_smooth(dc, &r, back, behind, height, Some(edge)),
+        Look::Circle { .. } | Look::Lit | Look::Pill => {
+            fill_smooth(dc, &r, back, behind, height, Some(edge))
+        }
         Look::Choice(on) => fill_smooth(dc, &r, back, behind, height, on.then_some(edge)),
         _ => fill_round(dc, &r, back, px(8)),
     }
@@ -1031,7 +1041,22 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
         settings::CMD_PREVIOUS => {
             draw_button(item, "\u{E892}", false, Look::Circle { main: false })
         }
-        settings::CMD_NEXT => draw_button(item, "\u{E893}", false, Look::Circle { main: false }),
+        // Lit while it goes to suggestions.
+        settings::CMD_NEXT => {
+            let look = if app(|a| a.settings.smart_next) {
+                Look::Lit
+            } else {
+                Look::Circle { main: false }
+            };
+            draw_button(item, "\u{E893}", false, look)
+        }
+        CMD_DISCOVER => {
+            draw_button(item, " ", false, Look::Circle { main: false });
+            // A compass: the button is its case, and these two glyphs are its needle.
+            let (theme, font, r) = (THEME.get(), FONTS.get().needle, item.rcItem);
+            text(item.hDC, "\u{E812}", r, font, theme.accent, DT_CENTER);
+            text(item.hDC, "\u{E813}", r, font, theme.text, DT_CENTER);
+        }
         _ => draw_button(item, "", true, Look::Plain),
     }
 }
@@ -1383,6 +1408,7 @@ extern "system" fn panel_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
                 | settings::CMD_NEXT
                 | settings::CMD_PREVIOUS
                 | CMD_HISTORY
+                | CMD_DISCOVER
                     if code == BN_CLICKED =>
                 {
                     command(id)
@@ -1573,6 +1599,7 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
         icon: font(16, 400, w!("Segoe MDL2 Assets")),
         big: font(22, 600, w!("Segoe UI")),
         chevron: font(10, 400, w!("Segoe MDL2 Assets")),
+        needle: font(32, 400, w!("Segoe MDL2 Assets")),
     };
     FONTS.set(fonts);
     // SAFETY: Win32 calls on the UI thread; pointers are to locals that outlive each call.
@@ -1617,6 +1644,13 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 ID_PERCENT,
                 LABEL | SS_RIGHT,
                 [264, 380, 306, 408],
+            ),
+            (
+                w!("BUTTON"),
+                w!(""),
+                CMD_DISCOVER,
+                BUTTON,
+                [18, 422, 58, 462],
             ),
             (
                 w!("BUTTON"),
@@ -1675,7 +1709,7 @@ pub fn relabel(panel: HWND) {
         (ID_LIST, lang::STATIONS),
         (ID_VOLUME, lang::VOLUME),
         (settings::CMD_PREVIOUS, lang::PREVIOUS),
-        (settings::CMD_NEXT, lang::NEXT),
+        (CMD_DISCOVER, lang::DISCOVER),
         (CMD_HISTORY, lang::HISTORY),
     ] {
         set_text(control(panel, id), lang::t(text));
