@@ -763,7 +763,7 @@ async function preview({ kind, text }) {
 }
 
 let sharedSearch = '';
-const SCREENS = ['search', 'history', 'settings', 'about'];
+const SCREENS = ['search', 'history', 'settings', 'about', 'guide'];
 /** What each screen was opened with; it gets the focus back. */
 const openers = {};
 let shown = 'main';
@@ -802,7 +802,9 @@ function route(event) {
     renderSettings();
     (opener?.isConnected && opener.checkVisibility() ? opener : $('options').querySelector('button')).focus();
   } else if (screen === 'about') {
-    $('about').querySelector('a').focus();
+    (opener?.isConnected && opener.checkVisibility() ? opener : $('about').querySelector('a')).focus();
+  } else if (screen === 'guide') {
+    $('guide').querySelector('.back').focus();
   } else {
     clearTimeout(typed);
     searching.abort();
@@ -1005,6 +1007,8 @@ $('by-address').onclick = () => edit(null);
 $('cancel').onclick = () => $('form').close();
 $('menu').onclick = () => open('settings');
 $('open-about').onclick = () => open('about');
+$('open-guide').onclick = () => open('guide');
+$('guide-done').onclick = close;
 $('share-version').hidden = tv;
 $('share-version').onclick = shareVersion;
 $('feedback').href = `feedback#${tv ? 'tv' : 'web'}/${$('version').textContent}`;
@@ -1125,6 +1129,14 @@ $('volume-row').hidden = audio.volume !== 0.5;
 setVolume(saved.volumes[saved.last] ?? saved.volume, false);
 renderList();
 route();
+// Nothing is new to who has just come.
+if (read('state', null) === null) $('guide-new').before($('guide-how'));
+// One more whenever its texts tell about something new: then the page opens by itself, once. A shared link has its own question.
+const GUIDE = 1;
+if (!location.hash && read('guide', 0) < GUIDE) {
+  write('guide', GUIDE);
+  open('guide');
+}
 if (current()) logo(current());
 learnCountries();
 // With a remote one press then plays the last station.

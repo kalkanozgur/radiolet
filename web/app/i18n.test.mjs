@@ -10,7 +10,7 @@ test('every text of the page and the script has its English', () => {
     ...read('spotify-ui.js').matchAll(/\bt\('([^']+)'/g),
     ...read('app.js').matchAll(/\bt\('([^']+)'/g),
     ...read('index.html').matchAll(/(?:aria-label|placeholder)="([^"]+)"/g),
-    ...read('index.html').matchAll(/<(?:button|p|h1|span)\b[^>]*>([^<\n]+)<\//g),
+    ...read('index.html').matchAll(/<(?:button|p|h1|h2|span|strong)\b[^>]*>([^<\n]+)<\//g),
   ].map((m) => m[1]);
   assert.ok(used.length > 60);
   assert.deepEqual(used.filter((text) => text !== 'RadioLet' && !(text in EN)), []);

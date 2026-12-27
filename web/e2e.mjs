@@ -218,6 +218,10 @@ try {
   const list = [['Bir', 'one'], ['İki', 'two'], ['Titled', 'titled']].map(([n, s]) => `${n} | ${stream(s)}`).join('\n');
   await go(site);
   if (part !== 'pages') {
+    check('the first visit tells how it is used', (await run('location.hash')) === '#guide' && (await text('#guide h2')) === 'Nasıl kullanılır' && (await fits()), await text('#guide h2'));
+    await shot('guide');
+    await click('#guide-done');
+    check('and leads to the radio', (await run('location.hash')) === '' && (await run(`!document.querySelector('#main').hidden`)));
     check('the page opens with the default list', (await run(`document.querySelectorAll('#list .row').length`)) > 3, await names());
     await shot('main');
 
@@ -419,6 +423,10 @@ try {
     await click('#share-version');
     check('About shares the version', (await run('window.shared')).endsWith(`/releases/tag/v${await text('#version')}`), await run('window.shared'));
     check('About leads to the form', /\/feedback#web\/\d+\.\d+\.\d+$/.test(await run('document.getElementById("feedback").href')), await run('document.getElementById("feedback").href'));
+    await click('#open-guide');
+    check('the guide is found in About', (await run('location.hash')) === '#guide' && (await run(`document.querySelector('#guide-new').checkVisibility()`)));
+    await click('#guide .back');
+    check('back from the guide to About', (await run('location.hash')) === '#about' && (await focused()) === 'open-guide', await focused());
     await click('#about .back');
     check('back from About to the settings', (await run('location.hash')) === '#settings' && (await focused()) === 'open-about', await focused());
     await click('.option', 'Dil');
