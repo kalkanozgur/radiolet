@@ -1,11 +1,11 @@
 # Radiolet
-A tiny internet radio for the Windows tray. One small exe, no installer, no runtime. An Android app for phones and TVs is in development.
+A tiny internet radio for the Windows tray. One small exe, no installer, no runtime. There is also an Android app for phones and TVs, and a web app.
 
 Türkçe: [README.tr.md](README.tr.md)
 
 | Field | Value |
 |---|---|
-| Status | v0.1.0 (Windows); Android not released yet |
+| Status | Released: Windows, Android (phone, TV), web; each has its own version |
 | Modules | software (Rust), android (Kotlin), research |
 | Started | 2026-12-23 |
 

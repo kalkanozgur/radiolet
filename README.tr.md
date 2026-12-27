@@ -1,11 +1,11 @@
 # Radiolet
-Windows tepsisi için küçücük bir internet radyosu. Tek küçük exe; kurulum ve ek çalışma ortamı gerekmez. Telefon ve TV için Android uygulaması geliştiriliyor.
+Windows tepsisi için küçücük bir internet radyosu. Tek küçük exe; kurulum ve ek çalışma ortamı gerekmez. Telefon ve TV için Android uygulaması ve bir web uygulaması da var.
 
 English: [README.md](README.md)
 
 | Alan | Değer |
 |---|---|
-| Durum | v0.1.0 (Windows); Android henüz yayımlanmadı |
+| Durum | Yayında: Windows, Android (telefon, TV), web; her birinin sürümü ayrı |
 | Modüller | software (Rust), android (Kotlin), research |
 | Başlangıç | 2026-12-23 |
 

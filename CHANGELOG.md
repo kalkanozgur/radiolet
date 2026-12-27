@@ -1,7 +1,7 @@
 # Changelog — Windows (0.3.0 ve öncesi: bütün platformlar)
 Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 
-## [Unreleased]
+## [0.3.1] - 2026-12-28
 - Her platformun artık kendi notları var; bu dosya Windows'undur. Android: `android/CHANGELOG-phone.md`, `android/CHANGELOG-tv.md`. Web: `web/CHANGELOG.md`.
 - "Yenilikler ve kullanım" sayfası. Metni yenilenince paneli ilk açışında bir kez panelin yerine gelir, sonra Hakkında'da durur. Türkçe ve İngilizce.
 - "Sevdiğin tarzlar": aramada "Sana göre" sekmesinde veya Ayarlar > Keşif'te 24 tarzdan en çok altısı seçilir; öneriler onlardan gelir, dinleme kaydı gerekmez.

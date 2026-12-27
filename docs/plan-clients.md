@@ -24,7 +24,7 @@
 ## 2. Windows
 1. `e2e.ps1` "back returns from search to the panel" 600 ms sabit bekliyor; pencere durumunu 3 sn'ye kadar yoklasın, kalırsa öndeki pencerenin adını yazsın. Sebep kanıtlanmadı: yine kalırsa uygulamada aranır.
    - Yapıldı: 50 ms'de bir bakar, öndeki programın adını yazar.
-2. Tam e2e, arka arkaya 2 temiz koşu. İlki 2026-12-27'de 72/72.
+2. Tam e2e, arka arkaya 2 temiz koşu. ✓ 2026-12-28'de 0.3.1 ile iki kez 87/87.
 3. `soak.ps1` ile 8 saat çalma (önceki kayıtta yalnız 1 sa 46 dk ses vardı). Eski `soak.local.csv` silinmez, kenara alınır.
 - **Bitti sayılır:** 2/2 temiz koşu; 8 saatte çökme yok, özel bellek ≤ 30 MB ve sürekli artmıyor.
 
@@ -42,11 +42,13 @@
 
 ## 5. Spotify aktarımı
 - Spotify'ın geliştirici kuralları yeniden okunur, üç seçenek sunulur: olduğu gibi kalsın (herkes kendi Client ID'siyle), gizlensin, kalksın. Kalırsa gerçek hesapla deneme ayrı onay ister.
+- Spotify/YouTube girişiyle öneri elendi: Spotify politikası profil çıkarmayı yasaklıyor, kişisel uygulama en çok 5 kişi (2026-12-27'de bakıldı).
 
 ## 6. "Sevdiğin tarzlar"
 - Kullanıcı kararı (2026-12-27): sanatçı yerine tarz seçilir, önce telefonda. Android: 24 tarz, her seçilen tarzdan bir istasyon, Önerilen sekmesinden seçim, dinleme kaydı gerekmez (`docs/discovery.md`).
 - **Yapıldı** (2026-12-27): aynı liste, aynı kurallar web'de ve Windows'ta; yanında "Beğendim, ekle" / "Beğenmedim, geç". Kapaklı paylaşım (ADR-0010) da ikisinde.
 
 ## 7. Sürümler
-- **Açık karar:** Kurulu 0.3.0'lar yalnız `releases/latest`e bakar (ADR-0008 > Tuzak). İlk `windows-v*` ve `phone-v*` sürümünü nasıl görecekleri yeni ADR ister.
-- Web ayrıca yayımlanmaz, `main`e giren kendiliğinden çıkar.
+- Telefon: `phone-v0.3.1` yayında (2026-12-27, ADR-0009).
+- Web: 0.3.1, kendi numarası ve `web/CHANGELOG.md`; ayrıca yayımlanmaz, `main`e giren kendiliğinden çıkar.
+- Windows: 0.3.1 hazır, `v0.3.1` etiketini bekliyor. Etiketi `v*` ve "latest" kalır, yanına telefonun APK'sı konur (ADR-0013, öneri). Etiketten önce kalan: 8 saatlik ölçüm (§2.3).

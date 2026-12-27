@@ -1,7 +1,7 @@
-# Etiketle yayımlar: v1.2.3 → derle, exe'yi, APK'yı ve CHANGELOG bölümünü sürüm sayfasına koy.
-# Uygulamalar yalnız "radiolet.exe" ve "radiolet.apk" adlı dosyalarla güncellenir
-# (software/src/update.rs, android/.../Update.kt). APK imzası için depo gizlileri:
-# ANDROID_KEYSTORE (base64) ve ANDROID_KEY_PASSWORD (android/make-signing-key.ps1 koyar).
+# Windows sürümünü etiketle yayımlar: v1.2.3 → derle, exe'yi ve CHANGELOG bölümünü sürüm sayfasına koy.
+# Yalnız bu sürüm "latest" olur: kurulu Windows'lar orada "v1.2.3" etiketi ve "radiolet.exe" arar
+# (software/src/update.rs). Yanına en yeni telefon APK'sı da konur, eski bağlantılar ve kurulu
+# Android 0.3.0'lar onu orada arar (ADR-0013). Telefon ve TV: release-android.yml.
 name: release
 
 on:
@@ -16,39 +16,7 @@ defaults:
     working-directory: software
 
 jobs:
-  apk:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: android
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          distribution: microsoft
-          java-version: 21
-      - uses: gradle/actions/setup-gradle@v6
-      - name: Sürüm ve imza anahtarı
-        env:
-          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          grep -q "versionName = \"$version\"" app/build.gradle.kts || { echo "build.gradle.kts: etiket $version ile uyuşmuyor"; exit 1; }
-          [ -n "$KEYSTORE" ] || { echo "ANDROID_KEYSTORE gizlisi yok"; exit 1; }
-          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/radiolet.jks"
-      - name: İmzalı APK
-        env:
-          RADIOLET_KEYSTORE: ${{ runner.temp }}/radiolet.jks
-          RADIOLET_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew :app:testDebugUnitTest :app:assembleRelease && cp app/build/outputs/apk/release/app-release.apk radiolet.apk
-      - uses: actions/upload-artifact@v7
-        with:
-          name: apk
-          path: android/radiolet.apk
-
   release:
-    needs: apk
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -66,18 +34,24 @@ jobs:
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: cargo test --locked
       - run: cargo build --locked --release
-      - uses: actions/download-artifact@v8
-        with:
-          name: apk
-          path: apk
+      - name: En yeni telefon APK'sı
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release list --limit 100 --json tagName --jq '[.[].tagName | select(startswith("phone-v"))][0] // empty')
+          [ -n "$tag" ] || { echo "phone-v* sürümü yok"; exit 1; }
+          gh release download "$tag" --pattern radiolet.apk --dir ..
+          printf '%s\n' "PHONE=$tag" >> "$GITHUB_ENV"
       - name: Yayımla
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $files = 'target/release/radiolet.exe', '../apk/radiolet.apk'
+          $files = 'target/release/radiolet.exe', '../radiolet.apk'
+          "`n``radiolet.apk``: Android telefon uygulaması, ``$env:PHONE`` sürümündeki dosyanın aynısı." | Add-Content ../notes.md -Encoding utf8
           foreach ($file in $files) {
             $hash = (Get-FileHash $file).Hash.ToLower()
             "`nSHA-256 (``$(Split-Path $file -Leaf)``): ``$hash``" | Add-Content ../notes.md -Encoding utf8
           }
-          gh release create $env:GITHUB_REF_NAME $files --verify-tag --title "Radiolet $env:GITHUB_REF_NAME" --notes-file ../notes.md
+          gh release create $env:GITHUB_REF_NAME $files --verify-tag --latest --title "Radiolet Windows $env:GITHUB_REF_NAME" --notes-file ../notes.md
