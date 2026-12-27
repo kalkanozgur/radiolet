@@ -1,16 +1,18 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-27 17:20 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-27 19:20 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
-v0.3.0 yayında (Windows, Android, web; 2026-12-27) ve telefonda kurulu; TV'ler 0.2.2 ya da deneme sürümünde, uygulama içinden güncellenecek. Üç platform aynı görünümde (`docs/parity.md`). Web: https://kalkanozgur.github.io/radiolet/ (`main`e giren `web/` değişikliği kendiliğinden yayımlanır).
+v0.3.0 yayında (Windows, Android, web; 2026-12-27) ve telefonda kurulu; TV'lerde imzalı deneme sürümü var (salon f10798a, mutfak b003d77; ikisi de MiTV-AYFR0). Üç platform aynı görünümde (`docs/parity.md`). Web: https://kalkanozgur.github.io/radiolet/ (`main`e giren `web/` değişikliği kendiliğinden yayımlanır).
 
 ## Son yapılanlar
 - Keşfet, Akıllı Next, dört öncelik ve Enter ile tür/sanatçı araması Android (`Taste.kt`, `Explore.kt`) ve Windows'ta (`taste.rs`, `explore.rs`, `discover.rs`). TV'de denenmedi. Spotify listesi: Android telefon ve Windows favorileri web uygulamasına aktarır (`docs/spotify.md`)
 - Paylaşım üç platformda (ADR-0007): Android "Paylaş" ve bağlantıyı uygulamada açma, Windows'ta sağ tıkla kopyalama. `assetlinks.json` `kalkanozgur.github.io` deposunda; gerçek telefonda ve TV'de denenmedi (0.3.0 ile denenebilir). Yeni tasarım fikri "Frekans bırak" uygulanmadı: `research/notes/2026-12-27_share-design.md`
-- `codex/plan` dalı `main`e alındı (yalnız web): Keşfet, Akıllı Next, dört öncelik, sanatçı/tür araması, Spotify listesi, paylaşım. Anlatım: `docs/discovery.md`, `docs/spotify.md`, ADR-0006; düzeltilenler ve denenenler devlog 2026-12-27'de. Dal ve `.claude/worktrees/codex-plan` duruyor, silinmesi kullanıcıya sorulacak
+- `codex/plan` dalı `main`e alındı (devlog 2026-12-27). Dal ve `.claude/worktrees/codex-plan` duruyor, silinmesi kullanıcıya sorulacak
+- TV ana ekranında RadioLet satırı, sessize alma (TV: OK'e uzun bas, Windows: paneldeki hoparlör), Hakkında'da "Hata bildir veya öner" (Google formu kullanıcının hesabında; adres ve soru numaraları `web/app/feedback.js`)
 
 ## Açık sorun / blokaj
-- TV'de kablosuz hata ayıklama kendiliğinden kapanıyor (sebep bilinmiyor)
+- TV'de kablosuz hata ayıklama kendiliğinden kapanıyor (sebep bilinmiyor); bağlanınca kullanıcının onayıyla `adb tcpip 5555`, TV yeniden başlayana kadar açık kalır
+- Windows `e2e.ps1`: "back returns from search to the panel" bir kez kaldı, tek başına 12/12 geçti; Windows sürümünden önce tamamı yeniden
 - `ios` iş akışı 2026-12-26 13:11'de askıya alındı (kullanıcı; GitHub Mac sırasında hata veriyordu). Açmak: `gh workflow enable ios.yml`
 
 ## Açık sorular
@@ -22,13 +24,12 @@ v0.3.0 yayında (Windows, Android, web; 2026-12-27) ve telefonda kurulu; TV'ler 
 - iOS kalanları: `release.yml`'e `radiolet.ipa` (dikkat: macOS runner sırası yayını bekletebilir), uygulama ikonu
 - Android: M21'de imzalı sürüm; kullanıcının 3 istasyonu yeniden eklenecek (yedek: `~\radiolet-signing\phone-backup-2026-12-25`); gözle: geçmiş yenilenmesi, kartta logo, Spotify araması; bellek (telefon, TV)
 - Gözle bakılacaklar: koyu açılır menüler, tepside bağlanma animasyonu, Windows medya kartı, toast tıklaması ve düğmesi, simgenin ilk çalıştırmada görünmesi, animasyon kapalıyken ad ipucu, gri simgenin açık görev çubuğunda görünüşü; başka DPI ölçekleri ve açık temada arama/düzenleme sayfaları
-- Yeni diller ve çeviri ayrıca yürütülecek (`software/src/lang.rs`)
 - Telefonda kalanlar: Bluetooth kulaklık, görüşme sırasında susma, uyku zamanlayıcısı, şarkı kopyalama, TalkBack, büyük yazı, 30 dk sonra durma
 - `net.rs` `live_title` testi Virgin'in `29103...` adresini kullanır (ara sıra 503); varsayılan liste artık rock (CHANGELOG), Radyo Eksen HLS olduğundan şarkı adı ayrı bağlantıyla gelmeyebilir
-- Uzun süre ölçümünü yinele (`soak.ps1`; önceki koşuda radyo yalnız 1 sa 46 dk çalmıştı)
+- Yeni diller ayrıca yürütülecek (`software/src/lang.rs`). Uzun süre ölçümünü yinele (`soak.ps1`; önceki koşuda radyo yalnız 1 sa 46 dk çalmıştı)
 
 ## Sıradaki adımlar (sırayla)
-1. **0.3.1, yalnız Android TV:** kod `main`de, gerçek TV çubuğunda denendi. Kalan: `android/CHANGELOG-tv.md`'ye tarih, onayla `tv-v0.3.1` etiketi, TV'lere bir kez elle kurulum (ADR-0008); indirme sayfası `/tv` o ana kadar 0.3.0 verir
+1. **0.3.1, yalnız Android TV:** kod `main`de. Kalan: son imzalı `dev` sürümünü iki TV'ye kur; satır, kart, OK'e uzun basma, QR ve belleği dene; `android/CHANGELOG-tv.md`'ye tarih, onayla `tv-v0.3.1` etiketi, TV'lere bir kez elle kurulum (ADR-0008); indirme sayfası `/tv` o ana kadar 0.3.0 verir
 2. **Telefon, Windows ve web** sürümleri ayrı ayrı ele alınır; her birinin kendi numarası ve notları olur (ADR-0008)
 3. **Sonraki özellik, "Sevdiğin sanatçılar":** girişsiz; 3-10 sanatçı, türleri Keşfet ve Akıllı Next'e girer; TV'de hazır listeden seçilir. Spotify/YouTube girişiyle öneri elendi: Spotify politikası profil çıkarmayı yasaklıyor, kişisel uygulama en çok 5 kişi (2026-12-27'de bakıldı)
 4. Denenmemiş: gerçek TV'de açık tema, Google TV'nin ana ekran kartı; Spotify aktarımı gerçek hesapla. Hata çıkarsa ilgili platformun sürümünde. `main` kendini 0.3.0 sayar, sonraki sürüme kadar deneme kuranlara haber gitmez
@@ -38,8 +39,7 @@ v0.3.0 yayında (Windows, Android, web; 2026-12-27) ve telefonda kurulu; TV'ler 
 - `docs/rules/` (kopya; kaynağı ai-skill deposunda)
 
 ## Kritik dosyalar
-- `AGENTS.md` — kurallar
-- `docs/requirements.md` — gereksinimler ve sınırlar
+- `AGENTS.md` — kurallar; `docs/requirements.md` — gereksinimler ve sınırlar
 
 ## Doğrulama
 - CI (`.github/workflows/ci.yml`) biçim, clippy, birim testi, derleme ve web e2e'yi (`node web/e2e.mjs`) dener; ağ testleri ve Windows e2e yalnız yerelde
