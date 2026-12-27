@@ -2,9 +2,11 @@
 //! Off until asked for; turning it off deletes the history. With a second switch the artists of
 //! the songs heard are counted too, and MusicBrainz is asked what kind of music they make.
 use crate::{
-    history, lang, lock,
+    SONG, app, discover, explore, history, lang, lock,
     net::{self, Found},
+    settings::Settings,
     stations::{self, Info, Station},
+    taste::{Listening, Shares},
 };
 use std::{
     collections::{HashMap, HashSet},
@@ -19,9 +21,9 @@ use std::{
 };
 use windows::core::Result;
 
-const KEPT_DAYS: u64 = 90;
+pub const KEPT_DAYS: u64 = 90;
 /// A minute heard this long ago counts half.
-const HALF_LIFE: f64 = 30.0;
+pub const HALF_LIFE: f64 = 30.0;
 /// Less than this says too little about anyone's taste.
 pub const ENOUGH_MINUTES: u32 = 30;
 /// Tags that name no kind of music.
@@ -47,38 +49,19 @@ const TALK: [&str; 15] = [
     "christian",
     "gospel",
 ];
-/// Suggestions this young are shown again without asking.
+/// The directory's answers are used again for this long.
 const FRESH: Duration = Duration::from_secs(6 * 60 * 60);
 
-struct Last {
+/// The last stations the directory gave, and what was asked; they are ranked anew each time.
+struct Pool {
     at: Instant,
     key: String,
     found: Vec<Found>,
-    reason: String,
 }
 
-static LAST: Mutex<Option<Last>> = Mutex::new(None);
-
-/// The last suggestions, if they were made from the same things not long ago.
-pub fn remembered(key: &str) -> Option<(Vec<Found>, String)> {
-    let last = lock(&LAST);
-    let last = last.as_ref()?;
-    (last.key == key && last.at.elapsed() < FRESH)
-        .then(|| (last.found.clone(), last.reason.clone()))
-}
-
-pub fn remember(key: String, found: &[Found], reason: &str) {
-    *lock(&LAST) = Some(Last {
-        at: Instant::now(),
-        key,
-        found: found.to_vec(),
-        reason: reason.into(),
-    });
-}
-
-pub fn drop_remembered() {
-    *lock(&LAST) = None;
-}
+static POOL: Mutex<Option<Pool>> = Mutex::new(None);
+/// Stations asked about in this run, whether or not the directory had genres for them.
+static DESCRIBED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 /// Lines of artists kept at most.
 const ARTIST_LINES: usize = 500;
@@ -159,12 +142,13 @@ pub fn record(url: &str) {
 }
 
 pub fn forget() {
+    *lock(&POOL) = None;
+    discover::forget();
     let _ = fs::remove_file(path());
     forget_artists();
 }
 
 pub fn forget_artists() {
-    drop_remembered();
     let _ = fs::remove_file(stations::dir().join("artists.txt"));
     let _ = fs::remove_file(stations::dir().join("genres.txt"));
 }
@@ -197,7 +181,7 @@ pub fn record_song(title: &str, station: &str) {
     let _ = fs::write(file, text);
 }
 
-fn genres_of(tags: &[String]) -> Vec<String> {
+pub fn genres_of(tags: &[String]) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
     for tag in tags {
         let tag = tag.to_lowercase();
@@ -212,21 +196,23 @@ fn genres_of(tags: &[String]) -> Vec<String> {
 }
 
 /// A favorite says as much as half an hour of listening, and does not fade.
-fn liked(key: impl Fn(&str, &str) -> Option<String>) -> impl Iterator<Item = Heard> {
-    let songs = history::liked_songs().into_iter();
-    songs.filter_map(move |(station, song)| {
-        Some(Heard {
-            url: key(&station, &song)?,
-            day: today(),
-            minutes: ENOUGH_MINUTES,
-        })
-    })
+fn favorite(url: String) -> Heard {
+    Heard {
+        url,
+        day: today(),
+        minutes: ENOUGH_MINUTES,
+    }
 }
 
 fn artists_heard() -> Vec<Heard> {
     let file = stations::dir().join("artists.txt");
     let mut log = parse(&fs::read_to_string(file).unwrap_or_default());
-    log.extend(liked(|station, song| artist_of(song, station)));
+    let songs = history::favorites().into_iter();
+    log.extend(
+        songs
+            .filter_map(|h| artist_of(&h.song, &h.station))
+            .map(favorite),
+    );
     log
 }
 
@@ -284,7 +270,7 @@ pub fn learn_artists() -> bool {
 }
 
 /// Songs say more than the station they came from; either alone stands for both.
-fn blend(songs: Vec<(String, f64)>, stations: Vec<(String, f64)>) -> Vec<(String, f64)> {
+fn blend(songs: Shares, stations: Shares) -> Shares {
     if songs.is_empty() {
         return stations;
     }
@@ -297,9 +283,23 @@ fn blend(songs: Vec<(String, f64)>, stations: Vec<(String, f64)>) -> Vec<(String
             *all.entry(tag).or_default() += part * share;
         }
     }
+    ranked(all)
+}
+
+pub fn ranked(all: HashMap<String, f64>) -> Shares {
     let mut all: Vec<_> = all.into_iter().collect();
     all.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     all
+}
+
+/// A radio left on all day should not drown out a daily favorite.
+fn damped(minutes: u32) -> f64 {
+    let minutes = f64::from(minutes);
+    if minutes <= 30.0 {
+        minutes
+    } else {
+        (30.0 * minutes).sqrt()
+    }
 }
 
 /// Stations by how much they were listened to lately, most first.
@@ -307,7 +307,7 @@ pub fn favourites(log: &[Heard], day: u64) -> Vec<(&str, f64)> {
     let mut by_url: HashMap<&str, f64> = HashMap::new();
     for h in log {
         let age = day.saturating_sub(h.day) as f64;
-        *by_url.entry(&h.url).or_default() += h.minutes as f64 * 0.5_f64.powf(age / HALF_LIFE);
+        *by_url.entry(&h.url).or_default() += damped(h.minutes) * 0.5_f64.powf(age / HALF_LIFE);
     }
     let mut all: Vec<_> = by_url.into_iter().collect();
     all.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(b.0)));
@@ -315,13 +315,20 @@ pub fn favourites(log: &[Heard], day: u64) -> Vec<(&str, f64)> {
 }
 
 fn music_tags(info: &Info) -> impl Iterator<Item = &String> {
-    info.tags
-        .iter()
-        .filter(|t| !EMPTY_TAGS.contains(&t.as_str()))
+    info.tags.iter().filter(|t| says_something(t))
+}
+
+/// "Radio" and the like are on every station.
+pub fn says_something(tag: &str) -> bool {
+    !EMPTY_TAGS.contains(&tag)
+}
+
+pub fn is_music(tag: &str) -> bool {
+    says_something(tag) && !talk(tag)
 }
 
 /// The share of each genre in what was heard, largest first; the shares add up to 1.
-pub fn profile(favourites: &[(&str, f64)], info: &HashMap<String, Info>) -> Vec<(String, f64)> {
+pub fn profile(favourites: &[(&str, f64)], info: &HashMap<String, Info>) -> Shares {
     let mut tags: HashMap<&str, f64> = HashMap::new();
     for (url, weight) in favourites {
         let Some(info) = info.get(*url) else { continue };
@@ -332,12 +339,11 @@ pub fn profile(favourites: &[(&str, f64)], info: &HashMap<String, Info>) -> Vec<
         }
     }
     let total: f64 = tags.values().sum();
-    let mut all: Vec<_> = tags
-        .into_iter()
-        .map(|(t, w)| (t.to_owned(), w / total))
-        .collect();
-    all.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-    all
+    ranked(
+        tags.into_iter()
+            .map(|(t, w)| (t.to_owned(), w / total))
+            .collect(),
+    )
 }
 
 fn words(text: &str) -> impl Iterator<Item = String> {
@@ -444,49 +450,155 @@ fn look_up(url: &str, listed: &[Station], country: &str) -> Result<Option<Info>>
         .map(|f| f.info))
 }
 
-/// Asks the directory, at home and abroad, for stations of the favourite genres that are not in
-/// the list yet. Until enough was listened to, the list itself says what is liked.
-/// None when no genre is known.
-pub fn picks(
-    mut info: HashMap<String, Info>,
-    listed: &[Station],
-    country: &str,
-    artists: bool,
-) -> Result<Option<Picks>> {
+/// Everything the suggestions depend on, gathered on the UI thread.
+pub struct Question {
+    info: HashMap<String, Info>,
+    listed: Vec<Station>,
+    country: String,
+    pub settings: Settings,
+    /// What is on.
+    song: String,
+    pub url: String,
+    /// What was just discovered.
+    heard: Vec<String>,
+}
+
+impl Question {
+    pub fn now() -> Self {
+        let (country, heard) = (net::home_country(), discover::heard());
+        let song = lock(&SONG).clone();
+        app(|a| Self {
+            info: a.info.clone(),
+            listed: a.stations.clone(),
+            country,
+            settings: a.settings,
+            song,
+            url: a
+                .current
+                .as_ref()
+                .map(|s| s.url.clone())
+                .unwrap_or_default(),
+            heard,
+        })
+    }
+}
+
+/// Asks the directory for stations of the favourite genres that are not in the list yet. Until
+/// enough was listened to, the list itself says what is liked.
+pub fn picks(question: Question) -> Result<Picks> {
+    let Question {
+        mut info,
+        listed,
+        country,
+        settings,
+        song,
+        url,
+        heard,
+    } = question;
+    let (songs, mut favorites) = (history::songs(), history::favorites());
+    // Those from before facts were kept with them.
+    for favorite in favorites.iter_mut().filter(|f| f.facts.is_empty()) {
+        if let Some(known) = songs.iter().rfind(|h| h.song == favorite.song) {
+            favorite.facts = known.facts.clone();
+        }
+    }
     let mut log = load();
-    // The station a favorite was heard on counts as listened to.
-    log.extend(liked(|station, _| {
-        let found = listed.iter().find(|s| s.name == station);
-        found.map(|s| s.url.clone())
-    }));
-    let short = log.iter().map(|h| h.minutes).sum::<u32>() < ENOUGH_MINUTES;
-    let heard = if short {
-        listed.iter().map(|s| (s.url.as_str(), 1.0)).collect()
-    } else {
+    // The station a favorite was heard on counts as listened to, once for all its songs.
+    let on: HashSet<_> = favorites.iter().map(|f| f.station.as_str()).collect();
+    let on = on
+        .iter()
+        .filter_map(|name| listed.iter().find(|s| s.name == *name));
+    log.extend(on.map(|s| favorite(s.url.clone())));
+    let from_list: Vec<_> = listed.iter().map(|s| (s.url.as_str(), 1.0)).collect();
+    let enough = log.iter().map(|h| h.minutes).sum::<u32>() >= ENOUGH_MINUTES;
+    let stations = if enough {
         favourites(&log, today())
+    } else {
+        from_list.clone()
     };
     let mut learned = Vec::new();
     // Stations typed in by hand have no genres yet; ask for the ones heard the most.
-    for (url, _) in heard.iter().take(5) {
-        if info.get(*url).is_none_or(|i| i.tags.is_empty())
-            && let Some(found) = look_up(url, listed, country)?
-        {
+    for (url, _) in stations.iter().take(5) {
+        let known = info.get(*url).is_some_and(|i| !i.tags.is_empty())
+            || lock(&DESCRIBED).iter().any(|d| d == url);
+        // The others may say enough when one cannot be asked about.
+        if known {
+            continue;
+        }
+        let Ok(found) = look_up(url, &listed, &country) else {
+            continue;
+        };
+        lock(&DESCRIBED).push((*url).into());
+        if let Some(found) = found {
             info.insert((*url).into(), found.clone());
             learned.push(((*url).into(), found));
         }
     }
-    let songs = if artists { artist_genres() } else { Vec::new() };
-    let profile = blend(songs, profile(&heard, &info));
-    // All at once: one after another they took many seconds.
-    let answers: Vec<Result<Vec<Found>>> = thread::scope(|scope| {
-        let mut asked = Vec::new();
-        for (tag, _) in profile.iter().take(3) {
-            asked.push(scope.spawn(move || net::tagged_english(tag)));
-            if !country.is_empty() {
-                asked.push(scope.spawn(move || net::tagged(tag, country)));
-            }
+    let artists = if settings.artists {
+        artist_genres()
+    } else {
+        Vec::new()
+    };
+    let weighted = blend(artists, profile(&stations, &info));
+    let enough = enough && !weighted.is_empty();
+    let base = if weighted.is_empty() {
+        profile(&from_list, &info)
+    } else {
+        weighted
+    };
+    let taste = settings.taste();
+    let shares = taste.shares(
+        &base,
+        &Listening {
+            history: if settings.history { &songs } else { &[] },
+            favorites: &favorites,
+            day: today(),
+            song: &song,
+            station_tags: info.get(&url).map_or(&[], |i| &i.tags),
+        },
+    );
+    let seeds = taste.seeds(&shares);
+    let pool = pool(&seeds, &country, taste.by_hand())?;
+    let found = best(pool, &shares, &listed, &country, &heard);
+    let liked = seeds[..seeds.len().min(2)].join(", ");
+    let reason = if found.is_empty() {
+        lang::t(lang::NOTHING_YET).into()
+    } else if enough || shares != base {
+        lang::with(lang::BY_HISTORY, &liked)
+    } else {
+        lang::with(lang::BY_LIST, &liked)
+    };
+    Ok(Picks {
+        found,
+        reason,
+        learned,
+    })
+}
+
+/// What the directory has of these genres: at home and in English, or `everywhere`.
+fn pool(genres: &[String], country: &str, everywhere: bool) -> Result<Vec<Found>> {
+    let key = format!("{country} {everywhere} {genres:?}");
+    if let Some(pool) = &*lock(&POOL)
+        && pool.key == key
+        && pool.at.elapsed() < FRESH
+    {
+        return Ok(pool.found.clone());
+    }
+    let mut questions: Vec<(&String, Option<&str>)> = Vec::new();
+    for tag in genres {
+        if everywhere {
+            questions.push((tag, Some("")));
+            continue;
         }
-        asked.into_iter().filter_map(|a| a.join().ok()).collect()
+        questions.push((tag, None));
+        if !country.is_empty() {
+            questions.push((tag, Some(country)));
+        }
+    }
+    // All at once: one after another they took many seconds.
+    let answers = explore::together(&questions, |(tag, place)| match place {
+        Some(country) => net::tagged(tag, country),
+        None => net::tagged_english(tag),
     });
     let mut found = Vec::new();
     let mut failed = None;
@@ -496,26 +608,46 @@ pub fn picks(
             Err(e) => failed = Some(e),
         }
     }
-    // One failed question does no harm while the others answered.
-    if let Some(e) = failed
-        && found.is_empty()
-    {
-        return Err(e);
+    match failed {
+        // One failed question does no harm while the others answered.
+        Some(e) if found.is_empty() => return Err(e),
+        None if !found.is_empty() => {
+            *lock(&POOL) = Some(Pool {
+                at: Instant::now(),
+                key,
+                found: found.clone(),
+            });
+        }
+        _ => {}
     }
-    found.retain(|f| allowed(f, &profile, country));
+    Ok(found)
+}
+
+/// The best of each broadcast that the list does not have, the best first; `heard` ones move back.
+fn best(
+    mut found: Vec<Found>,
+    shares: &Shares,
+    listed: &[Station],
+    country: &str,
+    heard: &[String],
+) -> Vec<Found> {
+    found.retain(|f| allowed(f, shares, country));
     let most = found.iter().map(|f| f.clicks).max().unwrap_or(0);
-    let value = |f: &Found| score(f, &profile, country, most);
+    let value = |f: &Found| {
+        let again = if heard.contains(&f.station.url) {
+            0.5
+        } else {
+            0.0
+        };
+        score(f, shares, country, most) - again
+    };
     found.sort_by(|a, b| value(b).total_cmp(&value(a)));
-    // The best of each broadcast, and none that the list already has.
     let mut names: HashSet<_> = listed.iter().map(|s| same_as(&s.name)).collect();
     let mut urls: HashSet<_> = listed.iter().map(|s| s.url.clone()).collect();
     found.retain(|f| {
         let new_name = names.insert(same_as(&f.station.name));
         urls.insert(f.station.url.clone()) && new_name
     });
-    if found.is_empty() {
-        return Ok(None);
-    }
     // Neither home nor the rest of the world fills the whole page.
     let (mut home, mut abroad) = (0, 0);
     found.retain(|f| {
@@ -528,20 +660,11 @@ pub fn picks(
         *count <= 4
     });
     found.truncate(7);
-    let liked: Vec<_> = profile.iter().take(2).map(|p| p.0.as_str()).collect();
-    Ok(Some(Picks {
-        found,
-        reason: if short {
-            lang::with(lang::BY_LIST, &liked.join(", "))
-        } else {
-            lang::with(lang::BY_HISTORY, &liked.join(", "))
-        },
-        learned,
-    }))
+    found
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
 
     #[test]
@@ -601,7 +724,7 @@ mod tests {
         assert!(pop > score(&many, &profile, "TR", 1000));
     }
 
-    fn found(name: &str, tags: &str, language: &str, country: &str) -> Found {
+    pub fn found(name: &str, tags: &str, language: &str, country: &str) -> Found {
         Found {
             station: Station {
                 name: name.into(),
@@ -614,6 +737,25 @@ mod tests {
             clicks: 0,
             detail: String::new(),
         }
+    }
+
+    #[test]
+    fn a_station_just_heard_moves_back_and_a_long_day_counts_less() {
+        let shares = vec![("rock".to_owned(), 1.0)];
+        let names = |listed: &[Station], heard: &[&str]| {
+            let mut loud = found("A", "rock", "", "TR");
+            loud.clicks = 30;
+            let all = vec![loud, found("B", "rock", "", "TR")];
+            let heard: Vec<_> = heard.iter().map(|h| h.to_string()).collect();
+            let best = best(all, &shares, listed, "TR", &heard);
+            let names: Vec<_> = best.into_iter().map(|f| f.station.name).collect();
+            names.join(" ")
+        };
+        assert_eq!(names(&[], &[]), "A B");
+        assert_eq!(names(&[], &["http://A"]), "B A");
+        assert_eq!(names(&[found("A", "", "", "").station], &[]), "B");
+        let log = parse("100\ta\t30\n100\tb\t120\n");
+        assert_eq!(favourites(&log, 100), [("b", 60.0), ("a", 30.0)]);
     }
 
     #[test]

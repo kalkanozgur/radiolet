@@ -1,15 +1,14 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-27 12:22 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-27 12:50 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
-v0.2.2 yayında; bilgisayarda, telefonda ve ikinci TV'de kurulu. Üç platform aynı görünümde (`docs/parity.md`). Web uygulaması yayında: https://kalkanozgur.github.io/radiolet/ (`main`e giren `web/` değişikliği kendiliğinden yayımlanır). Yayımlanmamış: `main`de gri koyu tema + "AMOLED" (#59) ve şarkı/istasyon paylaşımı. Sürüm bekliyor: kullanıcı önce PC, web ve Android'i kendisi deneyecek.
+v0.2.2 yayında; bilgisayarda, telefonda ve ikinci TV'de kurulu. Üç platform aynı görünümde (`docs/parity.md`). Web uygulaması yayında: https://kalkanozgur.github.io/radiolet/ (`main`e giren `web/` değişikliği kendiliğinden yayımlanır). Yayımlanmamış: `main`de gri koyu tema + "AMOLED" (#59) şarkı/istasyon paylaşımı, Windows ve Android'de Keşfet / Akıllı Next. Sürüm bekliyor: kullanıcı önce PC, web ve Android'i kendisi deneyecek.
 
 ## Son yapılanlar
+- Keşfet, Akıllı Next, dört öncelik ve Enter ile tür/sanatçı araması Android (`Taste.kt`, `Explore.kt`) ve Windows'ta (`taste.rs`, `explore.rs`, `discover.rs`). Gerçek telefonda ve TV'de denenmedi. Kalan: Spotify listesi yalnız web'de
 - Paylaşım üç platformda (ADR-0007): Android "Paylaş" ve bağlantıyı uygulamada açma, Windows'ta sağ tıkla kopyalama. `assetlinks.json` `kalkanozgur.github.io` deposunda; gerçek telefonda ve TV'de denenmedi (0.2.2'de bu özellik yok, yeni sürüm gerekir)
 - `codex/plan` dalı `main`e alındı (yalnız web): Keşfet, Akıllı Next, dört öncelik, sanatçı/tür araması, Spotify listesi, paylaşım. Anlatım: `docs/discovery.md`, `docs/spotify.md`, ADR-0006; düzeltilenler ve denenenler devlog 2026-12-27'de. Dal ve `.claude/worktrees/codex-plan` duruyor, silinmesi kullanıcıya sorulacak
-- TV `MiTV-AFKR0` (Android 14): 0.2.2 adb ile kuruldu ve açıldı; çalma ve kumanda denenmedi
 - Tema: siyah görünüm Windows ve web'de "AMOLED" oldu, Koyu/Sistem yine gri; Android'de koyu siyah kalır (kullanıcı istedi)
-- Yeni görünüm: Android (#55, telefona `dev` APK kuruldu), Windows (#56), web (#57). Önce/sonra görüntüleri: `~\Pictures\radiolet-once-sonra`. Windows e2e 0 hata; çalarken işlemci %1,3–2,2 (`research/measurements/2026-12-26_cpu.md`)
 - Android (#51, #52): aramada `+` sayfayı açık tutar, süzgeç, bekleme, ♪, öneri izni, ayarlar sayfası, geçmişte kapak, YouTube yedeği, 15 sn takılma denetimi. CI telefon ve TV emülatöründe gezer (`phone.sh`, `smoke.sh`); gerçek telefonda denenmedi
 
 ## Açık sorun / blokaj
@@ -20,6 +19,7 @@ v0.2.2 yayında; bilgisayarda, telefonda ve ikinci TV'de kurulu. Üç platform a
 - iOS kurulumu: karar Sideloadly (ücretsiz, arkadaşın kendi Apple kimliği, 7 günde bir yenileme); ilk eşleştirme kabloyla, sonrası aynı Wi-Fi. TestFlight (99 USD/yıl) seçilmedi. Arkadaş aynı Wi-Fi'da değilse uygulama 7 gün sonra açılmaz; Sideloadly Apple parolası ister (ayrı Apple kimliği önerildi)
 
 ## Yapılacaklar
+- Spotify listesini Android telefon ve Windows'a taşı (kullanıcı istedi; TV'de yok). Karar gerek: giriş dönüş adresi. Hesaba sormadan yazma
 - Web: gerçek TV, telefon ve Chrome'da dene: kumanda tuşları, arka plan kartı, medya tuşu, bildirim düğmeleri, kurulum, paylaşım paneli. Spotify eşleştirmesinde birden çok sanatçı ve remaster desteğini değerlendir
 - iOS kalanları: `release.yml`'e `radiolet.ipa` (dikkat: macOS runner sırası yayını bekletebilir), uygulama ikonu
 - Android: M21'de imzalı sürüm; kullanıcının 3 istasyonu yeniden eklenecek (yedek: `~\radiolet-signing\phone-backup-2026-12-25`); gözle: geçmiş yenilenmesi, kartta logo, Spotify araması; bellek (telefon, TV)

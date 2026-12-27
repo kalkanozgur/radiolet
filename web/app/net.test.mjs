@@ -63,6 +63,13 @@ test('MusicBrainz outage leaves exact iTunes results usable', async (t) => {
   assert.ok(requests.some((r) => r.hostname === 'musicbrainz.org'));
 });
 
+test('a near genre of the other catalogue does not count as a disagreement', async (t) => {
+  t.mock.method(performance, 'now', () => 1500000);
+  services(t, { apple: [{ artistName: 'Example', primaryGenreName: 'Alternative' }],
+    brainz: [{ name: 'Example', tags: [{ name: 'alternative rock', count: 4 }] }], tags: { alternative: [station('Alt', 'alternative')] } });
+  assert.deepEqual((await run('Example')).map((r) => r.station.name), ['Alt']);
+});
+
 test('MusicBrainz uses positive tags and respects a directory cancellation', async (t) => {
   t.mock.method(performance, 'now', () => 2000000);
   services(t, { brainz: [{ name: 'Example', tags: [{ name: 'folk', count: 3 }, { name: 'pop', count: -1 }] }],

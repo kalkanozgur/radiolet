@@ -1,6 +1,8 @@
 #![windows_subsystem = "windows"]
 mod art;
+mod discover;
 mod edit;
+mod explore;
 mod history;
 mod icon;
 mod lang;
@@ -15,6 +17,7 @@ mod share;
 mod stations;
 mod stream;
 mod suggest;
+mod taste;
 mod titles;
 mod tray;
 mod update;
@@ -31,7 +34,7 @@ use std::{
         mpsc::{Sender, channel},
     },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 use windows::{
     Foundation::{TypedEventHandler, Uri},
@@ -66,10 +69,12 @@ const WM_ART: u32 = WM_APP + 7;
 const WM_LOGOS: u32 = WM_APP + 8;
 /// The playing station sends no song names at all.
 const WM_NO_SONG: u32 = WM_APP + 9;
+const WM_DISCOVERED: u32 = WM_APP + 10;
 
 const TIMER_WATCHDOG: usize = 1;
 const TIMER_BLINK: usize = 2;
 const TIMER_UPDATE: usize = 3;
+const TIMER_DISCOVER: usize = 4;
 
 const CMD_TOGGLE: usize = 10;
 const CMD_SEARCH: usize = 11;
@@ -80,6 +85,7 @@ const CMD_SETTINGS: usize = 15;
 const CMD_SONG: usize = 16;
 const CMD_HISTORY: usize = 21;
 const CMD_LIKE: usize = 22;
+const CMD_DISCOVER: usize = 23;
 const CMD_VOLUME: usize = 100; // + 0..=100
 const CMD_STATION: usize = 1000; // + index
 
@@ -118,6 +124,10 @@ struct App {
     heard: u32,
     /// Audio is really coming through, not just requested.
     connected: bool,
+    /// Since when it does, without a break.
+    since: Option<Instant>,
+    /// Said on the card in the place of the state.
+    note: Option<lang::Text>,
     /// The step of the connecting animation.
     frame: u8,
     /// The sound broke off or the station did not answer; still trying.
@@ -206,6 +216,7 @@ fn start_player(volume: u32, hwnd: isize) -> Result<Sender<Job>> {
 
 impl App {
     fn play(&mut self, station: Station) {
+        discover::cancel(self);
         let last = self.volume;
         let volume = *self.volumes.entry(station.url.clone()).or_insert(last);
         self.set_volume(volume, false);
@@ -251,6 +262,7 @@ impl App {
         let Some(station) = &self.current else { return };
         self.waited = 0;
         self.connected = false;
+        self.since = None;
         let id = PLAY_ID.fetch_add(1, SeqCst) + 1;
         lock(&SONG).clear();
         self.silence();
@@ -291,6 +303,8 @@ impl App {
     }
 
     fn stop(&mut self) {
+        discover::cancel(self);
+        self.since = None;
         PLAY_ID.fetch_add(1, SeqCst);
         self.playing = false;
         lock(&SONG).clear();
@@ -448,6 +462,11 @@ impl App {
     /// The two lines of the panel's card: what is on, or what a press of play would start,
     /// and how it is doing.
     fn card(&self) -> (String, String) {
+        let (first, state) = self.lines();
+        (first, self.note.map_or(state, |n| lang::t(n).into()))
+    }
+
+    fn lines(&self) -> (String, String) {
         let next = self.current.as_ref().or_else(|| self.stations.first());
         let name = next.map_or_else(|| lang::t(lang::NO_STATION).into(), |s| s.name.clone());
         let song = lock(&SONG);
@@ -573,6 +592,14 @@ fn play(station: Station) {
     panel::refresh_lists();
 }
 
+/// To the station before or after in the list.
+fn step(cmd: usize) {
+    app(|a| a.step(if cmd == settings::CMD_NEXT { 1 } else { -1 }));
+    refresh();
+    panel::refresh_lists();
+    panel::select_current();
+}
+
 fn command(cmd: usize) {
     match cmd {
         CMD_TOGGLE => {
@@ -594,12 +621,9 @@ fn command(cmd: usize) {
                 refresh();
             }
         }
-        settings::CMD_NEXT | settings::CMD_PREVIOUS => {
-            app(|a| a.step(if cmd == settings::CMD_NEXT { 1 } else { -1 }));
-            refresh();
-            panel::refresh_lists();
-            panel::select_current();
-        }
+        settings::CMD_NEXT if app(|a| a.settings.smart_next) => discover::start(true),
+        settings::CMD_NEXT | settings::CMD_PREVIOUS => step(cmd),
+        CMD_DISCOVER => discover::start(false),
         settings::CMD_MUTE => {
             app(|a| a.mute(!a.muted));
             refresh();
@@ -652,6 +676,7 @@ extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
                 update::check(options, false);
             }
         }
+        WM_TIMER if wp.0 == TIMER_DISCOVER => discover::timed_out(),
         WM_TIMER if wp.0 == TIMER_BLINK => {
             app(|a| a.frame = (a.frame + 1) % STEPS);
             refresh();
@@ -667,6 +692,7 @@ extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
                 let now = a.state() == MediaPlaybackState::Playing;
                 // `connect` clears `connected` itself, so this is sound that broke off.
                 a.lost = !now && (a.lost || a.connected);
+                a.since = a.since.filter(|_| now).or(now.then(Instant::now));
                 a.connected = now;
             });
             refresh();
@@ -726,6 +752,7 @@ extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
                 popup::song_changed(art.cover);
             }
         }
+        WM_DISCOVERED => discover::answered(wp.0 as u32),
         WM_LOGOS => {
             let panel = app(|a| a.panel);
             panel::refresh_logo(panel);
@@ -866,6 +893,8 @@ fn run() -> Result<()> {
             waited: 0,
             heard: 0,
             connected: false,
+            since: None,
+            note: None,
             frame: 0,
             lost: false,
             icons,

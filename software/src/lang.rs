@@ -33,8 +33,8 @@ pub const EDIT_LIST: Text = ["Listeyi düzenle", "Edit the list"];
 pub const SETTINGS: Text = ["Ayarlar", "Settings"];
 pub const SEARCH_SONG: Text = ["Şarkıyı ara: {}", "Search the song: {}"];
 pub const SONG_DETAILS: Text = [
-    "Kapak ve şarkı bilgisi (Deezer)",
-    "Cover and song facts (Deezer)",
+    "Kapak, şarkı, sanatçı bilgisi",
+    "Cover, song and artist facts",
 ];
 pub const COPY_LINK: Text = ["Paylaşım bağlantısını kopyala", "Copy share link"];
 pub const SEARCH_BUTTON: Text = ["Şarkıyı ara", "Search the song"];
@@ -44,6 +44,9 @@ pub const PREVIOUS: Text = ["Önceki istasyon", "Previous station"];
 pub const PLAY: Text = ["Çal", "Play"];
 pub const STOP: Text = ["Durdur", "Stop"];
 pub const NEXT: Text = ["Sonraki istasyon", "Next station"];
+pub const NEXT_PICK: Text = ["Sonraki öneri", "Next recommendation"];
+pub const DISCOVER: Text = ["İstasyon keşfet", "Discover a station"];
+pub const NO_OTHER: Text = ["Başka öneri yok", "No other suggestion"];
 pub const HISTORY: Text = ["Dinleme geçmişi", "Listening history"];
 pub const MUTED: Text = ["Sessiz", "Muted"];
 
@@ -89,6 +92,14 @@ pub const FOUND: Text = [
     "{} istasyon \u{b7} tıkla: dinle, +: ekle",
     "{} stations \u{b7} click: listen, +: add",
 ];
+pub const FOUND_NAMES: Text = [
+    "{} istasyon \u{b7} Enter: tür ve sanatçı da",
+    "{} stations \u{b7} Enter: genre, artist too",
+];
+pub const NO_NAMES: Text = [
+    "Bu adda yok \u{b7} Enter: tür ve sanatçıya bak",
+    "No such name \u{b7} Enter: try genre, artist",
+];
 pub const MOST_PLAYED: Text = ["En çok dinlenenler", "Most played"];
 pub const SENDS_SONGS: Text = ["Şarkı adı var", "Sends song titles"];
 pub const NO_TITLES: Text = ["Şarkı adı yok", "No song titles"];
@@ -99,7 +110,7 @@ pub const PICK_FIRST: Text = [
 pub const LISTED: Text = ["Listede: {}", "In the list: {}"];
 pub const NOT_WRITTEN: Text = ["Listeye yazılamadı: {}", "Cannot write the list: {}"];
 pub const BY_LIST: Text = ["Listendeki istasyonlara göre: {}", "From your stations: {}"];
-pub const BY_HISTORY: Text = ["Sana göre: {} dinliyorsun", "For you: you listen to {}"];
+pub const BY_HISTORY: Text = ["Sana göre: {}", "For you: {}"];
 
 // The list editor.
 pub const MOVE_UP: Text = ["Yukarı taşı", "Move up"];
@@ -153,6 +164,18 @@ pub const ASK_ARTISTS: Text = [
     "Şarkıcıyı MusicBrainz'e sor",
     "Ask MusicBrainz about artists",
 ];
+pub const DISCOVERY: Text = ["Keşif", "Discovery"];
+pub const SMART_NEXT: Text = ["Akıllı Next: öneri çal", "Smart Next: suggestions"];
+pub const NEXT_PRIORITY: Text = ["Öneri önceliği", "Suggestions by"];
+pub const BY_SMART: Text = ["Akıllı", "Smart"];
+pub const BY_ARTIST: Text = ["Sanatçı", "Artist"];
+pub const BY_STYLE: Text = ["Tarz", "Style"];
+pub const BY_PREFERENCES: Text = ["Tercihlerim", "My preferences"];
+pub const STYLES: Text = ["Müzik tarzlarım", "My music styles"];
+pub const NO_STYLES: Text = ["Seçilmedi", "None"];
+pub const SOME_STYLES: Text = ["{} tarz", "{} styles"];
+pub const BOOST_FAVORITES: Text = ["Favorilerim ağır bassın", "Favorites count more"];
+pub const REDUCE_REPEATS: Text = ["Tekrarı azalt", "Fewer repeats"];
 pub const GENERAL: Text = ["Genel", "General"];
 pub const TRAY: Text = ["Tepsi simgesi", "Tray icon"];
 pub const PLAYBACK: Text = ["Çalma", "Playback"];

@@ -77,7 +77,8 @@ object Explore {
         val tags = answers.getOrElse(1) { emptyList() }
         return when {
             primary.isEmpty() -> tags.take(2)
-            tags.isNotEmpty() && primary[0] !in tags -> emptyList()
+            // "Alternative" and "alternative rock" agree.
+            tags.isNotEmpty() && tags.none { primary[0] in it || it in primary[0] } -> emptyList()
             else -> primary
         }
     }

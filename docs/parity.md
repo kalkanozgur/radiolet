@@ -7,12 +7,12 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 
 | Windows davranışı | Android | Web | iOS |
 |---|---|---|---|
-| Next önceliği ve tür tercihleri (Windows’ta henüz yok) | ✓ Ayarlar > Keşif | ✓ Akıllı, Sanatçı, Tarz ve Tercihlerim | ○ |
+| Next önceliği ve tür tercihleri | ✓ Ayarlar > Keşif | ✓ Akıllı, Sanatçı, Tarz ve Tercihlerim | ○ |
 | Sağ tık (veya menü tuşu) istasyonun ve şarkının [paylaşım bağlantısını](decisions/ADR-0007-share-links-on-devices.md) kopyalar; gelen bağlantıyı açmaz | ◐ Paylaş menüsü; gelen bağlantı uygulamada açılır (TV: yalnız açar) | ✓ Kopyalar, paylaşır ve açar | ○ |
 | Favorilerden özel Spotify listesi (Windows’ta yok) | ○ | ✓ [Kurulum ve test](spotify.md) (TV: yok) | ○ |
-| Yerel sanatçı ve tür profili (Windows’ta henüz yok) | ✓ | ✓ [Keşif kuralları](discovery.md) | ○ |
-| Tek aramada istasyon, tür ve sanatçı (Windows’ta henüz yok) | ✓ Enter ile; aynı ayarla kapanır | ✓ Enter ile otomatik keşif, ülke filtresi korunur; iTunes ve MusicBrainz "Kapak, şarkı ve sanatçı bilgisi" ayarıyla kapanır | ○ |
-| Keşfet ve isteğe bağlı Akıllı Next (Windows’ta henüz yok) | ✓ Bildirim, kulaklık ve kumandada da | ✓ Öneri izni gerekir. Next varsayılan olarak listedeki sırayı izler, öneri çıkmazsa da ona döner. Keşif son seçimleri ve hızlı geçişleri geçici olarak geri plana alır. Her beşinci seçimde farklı bir tür arar. | ○ |
+| Yerel sanatçı ve tür profili | ✓ | ✓ [Keşif kuralları](discovery.md) | ○ |
+| Tek aramada istasyon, tür ve sanatçı | ✓ Enter ile; aynı ayarla kapanır | ✓ Enter ile otomatik keşif, ülke filtresi korunur; iTunes ve MusicBrainz "Kapak, şarkı ve sanatçı bilgisi" ayarıyla kapanır | ○ |
+| Keşfet ve isteğe bağlı Akıllı Next | ✓ Windows’ta tepsi ve kulaklık, Android’de bildirim, kulaklık ve kumandada da | ✓ Öneri izni gerekir. Next varsayılan olarak listedeki sırayı izler, öneri çıkmazsa da ona döner. Keşif son seçimleri ve hızlı geçişleri geçici olarak geri plana alır. Her beşinci seçimde farklı bir tür arar. | ○ |
 | Aramada dokunma dinler, `+` ekler, sayfa açık kalır | ✓ (TV: OK'e uzun bas) | ✓ (`+` TV’de sağ ok ile) | ○ |
 | Denenen istasyonu ana ekrandan ekleme (Windows'ta yok) | ✓ | ✓ | ○ |
 | Yazarken arama, tek harfte beklemek | ✓ | ✓ | ○ |

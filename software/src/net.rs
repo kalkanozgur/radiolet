@@ -1,5 +1,12 @@
 //! Station search (radio-browser.info) and song titles (ICY metadata).
-use crate::stations::{Info, Station, is_stream_url};
+use crate::{
+    lock,
+    stations::{Info, Station, is_stream_url},
+};
+use std::{
+    sync::Mutex,
+    time::{Duration, Instant},
+};
 use windows::{
     Data::Json::{JsonArray, JsonObject},
     Foundation::Uri,
@@ -16,7 +23,9 @@ use windows::{
 };
 
 const API: &str = "https://all.api.radio-browser.info/json/stations/search?hidebroken=true&order=clickcount&reverse=true&limit=40";
-const ARTISTS: &str = "https://musicbrainz.org/ws/2/artist/?fmt=json&limit=1&query=";
+const ARTISTS: &str = "https://musicbrainz.org/ws/2/artist/?fmt=json";
+/// When MusicBrainz was asked last.
+static BRAINZ_ASKED: Mutex<Option<Instant>> = Mutex::new(None);
 const BY_URL: &str = "https://all.api.radio-browser.info/json/stations/byurl?url=";
 
 /// Without this Windows stores streams on disk and answers a reconnect with the old audio.
@@ -163,10 +172,26 @@ pub fn tagged(tag: &str, country: &str) -> Result<Vec<Found>> {
     filtered(format!("{API}&tag={}&tagExact=true", escape(tag)?), country)
 }
 
+/// The name of an artist and the genres a catalogue gives them.
+pub type Artist = (String, Vec<String>);
+
 /// The tags MusicBrainz' listeners gave an artist of exactly this name; none when it has no
-/// such artist. The service asks for a name with a way to reach the program, and at most one
-/// request a second.
+/// such artist.
 pub fn artist_tags(artist: &str) -> Result<Vec<String>> {
+    let first = brainz_artists(artist, 1)?.into_iter().next();
+    let same = first.filter(|(name, _)| name.to_lowercase() == artist.to_lowercase());
+    Ok(same.map(|(_, tags)| tags).unwrap_or_default())
+}
+
+/// MusicBrainz allows one request a second.
+pub fn may_ask_brainz() -> bool {
+    lock(&BRAINZ_ASKED).is_none_or(|t| t.elapsed() > Duration::from_millis(1100))
+}
+
+/// Names and tags, the tag given most often first, of up to `most` artists MusicBrainz finds. The
+/// service asks for a name with a way to reach the program.
+pub fn brainz_artists(artist: &str, most: u32) -> Result<Vec<Artist>> {
+    *lock(&BRAINZ_ASKED) = Some(Instant::now());
     let client = client()?;
     let agent = HSTRING::from(concat!(
         "radiolet/",
@@ -179,34 +204,52 @@ pub fn artist_tags(artist: &str) -> Result<Vec<String>> {
         .TryParseAdd(&agent)?;
     // Quotes and backslashes would end the phrase in the service's query language.
     let phrase = format!("artist:\"{}\"", artist.replace(['"', '\\'], " "));
-    let url = format!("{ARTISTS}{}", escape(&phrase)?);
+    let url = format!("{ARTISTS}&limit={most}&query={}", escape(&phrase)?);
     let response = client.GetAsync(&Uri::CreateUri(&url.into())?)?.join()?;
     response.EnsureSuccessStatusCode()?;
     let answer = JsonObject::Parse(&response.Content()?.ReadAsStringAsync()?.join()?)?;
     let list = answer.GetNamedArray(h!("artists"))?;
-    if list.Size()? == 0 {
-        return Ok(Vec::new());
+    let mut artists = Vec::new();
+    for i in 0..list.Size()? {
+        let artist = list.GetObjectAt(i)?;
+        let mut tags = Vec::new();
+        if let Ok(list) = artist.GetNamedArray(h!("tags")) {
+            for i in 0..list.Size()? {
+                let tag = list.GetObjectAt(i)?;
+                let count = tag.GetNamedNumber(h!("count")).unwrap_or(0.0);
+                tags.push((count, tag.GetNamedString(h!("name"))?.to_string_lossy()));
+            }
+        }
+        // Voted down as often as up, a tag says nothing.
+        tags.retain(|(count, _)| *count > 0.0);
+        tags.sort_by(|a, b| b.0.total_cmp(&a.0));
+        artists.push((
+            artist.GetNamedString(h!("name"))?.to_string_lossy(),
+            tags.into_iter().map(|(_, name)| name).collect(),
+        ));
     }
-    let first = list.GetObjectAt(0)?;
-    if first
-        .GetNamedString(h!("name"))?
-        .to_string_lossy()
-        .to_lowercase()
-        != artist.to_lowercase()
-    {
-        return Ok(Vec::new());
-    }
-    let mut tags = Vec::new();
-    if let Ok(list) = first.GetNamedArray(h!("tags")) {
-        for i in 0..list.Size()? {
-            tags.push(
-                list.GetObjectAt(i)?
-                    .GetNamedString(h!("name"))?
-                    .to_string_lossy(),
-            );
+    Ok(artists)
+}
+
+/// Names and genre of the artists iTunes finds.
+pub fn itunes_artists(words: &str) -> Result<Vec<Artist>> {
+    let url = format!(
+        "https://itunes.apple.com/search?media=music&entity=musicArtist&limit=20&term={}",
+        escape(words)?
+    );
+    let response = client()?.GetAsync(&Uri::CreateUri(&url.into())?)?.join()?;
+    response.EnsureSuccessStatusCode()?;
+    let answer = JsonObject::Parse(&response.Content()?.ReadAsStringAsync()?.join()?)?;
+    let list = answer.GetNamedArray(h!("results"))?;
+    let mut artists = Vec::new();
+    for i in 0..list.Size()? {
+        let artist = list.GetObjectAt(i)?;
+        let text = |key| artist.GetNamedString(key).map(|s| s.to_string_lossy());
+        if let (Ok(name), Ok(genre)) = (text(h!("artistName")), text(h!("primaryGenreName"))) {
+            artists.push((name, vec![genre]));
         }
     }
-    Ok(tags)
+    Ok(artists)
 }
 
 /// The most played English-language stations of one genre, anywhere.

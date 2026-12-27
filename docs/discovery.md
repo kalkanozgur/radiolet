@@ -1,9 +1,9 @@
-# Radiolet keşfi (web ve Android)
+# Radiolet keşfi (web, Android, Windows)
 
-Kurallar iki platformda aynı (`web/app/suggest.js`, `net.js` ↔ `Taste.kt`, `Suggest.kt`, `Explore.kt`). Android'de farklı olanlar:
+Kurallar üç platformda aynı (`web/app/suggest.js`, `net.js` ↔ `Taste.kt`, `Suggest.kt`, `Explore.kt` ↔ `taste.rs`, `suggest.rs`, `explore.rs`, `discover.rs`). Android ve Windows'ta farklı olanlar:
 
-- Akıllı Next serviste çalışır: bildirim, kulaklık ve kumanda da önerilerde ilerler. Ayarlar > Keşif altındadır.
-- "Sanatçı türleri (MusicBrainz)" açıksa istasyon profiline önce o türler karışır (%60), sonra aşağıdaki kurallar uygulanır.
+- Akıllı Next uygulama penceresine bağlı değildir: Android'de bildirim, kulaklık ve kumanda, Windows'ta kulaklık ve tepsi tıklaması da önerilerde ilerler. Ayarlar > Keşif altındadır.
+- "Sanatçı türleri (MusicBrainz)" (Windows'ta "Şarkıcıyı MusicBrainz'e sor") açıksa istasyon profiline önce o türler karışır (%60), sonra aşağıdaki kurallar uygulanır.
 - Şarkı türü Deezer'den gelir; "Rap/Hip Hop" gibi adlar dizinin yazımına çevrilir.
 
 ## Deneyimleme

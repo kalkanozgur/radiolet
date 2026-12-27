@@ -26,13 +26,13 @@ pub const ID_STATUS: usize = 62;
 const KEPT: usize = 200;
 
 #[derive(Clone, Debug, PartialEq)]
-struct Heard {
+pub struct Heard {
     /// Local time, "2026-12-25 15:04".
-    when: String,
-    station: String,
-    song: String,
+    pub when: String,
+    pub station: String,
+    pub song: String,
     /// Genre and year, once they are known.
-    facts: String,
+    pub facts: String,
 }
 
 fn path() -> std::path::PathBuf {
@@ -53,7 +53,9 @@ fn parse(text: &str) -> Vec<Heard> {
 }
 
 /// What makes two titles the same song: stations differ in capitals and spaces.
-fn same_as(song: &str) -> String {
+pub fn same_as(song: &str) -> String {
+    // In lower case the Turkish capital would become two characters.
+    let song = song.replace('İ', "i");
     let words: Vec<_> = song.split_whitespace().collect();
     words.join(" ").to_lowercase()
 }
@@ -182,10 +184,12 @@ fn liked_path() -> std::path::PathBuf {
     stations::dir().join("favorites.txt")
 }
 
-/// Station and song of each favorite.
-pub fn liked_songs() -> Vec<(String, String)> {
-    let all = read(liked_path()).into_iter();
-    all.map(|h| (h.station, h.song)).collect()
+pub fn songs() -> Vec<Heard> {
+    read(path())
+}
+
+pub fn favorites() -> Vec<Heard> {
+    read(liked_path())
 }
 
 /// The favorites with the song added, or taken out; a song is in them once.
@@ -202,16 +206,17 @@ fn toggle(entry: Heard) {
     let all = toggled(read(liked_path()), entry);
     // A lost favorite can be added again, so a failed write is ignored.
     let _ = fs::write(liked_path(), written(&all));
-    crate::suggest::drop_remembered();
 }
 
 fn entry(station: &str, song: &str) -> Heard {
     let clean = |s: &str| s.replace(char::is_control, " ");
+    let song = clean(song);
+    let known = songs().into_iter().rfind(|h| h.song == song);
     Heard {
         when: now(),
         station: clean(station),
-        song: clean(song),
-        facts: String::new(),
+        song,
+        facts: known.map(|h| h.facts).unwrap_or_default(),
     }
 }
 

@@ -1,11 +1,11 @@
 //! Station search, drawn like the panel and opened in the same place. Results come while typing;
 //! a click listens to one, the plus at its right puts it in the list.
 use crate::{
-    SEARCH_ID, app, control, edit, lang, last_message, last_mouse_x, lock, net, net::Found, panel,
-    play, post, settings, stations, suggest, titles,
+    SEARCH_ID, app, control, edit, explore, lang, last_message, last_mouse_x, lock, net,
+    net::Found, panel, play, post, settings, stations, suggest, titles,
 };
 use std::{
-    cell::Cell,
+    cell::{Cell, RefCell},
     sync::{Mutex, atomic::Ordering::SeqCst},
     thread,
     time::Instant,
@@ -59,6 +59,8 @@ thread_local! {
     static HOME_ONLY: Cell<bool> = const { Cell::new(false) };
     /// For the empty box: the popular stations at home instead of the suggested ones.
     static POPULAR: Cell<bool> = const { Cell::new(false) };
+    /// What Enter was pressed on: looked up as a genre and an artist too.
+    static ENTERED: RefCell<String> = RefCell::default();
     /// Since when an answer is awaited.
     static WAIT: Cell<Option<Instant>> = const { Cell::new(None) };
 }
@@ -215,7 +217,7 @@ fn start_search(hwnd: HWND) {
     show_tabs(hwnd);
     let suggesting = query.is_empty() && !POPULAR.get();
     let settings = app(|a| a.settings);
-    let (info, listed) = app(|a| (a.info.clone(), a.stations.clone()));
+    let entered = ENTERED.with_borrow(|e| *e == query);
     // Also drops the answer of a search that is still on its way.
     let id = SEARCH_ID.fetch_add(1, SeqCst) + 1;
     if suggesting && !settings.suggest {
@@ -225,45 +227,24 @@ fn start_search(hwnd: HWND) {
         return set_status(hwnd, lang::t(lang::SUGGESTIONS_OFF));
     }
     set_status(hwnd, lang::t(lang::SEARCHING));
-    // What the last suggestions were made from, so that a change asks anew.
-    let urls: Vec<_> = listed.iter().map(|s| s.url.as_str()).collect();
-    let key = format!(
-        "{country} {} {} {}",
-        settings.artists,
-        lang::t(lang::BY_LIST),
-        urls.join(" ")
-    );
-    if suggesting && let Some((found, reason)) = suggest::remembered(&key) {
-        *lock(&FOUND) = Some(Ok(Answer {
-            found,
-            reason,
-            learned: Vec::new(),
-        }));
-        return show_found(hwnd);
-    }
     begin_wait(hwnd);
+    let question = suggesting.then(suggest::Question::now);
     let target = hwnd.0 as isize;
     thread::spawn(move || {
         let search = || {
-            if suggesting {
-                let picks = suggest::picks(info, &listed, &country, settings.artists)?;
-                return Ok(match picks {
-                    Some(picks) => {
-                        suggest::remember(key, &picks.found, &picks.reason);
-                        Answer {
-                            found: picks.found,
-                            reason: picks.reason,
-                            learned: picks.learned,
-                        }
-                    }
-                    None => Answer {
-                        found: Vec::new(),
-                        reason: lang::t(lang::NOTHING_YET).into(),
-                        learned: Vec::new(),
-                    },
+            if let Some(question) = question {
+                let picks = suggest::picks(question)?;
+                return Ok(Answer {
+                    found: picks.found,
+                    reason: picks.reason,
+                    learned: picks.learned,
                 });
             }
-            let found = net::search(&query, &country)?;
+            let found = if entered {
+                explore::search(&query, &country, settings.details)?
+            } else {
+                net::search(&query, &country)?
+            };
             Ok::<_, windows::core::Error>(Answer {
                 found,
                 reason: String::new(),
@@ -279,8 +260,8 @@ fn start_search(hwnd: HWND) {
             }
         }
         // Asked after the answer, one a second; the next suggestions use it.
-        if suggesting && settings.artists && suggest::learn_artists() {
-            suggest::drop_remembered();
+        if suggesting && settings.artists {
+            suggest::learn_artists();
         }
     });
 }
@@ -338,12 +319,20 @@ fn status_of(hwnd: HWND, answer: &Answer) -> String {
     if !answer.reason.is_empty() {
         return answer.reason.clone();
     }
+    let query = query(hwnd);
+    // While typing, only names were looked at.
+    let more = !query.is_empty() && ENTERED.with_borrow(|e| *e != query);
     if answer.found.is_empty() {
-        return lang::t(lang::NO_RESULTS).into();
+        return lang::t(if more {
+            lang::NO_NAMES
+        } else {
+            lang::NO_RESULTS
+        })
+        .into();
     }
-    if !query(hwnd).is_empty() {
-        let n = answer.found.len();
-        return lang::with(lang::FOUND, &n.to_string());
+    if !query.is_empty() {
+        let n = answer.found.len().to_string();
+        return lang::with(if more { lang::FOUND_NAMES } else { lang::FOUND }, &n);
     }
     lang::t(lang::MOST_PLAYED).into()
 }
@@ -461,7 +450,10 @@ extern "system" fn search_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                 ID_ENTER if buttons.iter().any(|b| focus == control(hwnd, *b)) => {
                     panel::send(focus, BM_CLICK, 0, 0);
                 }
-                ID_ENTER => start_search(hwnd),
+                ID_ENTER => {
+                    ENTERED.set(query(hwnd));
+                    start_search(hwnd)
+                }
                 ID_QUERY if code == EN_CHANGE => {
                     // SAFETY: a timer on our own window; setting it again restarts the pause.
                     unsafe {
