@@ -7,6 +7,7 @@ const read = (name) => readFileSync(new URL(name, import.meta.url), 'utf8');
 
 test('every text of the page and the script has its English', () => {
   const used = [
+    ...read('spotify-ui.js').matchAll(/\bt\('([^']+)'/g),
     ...read('app.js').matchAll(/\bt\('([^']+)'/g),
     ...read('index.html').matchAll(/(?:aria-label|placeholder)="([^"]+)"/g),
     ...read('index.html').matchAll(/<(?:button|p)\b[^>]*>([^<\n]+)<\//g),

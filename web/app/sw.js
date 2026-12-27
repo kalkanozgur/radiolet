@@ -1,7 +1,7 @@
 // Keeps the app's own files for opening without a network, and answers notification buttons.
 // Streams and other sites are never touched.
 const CACHE = 'radiolet';
-const SHELL = ['./', 'style.css', 'app.js', 'i18n.js', 'ui.js', 'player.js', 'logic.js', 'net.js', 'suggest.js', 'core.js', 'core.wasm', 'icon.svg', 'manifest.webmanifest'];
+const SHELL = ['./', 'style.css', 'app.js', 'spotify.js', 'spotify-ui.js', 'spotify-callback.js', 'i18n.js', 'ui.js', 'player.js', 'logic.js', 'net.js', 'suggest.js', 'core.js', 'core.wasm', 'icon.svg', 'manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));
@@ -11,6 +11,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope)) return;
+  if (new URL(request.url).pathname.endsWith('/spotify-callback.html')) return;
   event.respondWith(
     // Past the HTTP cache, or old and new files get mixed.
     fetch(request, { cache: 'no-cache' })

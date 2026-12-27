@@ -7,6 +7,12 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 
 | Windows davranışı | Android | Web | iOS |
 |---|---|---|---|
+| Next önceliği ve tür tercihleri | ○ | ✓ Akıllı, Sanatçı, Tarz ve Tercihlerim | ○ |
+| Şarkı ve istasyon bağlantısı (Windows’ta yok) | ○ | ✓ [Web önizlemesi](decisions/ADR-0006-share-links.md) | ○ |
+| Favorilerden özel Spotify listesi (Windows’ta yok) | ○ | ✓ [Kurulum ve test](spotify.md) (TV: yok) | ○ |
+| Yerel sanatçı ve tür profili | ○ | ✓ [Keşif kuralları](discovery.md) | ○ |
+| Tek aramada istasyon, tür ve sanatçı (Windows’ta ayrı öneri ayarı) | ○ | ✓ Enter ile otomatik keşif, ülke filtresi korunur; iTunes ve MusicBrainz "Kapak, şarkı ve sanatçı bilgisi" ayarıyla kapanır | ○ |
+| Keşfet ve isteğe bağlı Akıllı Next (Windows’ta yok) | ○ | ✓ Öneri izni gerekir. Next varsayılan olarak listedeki sırayı izler, öneri çıkmazsa da ona döner. Keşif son seçimleri ve hızlı geçişleri geçici olarak geri plana alır. Her beşinci seçimde farklı bir tür arar. | ○ |
 | Aramada dokunma dinler, `+` ekler, sayfa açık kalır | ✓ (TV: OK'e uzun bas) | ✓ (`+` TV’de sağ ok ile) | ○ |
 | Denenen istasyonu ana ekrandan ekleme (Windows'ta yok) | ✓ | ✓ | ○ |
 | Yazarken arama, tek harfte beklemek | ✓ | ✓ | ○ |
@@ -17,7 +23,7 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 | ♪: şarkı adı gönderdiği dinlerken öğrenilen istasyon | ✓ | ◐ yalnız adı okunabilenler | ○ |
 | Öneriler izinle açılır | ✓ (kullananlarda açık kalır) | ✓ (kullananlarda açık kalır) | ○ |
 | Öneriler 6 saat saklanır; en çok 7, yurt içi ve dışı dengeli | ✓ | ✓ | ○ |
-| Sanatçı türü (MusicBrainz), başta kapalı | ✓ | — | — |
+| Sanatçı türü (MusicBrainz), başta kapalı | ✓ | ◐ yalnız Enter ile aramada | — |
 | Dükkânda yoksa YouTube'da arama | ✓ | — Deezer tarayıcıya izin vermiyor | ○ |
 | Geçmişte bir şarkı bir kez (eski kopya kalkar) | ✓ | ✓ | ○ |
 | Geçmişte şarkı kapağı | ✓ | ✓ (iTunes adresi, dosya tutulmaz) | ○ |
