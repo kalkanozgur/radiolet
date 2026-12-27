@@ -2,7 +2,7 @@
 
 Kurallar üç platformda aynı (`web/app/suggest.js`, `net.js` ↔ `Taste.kt`, `Suggest.kt`, `Explore.kt` ↔ `taste.rs`, `suggest.rs`, `explore.rs`, `discover.rs`). Android ve Windows'ta farklı olanlar:
 
-- "Sevdiğin tarzlar" (Android): listede 24 tarz vardır, en çok altısı seçilir (`Taste.STYLES`; ayar sıra numarası sakladığı için yenisi sona eklenir). Seçim "Tercihlerim" önceliğini açar ve dinleme kaydı kapalıyken de öneri verir; hepsi kaldırılınca Akıllı'ya döner. Web ve Windows'ta ilk altı tarz vardır.
+- "Sevdiğin tarzlar" (Android): listede 24 tarz vardır, en çok altısı seçilir (`Taste.STYLES`; ayar sıra numarası sakladığı için yenisi sona eklenir). Seçilen her tarz en iyi istasyonuyla listeye girer, kalan yerler puan sırasıyla dolar; ev/dış ülke dengesi burada uygulanmaz (`Suggest.best`, `chosen`). Seçim "Tercihlerim" önceliğini açar ve dinleme kaydı kapalıyken de öneri verir; hepsi kaldırılınca Akıllı'ya döner. Web ve Windows'ta ilk altı tarz vardır.
 - Akıllı Next uygulama penceresine bağlı değildir: Android'de bildirim, kulaklık ve kumanda, Windows'ta kulaklık ve tepsi tıklaması da önerilerde ilerler. Ayarlar > Keşif altındadır.
 - "Sanatçı türleri (MusicBrainz)" (Windows'ta "Şarkıcıyı MusicBrainz'e sor") açıksa istasyon profiline önce o türler karışır (%60), sonra aşağıdaki kurallar uygulanır.
 - Şarkı türü Deezer'den gelir; "Rap/Hip Hop" gibi adlar dizinin yazımına çevrilir.

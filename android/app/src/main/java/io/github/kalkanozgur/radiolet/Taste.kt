@@ -15,7 +15,7 @@ class Recent(val url: String, val tags: List<String>, var skipped: Boolean = fal
 /** What the person wants the next station chosen by; the rules of web/app/suggest.js. */
 class Taste(val priority: Int, val styles: List<String>, val boostFavorites: Boolean) {
     /** The genres picked by hand, when they are what counts. */
-    private val chosen = if (priority == PREFERENCES) STYLES.filter { it in styles } else emptyList()
+    val chosen = if (priority == PREFERENCES) STYLES.filter { it in styles } else emptyList()
 
     /** Genres picked by hand are looked for in every country. */
     val byHand get() = chosen.isNotEmpty()

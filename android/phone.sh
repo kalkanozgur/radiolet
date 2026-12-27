@@ -132,15 +132,19 @@ if wait_for 'Radio Bergamo' 25; then
     # The styles picked by hand choose the suggestions without a record of the listening.
     tap 'Choose the styles you love'
     tap 'text="Blues"'
+    tap 'text="Classical"'
     picture 6-styles
     tap 'text="Save"'
-    see 'Styles you love: Blues'
+    see 'Styles you love: Blues, Classical'
     see 'From the styles you love'
     see 'Match: blues'
+    see 'Match: classical'
     gone 'Turn on'
     picture 6-loved
     tap 'Styles you love: Blues'
+    sleep 1 # a tap while the window still opens is lost
     tap 'text="Blues"'
+    tap 'text="Classical"'
     tap 'text="Save"'
     tap 'Turn on'
     see 'From your stations: '
