@@ -41,10 +41,23 @@ tap() {
     read -r x1 y1 x2 y2 < <(head -1 "$out/found.txt" | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/')
     adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
 }
+# What can be pressed but has no words for a screen reader, which uiautomator marks itself.
+named() { if screen | grep 'NAF="true"'; then echo "NO WORDS on the page $1"; picture "wordless-$((++failed))"; fi; }
+# Waits until the app gives sound, or does not: sound yes|no 'why'.
+sound() {
+    for _ in $(seq 20); do
+        now=no
+        if adb shell dumpsys audio | grep "u/pid:[0-9]*/$(adb shell pidof "$app") state:started" > /dev/null; then now=yes; fi
+        if [ "$now" = "$1" ]; then echo "ok    sound $1: $2"; return 0; fi
+        sleep 1
+    done
+    echo "SOUND is not $1: $2"; picture "sound-$((++failed))"
+}
 
 launch
 see 'Radio Paradise Rock'
 picture 1-main
+named main
 gone 'Add this station'
 
 # A shared link asks first; what is in the list is played, the rest is searched for.
@@ -79,6 +92,7 @@ tap 'text="Search radio stations"'
 see 'Add by stream address'
 see 'Turn on' # suggestions wait for a yes
 picture 2-asked
+named search
 adb shell input text bergam
 if wait_for 'Radio Bergamo' 25; then
     see 'Stations: '
@@ -161,6 +175,7 @@ launch
 tap 'content-desc="Settings"'
 see 'Search songs on'
 picture 7-settings
+named settings
 tap 'content-desc="About"'
 see 'radio-browser.info'
 see 'text="Share this version"'
@@ -189,9 +204,56 @@ picture 10-playing
 tap 'content-desc="Geçmiş"'
 sleep 2
 picture 11-history
+named history
 tap 'text="Favoriler"'
 if wait_for 'Henüz favori yok' 2; then gone 'text="Spotify"'; else see 'text="Spotify"'; fi
 picture 12-favorites
+
+# What happens to a radio in a pocket: headset buttons, a call, a headset that goes away.
+adb shell am force-stop "$app"
+launch
+tap 'text="SomaFM Left Coast 70s"'
+sound yes 'a tap on a station'
+tap 'content-desc="Uyku zamanlayıcısı"'
+tap 'text="15 dakika"'
+sleep 1
+screen | grep -E 'uyku [0-9]' || { echo 'no time to sleep at'; : $((++failed)); }
+picture 13-sleep
+tap 'content-desc="Uyku zamanlayıcısı"'
+tap 'text="Kapalı"'
+sleep 1
+if screen | grep -E 'uyku [0-9]'; then echo 'still going to sleep'; : $((++failed)); fi
+adb shell cmd media_session dispatch pause
+sound no 'pause on the headset'
+adb shell cmd media_session dispatch play
+sound yes 'play on the headset'
+adb emu gsm call 5551234
+sound no 'the phone rings'
+picture 14-call
+adb emu gsm cancel 5551234
+sound yes 'the call is over'
+# Only the system may say this, so as root.
+if adb root && sleep 3 && timeout 60 adb wait-for-device; then
+    adb shell am broadcast -a android.media.AUDIO_BECOMING_NOISY > /dev/null
+    sound no 'the headset went away'
+fi
+
+# The largest text of Android 14: what matters is still there.
+adb shell settings put system font_scale 2.0
+sleep 3
+launch
+see 'Radio Paradise Rock'
+picture 15-large-main
+tap 'text="Radyo istasyonu ara"'
+see 'Sevdiğin tarzları seç'
+picture 15-large-search
+adb shell input keyevent BACK
+adb shell input keyevent BACK
+launch
+tap 'content-desc="Ayarlar"'
+see 'text="Tema"'
+picture 15-large-settings
+adb shell settings put system font_scale 1.0
 
 # What a tester would send: the screens and the station are in it.
 adb pull "/sdcard/Android/data/$app/files/test-log.txt" "$out/test-log.txt"
