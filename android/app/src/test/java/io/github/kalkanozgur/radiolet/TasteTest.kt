@@ -134,6 +134,21 @@ class TasteTest {
     }
 
     @Test
+    fun everyChosenStyleShowsAStation() {
+        val chosen = listOf("indie rock", "alternative rock", "electronic", "classic rock", "dream pop", "jazz")
+        // Loved songs lean to rock, and rock stations match three styles at once.
+        val shares = listOf("classic rock" to 0.33) + (chosen - "classic rock").map { it to 0.134 }
+        val rock = List(9) { found("Rock $it", "classic rock, indie rock, alternative rock", 50 + it) }
+        val rest = listOf("electronic", "dream pop", "jazz").map { found(it, it) }
+        val shown = Suggest.best(rock + rest, shares, emptyList(), "TR", emptyList(), chosen).map { it.station.url }
+        assertEquals(7, shown.size)
+        assertTrue("$shown", shown.containsAll(rest.map { it.station.url }))
+        assertEquals("Rock 8", shown[0])
+        val again = Suggest.best(rest, shares, emptyList(), "TR", listOf("jazz"), chosen).map { it.station.url }
+        assertEquals(setOf("electronic", "dream pop", "jazz"), again.toSet())
+    }
+
+    @Test
     fun aLongDayCountsLess() {
         val log = listOf(30, 120).map { Listened(100, "$it", it) }
         assertEquals(listOf("120" to 60.0, "30" to 30.0), Suggest.liked(log, 100))

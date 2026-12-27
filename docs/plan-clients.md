@@ -44,7 +44,7 @@
 - Spotify'ın geliştirici kuralları yeniden okunur, üç seçenek sunulur: olduğu gibi kalsın (herkes kendi Client ID'siyle), gizlensin, kalksın. Kalırsa gerçek hesapla deneme ayrı onay ister.
 
 ## 6. "Sevdiğin tarzlar"
-- Kullanıcı kararı (2026-12-27): sanatçı yerine tarz seçilir, önce telefonda. Android: 24 tarz, Önerilen sekmesinden seçim, dinleme kaydı gerekmez (`docs/discovery.md`).
+- Kullanıcı kararı (2026-12-27): sanatçı yerine tarz seçilir, önce telefonda. Android: 24 tarz, her seçilen tarzdan bir istasyon, Önerilen sekmesinden seçim, dinleme kaydı gerekmez (`docs/discovery.md`).
 - Kalan: aynı liste ve yer web'de (`suggest.js` `STYLES`), sonra Windows'ta (`taste.rs` `STYLES`). İlk altının sırası değişmez.
 
 ## 7. Sürümler

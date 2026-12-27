@@ -49,6 +49,9 @@ object Suggest {
 
     /** Every fifth discovery looks for another genre. */
     private const val DETOUR = 5
+
+    /** Stations suggested at a time; each style picked by hand has room for one. */
+    private const val PAGE = Taste.MOST_STYLES + 1
     private const val REMEMBERED = 8
 
     /** The last stations the directory gave, for what and when; they are ranked anew each time. */
@@ -202,14 +205,15 @@ object Suggest {
     private fun fits(info: Info, profile: List<Pair<String, Double>>) =
         min(profile.filter { it.first in info.tags }.sumOf { it.second }, 1.0)
 
-    fun allowed(f: Found, profile: List<Pair<String, Double>>, home: String): Boolean {
+    /** [chosen] styles were picked by hand: one of them is enough. */
+    fun allowed(f: Found, profile: List<Pair<String, Double>>, home: String, chosen: List<String> = emptyList()): Boolean {
         val talked = profile.filter { talk(it.first) }.sumOf { it.second }
         val least = min(profile.firstOrNull()?.second ?: 0.0, 0.2)
         return (talked >= 0.1 || !(talk(f.tags) || talk(f.station.name))) &&
             f.tags.split(',').count { it.isNotBlank() } <= 10 &&
             f.rate !in 1..47 &&
             (f.info.country == home || spoken(f.language)) &&
-            fits(f.info, profile) >= least
+            (fits(f.info, profile) >= least || chosen.any { it in f.info.tags })
     }
 
     private fun score(f: Found, profile: List<Pair<String, Double>>, home: String, most: Int): Double {
@@ -230,18 +234,29 @@ object Suggest {
     fun balanced(found: List<Found>, home: String): List<Found> {
         val (near, far) = found.partition { it.info.country == home }
         val kept = (near.take(4) + far.take(4)).toSet()
-        return found.filter { it in kept }.take(7)
+        return found.filter { it in kept }.take(PAGE)
     }
 
-    /** The best of each broadcast that the list does not have, the best first; [heard] ones move back. */
-    fun best(found: List<Found>, shares: Shares, listed: List<Station>, home: String, heard: List<String> = emptyList()): List<Found> {
-        val fit = found.filter { allowed(it, shares, home) }
+    /**
+     * The best of each broadcast that the list does not have, the best first; [heard] ones move back.
+     * Of the styles [chosen] by hand each shows its best station before any shows a second.
+     */
+    fun best(
+        found: List<Found>,
+        shares: Shares,
+        listed: List<Station>,
+        home: String,
+        heard: List<String> = emptyList(),
+        chosen: List<String> = emptyList(),
+    ): List<Found> {
+        val fit = found.filter { allowed(it, shares, home, chosen) }
         val most = fit.maxOfOrNull { it.clicks } ?: 0
         val names = listed.map { sameAs(it.name) }.toMutableSet()
         val urls = listed.map { it.url }.toMutableSet()
         val ordered = fit.sortedByDescending { score(it, shares, home, most) - if (it.station.url in heard) 0.5 else 0.0 }
             .filter { sameAs(it.station.name) !in names && it.station.url !in urls && names.add(sameAs(it.station.name)) && urls.add(it.station.url) }
-        return balanced(ordered, home)
+        if (chosen.isEmpty()) return balanced(ordered, home)
+        return (chosen.mapNotNull { style -> ordered.firstOrNull { style in it.info.tags } } + ordered).distinct().take(PAGE)
     }
 
     /** What the settings say the stations are chosen by. */
@@ -308,7 +323,7 @@ object Suggest {
         val shares = taste.shares(base, history, favorites, today(), song, info[url]?.tags.orEmpty())
         val seeds = taste.seeds(shares)
         val pool = pool(seeds, country, taste.byHand)
-        val found = best(pool, shares, listed, country, heard).map { f ->
+        val found = best(pool, shares, listed, country, heard, taste.chosen).map { f ->
             val match = shares.firstOrNull { it.first in f.info.tags } ?: return@map f
             f.copy(why = context.getString(R.string.match, match.first))
         }
