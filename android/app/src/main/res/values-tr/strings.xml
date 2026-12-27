@@ -14,7 +14,7 @@
     <string name="delete_question">%1$s silinsin mi?</string>
     <string name="more">%1$s: seçenekler</string>
     <string name="remote_hint">OK: dinle  ·  OK’e uzun bas: düzenle  ·  Geri: çalana dön</string>
-    <string name="tv_menu">↑  Menü</string>
+    <string name="tv_menu">↑  Menü  ·  OK’e uzun bas: sessiz</string>
     <string name="tv_stations">↓  İstasyonlar</string>
     <string name="tv_open">OK: aç  ·  ↓: kapat</string>
     <string name="tv_previous">←  Önceki</string>
@@ -31,6 +31,8 @@
     <string name="play">Çal</string>
     <string name="play_or_stop">Çal / Durdur</string>
     <string name="stop">Durdur</string>
+    <string name="muted">Sessiz</string>
+    <string name="unmute">Sesi aç</string>
     <string name="stopped">Durdu</string>
     <string name="playing">Çalıyor</string>
     <string name="sleep">Uyku zamanlayıcısı</string>

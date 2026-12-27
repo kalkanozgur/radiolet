@@ -138,7 +138,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         }
         if (Settings.on(this, Settings.UPDATES)) Update.check(this, asked = false)
         // With nothing loaded the service starts the last station.
-        toggle.setOnClickListener { controller?.run { if (playWhenReady) pause() else play() } }
+        toggle.setOnClickListener { controller?.run { if (isMuted()) volume = 1f else if (playWhenReady) pause() else play() } }
         list = findViewById(R.id.list)
         list.apply {
             emptyView = this@MainActivity.findViewById(R.id.empty)
@@ -169,7 +169,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
             findViewById<View>(R.id.stations_hint).setOnClickListener { showPart(Part.GUIDE) }
             findViewById<View>(R.id.edit_station).setOnClickListener { openCurrentMenu(it) }
             toggle.setOnLongClickListener {
-                openCurrentMenu(it)
+                controller?.run { if (playWhenReady) volume = if (isMuted()) 1f else 0f else tell(R.string.tv_not_playing) }
                 true
             }
             toggle.requestFocus()
@@ -429,6 +429,9 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
     private fun isPlaying(station: Station) =
         isLoaded(station) && controller?.playWhenReady == true
 
+    /** Only a television can be: elsewhere the volume keys do it. */
+    private fun Player.isMuted() = playWhenReady && volume == 0f
+
     override fun onEvents(player: Player, events: Player.Events) {
         if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) connectingSince = 0
         show()
@@ -501,6 +504,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
                 player.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE -> R.string.waiting
                 lost -> R.string.no_answer
                 connecting -> R.string.connecting
+                player.isMuted() -> R.string.muted
                 else -> R.string.playing
             },
         )
@@ -513,8 +517,13 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
             status.text = line
             status.contentDescription = spoken
         }
-        toggle.setImageResource(if (playing) R.drawable.ic_stop else R.drawable.ic_play)
-        toggle.contentDescription = getString(if (playing) R.string.stop else R.string.play)
+        val (icon, word) = when {
+            !playing -> R.drawable.ic_play to R.string.play
+            player.isMuted() -> R.drawable.ic_muted to R.string.unmute
+            else -> R.drawable.ic_stop to R.string.stop
+        }
+        toggle.setImageResource(icon)
+        toggle.contentDescription = getString(word)
         // Only a song has an artist line; on a TV the row would be a useless stop for the remote.
         now.isClickable = song != null && !remote
         now.isLongClickable = now.isClickable

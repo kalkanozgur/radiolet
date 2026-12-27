@@ -28,7 +28,8 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 | Dükkânda yoksa YouTube'da arama | ✓ | — Deezer tarayıcıya izin vermiyor | ○ |
 | Geçmişte bir şarkı bir kez (eski kopya kalkar) | ✓ | ✓ | ○ |
 | Geçmişte şarkı kapağı | ✓ | ✓ (iTunes adresi, dosya tutulmaz) | ○ |
-| İstasyon başına ses, sessiz | — telefonun ses tuşları | ✓ | — |
+| İstasyon başına ses | — cihazın ses tuşları | ✓ | — |
+| Tek hareketle sessiz | ✓ yalnız TV (OK'e uzun bas) | — | — |
 | Tampon seçimi | — Media3 ayarlıyor | — tarayıcı ayarlıyor | — |
 | Ayarlar ve Hakkında sayfası | ✓ (Hakkında "i" ile) | ✓ (Hakkında "i" ile); ayrıca bildirim, tam ekran, listeyi içe/dışa aktarma | ○ |
 | TV'nin ana ekranında önceki, çal/durdur, sonraki ve istasyonlar | ✓ yalnız Android TV (8.0+) | — | — |

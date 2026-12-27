@@ -1,6 +1,9 @@
 # Changelog
 Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 
+## [Unreleased]
+- Windows: paneldeki hoparlör simgesi artık düğme; tıklayınca ses kapanır, tekrar tıklayınca açılır.
+
 ## [0.3.0] - 2026-12-27
 - Windows ve Android (TV dahil): pusula düğmesi zevkine uyan bir istasyon çalar. Ayarlar > Keşif: "Akıllı Next" açılınca Sonraki kulaklıkta, bildirimde, kumandada ve tepside de önerilerde ilerler; öneri önceliği (Akıllı, Sanatçı, Tarz, Tercihlerim), müzik tarzları, favori desteği, tekrarı azaltma.
 - Windows ve Android: aramada Enter, sanatçı veya türe uyan istasyonları da bulur. Yazılan metin iTunes ve MusicBrainz'e gider; "Kapak, şarkı ve sanatçı bilgisi" kapalıysa gitmez. Kataloglar en çok 4 saniye beklenir.

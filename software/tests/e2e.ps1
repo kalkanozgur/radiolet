@@ -226,7 +226,7 @@ $seen = foreach ($i in 1..10) {
   Choose 8; Pick-Item $options 4; $got = Setting buffer; Check 'buffer changes' ($got -eq 3) $got
   Choose 7; Pick-Item $options 3; $got = Setting right_click; Check 'right click changes' ($got -eq 2) $got
   Command $options 2; Start-Sleep -Milliseconds 300; Tray 0x205; Check 'right click plays the next station' ((Status) -match 'Drop') (Status)
-  Command $main 18; Start-Sleep 4; Check 'mute' ((Status) -eq 'Sessiz: Drop' -or (Status) -match 'Bağlanıyor') (Status); Command $main 18
+  Command $panel 18; Start-Sleep 4; Screenshot $panel panel-muted; Check 'the speaker on the panel mutes' ((Status) -eq 'Sessiz: Drop' -or (Status) -match 'Bağlanıyor') (Status); Command $main 18
   Command $main 15; Start-Sleep -Milliseconds 400; Choose 6; Pick-Item $options 2; $got = "$(Setting left_click) $(Setting right_click)"; Check 'one click always opens the panel' ($got -eq '1 0') $got
   Command $options 51; Start-Sleep -Milliseconds 300; Check 'about page' ([int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value) -eq 5); Screenshot $options about
   Set-Clipboard '-'; Choose 1; Start-Sleep -Milliseconds 500; $got = "$(Get-Clipboard -Raw)".Trim(); Check 'about page copies the link of the version' ($got -match '/releases/tag/(v\d|dev$)') $got

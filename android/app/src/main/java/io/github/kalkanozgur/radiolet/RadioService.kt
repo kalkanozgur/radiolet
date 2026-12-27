@@ -112,7 +112,7 @@ class RadioService : MediaSessionService() {
     private val minute = object : Runnable {
         override fun run() {
             val url = player.currentMediaItem?.mediaId
-            if (url != null && player.isPlaying && Settings.on(this@RadioService, Settings.LISTENING)) {
+            if (url != null && player.isPlaying && player.volume > 0 && Settings.on(this@RadioService, Settings.LISTENING)) {
                 Suggest.record(this@RadioService, url)
             }
             handler.postDelayed(this, MINUTE_MS)
@@ -323,6 +323,8 @@ class RadioService : MediaSessionService() {
                 cancelDiscovery()
                 handler.removeCallbacks(reconnect)
                 player.stop()
+                // Nobody looks for the reason when the next station is silent.
+                player.volume = 1f
                 showSong("")
                 sleepIn(0)
             }
@@ -372,7 +374,10 @@ class RadioService : MediaSessionService() {
             // Only a newly chosen station has no artist line; a new song of the same one has.
             if (item.mediaMetadata.artist == null) {
                 TestLog.add("station ${item.mediaMetadata.station} ${item.mediaId}")
-                if (item.mediaId != tuned) cancelDiscovery()
+                if (item.mediaId != tuned) {
+                    cancelDiscovery()
+                    player.volume = 1f
+                }
                 tuned = item.mediaId
                 song = ""
                 offerLike()
