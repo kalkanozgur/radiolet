@@ -660,12 +660,11 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
             val station = stations[position]
             row.findViewById<TextView>(R.id.badge).text = badgeOf(station)
             if (remote) {
-                // Four cells in a row, all of one height; the name needs the room of the badge.
+                // Four cells in a row; the name needs the room of the badge.
                 row.findViewById<View>(R.id.badge).visibility = View.GONE
                 row.setBackgroundResource(R.drawable.badge)
             }
             row.findViewById<TextView>(R.id.name).apply {
-                if (remote) maxLines = 1
                 text = station.name
                 setTypeface(null, if (isPlaying(station)) Typeface.BOLD else Typeface.NORMAL)
                 isActivated = isPlaying(station)

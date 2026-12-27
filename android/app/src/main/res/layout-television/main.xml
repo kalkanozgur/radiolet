@@ -60,7 +60,7 @@
                     android:id="@+id/cover"
                     android:layout_width="208dp"
                     android:layout_height="208dp"
-                    android:background="@drawable/badge_on_card">
+                    android:background="@drawable/badge">
 
                     <TextView
                         android:id="@+id/badge"
