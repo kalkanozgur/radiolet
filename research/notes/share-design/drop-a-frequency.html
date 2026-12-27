@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Radiolet — Frekans bırak</title>
+<style>
+*{box-sizing:border-box}
+:root{
+  color-scheme:dark;
+  --bg:#202020;
+  --card:#2b2b2b;
+  --green:#4ade80;
+  --muted:#b4b4b4;
+  --line:#484848;
+}
+body{
+  margin:0;background:#131313;color:#f5f5f5;
+  font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,summary:focus-visible,textarea:focus-visible{
+  outline:2px solid var(--green);outline-offset:4px
+}
+button:active{transform:scale(.98)}
+main{
+  display:flex;justify-content:center;align-items:flex-start;
+  flex-wrap:wrap;gap:32px;padding:36px 0
+}
+figure{margin:0;width:min(400px,100%)}
+figcaption{
+  color:#aaa;font-size:12px;letter-spacing:2px;
+  margin:0 0 14px 16px;font-weight:600
+}
+.phone{
+  position:relative;isolation:isolate;min-height:820px;
+  background:var(--bg);overflow:hidden;border-radius:24px;
+  display:flex;flex-direction:column;
+  box-shadow:0 0 0 1px #393939
+}
+header{
+  height:60px;display:flex;align-items:center;
+  gap:10px;padding:0 18px;font-size:19px;font-weight:600
+}
+.brand{width:28px;height:30px;color:#ff8b13}
+.gear{margin-left:auto;color:#ccc;font-size:22px}
+.search{
+  margin:0 12px 14px;padding:13px 18px;
+  border:1px solid #777;border-radius:30px;color:#bbb
+}
+.station{
+  display:flex;gap:12px;align-items:center;padding:11px 16px
+}
+.station b{
+  width:32px;height:32px;display:grid;place-items:center;
+  background:#303030;border-radius:7px;font-size:13px
+}
+.station span{margin-left:auto}
+.active{color:var(--green)}
+.scrim{
+  position:absolute;inset:0;background:#0009;z-index:1;
+  pointer-events:none
+}
+.sheet{
+  position:relative;z-index:2;margin:auto 16px 16px;
+  padding:12px 20px 20px;background:var(--card);
+  border:1px solid #393939;border-radius:22px;
+  box-shadow:0 16px 40px #0005
+}
+.handle{
+  width:36px;height:4px;border-radius:4px;
+  background:#626262;margin:0 auto 12px
+}
+.top{display:flex;align-items:center;justify-content:space-between}
+.top h2{font-size:17px;margin:0;font-weight:600}
+.close{
+  font-size:25px;color:#ccc;width:44px;height:44px;
+  margin-right:-10px;line-height:1
+}
+.tabs{
+  display:flex;gap:4px;padding:4px;background:#202020;
+  border-radius:12px;margin-top:10px
+}
+.tabs button{
+  flex:1;min-height:40px;border-radius:9px;
+  color:#bdbdbd;font-size:14px
+}
+.tabs [aria-pressed=true]{
+  background:#404040;color:white;font-weight:600
+}
+.signal{padding:24px 0 18px}
+.eyebrow{
+  display:flex;gap:8px;align-items:center;
+  color:var(--muted);font-size:11px;
+  letter-spacing:1.8px;font-weight:600
+}
+.dot{
+  display:inline-block;width:7px;height:7px;
+  border-radius:50%;background:var(--green)
+}
+h1{
+  font-size:28px;line-height:1.18;
+  letter-spacing:-.8px;margin:10px 0 5px;
+  font-weight:650;overflow-wrap:anywhere
+}
+.sub{font-size:14px;color:var(--muted);margin:0}
+.dial{
+  position:relative;height:88px;margin-top:15px;
+  background:#232323;border-radius:12px;overflow:hidden
+}
+.dial svg{width:100%;height:100%;display:block}
+.needle{
+  position:absolute;top:9px;bottom:9px;width:2px;
+  background:var(--green);left:var(--position);
+  transform:translateX(-50%);
+  transition:left .36s cubic-bezier(.22,.8,.25,1)
+}
+.needle::before{
+  content:"";position:absolute;top:0;left:50%;
+  transform:translateX(-50%);
+  border:5px solid transparent;border-top:7px solid var(--green)
+}
+.needle::after{
+  content:"";position:absolute;bottom:0;left:50%;
+  transform:translateX(-50%);width:8px;height:8px;
+  background:var(--green);border-radius:50%
+}
+.preview{
+  padding:14px 0 4px;border-top:1px solid var(--line)
+}
+.caption{
+  margin:0 0 10px;color:var(--muted);
+  font-size:12px;font-weight:500
+}
+.message{
+  font-size:14px;line-height:1.55;margin:0;
+  white-space:pre-wrap;overflow-wrap:anywhere;
+  user-select:text
+}
+.url{
+  color:var(--green);font-size:13px;display:block;
+  overflow-wrap:anywhere;text-decoration:none
+}
+details{margin:12px 0 6px;color:var(--muted);font-size:13px}
+summary{cursor:pointer;padding:6px 0}
+label{display:flex;align-items:center;gap:9px;padding:8px 0}
+input{width:19px;height:19px;accent-color:var(--green);margin:0}
+.actions{display:flex;gap:10px;margin-top:12px}
+.primary,.secondary{
+  min-height:52px;border-radius:14px;font-weight:650;
+  display:flex;align-items:center;justify-content:center;gap:8px
+}
+.primary{background:var(--green);color:#11291a;flex:1}
+.secondary{border:1px solid #606060;flex:1}
+.primary:hover{background:#6bea98}
+.secondary:hover{background:#363636}
+.icon{
+  width:19px;height:19px;stroke:currentColor;
+  fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round
+}
+.status{
+  min-height:20px;margin:9px 0 0;
+  text-align:center;font-size:12px;color:var(--green)
+}
+textarea{
+  width:100%;background:#202020;color:white;font:inherit;
+  border:1px solid #666;border-radius:8px;padding:10px;
+  margin-top:10px;resize:vertical
+}
+.receiver .signal{padding-top:26px}
+.invitation{
+  font-size:24px;font-weight:600;line-height:1.25;
+  letter-spacing:-.5px;margin:20px 0 4px
+}
+.explanation{
+  border-top:1px solid var(--line);padding:18px 0 2px;
+  color:#ccc;font-size:14px;margin:0
+}
+.receiver .actions{flex-direction:column;margin-top:24px}
+.quiet{min-height:44px;color:#ccc;font-weight:500}
+.receiver .primary{flex:auto}
+.receiver .sheet{padding-bottom:16px}
+.reopen{
+  position:absolute;bottom:30px;left:20px;right:20px;
+  width:calc(100% - 40px);background:var(--green);
+  color:#14281b;border-radius:14px;padding:15px;font-weight:600
+}
+[hidden]{display:none!important}
+@media(max-width:430px){
+  main{padding:16px 0}
+  .phone{border-radius:0;box-shadow:none}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important}
+  button:active{transform:none}
+}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0"
+     style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="antenna" viewBox="0 0 32 32">
+      <g fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10 29l6-18 6 18M12 23h8"/>
+        <path d="M11 6a7 7 0 0 0 0 10M21 6a7 7 0 0 1 0 10"/>
+        <path d="M7 3a11 11 0 0 0 0 16M25 3a11 11 0 0 1 0 16"/>
+        <circle cx="16" cy="11" r="2" fill="currentColor"/>
+      </g>
+    </symbol>
+    <symbol id="copy" viewBox="0 0 24 24">
+      <rect x="8" y="8" width="13" height="13" rx="2"/>
+      <path d="M5 16H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1"/>
+    </symbol>
+    <symbol id="share" viewBox="0 0 24 24">
+      <circle cx="18" cy="5" r="3"/>
+      <circle cx="5" cy="12" r="3"/>
+      <circle cx="18" cy="19" r="3"/>
+      <path d="M8 11l7-4M8 13l7 4"/>
+    </symbol>
+  </defs>
+</svg>
+
+<template id="background">
+  <div aria-hidden="true">
+    <header>
+      <svg class="brand"><use href="#antenna"/></svg>
+      RadioLet <span class="gear">⚙</span>
+    </header>
+    <div class="search">⌕　 Radyo istasyonu ara</div>
+    <div class="station"><b>A</b>Açık Radyo<span>⋮</span></div>
+    <div class="station active"><b>R</b>Radyo Eksen<span>♫　⋮</span></div>
+    <div class="station"><b>P</b>Power FM<span>⋮</span></div>
+    <div class="station"><b>T</b>TRT Radyo 3<span>⋮</span></div>
+  </div>
+  <button class="reopen" hidden>Paneli yeniden aç</button>
+  <div class="scrim"></div>
+</template>
+
+<template id="dial">
+  <div class="dial" aria-hidden="true">
+    <svg viewBox="0 0 326 88" preserveAspectRatio="none">
+      <path d="M12 53H314" stroke="#515151"/>
+      <g class="ticks"></g>
+    </svg>
+    <div class="needle" style="--position:12%"></div>
+  </div>
+</template>
+
+<main>
+  <figure>
+    <figcaption>01　GÖNDEREN</figcaption>
+    <section class="phone sender" aria-label="Gönderen ekranı">
+      <div class="sheet">
+        <div class="handle"></div>
+        <div class="top">
+          <h2 id="shareTitle">Frekans bırak</h2>
+          <button class="close" aria-label="Kapat">×</button>
+        </div>
+
+        <div class="tabs" role="group" aria-label="Paylaşılacak içerik">
+          <button data-kind="station" aria-pressed="true">İstasyon</button>
+          <button data-kind="song" aria-pressed="false">Çalan şarkı</button>
+        </div>
+
+        <div class="signal">
+          <div class="eyebrow">
+            <i class="dot"></i>
+            <span class="kind">İNTERNET RADYOSU</span>
+          </div>
+          <h1 class="name">Radyo Eksen</h1>
+          <p class="sub">Canlı yayın</p>
+        </div>
+
+        <div class="preview">
+          <p class="caption">Gönderilecek mesaj</p>
+          <p class="message" id="message"></p>
+          <span class="url" id="url"></span>
+        </div>
+
+        <details>
+          <summary>Bağlantı seçenekleri</summary>
+          <label>
+            <input type="checkbox" id="onlyWeb">
+            Yalnızca web sürümünde aç
+          </label>
+        </details>
+
+        <div class="actions">
+          <button class="secondary" id="copyButton">
+            <svg class="icon" aria-hidden="true"><use href="#copy"/></svg>
+            <span>Kopyala</span>
+          </button>
+          <button class="primary" id="shareButton">
+            <svg class="icon" aria-hidden="true"><use href="#share"/></svg>
+            Paylaş
+          </button>
+        </div>
+        <textarea id="manual" hidden readonly rows="5"
+                  aria-label="Elle kopyalanacak mesaj"></textarea>
+        <p class="status" id="sendStatus" role="status"></p>
+      </div>
+    </section>
+  </figure>
+
+  <figure>
+    <figcaption>02　ALAN</figcaption>
+    <section class="phone receiver" aria-label="Alan ekranı">
+      <div class="sheet">
+        <div class="handle"></div>
+        <div class="top">
+          <div class="eyebrow">
+            <svg class="brand" aria-hidden="true"><use href="#antenna"/></svg>
+            RADIOLET
+          </div>
+          <button class="close" aria-label="Kapat">×</button>
+        </div>
+
+        <p class="invitation" id="invitation">
+          Sana bir frekans<br>bırakılmış.
+        </p>
+
+        <div class="signal">
+          <div class="eyebrow">
+            <span class="kind">İNTERNET RADYOSU</span>
+          </div>
+          <h1 class="name">Radyo Eksen</h1>
+          <p class="sub">Canlı yayın</p>
+        </div>
+
+        <p class="explanation" id="explanation">
+          İstasyonun şu anki yayınını dinleyeceksin.
+          Paylaşıldığı anda çalan şarkı değişmiş olabilir.
+        </p>
+
+        <div class="actions">
+          <button class="primary" id="listen">
+            <svg width="18" height="18" viewBox="0 0 18 18"
+                 fill="currentColor" aria-hidden="true">
+              <path d="M4 2l12 7-12 7z"/>
+            </svg>
+            <span>Yayına gir</span>
+          </button>
+          <button class="quiet" id="later">Şimdi değil</button>
+        </div>
+        <p class="status" id="receiveStatus" role="status"></p>
+      </div>
+    </section>
+  </figure>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+
+const content = {
+  station: {
+    name: "Radyo Eksen",
+    sub: "Canlı yayın",
+    value: "Radyo Eksen",
+    kind: "İNTERNET RADYOSU",
+    message: "📻 Sana bir frekans bıraktım.",
+    invitation: "Sana bir frekans bırakılmış.",
+    explanation: "İstasyonun şu anki yayınını dinleyeceksin. " +
+      "Paylaşıldığı anda çalan şarkı değişmiş olabilir.",
+    action: "Yayına gir"
+  },
+  song: {
+    name: "Bir Derdim Var",
+    sub: "Mor ve Ötesi",
+    value: "Mor ve Ötesi - Bir Derdim Var",
+    kind: "ŞARKI",
+    message: "🎵 Bu şarkıyı duymalıydın.",
+    invitation: "Sana bir şarkı bırakılmış.",
+    explanation: "Şarkı, seçtiğin müzik servisinde aranacak. " +
+      "Kendiliğinden çalmayacak.",
+    action: "Şarkıyı bul"
+  }
+};
+
+let kind = "station";
+let sharedText = "";
+
+function closePanel(phone) {
+  phone.querySelector(".sheet").hidden = true;
+  phone.querySelector(".scrim").hidden = true;
+  const reopen = phone.querySelector(".reopen");
+  reopen.hidden = false;
+  reopen.focus();
+}
+
+$$(".phone").forEach(phone => {
+  phone.prepend($("#background").content.cloneNode(true));
+  phone.querySelector(".close").onclick = () => closePanel(phone);
+  phone.querySelector(".reopen").onclick = event => {
+    event.currentTarget.hidden = true;
+    phone.querySelector(".sheet").hidden = false;
+    phone.querySelector(".scrim").hidden = false;
+    phone.querySelector(".close").focus();
+  };
+});
+
+$$(".signal").forEach(signal => {
+  signal.append($("#dial").content.cloneNode(true));
+  const ticks = signal.querySelector(".ticks");
+  for (let i = 0; i <= 50; i++) {
+    const x = 13 + i * 6;
+    const major = i % 5 === 0;
+    const tick = document.createElementNS(
+      "http://www.w3.org/2000/svg", "path"
+    );
+    tick.setAttribute("d", `M${x} 49V${major ? 24 : 38}`);
+    tick.setAttribute("stroke", major ? "#b6b6b6" : "#696969");
+    tick.setAttribute("stroke-width", major ? "1.6" : "1");
+    ticks.append(tick);
+  }
+});
+
+// Görsel işaret, gerçek bir FM frekansı değildir.
+function positionFor(text) {
+  let hash = 2166136261;
+  for (const byte of new TextEncoder().encode(text.normalize("NFC"))) {
+    hash = Math.imul(hash ^ byte, 16777619) >>> 0;
+  }
+  return 12 + hash % 77;
+}
+
+function render() {
+  const item = content[kind];
+  const url = new URL("https://kalkanozgur.github.io/radiolet/");
+  const params = new URLSearchParams([[kind, item.value]]);
+
+  // Taslakta web tercihi yalnızca arayüz davranışını gösterir.
+  // Üretimde uygulamanın mevcut bağlantı oluşturucusu kullanılmalı.
+  url.hash = params.toString();
+
+  $("#message").textContent = item.message + "\n" + item.value;
+  $("#url").textContent = url.href;
+  sharedText = $("#message").textContent + "\n" + url.href;
+
+  $$(".name").forEach(el => el.textContent = item.name);
+  $$(".sub").forEach(el => el.textContent = item.sub);
+  $$(".kind").forEach(el => el.textContent = item.kind);
+  $$(".needle").forEach(el => {
+    el.style.setProperty("--position", positionFor(item.value) + "%");
+  });
+
+  $("#shareTitle").textContent =
+    kind === "station" ? "Frekans bırak" : "Şarkı bırak";
+  $("#invitation").textContent = item.invitation;
+  $("#explanation").textContent = item.explanation;
+  $("#listen span").textContent = item.action;
+  $("#receiveStatus").textContent = "";
+  $("#sendStatus").textContent = "";
+  $("#copyButton span").textContent = "Kopyala";
+  $("#manual").hidden = true;
+
+  $$("[data-kind]").forEach(button => {
+    button.setAttribute("aria-pressed", String(button.dataset.kind === kind));
+  });
+}
+
+$$("[data-kind]").forEach(button => {
+  button.onclick = () => {
+    kind = button.dataset.kind;
+    render();
+  };
+});
+
+$("#onlyWeb").onchange = event => {
+  $("#sendStatus").textContent = event.target.checked
+    ? "Taslakta yalnızca web bağlantısı kullanılıyor."
+    : "";
+};
+
+async function copyMessage() {
+  const text = sharedText;
+  try {
+    await navigator.clipboard.writeText(text);
+    if (text !== sharedText) return;
+    $("#copyButton span").textContent = "Kopyalandı ✓";
+    $("#sendStatus").textContent = "Mesaj ve bağlantı panoda.";
+    $("#manual").hidden = true;
+  } catch {
+    const manual = $("#manual");
+    manual.value = text;
+    manual.hidden = false;
+    manual.focus();
+    manual.select();
+    $("#sendStatus").textContent = "Seçili metni elle kopyala.";
+  }
+}
+
+$("#copyButton").onclick = copyMessage;
+
+$("#shareButton").onclick = async () => {
+  if (!navigator.share) {
+    await copyMessage();
+    if ($("#manual").hidden) {
+      $("#sendStatus").textContent = "Cihaz paylaşımı yok. Mesaj kopyalandı.";
+    }
+    return;
+  }
+
+  try {
+    await navigator.share({text: sharedText});
+    $("#sendStatus").textContent = "Mesaj paylaşım uygulamasına aktarıldı.";
+  } catch (error) {
+    $("#sendStatus").textContent = error.name === "AbortError"
+      ? "Paylaşım iptal edildi."
+      : "Paylaşım açılamadı. Kopyala'yı kullanabilirsin.";
+  }
+};
+
+$("#listen").onclick = () => {
+  $("#receiveStatus").textContent = kind === "station"
+    ? "Taslak · Yayın başlatma onayı alındı."
+    : "Taslak · Şarkı arama onayı alındı.";
+};
+
+$("#later").onclick = () => closePanel($(".receiver"));
+
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") {
+    const phone = document.activeElement.closest(".phone");
+    if (phone && !phone.querySelector(".sheet").hidden) closePanel(phone);
+  }
+});
+
+console.assert(positionFor("Radyo Eksen") === positionFor("Radyo Eksen"));
+console.assert(positionFor("Radyo Eksen") >= 12 &&
+               positionFor("Radyo Eksen") <= 88);
+
+requestAnimationFrame(() => requestAnimationFrame(render));
+</script>
+</body>
+</html>
