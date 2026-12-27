@@ -12,6 +12,7 @@ Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 - Şarkı ve istasyon paylaşım bağlantısı; açan kişi onaylamadan bir şey çalmaz. Web ve Android telefonda "Paylaş" (Android'de istasyonun menüsünde ve şarkıya basılı tutunca), Windows'ta sağ tık > "Paylaşım bağlantısını kopyala".
 - Android (TV dahil): paylaşım bağlantısı uygulamada açılır; listedeki istasyonu çalmayı, olmayanı aramayı, şarkıyı seçili serviste aramayı önerir.
 - Web: ayarlar açılır menü yerine Android ve Windows'taki gibi ayrı sayfada: başlıklı gruplar, anahtarlar, açıklamalar; Hakkında "i" ile. Arama ve Geçmiş de başlık satırı aldı; favori yokken Spotify düğmesi görünmez.
+- Android deneme sürümleri (`dev`) ne yaptığını cihazda kaydeder; Hakkında > Test kaydı ile paylaşılır. Yayınlanan sürümde kayıt yoktur.
 - Android: çok müzik tarzı seçilince ayar satırının adı artık kaybolmuyor.
 - Web uygulaması yayında: https://kalkanozgur.github.io/radiolet/
 - Windows ve web: koyu tema yeniden gri; 0.2.2'deki tam siyah görünüm ayarlarda "AMOLED" teması. Android'de koyu tema siyah kalır.

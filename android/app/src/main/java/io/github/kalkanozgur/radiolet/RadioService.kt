@@ -228,6 +228,7 @@ class RadioService : MediaSessionService() {
         fun end(picks: Picks?) {
             if (discovery !== asked) return
             discovery = null
+            TestLog.add("discover: ${picks?.found?.size ?: "no answer"}")
             val next = picks?.let { Suggest.next(this, it.found, url, skipped) }
             var message = 0
             if (next != null) {
@@ -311,12 +312,16 @@ class RadioService : MediaSessionService() {
         }
 
         override fun onPlaybackStateChanged(state: Int) {
+            TestLog.add("player ${STATES[state]}, wanted ${player.playWhenReady}")
             handler.removeCallbacks(stuck)
             if (state == Player.STATE_BUFFERING) handler.postDelayed(stuck, STUCK_MS)
             if (state == Player.STATE_ENDED) reconnectIn(AFTER_END_MS)
         }
 
-        override fun onPlayerError(error: PlaybackException) = reconnectIn(AFTER_ERROR_MS)
+        override fun onPlayerError(error: PlaybackException) {
+            TestLog.add("player error ${error.errorCodeName}: ${error.cause}")
+            reconnectIn(AFTER_ERROR_MS)
+        }
 
         private fun reconnectIn(delay: Long) {
             handler.removeCallbacks(reconnect)
@@ -340,6 +345,7 @@ class RadioService : MediaSessionService() {
             if (item == null) return
             // Only a newly chosen station has no artist line; a new song of the same one has.
             if (item.mediaMetadata.artist == null) {
+                TestLog.add("station ${item.mediaMetadata.station} ${item.mediaId}")
                 if (item.mediaId != tuned) cancelDiscovery()
                 tuned = item.mediaId
                 song = ""
@@ -366,6 +372,7 @@ class RadioService : MediaSessionService() {
             val name = History.clean(new).takeUnless { isStationName(it, own) }.orEmpty()
             if (name == song) return
             song = name
+            TestLog.add("song $name")
             offerLike()
             val station = item.mediaMetadata.station.toString()
             val metadata = describe(station, name).buildUpon()
@@ -455,6 +462,9 @@ class RadioService : MediaSessionService() {
     }
 
     private companion object {
+        /** By the number Media3 gives them. */
+        val STATES = listOf("", "idle", "buffering", "ready", "ended")
+
         fun now(): String = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date())
 
         val NEXT = intArrayOf(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)

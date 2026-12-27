@@ -178,6 +178,12 @@ tap 'text="Favoriler"'
 if wait_for 'Henüz favori yok' 2; then gone 'text="Spotify"'; else see 'text="Spotify"'; fi
 picture 12-favorites
 
+# What a tester would send: the screens and the station are in it.
+adb pull "/sdcard/Android/data/$app/files/test-log.txt" "$out/test-log.txt"
+for word in 'open MainActivity' 'station SomaFM Left Coast 70s' 'player ready' 'search: '; do
+    grep -q "$word" "$out/test-log.txt" || { echo "not in the test log: $word"; failed=1; }
+done
+
 adb logcat -d -b crash > "$out/crash.txt"
 if grep -A 20 "Process: $app" "$out/crash.txt"; then exit 1; fi
 exit $((failed > 0))

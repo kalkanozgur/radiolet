@@ -9,6 +9,10 @@ class AboutActivity : Page() {
         head(R.string.about)
         val version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         row(getString(R.string.version, version), getString(R.string.check_update)) { Update.check(this, asked = true) }
+        if (TEST_BUILD.isNotEmpty()) {
+            row(getString(R.string.test_log, TEST_BUILD), getString(R.string.share)) { TestLog.share(this) }
+            note(R.string.test_log_note)
+        }
         web(R.string.licence, "MIT", "$SOURCE/blob/main/LICENSE")
         web(R.string.source, "GitHub", SOURCE)
         web(R.string.station_data, "radio-browser.info", "https://www.radio-browser.info")
