@@ -43,6 +43,7 @@ export const EN = {
   'Resim kopyalanamadı.': 'The picture could not be copied.',
   'Yalnızca web sürümünde aç': 'Open in browser only',
   'Paylaşılan şarkı · {}': 'Shared song · {}',
+  'Uygulamada aç': 'Open in the app',
   'Paylaşılan istasyon · {}': 'Shared station · {}',
   'Geçersiz paylaşım bağlantısı.': 'Invalid share link.',
   'Spotify’a aktar': 'Export to Spotify',

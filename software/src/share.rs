@@ -9,7 +9,7 @@ use windows::{
 
 const PAGE: &str = "https://kalkanozgur.github.io/radiolet/";
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Kind {
     Song,
     Station,
@@ -35,6 +35,22 @@ fn link(kind: Kind, text: &str) -> Option<String> {
         Kind::Station => "station",
     };
     Some(format!("{PAGE}#{kind}={}", escaped(text)?))
+}
+
+/// What a link is about: the part from its "#" on. The same rules as `sharedItem` of the web app.
+pub fn parse(link: &str) -> Option<(Kind, String)> {
+    let (kind, value) = link.split_once('#')?.1.split_once('=')?;
+    let kind = match kind {
+        "song" => Kind::Song,
+        "station" => Kind::Station,
+        _ => return None,
+    };
+    if value.contains('&') {
+        return None;
+    }
+    let text = Uri::UnescapeComponent(&HSTRING::from(value.replace('+', " "))).ok()?;
+    let text = text.to_string_lossy().trim().to_owned();
+    escaped(&text).map(|_| (kind, text))
 }
 
 /// The web app makes the Spotify playlist of these songs, the newest first.
@@ -123,6 +139,29 @@ mod tests {
             words(Kind::Station, "Radyo", "Radyo"),
             "📻 Radyo\r\nhttps://x/"
         );
+    }
+
+    #[test]
+    fn a_link_is_read_back_and_anything_else_is_refused() {
+        let song = "Björk & Co. - 100% +1 = Şarkı #2";
+        let link = link(Kind::Song, song).unwrap();
+        assert_eq!(parse(&link), Some((Kind::Song, song.to_owned())));
+        // As the web app writes it.
+        let web = parse("#station=Radyo+Ad%C4%B1");
+        assert_eq!(web, Some((Kind::Station, "Radyo Adı".to_owned())));
+        for bad in [
+            "",
+            "song=A",
+            "#song=",
+            "#song=+",
+            "#play=A",
+            "#song=A&station=B",
+            "#song=A%0AB",
+            "#song=%E2%80%AEA",
+            "#song=%FF",
+        ] {
+            assert_eq!(parse(bad), None, "{bad}");
+        }
     }
 
     #[test]

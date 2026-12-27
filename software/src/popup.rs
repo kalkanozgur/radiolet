@@ -18,7 +18,6 @@ use windows::{
                 CLSCTX_INPROC_SERVER, CoCreateInstance, IPersistFile,
                 StructuredStorage::PROPVARIANT,
             },
-            Registry::*,
             SystemInformation::GetSystemTimeAsFileTime,
         },
         UI::{
@@ -116,17 +115,8 @@ pub fn register() {
         (w!("DisplayName"), HSTRING::from("RadioLet")),
         (w!("IconUri"), HSTRING::from(icon.as_os_str())),
     ] {
-        // SAFETY: the size covers the characters and the closing zero.
-        unsafe {
-            let _ = RegSetKeyValueW(
-                HKEY_CURRENT_USER,
-                w!("Software\\Classes\\AppUserModelId\\Radiolet"),
-                value,
-                REG_SZ.0,
-                Some(text.as_ptr().cast()),
-                (text.len() as u32 + 1) * 2,
-            );
-        }
+        let key = w!("Software\\Classes\\AppUserModelId\\Radiolet");
+        crate::settings::write_text(key, value, &text);
     }
 }
 

@@ -89,6 +89,19 @@ export function sharedItem(hash) {
   return params.size === 1 && validTitle(text) ? { kind, text: text.trim() } : null;
 }
 
+/**
+ * What opens the item in the installed app, "" where a browser has no way to ask (ADR-0012). On
+ * Android the system does it before the page is seen; this is for the browsers that keep the link.
+ */
+export function appLink(platform, kind, text) {
+  const hash = `#${new URLSearchParams([[kind, text]])}`;
+  const page = 'kalkanozgur.github.io/radiolet/';
+  if (platform === 'Windows') return `radiolet:${hash}`;
+  // Without the app the browser comes back here and stays.
+  const back = encodeURIComponent(`https://${page}?web=1${hash}`);
+  return platform === 'Android' ? `intent://${page}${hash}#Intent;scheme=https;package=io.github.kalkanozgur.radiolet;S.browser_fallback_url=${back};end` : '';
+}
+
 /** The songs the Windows or Android app hands over for the playlist, one a line. */
 export function sharedFavorites(hash) {
   const params = new URLSearchParams(hash.slice(1));

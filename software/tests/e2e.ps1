@@ -133,6 +133,16 @@ try {
   $got = Copied-Link $panel 30; Check 'a station gives its link' ($got -eq 'https://kalkanozgur.github.io/radiolet/#station=24%20Radyo') $got
   $got = Copied-Card $panel 30 card-station; Check 'and its card with the words' ($got -match '^800x420 📻 24 Radyo\r\nhttps://\S+#station=24%20Radyo$') $got
 
+  # The browser starts the exe with a link; the copy that runs already asks about it. 6 is yes, 7 no.
+  function Asked($link, $answer) {
+    Start-Process $Exe -ArgumentList "`"$link`""; $box = [IntPtr]::Zero
+    foreach ($i in 1..30) { Start-Sleep -Milliseconds 100; $box = [U]::Find($app.Id, '#32770'); if ($box -ne 0) { break } }
+    $said = [U]::Text([U]::GetDlgItem($box, 0xFFFF)) -replace '\s+', ' '; Screenshot $box "shared-$answer"; Command $box $answer; Start-Sleep -Milliseconds 600; $said
+  }
+  $before = Status; $got = Asked 'radiolet:#station=24+Radyo' 7; Check 'a shared link asks before it plays' ($got -eq 'Paylaşılan istasyon: 24 Radyo Çalayım mı?' -and (Status) -eq $before) "$got, $before, then $(Status)"
+  $got = Asked 'radiolet:#station=TRT%20Haber' 6; Check 'a station that is not in the list is searched after a yes' ($got -match 'Listende yok' -and [U]::IsWindowVisible($search) -and [U]::Text($text) -eq 'TRT Haber') "$got, $([U]::Text($text))"
+  Command $search 2; Start-Sleep -Milliseconds 600
+
   # What the directory suggests may be music, but it is heard at 1 % only.
   $options = [U]::Find($app.Id, 'RadioletSettings'); $rows = [U]::GetDlgItem($options, 50); $settings = "$Out\appdata\radiolet\settings.txt"
   function Row($row) { [void][U]::SendMessage($rows, 0x186, [IntPtr]$row, [NullString]::Value); Command $options 1; Start-Sleep -Milliseconds 400 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { shareLink, sharedFavorites, sharedItem } from './logic.js';
+import { appLink, shareLink, sharedFavorites, sharedItem } from './logic.js';
 
 test('share only the selected name and web preference, preserving the installation path', () => {
   const page = 'https://example.org/app/?tv=1&code=private#history';
@@ -33,4 +33,13 @@ test('take over the favorites of the other apps, and nothing misleading', () => 
   for (const hash of ['#favorites=', '#favorites=a&song=b', '#favorites=a%0A%E2%80%AEb', '#favorites=' + 'x'.repeat(513), '#song=a']) {
     assert.deepEqual(sharedFavorites(hash), []);
   }
+});
+
+test('the app is asked for with the same words, only where the browser can', () => {
+  assert.equal(appLink('Windows', 'song', 'A & B - #1'), 'radiolet:#song=A+%26+B+-+%231');
+  const android = appLink('Android', 'station', 'Radyo A');
+  assert.match(android, /^intent:\/\/kalkanozgur\.github\.io\/radiolet\/#station=Radyo\+A#Intent;scheme=https;package=[a-z.]+;S\.browser_fallback_url=/);
+  assert.equal(decodeURIComponent(/fallback_url=([^;]+);end$/.exec(android)[1]), 'https://kalkanozgur.github.io/radiolet/?web=1#station=Radyo+A');
+  assert.equal(appLink('macOS', 'song', 'A'), '');
+  assert.equal(appLink(undefined, 'song', 'A'), '');
 });

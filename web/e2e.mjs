@@ -165,7 +165,11 @@ await send('Fetch.enable', { patterns: [{ urlPattern: 'https://*' }] });
 await send('Browser.grantPermissions', { permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'] });
 await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: out });
 const { userAgent } = await send('Browser.getVersion');
-await send('Emulation.setUserAgentOverride', { userAgent: userAgent.replace('Headless', ''), acceptLanguage: 'tr-TR' });
+const plain = userAgent.replace('Headless', '');
+await send('Emulation.setUserAgentOverride', { userAgent: plain, acceptLanguage: 'tr-TR' });
+// What the page wanted opened outside the browser.
+const launched = [];
+listeners['Page.frameRequestedNavigation'] = ({ url }) => /^(radiolet|intent):/.test(url) && launched.push(url);
 await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
 // Song searches would open real sites; they are written down instead.
 await send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.went = []; window.open = (url) => { went.push(url); return null; };' });
@@ -360,6 +364,20 @@ try {
     await shot('share');
     await click('#share button', 'Kapat');
     await go(link);
+    const asks = async (platform) => {
+      launched.length = 0;
+      await send('Emulation.setUserAgentOverride', { userAgent: plain, acceptLanguage: 'tr-TR', userAgentMetadata: { platform, platformVersion: '', architecture: '', model: '', mobile: false, brands: [] } });
+      await go(link);
+      return `${launched.join()} ${await run(`[...document.querySelectorAll('#answers button')].map((b) => b.textContent).join()`)}`;
+    };
+    const onWindows = await asks('Windows');
+    check('on Windows the app is asked for, the page stays', /^radiolet:#station=Yeni\+ad Kapat,Çal$/.test(onWindows), onWindows);
+    const onAndroid = await asks('Android');
+    check('on Android it is offered', onAndroid === ' Kapat,Uygulamada aç,Çal', onAndroid);
+    await shot('shared-android');
+    await click('#answers button', 'Uygulamada aç');
+    check('and a press asks for it', await until(`true`) && launched.join().startsWith('intent://kalkanozgur.github.io/radiolet/#station=Yeni+ad#Intent;'), launched.join());
+    await asks('');
     check('the link asks before it plays', (await text('#question')).includes('Yeni ad') && (await run(`document.querySelector('#audio').paused`)));
     await click('#answers button', 'Çal');
     check('and plays after a yes', (await plays()) && (await playingNow()) === 'Yeni ad');

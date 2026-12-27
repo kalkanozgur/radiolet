@@ -84,6 +84,12 @@ pub fn open() {
     }
 }
 
+/// With the words of a shared link typed in.
+pub fn open_for(words: &str) {
+    panel::set_text(control(app(|a| a.search), ID_QUERY), words);
+    open();
+}
+
 /// With the box empty and the first tab chosen, which is where suggestions are.
 pub fn open_suggestions() {
     POPULAR.set(false);
