@@ -16,7 +16,7 @@ Türkçe: [README.tr.md](README.tr.md)
 
 Android TV: [three steps with the remote](https://kalkanozgur.github.io/radiolet/tv.html), or open `kalkanozgur.github.io/radiolet/tv.apk` in the Downloader app.
 
-Android phone (Android 6 or later): download `radiolet.apk` from the same release and open it; Android asks you to allow installs from that source. The app offers newer releases by itself (also Settings > "i" > "Check for updates").
+Android phone (Android 6 or later): download [radiolet.apk](https://kalkanozgur.github.io/radiolet/radiolet.apk) and open it; Android asks you to allow installs from that source. The app offers newer releases by itself (also Settings > "i" > "Check for updates").
 
 On the phone the song on air sits above the play buttons: tap its name to open it on the service chosen in the settings (Spotify at first), hold it to copy the name or share a link, tap the heart to keep it in the favorites. The settings offer a dark (black, for AMOLED), light or system theme, and Turkish, English or the device's language.
 

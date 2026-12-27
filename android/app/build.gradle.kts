@@ -12,10 +12,11 @@ android {
         minSdk = 23
         targetSdk = 37
         // `-Ptv` makes the television's release: the same app under its own version, updated from its own releases (ADR-0008).
-        // The code grows with every release of either, as both are installed over each other.
+        // The code grows with every release of either, as both are installed over each other; the television's is
+        // the higher one, because test builds are made without `-Ptv` and are tried there too.
         val tv = providers.gradleProperty("tv").isPresent
-        versionCode = if (tv) 6 else 5
-        versionName = if (tv) "0.3.1" else "0.3.0"
+        versionCode = if (tv) 8 else 7
+        versionName = if (tv) "0.3.1" else "0.3.1"
         buildConfigField("boolean", "TV", "$tv")
         // `-PtestBuild=<commit>` makes a build for testers, which keeps a log.
         val testBuild = providers.gradleProperty("testBuild").getOrElse("")

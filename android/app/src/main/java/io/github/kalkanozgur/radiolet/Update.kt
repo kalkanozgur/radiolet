@@ -22,9 +22,9 @@ import kotlin.concurrent.thread
 private const val RELEASES = "https://api.github.com/repos/kalkanozgur/radiolet/releases"
 private const val FILES = "https://github.com/kalkanozgur/radiolet/releases/download/"
 
-/** The television has its own releases, which are never the "latest" one: that is for the others. */
+/** The phone and the television have their own releases, never the "latest" one: that is for Windows (ADR-0009). */
 private val FILE_NAME = if (BuildConfig.TV) "radiolet-tv.apk" else "radiolet.apk"
-private val TAG = if (BuildConfig.TV) "tv-v" else "v"
+val RELEASE_TAG = if (BuildConfig.TV) "tv-v" else "phone-v"
 private const val MOST_APK = 32L * 1024 * 1024
 
 class Release(val version: String, val url: String, val sha256: String)
@@ -50,14 +50,10 @@ object Update {
     }
 
     private fun latest(): Release? {
-        val release = if (BuildConfig.TV) {
-            // shortcut: only the newest 30 releases of all platforms, page on when the TV's could be older than that
-            val all = JSONArray(download(RELEASES, 1_000_000).decodeToString())
-            (0 until all.length()).map { all.getJSONObject(it) }
-                .firstOrNull { it.getString("tag_name").startsWith(TAG) } ?: return null
-        } else {
-            JSONObject(download("$RELEASES/latest", 1_000_000).decodeToString())
-        }
+        // shortcut: only the newest 30 releases of all platforms, page on when this app's could be older than that
+        val all = JSONArray(download(RELEASES, 1_000_000).decodeToString())
+        val release = (0 until all.length()).map { all.getJSONObject(it) }
+            .firstOrNull { it.getString("tag_name").startsWith(RELEASE_TAG) } ?: return null
         val files = release.getJSONArray("assets")
         val file = (0 until files.length()).map { files.getJSONObject(it) }.firstOrNull {
             val url = it.optString("browser_download_url")
@@ -76,7 +72,7 @@ object Update {
         thread {
             var message = R.string.up_to_date
             val release = try {
-                latest()?.takeIf { newer(current, it.version, TAG) }
+                latest()?.takeIf { newer(current, it.version, RELEASE_TAG) }
             } catch (_: IOException) {
                 message = R.string.update_failed
                 null
@@ -97,7 +93,7 @@ object Update {
 
     private fun offer(activity: Activity, release: Release) {
         AlertDialog.Builder(activity)
-            .setMessage(activity.getString(R.string.update_found, release.version.removePrefix("tv-")))
+            .setMessage(activity.getString(R.string.update_found, release.version.substringAfter('-')))
             .setPositiveButton(R.string.update_now) { _, _ -> install(activity.applicationContext, release) }
             .setNegativeButton(android.R.string.cancel, null)
             .show()

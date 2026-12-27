@@ -78,6 +78,10 @@ class HistoryTest {
         assertTrue(Update.newer("0.3.1", "tv-v0.3.2", "tv-v"))
         assertEquals(false, Update.newer("0.3.0", "tv-v0.3.1", "v"))
         assertEquals(false, Update.newer("0.3.1", "v0.4.0", "tv-v"))
+        assertTrue(Update.newer("0.3.1", "phone-v0.3.2", RELEASE_TAG))
+        assertEquals(false, Update.newer("0.3.1", "tv-v0.3.2", RELEASE_TAG))
+        assertEquals(false, Update.newer("0.3.1", "v0.4.0", RELEASE_TAG))
+        assertTrue(Share.versionLink("0.3.1").endsWith("/tag/phone-v0.3.1"))
     }
 
     @Test

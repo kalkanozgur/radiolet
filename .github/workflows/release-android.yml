@@ -1,0 +1,55 @@
+# Android yayını: tv-v1.2.3 veya phone-v1.2.3 → o sürümü derle, imzala, android/CHANGELOG-<tv|phone>.md bölümüyle sürüm sayfasına koy.
+# "latest" yapılmaz: Windows ve eski bağlantılar oraya bakar (ADR-0008, ADR-0009).
+# Uygulama yalnız kendi etiketindeki "radiolet-tv.apk" / "radiolet.apk" ile güncellenir (Update.kt).
+name: release-android
+
+on:
+  push:
+    tags: ["tv-v*", "phone-v*"]
+
+permissions:
+  contents: write
+  actions: write # sitedeki APK'ları yenilemek için
+
+defaults:
+  run:
+    working-directory: android
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Sürüm, notlar ve imza anahtarı
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+        run: |
+          app="${GITHUB_REF_NAME%%-v*}" version="${GITHUB_REF_NAME#*-v}"
+          case "$app" in
+            tv) name=TV file=radiolet-tv.apk flag=-Ptv expected="if (tv) \"$version\"" ;;
+            phone) name="Android telefon" file=radiolet.apk flag= expected="else \"$version\"" ;;
+          esac
+          grep "versionName = " app/build.gradle.kts | grep -qF "$expected" || { echo "build.gradle.kts: etiket $version ile uyuşmuyor"; exit 1; }
+          awk -v head="## [$version]" 'index($0, "## [") == 1 { on = index($0, head) == 1; next } on' "CHANGELOG-$app.md" > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "CHANGELOG-$app.md içinde $version bölümü yok"; exit 1; }
+          [ -n "$KEYSTORE" ] || { echo "ANDROID_KEYSTORE gizlisi yok"; exit 1; }
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/radiolet.jks"
+          printf '%s\n' "TITLE=Radiolet $name v$version" "FILE=$file" "FLAG=$flag" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v6
+        with:
+          distribution: microsoft
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - name: İmzalı APK
+        env:
+          RADIOLET_KEYSTORE: ${{ runner.temp }}/radiolet.jks
+          RADIOLET_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew $FLAG :app:testDebugUnitTest :app:assembleRelease && cp app/build/outputs/apk/release/app-release.apk "$FILE"
+      - name: Yayımla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '\nSHA-256 (`%s`): `%s`\n' "$FILE" "$(sha256sum "$FILE" | cut -d' ' -f1)" >> notes.md
+          gh release create "$GITHUB_REF_NAME" "$FILE" --verify-tag --latest=false --title "$TITLE" --notes-file notes.md
+          gh workflow run pages.yml --ref main

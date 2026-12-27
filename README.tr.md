@@ -16,7 +16,7 @@ English: [README.md](README.md)
 
 Android TV: [kumandayla üç adım](https://kalkanozgur.github.io/radiolet/tv.html) ya da Downloader uygulamasında `kalkanozgur.github.io/radiolet/tv.apk` adresini aç.
 
-Android telefon (Android 6 ve üstü): aynı sürümden `radiolet.apk` dosyasını indirip aç; Android o kaynaktan kuruluma izin vermeni ister. Yeni sürümü uygulama kendisi önerir (ayrıca Ayarlar > "i" > "Güncellemeyi denetle").
+Android telefon (Android 6 ve üstü): [radiolet.apk](https://kalkanozgur.github.io/radiolet/radiolet.apk) dosyasını indirip aç; Android o kaynaktan kuruluma izin vermeni ister. Yeni sürümü uygulama kendisi önerir (ayrıca Ayarlar > "i" > "Güncellemeyi denetle").
 
 Telefonda çalan şarkı, çalma düğmelerinin üstünde durur: adına dokununca ayarlarda seçili serviste (başta Spotify) açılır, basılı tutunca adı kopyalanır veya bağlantısı paylaşılır, kalp favorilere ekler. Ayarlarda koyu (AMOLED için siyah), açık veya sisteme uyan tema ve Türkçe, İngilizce veya cihazın dili seçilir.
 

@@ -48,7 +48,7 @@ object Share {
 
     /** Where this very version is downloaded; a test build has the page of the test builds. */
     fun versionLink(version: String) =
-        "https://github.com/kalkanozgur/radiolet/releases/tag/" + if (TEST_BUILD.isEmpty()) "v$version" else "dev"
+        "https://github.com/kalkanozgur/radiolet/releases/tag/" + if (TEST_BUILD.isEmpty()) RELEASE_TAG + version else "dev"
 
     /** The page that opens the form for faults and ideas and fills in where they come from; short enough for a QR code. */
     fun feedbackLink(place: String, version: String, device: String) =
