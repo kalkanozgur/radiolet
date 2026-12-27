@@ -53,6 +53,14 @@ pub fn favorites_link<'a>(songs: impl Iterator<Item = &'a str>) -> String {
     link
 }
 
+/// Where this very version is downloaded; `ci.yml` names the page of the test builds instead.
+pub fn copy_version() -> Result<()> {
+    let tag = option_env!("RELEASE_TAG").unwrap_or(concat!("v", env!("CARGO_PKG_VERSION")));
+    copy(&format!(
+        "https://github.com/kalkanozgur/radiolet/releases/tag/{tag}"
+    ))
+}
+
 fn copy(text: &str) -> Result<()> {
     let data = DataPackage::new()?;
     data.SetText(&HSTRING::from(text))?;

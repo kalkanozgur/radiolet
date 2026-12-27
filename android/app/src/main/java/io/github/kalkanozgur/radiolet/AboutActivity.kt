@@ -9,6 +9,10 @@ class AboutActivity : Page() {
         head(R.string.about)
         val version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         row(getString(R.string.version, version), getString(R.string.check_update)) { Update.check(this, asked = true) }
+        // A television has nothing to send it with.
+        if (!resources.getBoolean(R.bool.remote)) {
+            row(getString(R.string.share_version), getString(R.string.share)) { Share.send(this, Share.versionLink(version)) }
+        }
         if (TEST_BUILD.isNotEmpty()) {
             row(getString(R.string.test_log, TEST_BUILD), getString(R.string.share)) { TestLog.share(this) }
             note(R.string.test_log_note)

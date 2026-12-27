@@ -4,7 +4,7 @@ use crate::{
     lang::{Text, t},
     lock, net, panel,
     panel::{Setting, Value},
-    popup, post, stations, stream, suggest,
+    popup, post, share, stations, stream, suggest,
     taste::{self, STYLES, Taste},
     update,
 };
@@ -78,7 +78,7 @@ const MENU: [usize; 7] = [2, 1, 0, 3, 4, 5, 6];
 fn services() -> [&'static str; MENU.len() + 1] {
     std::array::from_fn(|i| MENU.get(i).map_or_else(|| t(lang::OFF), |s| SERVICES[*s].0))
 }
-/// Below the version, which is a row of its own.
+/// Below the version and its link, which are rows of their own.
 const ABOUT: [(Text, &str, &str); 3] = [
     (lang::LICENSE, "MIT", ""),
     (
@@ -380,6 +380,8 @@ thread_local! {
     /// Words and service of a search that waits for the catalogue's answer.
     static ASKED: RefCell<Option<(String, usize)>> = const { RefCell::new(None) };
     static IN_ABOUT: Cell<bool> = const { Cell::new(false) };
+    /// The version's link was copied since the about page came up.
+    static COPIED: Cell<bool> = const { Cell::new(false) };
 }
 
 /// Row heights in 96 dpi pixels: the row itself, and a group's name above its first row.
@@ -404,7 +406,20 @@ fn rows() -> Vec<Setting> {
             first: true,
             last: false,
         };
-        let mut rows = vec![version];
+        let copy = t(if COPIED.get() {
+            lang::COPIED
+        } else {
+            lang::COPY
+        });
+        let link = row(
+            lang::SHARE_VERSION,
+            Value::Text(copy.into()),
+            0,
+            "",
+            false,
+            false,
+        );
+        let mut rows = vec![version, link];
         for (i, (name, value, _)) in ABOUT.iter().enumerate() {
             let value = Value::Text((*value).into());
             rows.push(row(*name, value, 0, "", false, i + 1 == ABOUT.len()));
@@ -538,6 +553,7 @@ fn fill(hwnd: HWND, row: usize) {
 
 fn show_page(hwnd: HWND, about: bool) {
     IN_ABOUT.set(about);
+    COPIED.set(false);
     // SAFETY: shows or hides our own button; the about page needs none to reach itself.
     unsafe {
         let shown = if about { SW_HIDE } else { SW_SHOWNA };
@@ -667,7 +683,11 @@ fn activate(hwnd: HWND) {
         if row == 0 {
             update::go_on(hwnd);
             fill(hwnd, 0);
-        } else if let Some((_, _, url)) = ABOUT.get(row - 1).filter(|r| !r.2.is_empty()) {
+        } else if row == 1 {
+            // Another program can hold the clipboard; the row then still offers it.
+            COPIED.set(share::copy_version().is_ok());
+            fill(hwnd, 1);
+        } else if let Some((_, _, url)) = ABOUT.get(row - 2).filter(|r| !r.2.is_empty()) {
             open_web(url);
         }
         return;

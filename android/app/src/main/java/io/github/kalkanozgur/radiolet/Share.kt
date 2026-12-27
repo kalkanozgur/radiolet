@@ -46,8 +46,15 @@ object Share {
         return Item(kind == SONG, text).takeIf { valid(text) }
     }
 
+    /** Where this very version is downloaded; a test build has the page of the test builds. */
+    fun versionLink(version: String) =
+        "https://github.com/kalkanozgur/radiolet/releases/tag/" + if (TEST_BUILD.isEmpty()) "v$version" else "dev"
+
     fun send(activity: Activity, item: Item) {
-        val link = link(item) ?: return
+        send(activity, link(item) ?: return)
+    }
+
+    fun send(activity: Activity, link: String) {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link)
         activity.startActivity(Intent.createChooser(send, null))
     }

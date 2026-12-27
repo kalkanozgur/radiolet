@@ -730,6 +730,18 @@ function share(song, station) {
   dialog.showModal();
 }
 
+/** The page where the apps of this version are downloaded. */
+async function shareVersion() {
+  const url = `https://github.com/kalkanozgur/radiolet/releases/tag/v${$('version').textContent}`;
+  try {
+    if (navigator.share) return await navigator.share({ title: 'RadioLet', url });
+    await navigator.clipboard.writeText(url);
+    toast(t('Bağlantı kopyalandı.'));
+  } catch (error) {
+    if (error.name !== 'AbortError') toast(url);
+  }
+}
+
 function toSpotify(songs) {
   exportFavorites($('playlist'), songs, read('spotifyClientId', ''), (id) => write('spotifyClientId', id));
 }
@@ -993,6 +1005,8 @@ $('by-address').onclick = () => edit(null);
 $('cancel').onclick = () => $('form').close();
 $('menu').onclick = () => open('settings');
 $('open-about').onclick = () => open('about');
+$('share-version').hidden = tv;
+$('share-version').onclick = shareVersion;
 document.addEventListener('fullscreenchange', renderSettings);
 $('sleep').onclick = sleepMenu;
 $('share-current').onclick = () => share(player.state.song, current()?.name);

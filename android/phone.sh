@@ -124,6 +124,7 @@ if wait_for 'Radio Bergamo' 25; then
     see 'My preferences'
     picture 6-priority
     adb shell input keyevent BACK
+    see 'Boost favorite artists' # a key sent while the dialog closes is lost
     adb shell input keyevent BACK
     tap 'content-desc="Next recommendation"'
     sleep 6
@@ -149,6 +150,7 @@ see 'Search songs on'
 picture 7-settings
 tap 'content-desc="About"'
 see 'radio-browser.info'
+see 'text="Share this version"'
 picture 8-about
 adb shell input keyevent BACK
 tap 'text="Theme"'
