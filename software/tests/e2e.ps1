@@ -36,7 +36,7 @@ $null = New-Item -ItemType Directory -Force "$Out\appdata\radiolet"
 $Exe = (Copy-Item $Exe "$Out\radiolet-e2e.exe" -PassThru).FullName # Windows lists media sessions by file name
 $env:APPDATA = "$Out\appdata"; $list = "$Out\appdata\radiolet\stations.txt"; $log = "$Out\server.log"
 Remove-Item $list, $log -ErrorAction SilentlyContinue
-Set-Content "$Out\appdata\radiolet\settings.txt" "update_check=0`nlanguage=2" # Turkish, as the checks read it # no release note
+Set-Content "$Out\appdata\radiolet\settings.txt" "update_check=0`nlanguage=2`nguide=1" # Turkish, as the checks read it # no release note
 $script:failed = 0
 [void][U]::SetProcessDPIAware() # else the screenshot is cropped on scaled displays
 function Check($name, $ok, $info) { if (-not $ok) { $script:failed++ }; "$(if ($ok) {'PASS'} else {'FAIL'})  $name  $info" }
@@ -234,7 +234,7 @@ $seen = foreach ($i in 1..10) {
   Command $options 2; Start-Sleep -Milliseconds 300; Tray 0x205; Check 'right click plays the next station' ((Status) -match 'Drop') (Status)
   Command $panel 18; Start-Sleep 4; Screenshot $panel panel-muted; Check 'the speaker on the panel mutes' ((Status) -eq 'Sessiz: Drop' -or (Status) -match 'Bağlanıyor') (Status); Command $main 18
   Command $main 15; Start-Sleep -Milliseconds 400; Choose 6; Pick-Item $options 2; $got = "$(Setting left_click) $(Setting right_click)"; Check 'one click always opens the panel' ($got -eq '1 0') $got
-  Command $options 51; Start-Sleep -Milliseconds 300; Check 'about page' ([int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value) -eq 6); Screenshot $options about
+  Command $options 51; Start-Sleep -Milliseconds 300; Check 'about page' ([int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value) -eq 7); Screenshot $options about; Choose 2; Start-Sleep -Milliseconds 300; Check 'the guide opens from About' ([int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value) -eq 8); Screenshot $options guide; Command $options 2; Start-Sleep -Milliseconds 300; Check 'and goes back to it' ([int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value) -eq 7)
   Set-Clipboard '-'; Choose 1; Start-Sleep -Milliseconds 500; $got = "$(Get-Clipboard -Raw)".Trim(); Check 'about page copies the link of the version' ($got -match '/releases/tag/(v\d|dev$)') $got
   Command $options 2; Command $options 2; Start-Sleep -Milliseconds 300
 

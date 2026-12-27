@@ -78,7 +78,9 @@ const MENU: [usize; 7] = [2, 1, 0, 3, 4, 5, 6];
 fn services() -> [&'static str; MENU.len() + 1] {
     std::array::from_fn(|i| MENU.get(i).map_or_else(|| t(lang::OFF), |s| SERVICES[*s].0))
 }
-/// Below the version and its link, which are rows of their own.
+/// One more whenever the guide's texts tell about something new: then it opens by itself, once.
+const GUIDE: usize = 1;
+/// Below the version, its link and the guide, which are rows of their own.
 const ABOUT: [(Text, &str, &str); 4] = [
     // Opens the form for faults and ideas and fills the version in.
     (
@@ -135,6 +137,19 @@ pub struct Settings {
     theme: usize,
     /// System, English or Turkish.
     language: usize,
+    /// The last `GUIDE` that was shown.
+    guide: usize,
+}
+
+/// What the window shows: the settings, or a page behind them.
+#[derive(Clone, Copy, PartialEq)]
+enum Page {
+    Settings,
+    About,
+    /// What is new and how the program is used; `once` when it came up by itself.
+    Guide {
+        once: bool,
+    },
 }
 
 impl Default for Settings {
@@ -159,6 +174,7 @@ impl Default for Settings {
             reduce_repeats: true,
             theme: 0,
             language: 0,
+            guide: 0,
         }
     }
 }
@@ -193,6 +209,7 @@ impl Settings {
                 "reduce_repeats" => s.reduce_repeats = value == 1,
                 "theme" if value < THEMES.len() => s.theme = value,
                 "language" if value < 3 => s.language = value,
+                "guide" => s.guide = value,
                 _ => {}
             }
         }
@@ -202,7 +219,7 @@ impl Settings {
 
     fn text(&self) -> String {
         format!(
-            "left_click={}\nright_click={}\nbuffer={}\nsong_search={}\nplay_on_open={}\nsong_popup={}\nupdate_check={}\nsuggestions={}\nsong_button={}\nartist_genres={}\nsong_history={}\ntheme={}\nlanguage={}\nsong_details={}\nsmart_next={}\nnext_priority={}\nstyles={}\nboost_favorites={}\nreduce_repeats={}\n",
+            "left_click={}\nright_click={}\nbuffer={}\nsong_search={}\nplay_on_open={}\nsong_popup={}\nupdate_check={}\nsuggestions={}\nsong_button={}\nartist_genres={}\nsong_history={}\ntheme={}\nlanguage={}\nsong_details={}\nsmart_next={}\nnext_priority={}\nstyles={}\nboost_favorites={}\nreduce_repeats={}\nguide={}\n",
             self.left,
             self.right,
             self.buffer,
@@ -221,7 +238,8 @@ impl Settings {
             self.priority,
             self.styles,
             self.boost_favorites as u8,
-            self.reduce_repeats as u8
+            self.reduce_repeats as u8,
+            self.guide
         )
     }
 
@@ -388,7 +406,7 @@ fn open_search(service: usize, words: &str) {
 thread_local! {
     /// Words and service of a search that waits for the catalogue's answer.
     static ASKED: RefCell<Option<(String, usize)>> = const { RefCell::new(None) };
-    static IN_ABOUT: Cell<bool> = const { Cell::new(false) };
+    static PAGE: Cell<Page> = const { Cell::new(Page::Settings) };
     /// The version's link was copied since the about page came up.
     static COPIED: Cell<bool> = const { Cell::new(false) };
 }
@@ -406,7 +424,24 @@ fn rows() -> Vec<Setting> {
         first,
         last,
     };
-    if IN_ABOUT.get() {
+    if let Page::Guide { .. } = PAGE.get() {
+        let lines = lang::GUIDE_LINES.iter().enumerate();
+        let half = lang::GUIDE_LINES.len() / 2;
+        return lines
+            .map(|(i, (name, words))| {
+                let first = i % half == 0;
+                let heading = match i / half {
+                    _ if !first => "",
+                    0 => t(lang::GUIDE_NEW),
+                    _ => t(lang::GUIDE_HOW),
+                };
+                let above = if first { HEADING } else { 0 };
+                let last = i % half == half - 1;
+                row(*name, Value::Words(t(*words)), above, heading, first, last)
+            })
+            .collect();
+    }
+    if PAGE.get() == Page::About {
         let version = Setting {
             name: lang::with(lang::VERSION, update::VERSION),
             value: Value::Text(update::status()),
@@ -428,7 +463,9 @@ fn rows() -> Vec<Setting> {
             false,
             false,
         );
-        let mut rows = vec![version, link];
+        let guide = Value::Text(t(lang::READ).into());
+        let guide = row(lang::GUIDE, guide, 0, "", false, false);
+        let mut rows = vec![version, link, guide];
         for (i, (name, value, _)) in ABOUT.iter().enumerate() {
             let value = Value::Text((*value).into());
             rows.push(row(*name, value, 0, "", false, i + 1 == ABOUT.len()));
@@ -552,6 +589,7 @@ fn fill(hwnd: HWND, row: usize) {
                 Value::Switch(true) => t(lang::ON),
                 Value::Switch(false) => t(lang::OFF),
                 Value::Choice(v) | Value::Text(v) => v,
+                Value::Words(v) => v,
             };
             HSTRING::from(format!("{}: {value}", row.name))
         })
@@ -560,16 +598,20 @@ fn fill(hwnd: HWND, row: usize) {
     panel::send(list, LB_SETCURSEL, row, 0);
 }
 
-fn show_page(hwnd: HWND, about: bool) {
-    IN_ABOUT.set(about);
+fn show_page(hwnd: HWND, page: Page, row: usize) {
+    PAGE.set(page);
     COPIED.set(false);
-    // SAFETY: shows or hides our own button; the about page needs none to reach itself.
+    // SAFETY: shows or hides our own button; the pages behind it need none to reach themselves.
     unsafe {
-        let shown = if about { SW_HIDE } else { SW_SHOWNA };
+        let shown = if page == Page::Settings {
+            SW_SHOWNA
+        } else {
+            SW_HIDE
+        };
         let _ = ShowWindow(control(hwnd, ID_ABOUT), shown);
     }
     name_about(hwnd);
-    fill(hwnd, 0);
+    fill(hwnd, row);
     panel::repaint(hwnd, None);
 }
 
@@ -595,12 +637,28 @@ pub fn relabel(hwnd: HWND) {
 }
 
 pub fn open() {
-    open_page(false);
+    open_page(Page::Settings);
 }
 
-pub fn open_page(about: bool) {
+pub fn open_about() {
+    open_page(Page::About);
+}
+
+/// Shows the guide in the place of the panel if its texts are new; says whether it did.
+pub fn guide_once() -> bool {
+    let mut s = app(|a| a.settings);
+    let new = s.guide < GUIDE;
+    if new {
+        s.guide = GUIDE;
+        store(s);
+        open_page(Page::Guide { once: true });
+    }
+    new
+}
+
+fn open_page(page: Page) {
     let (owner, panel, hwnd) = app(|a| (a.hwnd, a.panel, a.options));
-    show_page(hwnd, about);
+    show_page(hwnd, page, 0);
     let list = control(hwnd, ID_LIST);
     panel::show(owner, hwnd, list, list);
     panel::hide(panel);
@@ -688,7 +746,10 @@ fn on_heading(list: HWND) -> bool {
 /// Flips a switch, asks for a choice, or opens what the row points to.
 fn activate(hwnd: HWND) {
     let row = panel::send(control(hwnd, ID_LIST), LB_GETCURSEL, 0, 0) as usize;
-    if IN_ABOUT.get() {
+    if let Page::Guide { .. } = PAGE.get() {
+        return;
+    }
+    if PAGE.get() == Page::About {
         if row == 0 {
             update::go_on(hwnd);
             fill(hwnd, 0);
@@ -696,7 +757,9 @@ fn activate(hwnd: HWND) {
             // Another program can hold the clipboard; the row then still offers it.
             COPIED.set(share::copy_version().is_ok());
             fill(hwnd, 1);
-        } else if let Some((_, _, url)) = ABOUT.get(row - 2).filter(|r| !r.2.is_empty()) {
+        } else if row == 2 {
+            show_page(hwnd, Page::Guide { once: false }, 0);
+        } else if let Some((_, _, url)) = ABOUT.get(row - 3).filter(|r| !r.2.is_empty()) {
             open_web(url);
         }
         return;
@@ -832,16 +895,19 @@ extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -
                     }
                 }
                 ID_LIST if code == LBN_DBLCLK => activate(hwnd),
-                ID_BACK if code == BN_CLICKED && IN_ABOUT.get() => show_page(hwnd, false),
-                ID_BACK if code == BN_CLICKED => panel::open(),
-                ID_ABOUT if code == BN_CLICKED => show_page(hwnd, true),
+                ID_BACK if code == BN_CLICKED => match PAGE.get() {
+                    Page::About => show_page(hwnd, Page::Settings, 0),
+                    Page::Guide { once: false } => show_page(hwnd, Page::About, 2),
+                    _ => panel::open(),
+                },
+                ID_ABOUT if code == BN_CLICKED => show_page(hwnd, Page::About, 0),
                 ID_QUIT if code == BN_CLICKED => command(crate::CMD_QUIT),
                 _ => {}
             }
         }
         update::WM_UPDATE => {
             name_about(hwnd);
-            if IN_ABOUT.get() {
+            if PAGE.get() == Page::About {
                 fill(hwnd, 0);
             }
             match (wp.0 as u32, update::available()) {
@@ -861,8 +927,12 @@ extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -
         WM_MEASUREITEM => {
             // SAFETY: WM_MEASUREITEM always carries a valid MEASUREITEMSTRUCT.
             let item = unsafe { &mut *(lp.0 as *mut MEASUREITEMSTRUCT) };
-            let above = rows().get(item.itemID as usize).map_or(0, |r| r.above);
-            item.itemHeight = panel::px(above + ROW) as u32;
+            let rows = rows();
+            let row = rows.get(item.itemID as usize);
+            item.itemHeight = panel::px(row.map_or(0, |r| r.above) + ROW) as u32;
+            if let Some(Value::Words(words)) = row.map(|r| &r.value) {
+                item.itemHeight += panel::words_height(hwnd, words) as u32;
+            }
         }
         // SAFETY: WM_DRAWITEM always carries a valid DRAWITEMSTRUCT.
         WM_DRAWITEM => match unsafe { &*(lp.0 as *const DRAWITEMSTRUCT) } {
@@ -881,10 +951,10 @@ extern "system" fn settings_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -
             }
         },
         WM_PAINT => panel::paint(hwnd, |dc| {
-            let title = t(if IN_ABOUT.get() {
-                lang::ABOUT
-            } else {
-                lang::SETTINGS
+            let title = t(match PAGE.get() {
+                Page::Settings => lang::SETTINGS,
+                Page::About => lang::ABOUT,
+                Page::Guide { .. } => lang::GUIDE,
             });
             panel::draw_title(dc, title, [52, 8, 232, 44]);
         }),
@@ -970,6 +1040,7 @@ mod tests {
             reduce_repeats: false,
             theme: 3,
             language: 1,
+            guide: 7,
             details: false,
         };
         assert_eq!(Settings::parse(&s.text()), s);
