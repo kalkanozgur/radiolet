@@ -146,15 +146,7 @@
                         android:id="@+id/like"
                         style="@style/Action"
                         android:drawableTop="@drawable/ic_heart"
-                        android:text="@string/tv_like"
-                        android:visibility="gone" />
-
-                    <Button
-                        android:id="@+id/keep"
-                        style="@style/Action"
-                        android:drawableTop="@drawable/ic_add"
-                        android:text="@string/tv_keep"
-                        android:visibility="gone" />
+                        android:text="@string/tv_like" />
 
                     <Button
                         android:id="@+id/search"
@@ -178,7 +170,13 @@
                         android:id="@+id/sleep"
                         style="@style/Action"
                         android:drawableTop="@drawable/ic_sleep"
-                        android:text="@string/tv_sleep"
+                        android:text="@string/tv_sleep" />
+
+                    <Button
+                        android:id="@+id/keep"
+                        style="@style/Action"
+                        android:drawableTop="@drawable/ic_add"
+                        android:text="@string/tv_keep"
                         android:visibility="gone" />
 
                     <Button

@@ -37,7 +37,7 @@ Kapsam dışı: cihaza yansıtma, Last.fm, yerel müzik, beyaz gürültü, mini 
 | A4 | Çalan şarkı adı (ICY gönderen istasyonlarda) | Var |
 | A5 | Kopunca kendiliğinden yeniden bağlanma | Var |
 | A6 | Önceki/sonraki istasyon (bildirim, kulaklık, kumandada kanal +/−) | Var |
-| A7 | Aynı APK Android TV / Google TV ve TV çubuklarında kumandayla kullanılır | Bir TV'de denendi (Android 14); TV çubuğunda denenmedi |
+| A7 | Aynı APK Android TV / Google TV ve TV çubuklarında kumandayla kullanılır | Bir TV'de (Vestel) ve bir TV çubuğunda (Xiaomi MiTV-AYFR0) denendi, ikisi Android 14 |
 | A8 | Uyku zamanlayıcısı (15/30/60 dk), bitiş saati ekranda | Var |
 | A9 | Yanıt vermeyen yayını söyleme; 30 dk ses gelmezse durma | Var (30 dk durma cihazda denenmedi) |
 | A10 | Şarkıyı serviste arama, geçmiş ve favoriler (bildirimde +), kapak ve logo, öneri ve popüler | Yazıldı; cihazda denenmedi |
@@ -45,7 +45,7 @@ Kapsam dışı: cihaza yansıtma, Last.fm, yerel müzik, beyaz gürültü, mini 
 Android'de yok: istasyon başına ses, tampon ayarı, uygulama içi güncelleme, sanatçı türü sorgusu (MusicBrainz).
 
 ## Çevre
-Android 6.0 (API 23) ve üstü hedeflenir; Android 12 telefonda (Galaxy M21) ve Android 14 TV'de (Vestel) denendi; Android 9 TV yalnız CI'daki emülatörde. Android 7.0 ve öncesinde istasyon arama ve Let's Encrypt sertifikalı https yayınların çalışmaması beklenir: ISRG Root X1 kökü o sürümlerde yok.
+Android 6.0 (API 23) ve üstü hedeflenir; Android 12 telefonda (Galaxy M21) ve Android 14 TV'de (Vestel, Xiaomi çubuk) denendi; Android 9 TV yalnız CI'daki emülatörde. Android 7.0 ve öncesinde istasyon arama ve Let's Encrypt sertifikalı https yayınların çalışmaması beklenir: ISRG Root X1 kökü o sürümlerde yok.
 
 Windows 11 x64'te denendi. Windows 10 ve ARM64: doğrulanmadı.
 
@@ -55,7 +55,7 @@ Windows 11 x64'te denendi. Windows 10 ve ARM64: doğrulanmadı.
 | Çalarken özel bellek | ≤ 30 MB |
 | Exe boyutu | ≤ 1 MB |
 | APK boyutu (sürüm derlemesi) | ≤ 2 MB |
-| Android'de arka planda çalarken bellek (PSS) | Telefonda ekran hiç açılmadan ≤ 40 MB (ölçülen 19), ekran açıldıktan sonra ≤ 60 MB (ölçülen 43–55); TV'de ≤ 60 MB (ölçülen 48–53) |
+| Android'de arka planda çalarken bellek (PSS) | Telefonda ekran hiç açılmadan ≤ 40 MB (ölçülen 19), ekran açıldıktan sonra ≤ 60 MB (ölçülen 43–55); TV'de ≤ 60 MB (ölçülen 33–53) |
 | Android'de çalarken işlemci | TBD (ölçülen: telefonda bir küçük çekirdeğin %16'sı, TV'de bir çekirdeğin %6'sı) |
 | Çalarken işlemci | bir çekirdeğin ≤ %3'ü |
 | MP3/AAC yayında çalarken kesinti (60 sn) | 0 |

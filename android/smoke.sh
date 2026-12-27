@@ -71,8 +71,10 @@ playing 'SomaFM Underground 80s'
 # Walking the stations changes nothing, and Back returns to what is on: there OK stops it.
 key DPAD_DOWN; key DPAD_UP; key BACK; key DPAD_CENTER; sleep 2
 playing 'SomaFM Underground 80s' 'state=[0-2],'
-# Without a song the menu starts with the search.
+# Stopped, the favorite has nothing to do but keeps its place, so the search is always the second.
 key DPAD_UP; key DPAD_CENTER
+expect MainActivity
+key DPAD_UP; key DPAD_RIGHT; key DPAD_CENTER
 picture 5-search
 expect SearchActivity
 key BACK; key BACK

@@ -26,6 +26,8 @@
     <string name="tv_search">Search</string>
     <string name="tv_discover">Discover</string>
     <string name="tv_sleep">Sleep</string>
+    <string name="tv_no_song">No song title right now.</string>
+    <string name="tv_not_playing">Play a station first.</string>
     <string name="tv_empty">The list is empty. Press Back, then ↑ and Search.</string>
     <string name="play">Play</string>
     <string name="stop">Stop</string>

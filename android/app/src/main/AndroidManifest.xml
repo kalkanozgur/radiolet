@@ -9,6 +9,12 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
+    <!-- The home screens of televisions (Android TV, Google TV): Media3 lets their card stop the radio only when it can see them. -->
+    <queries>
+        <package android:name="com.google.android.tvrecommendations" />
+        <package android:name="com.google.android.apps.tv.launcherx" />
+    </queries>
+
     <!-- The same app runs on phones and on televisions. -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />

@@ -1,5 +1,5 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-27 16:08 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-27 17:20 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
 v0.3.0 yayında (Windows, Android, web; 2026-12-27) ve telefonda kurulu; TV'ler 0.2.2 ya da deneme sürümünde, uygulama içinden güncellenecek. Üç platform aynı görünümde (`docs/parity.md`). Web: https://kalkanozgur.github.io/radiolet/ (`main`e giren `web/` değişikliği kendiliğinden yayımlanır).
@@ -28,10 +28,10 @@ v0.3.0 yayında (Windows, Android, web; 2026-12-27) ve telefonda kurulu; TV'ler 
 - Uzun süre ölçümünü yinele (`soak.ps1`; önceki koşuda radyo yalnız 1 sa 46 dk çalmıştı)
 
 ## Sıradaki adımlar (sırayla)
-1. **0.3.1, yalnız Android TV:** çalan radyo ana ekran olur (← → istasyon, OK dur/çal, ↑ menü, ↓ rehber). Etiket `tv-v0.3.1`, dosya `radiolet-tv.apk`; TV'lere bir kez elle kurulur (ADR-0008)
+1. **0.3.1, yalnız Android TV:** kod `main`de, gerçek TV çubuğunda denendi. Kalan: `android/CHANGELOG-tv.md`'ye tarih, onayla `tv-v0.3.1` etiketi, TV'lere bir kez elle kurulum (ADR-0008); indirme sayfası `/tv` o ana kadar 0.3.0 verir
 2. **Telefon, Windows ve web** sürümleri ayrı ayrı ele alınır; her birinin kendi numarası ve notları olur (ADR-0008)
 3. **Sonraki özellik, "Sevdiğin sanatçılar":** girişsiz; 3-10 sanatçı, türleri Keşfet ve Akıllı Next'e girer; TV'de hazır listeden seçilir. Spotify/YouTube girişiyle öneri elendi: Spotify politikası profil çıkarmayı yasaklıyor, kişisel uygulama en çok 5 kişi (2026-12-27'de bakıldı)
-4. Denenmemiş: TV'de açık tema ve bellek; Spotify aktarımı gerçek hesapla. Hata çıkarsa ilgili platformun sürümünde. `main` kendini 0.3.0 sayar, sonraki sürüme kadar deneme kuranlara haber gitmez
+4. Denenmemiş: gerçek TV'de açık tema, Google TV'nin ana ekran kartı; Spotify aktarımı gerçek hesapla. Hata çıkarsa ilgili platformun sürümünde. `main` kendini 0.3.0 sayar, sonraki sürüme kadar deneme kuranlara haber gitmez
 5. iOS: iTunes + iCloud ve Sideloadly kur, `ios` artifact'ındaki IPA'yı yükle (90 günde silinir), çalma/arka plan/kilit ekranını dene. Marka tescili taraması yapılmadı
 
 ## Dokunma

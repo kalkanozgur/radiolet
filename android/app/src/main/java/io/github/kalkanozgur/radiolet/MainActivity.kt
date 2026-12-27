@@ -43,6 +43,9 @@ import java.util.Date
 
 private const val NO_ANSWER_MS = 20_000L
 
+/** How opaque a button without a use is, of 255. */
+private const val PALE = 90
+
 /** What the OK key of a remote may be called. */
 private val CONFIRM = intArrayOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
 
@@ -115,7 +118,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
             startActivity(Intent(this, SearchActivity::class.java))
         }
         sleep = findViewById(R.id.sleep)
-        sleep.setOnClickListener { openSleepMenu() }
+        sleep.setOnClickListener { if (controller?.playWhenReady == true) openSleepMenu() else tell(R.string.tv_not_playing) }
         artist = findViewById(R.id.artist)
         badge = findViewById(R.id.badge)
         picture = findViewById(R.id.picture)
@@ -130,7 +133,9 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         findViewById<View>(R.id.history).setOnClickListener {
             startActivity(Intent(this, HistoryActivity::class.java))
         }
-        findViewById<View>(R.id.like).setOnClickListener { controller?.sendCustomCommand(LIKE, Bundle.EMPTY) }
+        findViewById<View>(R.id.like).setOnClickListener {
+            if (song() == null) tell(R.string.tv_no_song) else controller?.sendCustomCommand(LIKE, Bundle.EMPTY)
+        }
         if (Settings.on(this, Settings.UPDATES)) Update.check(this, asked = false)
         // With nothing loaded the service starts the last station.
         toggle.setOnClickListener { controller?.run { if (playWhenReady) pause() else play() } }
@@ -512,8 +517,9 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         // Only a song has an artist line; on a TV the row would be a useless stop for the remote.
         now.isClickable = song != null && !remote
         now.isLongClickable = now.isClickable
-        sleep.visibility = if (playing) View.VISIBLE else View.GONE
-        if (remote) findViewById<View>(R.id.edit_station).visibility = if (shown in stations) View.VISIBLE else View.GONE
+        offer(sleep, playing)
+        // The two share one place.
+        if (remote) findViewById<View>(R.id.edit_station).visibility = if (tried == null) View.VISIBLE else View.GONE
         rows.notifyDataSetChanged()
     }
 
@@ -563,8 +569,19 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         if (like is ImageButton) like.setImageResource(heart)
         if (like is Button) like.setCompoundDrawablesRelativeWithIntrinsicBounds(0, heart, 0, 0)
         like.contentDescription = getString(if (on) R.string.unlike_song else R.string.like_song)
-        like.visibility = if (song == null) View.GONE else View.VISIBLE
+        offer(like, song != null)
     }
+
+    /** On a television a button that has nothing to do turns pale but stays, so that the same presses always reach the same button. */
+    private fun offer(button: View, on: Boolean) {
+        button.visibility = if (on || remote) View.VISIBLE else View.GONE
+        if (button !is Button) return
+        val alpha = if (on) 255 else PALE
+        button.setTextColor(button.textColors.withAlpha(alpha))
+        button.compoundDrawablesRelative[1].mutate().alpha = alpha
+    }
+
+    private fun tell(text: Int) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
     private fun showAntenna(color: Int) {
         if (antennaState == color) return

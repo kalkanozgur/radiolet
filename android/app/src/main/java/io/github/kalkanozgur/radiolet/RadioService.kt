@@ -143,10 +143,15 @@ class RadioService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         player.addListener(Watcher())
-        val open = Intent(this, MainActivity::class.java)
         session = MediaSession.Builder(this, StationPlayer())
             .setCallback(Requests())
-            .setSessionActivity(PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE))
+            .apply {
+                // The card on a television's home screen may not start it from the background; without one it opens the app itself.
+                if (!resources.getBoolean(R.bool.remote)) {
+                    val open = Intent(this@RadioService, MainActivity::class.java)
+                    setSessionActivity(PendingIntent.getActivity(this@RadioService, 0, open, PendingIntent.FLAG_IMMUTABLE))
+                }
+            }
             .build()
         handler.postDelayed(minute, MINUTE_MS)
         setMediaNotificationProvider(
