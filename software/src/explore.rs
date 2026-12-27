@@ -5,11 +5,18 @@ use crate::{
     net::{self, Artist, Found},
     taste,
 };
-use std::{collections::HashSet, thread};
+use std::{
+    collections::HashSet,
+    sync::mpsc::{Receiver, channel},
+    thread,
+    time::{Duration, Instant},
+};
 use windows::core::Result;
 
 /// A genre with this many stations needs no artist's help.
 const MANY: usize = 40;
+/// The stations already found wait this long for the music catalogues; the web app's number.
+const PATIENCE: Duration = Duration::from_secs(4);
 
 /// The answers to one question about each item, all asked at once.
 pub fn together<T: Sync, R: Send>(items: &[T], ask: impl Fn(&T) -> R + Sync) -> Vec<R> {
@@ -105,6 +112,19 @@ fn find(
     Ok(found)
 }
 
+fn started<T: Send + 'static>(ask: impl FnOnce() -> T + Send + 'static) -> Receiver<T> {
+    let (send, answer) = channel();
+    // Nobody listens any more when the answer comes late.
+    thread::spawn(move || send.send(ask()));
+    answer
+}
+
+/// The answer, or nothing when it is not there by `end`.
+fn answer_by<T: Default>(end: Instant, answer: &Receiver<T>) -> T {
+    let left = end.saturating_duration_since(Instant::now());
+    answer.recv_timeout(left).unwrap_or_default()
+}
+
 /// The genres of an artist: from the songs heard, or else, when `ask` allows it, from iTunes and
 /// MusicBrainz. None when the two disagree.
 fn genres_of(words: &str, heard: &[Heard], ask: bool) -> Vec<String> {
@@ -121,15 +141,15 @@ fn genres_of(words: &str, heard: &[Heard], ask: bool) -> Vec<String> {
     if !local.is_empty() || !ask {
         return local;
     }
-    let (primary, tags) = thread::scope(|scope| {
-        let tags = scope.spawn(|| match net::may_ask_brainz() {
-            true => net::brainz_artists(words, 10).unwrap_or_default(),
-            false => Vec::new(),
-        });
-        let primary = net::itunes_artists(words).unwrap_or_default();
-        let tags = tags.join().unwrap_or_default();
-        (shared(&primary, &wanted), shared(&tags, &wanted))
+    let end = Instant::now() + PATIENCE;
+    let (itunes, brainz) = (words.to_owned(), words.to_owned());
+    let primary = started(move || net::itunes_artists(&itunes).unwrap_or_default());
+    let tags = started(move || match net::may_ask_brainz() {
+        true => net::brainz_artists(&brainz, 10).unwrap_or_default(),
+        false => Vec::new(),
     });
+    let primary = shared(&answer_by(end, &primary), &wanted);
+    let tags = shared(&answer_by(end, &tags), &wanted);
     match primary.first() {
         None => tags.into_iter().take(2).collect(),
         Some(first) if !agree(first, &tags) => Vec::new(),
@@ -158,6 +178,18 @@ mod tests {
     use super::*;
     use crate::suggest::tests::found;
     use windows::{Win32::Foundation::E_FAIL, core::Error};
+
+    #[test]
+    fn a_slow_catalogue_does_not_hold_the_search_up() {
+        let end = Instant::now() + Duration::from_millis(200);
+        let quick = started(|| 1);
+        let slow = started(|| {
+            thread::sleep(Duration::from_secs(5));
+            2
+        });
+        assert_eq!((answer_by(end, &slow), answer_by(end, &quick)), (0, 1));
+        assert!(end.elapsed() < Duration::from_secs(2));
+    }
 
     // The cases of web/app/net.test.mjs.
     #[test]

@@ -2,17 +2,25 @@ package io.github.kalkanozgur.radiolet
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.SocketTimeoutException
 import java.net.URLEncoder
+import java.util.concurrent.atomic.AtomicReferenceArray
 import kotlin.concurrent.thread
 
 /** A genre with this many stations needs no artist's help. */
 private const val MANY = 40
 
-/** All answers, asked for at once; blocks. */
-fun <T> together(questions: List<() -> T>): List<Result<T>> {
-    val answers = arrayOfNulls<Result<T>>(questions.size)
-    questions.mapIndexed { i, ask -> thread { answers[i] = runCatching(ask) } }.forEach(Thread::join)
-    return answers.map { it!! }
+/** Milliseconds the stations already found wait for the music catalogues; the web app's number. */
+private const val PATIENCE = 4000L
+
+/** All answers, asked for at once; blocks, for [most] milliseconds unless that is 0. */
+fun <T> together(questions: List<() -> T>, most: Long = 0): List<Result<T>> {
+    val answers = AtomicReferenceArray<Result<T>?>(questions.size)
+    val end = System.nanoTime() + most * 1_000_000
+    questions.mapIndexed { i, ask -> thread { answers.set(i, runCatching(ask)) } }.forEach {
+        it.join(if (most == 0L) 0 else ((end - System.nanoTime()) / 1_000_000).coerceAtLeast(1))
+    }
+    return questions.indices.map { answers.get(it) ?: Result.failure(SocketTimeoutException()) }
 }
 
 /** What Enter in the search finds: names, a genre, and the genre of an artist; the rules of web/app/net.js. */
@@ -72,7 +80,7 @@ object Explore {
         if (local.isNotEmpty() || !ask) return local
         val questions = mutableListOf({ shared(itunesArtists(words), wanted) })
         if (Artists.mayAsk()) questions += { shared(brainzArtists(words), wanted) }
-        val answers = together(questions).map { it.getOrDefault(emptyList()) }
+        val answers = together(questions, PATIENCE).map { it.getOrDefault(emptyList()) }
         val primary = answers[0]
         val tags = answers.getOrElse(1) { emptyList() }
         return when {
