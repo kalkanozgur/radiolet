@@ -20,6 +20,14 @@ class ShareTest {
     }
 
     @Test
+    fun theCaptionNamesTheSongAndTheStation() {
+        assertEquals("🎵 A - B\n📻 Radyo\n$page#song=A+-+B", Share.caption(Share.Item(true, "A - B"), "Radyo"))
+        assertEquals("🎵 A - B\n$page#song=A+-+B", Share.caption(Share.Item(true, "A - B"), "Ra\u202edyo"))
+        assertEquals("📻 Radyo\n$page#station=Radyo", Share.caption(Share.Item(false, "Radyo"), "Radyo"))
+        assertNull(Share.caption(Share.Item(true, "a\nb"), "Radyo"))
+    }
+
+    @Test
     fun refusesWhatIsNotAShareLink() {
         for (bad in listOf(
             page, "$page#", "$page#song=", "$page#song=%20", "$page#song=%zz", "$page#song=%00a", "$page#song=%FF",

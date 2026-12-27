@@ -29,6 +29,9 @@ abstract class Page : Screen() {
 
     protected fun heading(text: Int) = line<TextView>(R.layout.setting_heading).setText(text)
 
+    /** A few sentences, some words of them bold. */
+    protected fun paragraph(text: CharSequence) = line<TextView>(R.layout.guide_line).setText(text)
+
     /** Small words under a row. */
     protected fun note(text: Int) = line<TextView>(R.layout.setting_note).setText(text)
 

@@ -131,6 +131,8 @@ class TasteTest {
         assertEquals(listOf("B", "A"), best(rows, heard = listOf("A")))
         assertEquals(listOf("A"), best(rows.take(1), heard = listOf("A")))
         assertEquals(listOf("B"), best(rows, listed = listOf(Station("x", "A"))))
+        // The same broadcast from another address stays away too.
+        assertEquals(listOf("B"), best(rows, listed = listOf(rows[0].station.copy(url = "elsewhere"))))
     }
 
     @Test

@@ -6,6 +6,7 @@ import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.database.Cursor
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -180,18 +181,24 @@ class RowActivity : Activity() {
 }
 
 /** Gives the home screen, and nobody else, the pictures of the row. */
-class RowPictures : ContentProvider() {
+class RowPictures : Pictures("image/png", { File(it.filesDir, "row") })
+
+/** Hands out the pictures that this app drew into one folder, and nothing else. */
+abstract class Pictures(private val type: String, private val folder: (Context) -> File) : ContentProvider() {
     override fun onCreate() = true
 
-    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+    protected fun file(uri: Uri): File {
         val name = uri.lastPathSegment.orEmpty()
-        val file = context?.let { File(File(it.filesDir, "row"), name) }
-        if (mode != "r" || file == null || !NAME.matches(name)) throw FileNotFoundException(name)
-        return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+        return context?.let { File(folder(it), name) }?.takeIf { NAME.matches(name) } ?: throw FileNotFoundException(name)
     }
 
-    override fun getType(uri: Uri) = "image/png"
-    override fun query(uri: Uri, columns: Array<String>?, where: String?, args: Array<String>?, order: String?) = null
+    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+        if (mode != "r") throw FileNotFoundException(mode)
+        return ParcelFileDescriptor.open(file(uri), ParcelFileDescriptor.MODE_READ_ONLY)
+    }
+
+    override fun getType(uri: Uri) = type
+    override fun query(uri: Uri, columns: Array<String>?, where: String?, args: Array<String>?, order: String?): Cursor? = null
     override fun insert(uri: Uri, values: ContentValues?) = null
     override fun update(uri: Uri, values: ContentValues?, where: String?, args: Array<String>?) = 0
     override fun delete(uri: Uri, where: String?, args: Array<String>?) = 0

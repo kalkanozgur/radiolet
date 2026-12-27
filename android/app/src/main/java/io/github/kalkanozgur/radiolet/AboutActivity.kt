@@ -14,6 +14,7 @@ class AboutActivity : Page() {
         head(R.string.about)
         val version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         row(getString(R.string.version, version), getString(R.string.check_update)) { Update.check(this, asked = true) }
+        row(getString(R.string.guide), version) { GuideActivity.open(this) }
         // A television has nothing to send it with.
         if (!resources.getBoolean(R.bool.remote)) {
             row(getString(R.string.share_version), getString(R.string.share)) { Share.send(this, Share.versionLink(version)) }

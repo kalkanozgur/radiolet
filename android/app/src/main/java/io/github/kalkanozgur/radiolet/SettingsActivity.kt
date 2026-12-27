@@ -1,10 +1,17 @@
 package io.github.kalkanozgur.radiolet
 
 import android.app.AlertDialog
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.Switch
+import android.widget.TextView
+import android.widget.Toast
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import kotlin.concurrent.thread
 
 /** The settings; what the app is stands behind the "i" at the top. */
 class SettingsActivity : Page() {
@@ -24,6 +31,16 @@ class SettingsActivity : Page() {
         choice(R.string.language, languages, { Look.language(this) }) { Look.setLanguage(this, it) }
         switch(R.string.play_on_open, Settings.PLAY_ON_OPEN)
         switch(R.string.new_versions, Settings.UPDATES)
+
+        // A television has nothing to pick files with.
+        if (!resources.getBoolean(R.bool.remote)) {
+            heading(R.string.station_list)
+            row(getString(R.string.export_list), LIST_FILE) {
+                val file = Intent(Intent.ACTION_CREATE_DOCUMENT).setType("text/plain").putExtra(Intent.EXTRA_TITLE, LIST_FILE)
+                pickFile(file, EXPORT)
+            }
+            row(getString(R.string.import_list), LIST_FILE) { pickFile(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("text/*"), IMPORT) }
+        }
 
         heading(R.string.songs)
         // A television has nothing to search with.
@@ -71,7 +88,85 @@ class SettingsActivity : Page() {
         }
         switch(R.string.boost_favorites, Settings.BOOST_FAVORITES)
         switch(R.string.reduce_repeats, Settings.REDUCE_REPEATS)
+        if (Settings.unwanted(this).isNotEmpty()) {
+            row(getString(R.string.unwanted), "${Settings.unwanted(this).size}", ::pickUnwanted)
+        }
     }
+
+    /** Those whose mark is taken away may be suggested again. */
+    private fun pickUnwanted(value: TextView) {
+        val all = Settings.unwanted(this)
+        val still = BooleanArray(all.size) { true }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.unwanted)
+            .setMultiChoiceItems(all.map { it.name }.toTypedArray(), still) { _, i, on -> still[i] = on }
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.save) { _, _ ->
+                val left = all.filterIndexed { i, _ -> still[i] }
+                Settings.setUnwanted(this, left)
+                value.text = "${left.size}"
+            }
+            .show()
+    }
+
+    private fun pickFile(intent: Intent, code: Int) = try {
+        startActivityForResult(intent.addCategory(Intent.CATEGORY_OPENABLE), code)
+    } catch (_: ActivityNotFoundException) {
+        tell(getString(R.string.no_browser))
+    }
+
+    override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        super.onActivityResult(code, result, data)
+        val file = data?.data?.takeIf { result == RESULT_OK } ?: return
+        // It may lie on a cloud drive.
+        thread {
+            try {
+                if (code == EXPORT) {
+                    val text = Stations.toText(Stations.load(this))
+                    (contentResolver.openOutputStream(file, "wt") ?: throw IOException()).use { it.write(text.toByteArray()) }
+                    runOnUiThread { tell(getString(R.string.list_exported)) }
+                } else {
+                    val found = Stations.fromFile(read(file))
+                    runOnUiThread { if (!isDestroyed) askImport(found) }
+                }
+            } catch (e: IOException) {
+                TestLog.add("list file failed: $e")
+                runOnUiThread { tell(getString(R.string.file_failed)) }
+            }
+        }
+    }
+
+    /** The whole file; one that is too large for a station list is refused. */
+    private fun read(file: Uri): ByteArray = (contentResolver.openInputStream(file) ?: throw IOException()).use { from ->
+        val all = ByteArrayOutputStream()
+        val part = ByteArray(8192)
+        var size = from.read(part)
+        while (size >= 0) {
+            all.write(part, 0, size)
+            if (all.size() > 1_000_000) throw IOException("too large")
+            size = from.read(part)
+        }
+        all.toByteArray()
+    }
+
+    private fun askImport(found: List<Station>) {
+        if (found.isEmpty()) return tell(getString(R.string.no_result))
+        val old = Stations.load(this)
+        fun save(stations: List<Station>) = try {
+            Stations.save(this, stations)
+            tell(getString(R.string.list_changed))
+        } catch (e: IOException) {
+            tell(getString(R.string.write_failed, e.message))
+        }
+        AlertDialog.Builder(this)
+            .setMessage(getString(R.string.stations_in_file, found.size))
+            .setNeutralButton(R.string.cancel, null)
+            .setNegativeButton(R.string.replace_list) { _, _ -> save(found) }
+            .setPositiveButton(R.string.append_list) { _, _ -> save((old + found).distinctBy { it.url }) }
+            .show()
+    }
+
+    private fun tell(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
     /** A row that opens a list to pick from. */
     private fun choice(name: Int, names: List<String>, now: () -> Int, pick: (Int) -> Unit) =
@@ -85,4 +180,10 @@ class SettingsActivity : Page() {
                 }
                 .show()
         }
+
+    private companion object {
+        const val LIST_FILE = "stations.txt"
+        const val EXPORT = 1
+        const val IMPORT = 2
+    }
 }

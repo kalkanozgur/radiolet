@@ -80,6 +80,12 @@
             android:exported="false"
             android:label="@string/about" />
 
+        <activity
+            android:name=".GuideActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:exported="false"
+            android:label="@string/guide" />
+
         <!-- The row on the home screen of Android TV. The permission is one that only such a home screen has. -->
         <activity
             android:name=".RowActivity"
@@ -94,6 +100,13 @@
             android:authorities="${applicationId}.row"
             android:exported="true"
             android:permission="com.android.providers.tv.permission.ACCESS_ALL_EPG_DATA" />
+
+        <!-- The picture of what is shared, only for the app that the person picks. -->
+        <provider
+            android:name=".SharePictures"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <!-- Open to the system, headsets and remotes; it plays only stations from the list. -->
         <service

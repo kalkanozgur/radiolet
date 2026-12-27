@@ -17,6 +17,10 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 | Aramada dokunma dinler, `+` ekler, sayfa açık kalır | ✓ (TV: OK'e uzun bas) | ✓ (`+` TV’de sağ ok ile) | ○ |
 | Kumandayla tek tuş: `←` `→` istasyon, OK dur/çal, `↑` menü, `↓` istasyonlar; `←`, `→` ile geçileni geri alır (Windows'ta yok) | ✓ yalnız TV | — | — |
 | Denenen istasyonu ana ekrandan ekleme (Windows'ta yok) | ✓ | ✓ | ○ |
+| "Beğenmedim, geç": istasyon bir daha önerilmez, ayarlardan geri alınır (Windows'ta yok) | ✓ (TV: yok) | ○ | ○ |
+| Paylaşılan şeyin kapaklı resmi, adları ve bağlantısı; kalbe basılı tut (Windows'ta yok) | ✓ [ADR-0010](decisions/ADR-0010-share-card.md) (TV: yok) | ○ yalnız bağlantı | ○ |
+| Listeyi dosyaya kaydetme ve dosyadan açma | ✓ (TV: yok) | ✓ | ○ |
+| "Yenilikler ve kullanım" sayfası, sürüm başına bir kez açılır (Windows'ta yok) | ✓ | ○ | ○ |
 | Yazarken arama, tek harfte beklemek | ✓ | ✓ | ○ |
 | Ülke süzgeci: Tümü / ülke | ✓ | ✓ | ○ |
 | Sonuç sayısı, önerinin nedeni | ✓ | ✓ | ○ |
@@ -32,7 +36,7 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 | İstasyon başına ses | — cihazın ses tuşları | ✓ | — |
 | Tek hareketle sessiz | ✓ yalnız TV (OK'e uzun bas) | — | — |
 | Tampon seçimi | — Media3 ayarlıyor | — tarayıcı ayarlıyor | — |
-| Ayarlar ve Hakkında sayfası | ✓ (Hakkında "i" ile) | ✓ (Hakkında "i" ile); ayrıca bildirim, tam ekran, listeyi içe/dışa aktarma | ○ |
+| Ayarlar ve Hakkında sayfası | ✓ (Hakkında "i" ile) | ✓ (Hakkında "i" ile); ayrıca bildirim, tam ekran | ○ |
 | TV'nin ana ekranında önceki, çal/durdur, sonraki ve istasyonlar | ✓ yalnız Android TV (8.0+) | — | — |
 | Hakkında'da bu sürümün indirme bağlantısını paylaşma | ✓ (Windows: panoya; TV: yok) | ✓ (TV: yok) | ○ |
 | Hakkında'da "Hata bildir veya öner" (Google formu; platform, sürüm ve cihaz modeli yazılı gelir) | ✓ (TV: QR kod) | ✓ | ○ |

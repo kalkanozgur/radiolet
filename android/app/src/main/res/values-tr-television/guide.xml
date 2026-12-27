@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="guide_new_lines">
+        <item><b>Kumanda çalanı yönetir.</b> ← önceki, → sonraki istasyon, OK durdurur veya çalar.</item>
+        <item><b>OK’e uzun bas:</b> sessiz. Tekrar OK: ses açılır.</item>
+        <item><b>RadioLet satırı.</b> TV’nin ana ekranında, en altta: uygulamayı açmadan çal, durdur, istasyon seç.</item>
+        <item><b>Sevdiğin tarzlar.</b> Ayarlar’da 24 tarzdan en çok altısını seç; Keşfet ona göre çalar.</item>
+    </string-array>
+    <string-array name="guide_how_lines">
+        <item><b>↓ istasyonlar:</b> OK dinletir, Geri çalana döner.</item>
+        <item><b>↑ menü:</b> favori, arama, keşfet, geçmiş, uyku, düzenle, ayarlar.</item>
+        <item><b>Ara:</b> OK dinletir, OK’e uzun basınca listene eklenir.</item>
+        <item><b>→ ile geçtin mi?</b> ← bıraktığın istasyona döner.</item>
+        <item><b>Hata veya fikir:</b> Ayarlar’da Hakkında’yı aç, çıkan kodu telefonunla okut.</item>
+    </string-array>
+</resources>

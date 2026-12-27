@@ -102,11 +102,13 @@
     <string name="slow">Biraz uzun sürüyor…</string>
     <string name="sends_songs">Şarkı adı var</string>
     <string name="listed">Listede: %1$s</string>
-    <string name="keep_station">Bu istasyonu listeye ekle</string>
+    <string name="keep_station">Beğendim, ekle</string>
     <string name="add_found">%1$s: listeye ekle</string>
     <string name="by_address">Yayın adresiyle ekle</string>
     <string name="open_on">%1$s ile aç</string>
     <string name="copy_song">Şarkı adını kopyala</string>
+    <string name="copy_link">Bağlantıyı kopyala</string>
+    <string name="link_copied">Bağlantı kopyalandı</string>
     <string name="share">Paylaş</string>
     <string name="close">Kapat</string>
     <string name="shared_song">Paylaşılan şarkı · %1$s</string>
@@ -167,6 +169,35 @@
     <string name="no_styles">Seçilmedi</string>
     <string name="boost_favorites">Favori sanatçıları öne çıkar</string>
     <string name="reduce_repeats">Tekrarı azalt</string>
+    <string name="never_suggest">Beğenmedim, geç</string>
+    <string name="never_again">%1$s bir daha önerilmeyecek. Ayarlar &gt; Keşif bunu geri alır.</string>
+    <string name="unwanted">Önerilmeyenler</string>
+    <string name="station_list">İstasyon listesi</string>
+    <string name="export_list">Listeyi dosyaya kaydet</string>
+    <string name="import_list">Liste dosyası aç</string>
+    <string name="list_exported">Liste dosyaya yazıldı.</string>
+    <string name="file_failed">Dosya okunamadı veya yazılamadı. Liste, küçük bir UTF-8 metin dosyasıdır.</string>
+    <string name="stations_in_file">Dosyadaki istasyon: %1$d</string>
+    <string name="append_list">Sona ekle</string>
+    <string name="replace_list">Listeyi değiştir</string>
+    <string name="list_changed">Liste güncellendi.</string>
+    <string name="guide">Yenilikler ve kullanım</string>
+    <string name="guide_new">0.3.1 ile gelenler</string>
+    <string name="guide_how">Nasıl kullanılır</string>
+    <string name="guide_done">Tamam</string>
+    <string-array name="guide_new_lines">
+        <item><b>Sevdiğin tarzlar.</b> Aramada, Önerilen sekmesinde 24 tarzdan en çok altısını seç; öneriler ve Keşfet ona göre gelir.</item>
+        <item><b>Beğendim / Beğenmedim.</b> Listende olmayan bir istasyon çalarken çıkar: biri listene ekler, öteki geçer ve onu bir daha önermez.</item>
+        <item><b>Kalbe basılı tut.</b> Çalan şarkıyı kapağı, adı ve istasyonuyla paylaşır.</item>
+        <item><b>Liste dosyası.</b> Ayarlar’dan listeni dosyaya kaydet, başka cihazda aç.</item>
+    </string-array>
+    <string-array name="guide_how_lines">
+        <item><b>İstasyona dokun:</b> çalar. Çalana dokun: durur. ⋮ düzenler, sıralar, paylaşır, siler.</item>
+        <item><b>Ara:</b> yazdıkça istasyon bulur; klavyedeki ara tuşu sanatçı ve türe de bakar. Dokun: dinle, +: listene ekle.</item>
+        <item><b>Pusula:</b> zevkine uyan bir istasyon çalar.</item>
+        <item><b>Şarkının adına dokun:</b> seçtiğin müzik servisinde açar. Kalp favorilere ekler, saat simgesi geçmişi gösterir.</item>
+        <item><b>Ay:</b> radyo çalarken uyku zamanlayıcısını kurar.</item>
+    </string-array>
     <string name="feedback">Hata bildir veya öner</string>
     <string name="write">Yaz</string>
     <string name="feedback_scan">Telefonunla okut. Forma sürüm ve bu TV’nin modeli yazılır.</string>

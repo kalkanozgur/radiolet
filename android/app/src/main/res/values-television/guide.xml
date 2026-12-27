@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="guide_new_lines">
+        <item><b>The remote runs the radio.</b> ← previous, → next station, OK stops or plays.</item>
+        <item><b>Hold OK:</b> mute. OK again: the sound is back.</item>
+        <item><b>The RadioLet row.</b> At the bottom of the TV’s home screen: play, stop and pick a station without opening the app.</item>
+        <item><b>Styles you love.</b> Pick up to six of 24 in Settings; Discover follows them.</item>
+    </string-array>
+    <string-array name="guide_how_lines">
+        <item><b>↓ stations:</b> OK listens, Back returns to what is on.</item>
+        <item><b>↑ menu:</b> favorite, search, discover, history, sleep, edit, settings.</item>
+        <item><b>Search:</b> OK listens, holding OK adds to your list.</item>
+        <item><b>Went on with →?</b> ← returns to the station you left.</item>
+        <item><b>A fault or an idea:</b> open About in Settings and scan the code with your phone.</item>
+    </string-array>
+</resources>

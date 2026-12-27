@@ -2,7 +2,9 @@ package io.github.kalkanozgur.radiolet
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
+import java.io.IOException
 
 class StationsTest {
     @Test
@@ -24,6 +26,15 @@ class StationsTest {
         assertNull(Stations.fromInput("A", "file:///c:/x"))
         assertNull(Stations.fromInput("A", "http://a b"))
         assertNull(Stations.fromInput(" # ", "http://a"))
+    }
+
+    @Test
+    fun aListFileComesBackAsItWas() {
+        val all = Stations.parse(Stations.DEFAULTS)
+        assertEquals(all, Stations.fromFile(Stations.toText(all).toByteArray()))
+        val twice = "\uFEFF# mine\r\nA | http://a\r\nAgain | http://a\r\nB | http://b c\r\nno list\r\n"
+        assertEquals(listOf(Station("A", "http://a")), Stations.fromFile(twice.toByteArray()))
+        assertThrows(IOException::class.java) { Stations.fromFile(byteArrayOf(0x41, 0x7C, -1, -2)) }
     }
 
     @Test

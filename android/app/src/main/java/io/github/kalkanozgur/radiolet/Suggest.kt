@@ -118,6 +118,15 @@ object Suggest {
     /** One more minute of this station. */
     fun record(context: Context, url: String) = count(log(context), url)
 
+    /** Liked by hand: that says as much as [ENOUGH_MINUTES] of listening. */
+    fun like(context: Context, url: String) {
+        if (!Settings.on(context, Settings.LISTENING)) return
+        try {
+            log(context).appendText("${today()}\t$url\t$ENOUGH_MINUTES\n")
+        } catch (_: IOException) {
+        }
+    }
+
     /** What a favorite song adds to its station or artist. */
     fun favorite(name: String) = Listened(today(), name, ENOUGH_MINUTES)
 
@@ -238,7 +247,7 @@ object Suggest {
     }
 
     /**
-     * The best of each broadcast that the list does not have, the best first; [heard] ones move back.
+     * The best of each broadcast that is not [listed], the best first; [heard] ones move back.
      * Of the styles [chosen] by hand each shows its best station before any shows a second.
      */
     fun best(
@@ -323,7 +332,7 @@ object Suggest {
         val shares = taste.shares(base, history, favorites, today(), song, info[url]?.tags.orEmpty())
         val seeds = taste.seeds(shares)
         val pool = pool(seeds, country, taste.byHand)
-        val found = best(pool, shares, listed, country, heard, taste.chosen).map { f ->
+        val found = best(pool, shares, listed + Settings.unwanted(context), country, heard, taste.chosen).map { f ->
             val match = shares.firstOrNull { it.first in f.info.tags } ?: return@map f
             f.copy(why = context.getString(R.string.match, match.first))
         }

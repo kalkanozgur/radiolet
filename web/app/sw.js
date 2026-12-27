@@ -11,7 +11,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope)) return;
-  if (/\/(spotify-callback\.html|tv\.apk)$/.test(new URL(request.url).pathname)) return;
+  if (/\/(spotify-callback\.html|(tv|radiolet)\.apk)$/.test(new URL(request.url).pathname)) return;
   event.respondWith(
     // Past the HTTP cache, or old and new files get mixed.
     fetch(request, { cache: 'no-cache' })

@@ -6,6 +6,7 @@ Etiket `tv-vX.Y.Z` (ADR-0008). 0.3.0 ve öncesi: kökteki `CHANGELOG.md`.
 - `↓` istasyonları dört sütunda açar, çalan istasyondan başlar; OK dinletir, Geri hiçbir şeyi değiştirmeden çalana döner.
 - `↑` menüyü açar: Favori, Ara, Keşfet, Geçmiş, Uyku, Düzenle, Ayarlar. Listede olmayan istasyonda Listeye ekle.
 - Sessize alma: çalan ekranda OK'e uzun bas; tekrar OK sesi açar. Başka istasyona geçince veya durdurunca ses kendiliğinden geri gelir. İstasyonu düzenleme artık menüdeki "Düzenle"de.
+- "Yenilikler ve kullanım" sayfası: yeni sürümden sonra bir kez kendiliğinden açılır, sonra Ayarlar > Hakkında'da durur.
 - Ayarlar > Hakkında > "Hata bildir veya öner": ekrana QR kod gelir, telefonla okutunca form açılır; sürüm ve TV modeli yazılı gelir. Uygulama kendisi bir şey göndermez.
 - `→` ile yanlışlıkla geçilen istasyondan `←` ile geri dönülür, Akıllı Next açıkken de.
 - TV'nin ana ekranında RadioLet satırı: Önceki, Çal / Durdur, Sonraki ve istasyonların. Uygulamayı açmadan, uygulama kapalıyken de çalışır. İlk açılıştan sonra en alta gelir; yukarı taşımak veya gizlemek TV'nin "Ana ekranınızı özelleştirme" bölümünden. Google TV'de görünmeyebilir.

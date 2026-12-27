@@ -101,7 +101,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         toggle = findViewById(R.id.toggle)
         now = findViewById(R.id.now)
         now.setOnClickListener { song()?.let { Settings.searchSong(this, it) } }
-        now.setOnLongClickListener { song()?.let { Share.openSongMenu(this, now, it) } != null }
+        now.setOnLongClickListener { song()?.let { Share.openSongMenu(this, now, it, onAir()?.name.orEmpty(), artwork()) } != null }
         // TalkBack says what the two presses do.
         now.accessibilityDelegate = object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
@@ -136,6 +136,23 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         findViewById<View>(R.id.like).setOnClickListener {
             if (song() == null) tell(R.string.tv_no_song) else controller?.sendCustomCommand(LIKE, Bundle.EMPTY)
         }
+        if (!remote) {
+            findViewById<ImageButton>(R.id.like).run {
+                setOnLongClickListener {
+                    val song = song() ?: return@setOnLongClickListener false
+                    // It is the share button until the person is back.
+                    setImageResource(R.drawable.ic_share)
+                    ShareCard.send(this@MainActivity, Share.Item(true, song), onAir()?.name.orEmpty(), artwork())
+                    true
+                }
+                accessibilityDelegate = object : View.AccessibilityDelegate() {
+                    override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                        super.onInitializeAccessibilityNodeInfo(host, info)
+                        info.addAction(AccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, getString(R.string.share)))
+                    }
+                }
+            }
+        }
         if (Settings.on(this, Settings.UPDATES)) Update.check(this, asked = false)
         // With nothing loaded the service starts the last station.
         toggle.setOnClickListener { controller?.run { if (isMuted()) volume = 1f else if (playWhenReady) pause() else play() } }
@@ -164,6 +181,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         }
         keep = findViewById(R.id.keep)
         keep.setOnClickListener { keepStation() }
+        findViewById<View>(R.id.never)?.setOnClickListener { neverSuggest() }
         if (remote) {
             findViewById<View>(R.id.menu_hint).setOnClickListener { showPart(Part.MENU) }
             findViewById<View>(R.id.stations_hint).setOnClickListener { showPart(Part.GUIDE) }
@@ -180,6 +198,8 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
                 findViewById<View>(id).run { tooltipText = contentDescription }
             }
         }
+        // A shared link has its own question.
+        if (state == null && intent.data == null) GuideActivity.openOnce(this)
         if (state == null) receive(intent)
     }
 
@@ -340,6 +360,12 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         return true
     }
 
+    /** The heart was the share button while the person shared. */
+    override fun onResume() {
+        super.onResume()
+        showLike(song())
+    }
+
     override fun onStart() {
         super.onStart()
         // The search may have changed the list and its countries meanwhile.
@@ -407,10 +433,20 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         val station = unlisted() ?: return
         if (!save(stations + station)) return
         Stations.saveLast(this, station.url)
+        Suggest.like(this, station.url)
         // The button goes away; a remote would be left without a focus.
         list.setSelection(stations.lastIndex)
         if (!remote) list.requestFocus()
         show()
+    }
+
+    /** Goes on to another suggestion, and this one does not come back until the settings say so. */
+    private fun neverSuggest() {
+        val station = unlisted() ?: return
+        Settings.setUnwanted(this, Settings.unwanted(this) + station)
+        Toast.makeText(this, getString(R.string.never_again, station.name), Toast.LENGTH_LONG).show()
+        show()
+        discover(false)
     }
 
     private fun play(station: Station) {
@@ -449,6 +485,12 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         return media?.title?.toString()?.takeIf { media.artist != null }
     }
 
+    /** The picture on the card: the song's cover or the station's logo. */
+    private fun artwork(): () -> ByteArray? {
+        val now = shownPicture
+        return { now }
+    }
+
     private fun badgeOf(station: Station) =
         info[station.url]?.country?.takeIf(String::isNotEmpty) ?: station.name.take(1).uppercase(Locale.ROOT)
 
@@ -470,6 +512,9 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         val tried = unlisted()
         val shown = stations.find { it.url == item?.mediaId } ?: tried ?: Stations.last(this)
         keep.visibility = if (tried == null) View.GONE else View.VISIBLE
+        // Only where there are suggestions; a television has no room for it.
+        findViewById<View>(R.id.never)?.visibility =
+            if (tried == null || !Settings.suggests(this) || Settings.unwanted(this).any { it.url == tried.url }) View.GONE else View.VISIBLE
         list.nextFocusUpId = if (tried == null) R.id.search else R.id.keep
         val song = song()
         val words = song?.split(" - ", limit = 2)
@@ -647,7 +692,11 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
                 true
             }
             item(R.string.edit) { edit(station) }
-            if (!remote) item(R.string.share) { Share.send(this@MainActivity, Share.Item(false, station.name)) }
+            if (!remote) {
+                val shared = Share.Item(false, station.name)
+                item(R.string.share) { ShareCard.send(this@MainActivity, shared, station.name) { stationLogo(applicationContext, station) } }
+                item(R.string.copy_link) { Share.copyLink(this@MainActivity, shared) }
+            }
             if (position > 0) item(R.string.move_up) { swap(position - 1) }
             if (position < stations.lastIndex) item(R.string.move_down) { swap(position + 1) }
             item(R.string.delete) { delete(station) }

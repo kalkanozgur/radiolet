@@ -104,11 +104,13 @@
     <string name="slow">Taking a while…</string>
     <string name="sends_songs">Sends song titles</string>
     <string name="listed">In the list: %1$s</string>
-    <string name="keep_station">Add this station to the list</string>
+    <string name="keep_station">I like it, add</string>
     <string name="add_found">%1$s: add to the list</string>
     <string name="by_address">Add by stream address</string>
     <string name="open_on">Open on %1$s</string>
     <string name="copy_song">Copy the song name</string>
+    <string name="copy_link">Copy the link</string>
+    <string name="link_copied">Link copied</string>
     <string name="share">Share</string>
     <string name="close">Close</string>
     <string name="shared_song">Shared song · %1$s</string>
@@ -169,6 +171,35 @@
     <string name="no_styles">None</string>
     <string name="boost_favorites">Boost favorite artists</string>
     <string name="reduce_repeats">Reduce repeats</string>
+    <string name="never_suggest">Not for me, next</string>
+    <string name="never_again">%1$s will not be suggested again. Settings &gt; Discovery takes it back.</string>
+    <string name="unwanted">Not suggested</string>
+    <string name="station_list">Station list</string>
+    <string name="export_list">Save the list to a file</string>
+    <string name="import_list">Open a list file</string>
+    <string name="list_exported">The list is in the file.</string>
+    <string name="file_failed">The file could not be read or written. A list is a small UTF-8 text file.</string>
+    <string name="stations_in_file">Stations in the file: %1$d</string>
+    <string name="append_list">Add to the end</string>
+    <string name="replace_list">Replace the list</string>
+    <string name="list_changed">The list has changed.</string>
+    <string name="guide">What’s new and how to use it</string>
+    <string name="guide_new">New in 0.3.1</string>
+    <string name="guide_how">How to use it</string>
+    <string name="guide_done">OK</string>
+    <string-array name="guide_new_lines">
+        <item><b>Styles you love.</b> In the search, under Suggested, pick up to six of 24 styles; the suggestions and Discover follow them.</item>
+        <item><b>I like it / Not for me.</b> They show while a station plays that is not in your list: one adds it, the other goes on and never suggests it again.</item>
+        <item><b>Hold the heart.</b> It shares the song that is on, with its cover, name and station.</item>
+        <item><b>List file.</b> In Settings, save your list to a file and open it on another device.</item>
+    </string-array>
+    <string-array name="guide_how_lines">
+        <item><b>Tap a station:</b> it plays. Tap the one that plays: it stops. ⋮ edits, moves, shares and deletes.</item>
+        <item><b>Search:</b> finds stations as you type; the search key of the keyboard also looks for artists and genres. Tap: listen, +: add to your list.</item>
+        <item><b>Compass:</b> plays a station that fits your taste.</item>
+        <item><b>Tap the name of the song:</b> it opens on the music service you chose. The heart keeps it in the favorites, the clock shows the history.</item>
+        <item><b>Moon:</b> sets the sleep timer while the radio plays.</item>
+    </string-array>
     <string name="feedback">Report a fault or suggest something</string>
     <string name="write">Write</string>
     <string name="feedback_scan">Scan this with your phone. The form gets the version and the model of this TV.</string>

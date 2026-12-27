@@ -18,7 +18,7 @@ Android TV: [three steps with the remote](https://kalkanozgur.github.io/radiolet
 
 Android phone (Android 6 or later): download [radiolet.apk](https://kalkanozgur.github.io/radiolet/radiolet.apk) and open it; Android asks you to allow installs from that source. The app offers newer releases by itself (also Settings > "i" > "Check for updates").
 
-On the phone the song on air sits above the play buttons: tap its name to open it on the service chosen in the settings (Spotify at first), hold it to copy the name or share a link, tap the heart to keep it in the favorites. The settings offer a dark (black, for AMOLED), light or system theme, and Turkish, English or the device's language.
+On the phone the song on air sits above the play buttons: tap its name to open it on the service chosen in the settings (Spotify at first), hold it to copy the name or the link, tap the heart to keep it in the favorites, hold the heart to share the song with its cover. The settings offer a dark (black, for AMOLED), light or system theme, and Turkish, English or the device's language.
 
 The compass button plays a station that fits your taste, and with "Smart Next" in the settings the next button, headset and remote go on through such suggestions ([how, in Turkish](docs/discovery.md)). In the search, Enter also finds stations by genre or artist.
 

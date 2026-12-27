@@ -1,6 +1,7 @@
 package io.github.kalkanozgur.radiolet
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.view.View
 import android.widget.PopupMenu
@@ -54,8 +55,15 @@ object Share {
     fun feedbackLink(place: String, version: String, device: String) =
         "${PAGE}feedback#$place/$version/${device.replace(Regex("[^A-Za-z0-9._-]+"), "-")}".take(Qr.MOST)
 
-    fun send(activity: Activity, item: Item) {
-        send(activity, link(item) ?: return)
+    /** The words that go with a link: the song, where it was heard, and the link itself. */
+    fun caption(item: Item, station: String): String? {
+        val link = link(item) ?: return null
+        val heard = "📻 $station".takeIf { item.isSong && valid(station) }
+        return listOfNotNull((if (item.isSong) "🎵 " else "📻 ") + item.text.trim(), heard, link).joinToString("\n")
+    }
+
+    fun copyLink(context: Context, item: Item) {
+        Settings.copy(context, link(item) ?: return, R.string.link_copied)
     }
 
     fun send(activity: Activity, link: String) {
@@ -64,14 +72,18 @@ object Share {
     }
 
     /** What a long press on a song offers. */
-    fun openSongMenu(activity: Activity, anchor: View, song: String) {
+    fun openSongMenu(activity: Activity, anchor: View, song: String, station: String, picture: () -> ByteArray?) {
         PopupMenu(activity, anchor).apply {
             menu.add(R.string.copy_song).setOnMenuItemClickListener {
-                Settings.copySong(activity, song)
+                Settings.copy(activity, song, R.string.copied)
                 true
             }
             menu.add(R.string.share).setOnMenuItemClickListener {
-                send(activity, Item(true, song))
+                ShareCard.send(activity, Item(true, song), station, picture)
+                true
+            }
+            menu.add(R.string.copy_link).setOnMenuItemClickListener {
+                copyLink(activity, Item(true, song))
                 true
             }
             show()
