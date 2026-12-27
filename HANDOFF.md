@@ -1,18 +1,18 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-27 23:18 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-27 23:40 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
 v0.3.0 yayında (Windows, Android, web; 2026-12-27) ve telefonda kurulu; TV'lerde imzalı deneme sürümü var (salon f10798a, mutfak b003d77; ikisi de MiTV-AYFR0). Üç platform aynı görünümde (`docs/parity.md`). Web: https://kalkanozgur.github.io/radiolet/ (`main`e giren `web/` değişikliği kendiliğinden yayımlanır).
 
 ## Son yapılanlar
 - Keşfet, Akıllı Next, dört öncelik ve Enter ile tür/sanatçı araması Android (`Taste.kt`, `Explore.kt`) ve Windows'ta (`taste.rs`, `explore.rs`, `discover.rs`). TV'de denenmedi. Spotify listesi: Android telefon ve Windows favorileri web uygulamasına aktarır (`docs/spotify.md`)
-- Paylaşım üç platformda (ADR-0007): Android "Paylaş" ve bağlantıyı uygulamada açma, Windows'ta sağ tıkla kopyalama. `assetlinks.json` `kalkanozgur.github.io` deposunda; gerçek telefonda ve TV'de denenmedi (0.3.0 ile denenebilir). Yeni tasarım fikri "Frekans bırak" uygulanmadı: `research/notes/2026-12-27_share-design.md`
+- Paylaşım üç platformda (ADR-0007): Android "Paylaş" ve bağlantıyı uygulamada açma, Windows'ta sağ tıkla kopyalama. Kapaklı resim de üçünde (ADR-0010; `ShareCard.kt`, `card.js`, `card.rs`), sohbet uygulamasında denenmedi. `assetlinks.json` `kalkanozgur.github.io` deposunda; gerçek telefonda ve TV'de denenmedi (0.3.0 ile denenebilir). Yeni tasarım fikri "Frekans bırak" uygulanmadı: `research/notes/2026-12-27_share-design.md`
 - `codex/plan` dalı `main`e alındı (devlog 2026-12-27). Dal ve `.claude/worktrees/codex-plan` duruyor, silinmesi kullanıcıya sorulacak
 - TV ana ekranında RadioLet satırı, sessize alma (TV: OK'e uzun bas, Windows: paneldeki hoparlör), Hakkında'da "Hata bildir veya öner" (Google formu kullanıcının hesabında; adres ve soru numaraları `web/app/feedback.js`)
 
 ## Açık sorun / blokaj
 - TV'de kablosuz hata ayıklama kendiliğinden kapanıyor (sebep bilinmiyor); bağlanınca kullanıcının onayıyla `adb tcpip 5555`, TV yeniden başlayana kadar açık kalır
-- Windows `e2e.ps1` son koşu temiz: 83/83 (2026-12-27 23:17). "back returns from search to the panel" önceden bir kez kalmıştı, sebebi kanıtlanmadı; kalırsa öndeki programı yazar. Sürümden önce kalan: 8 saatlik `soak.ps1`
+- Windows `e2e.ps1` son koşu temiz: 85/85 (2026-12-27 23:38). "back returns from search to the panel" önceden bir kez kalmıştı, sebebi kanıtlanmadı; kalırsa öndeki programı yazar. Sürümden önce kalan: 8 saatlik `soak.ps1`
 - `ios` iş akışı 2026-12-26 13:11'de askıya alındı (kullanıcı; GitHub Mac sırasında hata veriyordu). Açmak: `gh workflow enable ios.yml`
 
 ## Açık sorular
@@ -30,8 +30,8 @@ v0.3.0 yayında (Windows, Android, web; 2026-12-27) ve telefonda kurulu; TV'lerd
 
 ## Sıradaki adımlar (sırayla)
 1. **0.3.1, yalnız Android TV:** kod `main`de. Kalan: son imzalı `dev` sürümünü iki TV'ye kur; satır, kart, OK'e uzun basma, QR ve belleği dene; `android/CHANGELOG-tv.md`'ye tarih, onayla `tv-v0.3.1` etiketi, TV'lere bir kez elle kurulum (ADR-0008); indirme sayfası `/tv` o ana kadar 0.3.0 verir
-2. **0.3.1, Android telefon** (ADR-0009, TV'den bağımsız): yayın hazır (`release-android.yml`, `phone-v0.3.1`). Eksikler, beğen/beğenme, kapaklı paylaşım ve tanıtım sayfası kodda. Kapak MusicBrainz + Cover Art Archive'dan gelir (ADR-0011, üç platform). `a20f2d0` telefona kurulacak: kablosuz hata ayıklama kapanmış; sonra bellek ölçülecek. Kalan: bunları gerçek telefonda denemek, Bluetooth kulaklık, `android/CHANGELOG-phone.md`'ye tarih, onayla etiket. Windows ve web sırası: `docs/plan-clients.md`
-3. **"Sevdiğin tarzlar"** (sanatçı yerine; kullanıcı kararı), "Beğenmedim" ve kapaklı paylaşım (ADR-0010) Android telefonda; ilk ikisi web ve Windows'ta da var, kapaklı paylaşım kaldı. Windows'un yeni düğmeleri ve menüsü `e2e.ps1`'de, temiz. Spotify/YouTube girişiyle öneri elendi: Spotify politikası profil çıkarmayı yasaklıyor, kişisel uygulama en çok 5 kişi (2026-12-27'de bakıldı)
+2. **0.3.1, Android telefon** (ADR-0009, TV'den bağımsız): yayın hazır (`release-android.yml`, `phone-v0.3.1`). Eksikler, beğen/beğenme, kapaklı paylaşım ve tanıtım sayfası kodda. Kapak MusicBrainz + Cover Art Archive'dan gelir (ADR-0011, üç platform). `a20f2d0` telefona kurulacak: kablosuz hata ayıklama kapanmış; sonra bellek ölçülecek. Notların tarihi 2026-12-28. Kalan: onayla etiket (kullanıcı bir an önce çıkmasını istiyor), sonra gerçek telefonda deneme ve Bluetooth kulaklık. Windows ve web sırası: `docs/plan-clients.md`
+3. **"Sevdiğin tarzlar"** (sanatçı yerine; kullanıcı kararı), "Beğenmedim" ve kapaklı paylaşım (ADR-0010) Android telefonda, web'de ve Windows'ta. `e2e.ps1` kartla birlikte temiz. Spotify/YouTube girişiyle öneri elendi: Spotify politikası profil çıkarmayı yasaklıyor, kişisel uygulama en çok 5 kişi (2026-12-27'de bakıldı)
 4. Denenmemiş: gerçek TV'de açık tema, Google TV'nin ana ekran kartı; Spotify aktarımı gerçek hesapla. Hata çıkarsa ilgili platformun sürümünde. `main` kendini 0.3.0 sayar, sonraki sürüme kadar deneme kuranlara haber gitmez
 5. iOS: iTunes + iCloud ve Sideloadly kur, `ios` artifact'ındaki IPA'yı yükle (90 günde silinir), çalma/arka plan/kilit ekranını dene. Marka tescili taraması yapılmadı
 

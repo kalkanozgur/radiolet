@@ -28,7 +28,7 @@ Kaldırmak için "Windows ile başlat" ayarını kapat, çık, exe'yi ve `%APPDA
 
 ## Kullanım
 - Tepsi simgesine sol tık: paneli açar (istasyonlar, şarkı, ses, arama ve ayarlar için ⋮).
-- İstasyona ya da oynatıcıdaki veya geçmişteki şarkıya sağ tık: bağlantısını kopyalar. Bağlantı web uygulamasında, uygulama kuruluysa Android'de açılır ve sen onaylamadan bir şey çalmaz.
+- İstasyona ya da oynatıcıdaki veya geçmişteki şarkıya sağ tık: bağlantısını ya da sohbete yapıştırmak için kapaklı, adlı bir resmini bağlantısıyla kopyalar. Bağlantı web uygulamasında, uygulama kuruluysa Android'de açılır ve sen onaylamadan bir şey çalmaz.
 - Simgeye sağ tık: son istasyonu çalar veya durdurur. Kulaklıktaki veya klavyedeki oynat/duraklat tuşu da aynısını yapar.
 - Önceki ve sonraki (panelde, kulaklıkta veya klavyede): listede bir üstteki veya alttaki istasyonu çalar.
 - Simge (yayın kulesi): gri ve soluk dalgalı durdu, yeşil çalıyor, dalgaları dışa yayılan turuncu bağlanıyor, kırmızı ve çarpılı bağlantı yok.

@@ -37,6 +37,7 @@ pub const SONG_DETAILS: Text = [
     "Cover, song and artist facts",
 ];
 pub const COPY_LINK: Text = ["Paylaşım bağlantısını kopyala", "Copy share link"];
+pub const COPY_CARD: Text = ["Kapaklı resmiyle kopyala", "Copy with the cover picture"];
 pub const SEARCH_BUTTON: Text = ["Şarkıyı ara", "Search the song"];
 pub const STATIONS: Text = ["İstasyonlar", "Stations"];
 pub const VOLUME: Text = ["Ses", "Volume"];
@@ -260,8 +261,8 @@ pub const GUIDE_LINES: [(Text, Text); 10] = [
     (
         ["Sağ tıkla, paylaş", "Right click to share"],
         [
-            "İstasyonun veya şarkının bağlantısını kopyalar.",
-            "It copies a link to the station or the song.",
+            "İstasyonun veya şarkının bağlantısını kopyalar, istersen kapaklı bir resimle. Sohbete yapıştır.",
+            "It copies a link to the station or the song, with its cover as a picture if you like. Paste it in a chat.",
         ],
     ),
     (

@@ -1,5 +1,5 @@
 //! Links to a song or a station; the web app and the Android app open them (ADR-0006).
-use crate::{lang, settings};
+use crate::{app, card, history, lang, logos, settings};
 use windows::{
     ApplicationModel::DataTransfer::{Clipboard, DataPackage},
     Foundation::Uri,
@@ -69,18 +69,61 @@ fn copy(text: &str) -> Result<()> {
     Clipboard::Flush()
 }
 
-/// The menu of a right click on a song or a station.
-pub fn offer(hwnd: HWND, at: POINT, kind: Kind, text: &str) {
-    let Some(link) = link(kind, text) else { return };
-    if settings::menu(hwnd, at, &[lang::t(lang::COPY_LINK)], settings::Marks::None).is_some() {
-        // Another program can hold the clipboard; the menu is there to try again.
-        let _ = copy(&link);
+/// The words that go with a card: the song, where it was heard, and the link itself.
+fn caption(kind: Kind, text: &str, station: &str, link: &str) -> String {
+    let text = text.trim();
+    match kind {
+        Kind::Song if escaped(station).is_some() => {
+            format!("🎵 {text}\r\n📻 {}\r\n{link}", station.trim())
+        }
+        Kind::Song => format!("🎵 {text}\r\n{link}"),
+        Kind::Station => format!("📻 {text}\r\n{link}"),
     }
+}
+
+/// The menu of a right click on a song, heard on `station`, or on a station.
+pub fn offer(hwnd: HWND, at: POINT, kind: Kind, text: &str, station: &str) {
+    let Some(link) = link(kind, text) else { return };
+    let names = [lang::COPY_LINK, lang::COPY_CARD].map(lang::t);
+    // Another program can hold the clipboard; the menu is there to try again.
+    let _ = match settings::menu(hwnd, at, &names, settings::Marks::None) {
+        Some(0) => copy(&link),
+        Some(_) => copy_card(hwnd, kind, text, station, &link),
+        None => Ok(()),
+    };
+}
+
+fn copy_card(hwnd: HWND, kind: Kind, text: &str, station: &str, link: &str) -> Result<()> {
+    let logo = app(|a| {
+        let mut all = a.current.iter().chain(&a.stations);
+        all.find(|s| s.name == station).map(|s| logos::path(&s.url))
+    });
+    let (song, cover) = match kind {
+        Kind::Song => (text.trim(), Some(history::cover_of(text))),
+        Kind::Station => ("", None),
+    };
+    let pictures: Vec<_> = cover.into_iter().chain(logo).collect();
+    let words = caption(kind, text, station, link);
+    card::copy(hwnd, song, station, &pictures, &words)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_words_with_a_card_name_the_song_the_station_and_the_link() {
+        let words = |kind, text, station| caption(kind, text, station, "https://x/");
+        assert_eq!(
+            words(Kind::Song, " A - B ", "Radyo"),
+            "🎵 A - B\r\n📻 Radyo\r\nhttps://x/"
+        );
+        assert_eq!(words(Kind::Song, "A - B", ""), "🎵 A - B\r\nhttps://x/");
+        assert_eq!(
+            words(Kind::Station, "Radyo", "Radyo"),
+            "📻 Radyo\r\nhttps://x/"
+        );
+    }
 
     #[test]
     fn links_carry_the_name_and_nothing_that_breaks_them() {

@@ -7,6 +7,7 @@ Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 - Windows: "Yenilikler ve kullanım" sayfası. Metni yenilenince paneli ilk açışında bir kez panelin yerine gelir, sonra Hakkında'da durur. Türkçe ve İngilizce.
 - Web ve Windows: "Sevdiğin tarzlar". 24 tarzdan en çok altısı seçilir (aramada "Sana göre" / "Önerilen" sekmesi veya Ayarlar > Keşif); öneriler onlardan gelir, dinleme kaydı gerekmez.
 - Web ve Windows: listede olmayan bir istasyon çalarken "Beğendim, ekle" ve "Beğenmedim, geç". Beğenilmeyen bir daha önerilmez; Ayarlar > Keşif > Önerilmeyenler geri alır.
+- Web ve Windows: şarkı veya istasyon, Android telefondaki gibi kapaklı bir resim, adlar ve bağlantıyla paylaşılır. Web'de Paylaş penceresinde görünür, gönderilir veya kopyalanır; Windows'ta sağ tık > "Kapaklı resmiyle kopyala", sonra sohbete yapıştırılır.
 - Web ve Windows: şarkının kapağı, tarzı ve yılı artık MusicBrainz ve Cover Art Archive'dan gelir (iTunes ve Deezer yerine). Servis yoğunken kapak birkaç saniye geç gelebilir; bildirim en çok 4 saniye bekler.
 - Düzeltme (Windows): çalan şarkı bulunamayınca başka bir şarkının kapağı ve yılı gösteriliyordu. Artık yalnız sanatçısı ve adı tutan şarkınınki alınır.
 - Windows: paneldeki hoparlör simgesi artık düğme; tıklayınca ses kapanır, tekrar tıklayınca açılır.

@@ -18,7 +18,7 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 | Kumandayla tek tuş: `←` `→` istasyon, OK dur/çal, `↑` menü, `↓` istasyonlar; `←`, `→` ile geçileni geri alır (Windows'ta yok) | ✓ yalnız TV | — | — |
 | Listede olmayan istasyon çalarken "Beğendim, ekle" ana ekranda | ✓ | ✓ | ○ |
 | "Beğenmedim, geç": istasyon bir daha önerilmez, ayarlardan geri alınır | ✓ (TV: yok) | ✓ (TV: yok) | ○ |
-| Paylaşılan şeyin kapaklı resmi, adları ve bağlantısı; kalbe basılı tut (Windows'ta yok) | ✓ [ADR-0010](decisions/ADR-0010-share-card.md) (TV: yok) | ○ yalnız bağlantı | ○ |
+| Paylaşılan şeyin [kapaklı resmi](decisions/ADR-0010-share-card.md), adları ve bağlantısı: sağ tık menüsünden panoya | ✓ Paylaş; kalbe basılı tutunca da (TV: yok) | ✓ Paylaş penceresinde: gönder veya kopyala | ○ |
 | Listeyi dosyaya kaydetme ve dosyadan açma | ✓ (TV: yok) | ✓ | ○ |
 | "Yenilikler ve kullanım" sayfası, sürüm başına bir kez açılır | ✓ | ✓ | ○ |
 | Yazarken arama, tek harfte beklemek | ✓ | ✓ | ○ |

@@ -32,7 +32,7 @@ thread_local! {
     static SHOWN: RefCell<HashMap<String, *mut GpBitmap>> = RefCell::default();
 }
 
-fn path(url: &str) -> PathBuf {
+pub fn path(url: &str) -> PathBuf {
     let mut hash = DefaultHasher::new();
     url.hash(&mut hash);
     stations::dir()
@@ -69,21 +69,26 @@ pub fn fetch_missing(list: Vec<Station>, hwnd: isize) {
     });
 }
 
-/// The file decoded and shrunk to `size` pixels, or null.
-fn load(file: &HSTRING, size: i32) -> *mut GpBitmap {
-    let (mut source, mut small, mut graphics) = (null_mut(), null_mut(), null_mut());
-    let (mut width, mut height) = (0, 0);
-    // SAFETY: the out pointers are locals; every object made here is deleted here but `small`.
-    unsafe {
+fn start() {
+    static STARTED: std::sync::Once = std::sync::Once::new();
+    STARTED.call_once(|| {
         let mut token = 0;
         let input = GdiplusStartupInput {
             GdiplusVersion: 1,
             ..Default::default()
         };
-        static STARTED: std::sync::Once = std::sync::Once::new();
-        STARTED.call_once(|| {
-            GdiplusStartup(&mut token, &input, null_mut());
-        });
+        // SAFETY: the pointers are to locals that outlive the call.
+        unsafe { GdiplusStartup(&mut token, &input, null_mut()) };
+    });
+}
+
+/// The file decoded and shrunk to `size` pixels, or null.
+fn load(file: &HSTRING, size: i32) -> *mut GpBitmap {
+    let (mut source, mut small, mut graphics) = (null_mut(), null_mut(), null_mut());
+    let (mut width, mut height) = (0, 0);
+    start();
+    // SAFETY: the out pointers are locals; every object made here is deleted here but `small`.
+    unsafe {
         if GdipLoadImageFromFile(file, &mut source) != Status(0) {
             return null_mut();
         }
@@ -99,6 +104,32 @@ fn load(file: &HSTRING, size: i32) -> *mut GpBitmap {
         GdipDisposeImage(source);
     }
     small
+}
+
+/// Draws a picture file once, as large as it fits a square of `side` pixels at the DC's corner.
+pub fn draw_whole(dc: HDC, file: &Path, side: i32) -> bool {
+    start();
+    let (mut source, mut graphics) = (null_mut(), null_mut());
+    let (mut width, mut height) = (0, 0);
+    // SAFETY: the out pointers are locals; every object made here is deleted here.
+    unsafe {
+        if GdipLoadImageFromFile(&HSTRING::from(file), &mut source) != Status(0) {
+            return false;
+        }
+        GdipGetImageWidth(source, &mut width);
+        GdipGetImageHeight(source, &mut height);
+        let fits = (1..=MOST_PIXELS).contains(&width) && (1..=MOST_PIXELS).contains(&height);
+        let drawn = fits && GdipCreateFromHDC(dc, &mut graphics) == Status(0);
+        if drawn {
+            let most = width.max(height) as i32;
+            let (w, h) = (width as i32 * side / most, height as i32 * side / most);
+            GdipSetInterpolationMode(graphics, InterpolationModeHighQualityBicubic);
+            GdipDrawImageRectI(graphics, source, (side - w) / 2, (side - h) / 2, w, h);
+            GdipDeleteGraphics(graphics);
+        }
+        GdipDisposeImage(source);
+        drawn
+    }
 }
 
 /// Draws the station's logo into `area`; false when there is none, or none yet.

@@ -61,6 +61,7 @@ const radio = createServer((request, response) => {
     response.writeHead(200, { 'Content-Type': 'audio/wav', 'icy-metaint': '1000' });
     return response.end(Buffer.concat([tone.subarray(0, 1000), Buffer.from([size]), title, Buffer.alloc(size * 16 - title.length)]));
   }
+  if (path === '/cover') return response.writeHead(200, { 'Content-Type': 'image/svg+xml' }).end('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="#c00000"/></svg>');
   opened[path] = (opened[path] ?? 0) + 1;
   response.writeHead(200, { 'Content-Type': 'audio/wav' });
   response.write(Buffer.concat([wav, tone, tone, tone, tone]));
@@ -161,6 +162,7 @@ listeners['Fetch.requestPaused'] = ({ requestId, request }) => {
 };
 for (const domain of ['Page', 'Runtime', 'Log', 'DOM']) await send(`${domain}.enable`);
 await send('Fetch.enable', { patterns: [{ urlPattern: 'https://*' }] });
+await send('Browser.grantPermissions', { permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'] });
 await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: out });
 const { userAgent } = await send('Browser.getVersion');
 await send('Emulation.setUserAgentOverride', { userAgent: userAgent.replace('Headless', ''), acceptLanguage: 'tr-TR' });
@@ -287,6 +289,21 @@ try {
     check('with genre and year', await until(`document.querySelector('#songs small').textContent.includes('Electronic · 1997')`, 10_000), await text('#songs small'));
     check('history fits its page', await fits());
     await shot('history');
+    // The card of a song: the cover, and beside it the words.
+    await run(`{ const all = JSON.parse(localStorage['radiolet.history']); all.at(-1).cover = '${RADIO}cover'; localStorage['radiolet.history'] = JSON.stringify(all); navigator.canShare = () => true; navigator.share = async (what) => { window.shared = what; }; }`);
+    await click('#favorites');
+    await click('#all');
+    await click('#songs .icon', 'paylaş');
+    const middle = `document.querySelector('#share canvas').getContext('2d').getImageData(210, 210, 1, 1).data.join()`;
+    check('the card of a song has its cover', await until(`${middle} === '192,0,0,255'`), await run(middle));
+    await wait(200);
+    await shot('share-song');
+    await click('#share button', 'Cihazda paylaş');
+    const sent = await until(`window.shared && createImageBitmap(shared.files[0]).then((p) => [shared.files[0].type, p.width, p.height, shared.text].join('|'))`);
+    check('and goes out as a picture with the words', new RegExp(`^image/jpeg\\|800\\|420\\|🎵 Sanatçı - Şarkı 2\n📻 Titled\n${site}#song=`).test(sent), sent);
+    await click('#share button', 'Resmi kopyala');
+    check('or to the clipboard', await until(`document.querySelector('#share [role=status]').textContent === 'Resim kopyalandı.'`), await text('#share [role=status]'));
+    await click('#share button', 'Kapat');
     await click('#favorites');
     check('favorites has the liked one', (await run(`document.querySelectorAll('#songs .row').length`)) === 1 && (await text('#songs .row')).includes('Şarkı 1'));
     await shot('favorites');
@@ -339,6 +356,7 @@ try {
     await click('#popup button', 'Paylaş');
     const link = await run(`document.querySelector('#share input[readonly]').value`);
     check('a station gives its link', link === `${site}#station=Yeni%20ad` || link === `${site}#station=Yeni+ad`, link);
+    await wait(300);
     await shot('share');
     await click('#share button', 'Kapat');
     await go(link);
