@@ -5,6 +5,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /** The cases of web/app/suggest.test.mjs. */
 class TasteTest {
@@ -66,10 +67,26 @@ class TasteTest {
         for (priority in 0..3) {
             same(base, Taste(priority, emptyList(), true).shares(base, emptyList(), emptyList(), day, "", emptyList()))
         }
-        val all = Taste(Taste.PREFERENCES, Taste.STYLES, true)
+        val six = Taste.STYLES.takeLast(Taste.MOST_STYLES)
+        val all = Taste(Taste.PREFERENCES, six, true)
         val shares = all.shares(base, emptyList(), listOf(track("A - B")), day, "", emptyList())
         assertEquals("jazz", shares[0].first)
-        assertEquals(Taste.STYLES, all.seeds(shares))
+        assertEquals(six, all.seeds(shares))
+    }
+
+    /** The settings keep one bit for each style, and the names are matched by their place. */
+    @Test
+    fun everyStyleHasItsNameInBothLanguages() {
+        assertTrue(Taste.STYLES.size < 32 && Taste.STYLES.all(Suggest::isMusic))
+        assertEquals("indie rock", Taste.STYLES[0])
+        assertEquals("dream pop", Taste.STYLES[5])
+        for ((folder, jazz) in listOf("values" to "Jazz", "values-tr" to "Caz")) {
+            val text = File("src/main/res/$folder/strings.xml").readText()
+            val names = text.substringAfter("\"style_names\"").substringBefore("</string-array>")
+            val items = Regex("<item>(.*)</item>").findAll(names).map { it.groupValues[1] }.toList()
+            assertEquals(Taste.STYLES.size, items.size)
+            assertEquals(jazz, items[Taste.STYLES.indexOf("jazz")])
+        }
     }
 
     @Test

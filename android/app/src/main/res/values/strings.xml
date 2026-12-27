@@ -135,7 +135,37 @@
     <string name="by_artist">Artist</string>
     <string name="by_style">Style</string>
     <string name="by_preferences">My preferences</string>
-    <string name="styles">Music styles</string>
+    <string name="styles">Styles you love</string>
+    <string name="choose_styles">Choose the styles you love</string>
+    <string name="loved_styles">Styles you love: %1$s</string>
+    <string name="by_styles">From the styles you love</string>
+    <string name="most_styles">Styles at most: %1$d</string>
+    <string-array name="style_names">
+        <item>Indie rock</item>
+        <item>Psychedelic pop</item>
+        <item>Alternative rock</item>
+        <item>Electronic</item>
+        <item>Classic rock</item>
+        <item>Dream pop</item>
+        <item>Pop</item>
+        <item>Rock</item>
+        <item>Metal</item>
+        <item>Jazz</item>
+        <item>Blues</item>
+        <item>Classical</item>
+        <item>Hip hop</item>
+        <item>R&amp;B</item>
+        <item>Soul</item>
+        <item>House</item>
+        <item>Ambient</item>
+        <item>Reggae</item>
+        <item>Latin</item>
+        <item>Folk</item>
+        <item>Oldies</item>
+        <item>Turkish pop</item>
+        <item>Arabesque (Turkish)</item>
+        <item>Turkish folk songs</item>
+    </string-array>
     <string name="no_styles">None</string>
     <string name="boost_favorites">Boost favorite artists</string>
     <string name="reduce_repeats">Reduce repeats</string>

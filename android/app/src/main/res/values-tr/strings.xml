@@ -133,7 +133,37 @@
     <string name="by_artist">Sanatçı</string>
     <string name="by_style">Tarz</string>
     <string name="by_preferences">Tercihlerim</string>
-    <string name="styles">Müzik tarzları</string>
+    <string name="styles">Sevdiğin tarzlar</string>
+    <string name="choose_styles">Sevdiğin tarzları seç</string>
+    <string name="loved_styles">Sevdiğin tarzlar: %1$s</string>
+    <string name="by_styles">Sevdiğin tarzlara göre</string>
+    <string name="most_styles">En çok seçim: %1$d</string>
+    <string-array name="style_names">
+        <item>Indie rock</item>
+        <item>Psikedelik pop</item>
+        <item>Alternatif rock</item>
+        <item>Elektronik</item>
+        <item>Klasik rock</item>
+        <item>Dream pop</item>
+        <item>Pop</item>
+        <item>Rock</item>
+        <item>Metal</item>
+        <item>Caz</item>
+        <item>Blues</item>
+        <item>Klasik müzik</item>
+        <item>Hip hop</item>
+        <item>R&amp;B</item>
+        <item>Soul</item>
+        <item>House</item>
+        <item>Ambient</item>
+        <item>Reggae</item>
+        <item>Latin</item>
+        <item>Folk</item>
+        <item>Eski şarkılar</item>
+        <item>Türkçe pop</item>
+        <item>Arabesk</item>
+        <item>Türkü</item>
+    </string-array>
     <string name="no_styles">Seçilmedi</string>
     <string name="boost_favorites">Favori sanatçıları öne çıkar</string>
     <string name="reduce_repeats">Tekrarı azalt</string>

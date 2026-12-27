@@ -106,6 +106,19 @@ if wait_for 'Radio Bergamo' 25; then
     see 'text="US"'
     picture 5-home
     adb shell input keyevent DEL DEL DEL DEL DEL DEL
+    # The styles picked by hand choose the suggestions without a record of the listening.
+    tap 'Choose the styles you love'
+    tap 'text="Blues"'
+    picture 6-styles
+    tap 'text="Save"'
+    see 'Styles you love: Blues'
+    see 'From the styles you love'
+    see 'Match: blues'
+    gone 'Turn on'
+    picture 6-loved
+    tap 'Styles you love: Blues'
+    tap 'text="Blues"'
+    tap 'text="Save"'
     tap 'Turn on'
     see 'From your stations: '
     picture 6-suggested

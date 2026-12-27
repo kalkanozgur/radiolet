@@ -47,7 +47,7 @@ class Taste(val priority: Int, val styles: List<String>, val boostFavorites: Boo
 
     /** The genres to ask the directory for; what favorites add never pushes out a chosen one. */
     fun seeds(shares: Shares) =
-        (chosen + shares.map { it.first }).distinct().take(if (byHand) STYLES.size else 3)
+        (chosen + shares.map { it.first }).distinct().take(if (byHand) MOST_STYLES else 3)
 
     companion object {
         const val SMART = 0
@@ -55,9 +55,18 @@ class Taste(val priority: Int, val styles: List<String>, val boostFavorites: Boo
         const val STYLE = 2
         const val PREFERENCES = 3
 
-        /** As the station directory spells them. */
-        val STYLES =
-            listOf("indie rock", "psychedelic pop", "alternative rock", "electronic", "classic rock", "dream pop")
+        /**
+         * As the station directory spells them, each with stations there. The settings keep places in
+         * here, so new ones go to the end; the names shown are style_names, in the same order.
+         */
+        val STYLES = listOf(
+            "indie rock", "psychedelic pop", "alternative rock", "electronic", "classic rock", "dream pop",
+            "pop", "rock", "metal", "jazz", "blues", "classical", "hip hop", "rnb", "soul", "house",
+            "ambient", "reggae", "latin", "folk", "oldies", "turkish pop", "arabesk", "türkü",
+        )
+
+        /** Each one is a question to the directory. */
+        const val MOST_STYLES = 6
 
         private val GENRE = Regex("[\\p{L}\\d &./+-]{1,32}")
 

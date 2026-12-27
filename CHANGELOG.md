@@ -2,6 +2,7 @@
 Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 
 ## [Unreleased]
+- Android telefon: "Sevdiğin tarzlar". Arama sayfasının Önerilen sekmesinde 24 tarzdan en çok altısı seçilir (caz, türkü, arabesk, metal…); öneriler ve Keşfet onlara göre gelir, dinleme kaydını açmak gerekmez. Önce 6 tarz vardı ve yalnız ayarlardaydı.
 - Windows: paneldeki hoparlör simgesi artık düğme; tıklayınca ses kapanır, tekrar tıklayınca açılır.
 - Hakkında'da "Hata bildir veya öner": geri bildirim formunu tarayıcıda açar; platform, sürüm ve Android'de cihaz modeli yazılı gelir. Göndermek kişiye kalır, uygulama kendisi bir şey göndermez.
 
