@@ -9,7 +9,7 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 |---|---|---|---|
 | Next önceliği ve tür tercihleri | ✓ Ayarlar > Keşif | ✓ Akıllı, Sanatçı, Tarz ve Tercihlerim | ○ |
 | "Sevdiğin tarzlar": 24 tarz, en çok altısı, öneri sekmesinden seçim, dinleme kaydı gerekmez | ✓ (TV: yalnız ayarlardan) | ✓ | ○ |
-| Sağ tık (veya menü tuşu) istasyonun ve şarkının [paylaşım bağlantısını](decisions/ADR-0007-share-links-on-devices.md) kopyalar; gelen bağlantıyı açmaz | ◐ Paylaş menüsü; gelen bağlantı uygulamada açılır (TV: yalnız açar) | ✓ Kopyalar, paylaşır ve açar | ○ |
+| Sağ tık (veya menü tuşu) istasyonun ve şarkının [paylaşım bağlantısını](decisions/ADR-0007-share-links-on-devices.md) kopyalar; gelen bağlantıyı tarayıcı [uygulamaya verir](decisions/ADR-0012-links-open-the-app.md), sorup açar | ◐ Paylaş menüsü; gelen bağlantı uygulamada açılır (TV: yalnız açar) | ✓ Kopyalar, paylaşır, uygulamaya verir, yoksa kendi açar | ○ |
 | Favorilerden özel Spotify listesi | ◐ Favorileri web uygulamasına aktarır (TV: yok) | ✓ [Kurulum ve test](spotify.md) (TV: yok) | ○ |
 | Yerel sanatçı ve tür profili | ✓ | ✓ [Keşif kuralları](discovery.md) | ○ |
 | Tek aramada istasyon, tür ve sanatçı | ✓ Enter ile; aynı ayarla kapanır | ✓ Enter ile otomatik keşif, ülke filtresi korunur; iTunes ve MusicBrainz "Kapak, şarkı ve sanatçı bilgisi" ayarıyla kapanır | ○ |

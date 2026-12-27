@@ -342,11 +342,15 @@ fn set_start_with_windows(on: bool) -> bool {
     let Ok(exe) = std::env::current_exe() else {
         return false;
     };
-    let line = HSTRING::from(format!("\"{}\"", exe.display()));
-    let size = (line.len() as u32 + 1) * 2;
-    let data = Some(line.as_ptr() as *const _);
-    // SAFETY: `line` outlives the call and `size` covers its characters and closing zero.
-    unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, RUN_KEY, APP, REG_SZ.0, data, size) }.is_ok()
+    write_text(RUN_KEY, APP, &format!("\"{}\"", exe.display()).into())
+}
+
+/// A value of the user's part of the registry.
+pub fn write_text(key: PCWSTR, name: PCWSTR, text: &HSTRING) -> bool {
+    let size = (text.len() as u32 + 1) * 2;
+    let data = Some(text.as_ptr() as *const _);
+    // SAFETY: `text` outlives the call and `size` covers its characters and closing zero.
+    unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, key, name, REG_SZ.0, data, size) }.is_ok()
 }
 
 pub fn open_web(url: &str) {

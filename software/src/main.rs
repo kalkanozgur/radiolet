@@ -7,6 +7,7 @@ mod explore;
 mod history;
 mod icon;
 mod lang;
+mod link;
 mod logos;
 mod marquee;
 mod net;
@@ -71,6 +72,7 @@ const WM_LOGOS: u32 = WM_APP + 8;
 /// The playing station sends no song names at all.
 const WM_NO_SONG: u32 = WM_APP + 9;
 const WM_DISCOVERED: u32 = WM_APP + 10;
+const WM_LINK: u32 = WM_APP + 11;
 
 const TIMER_WATCHDOG: usize = 1;
 const TIMER_BLINK: usize = 2;
@@ -696,6 +698,8 @@ extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
             _ => {}
         },
         WM_COMMAND => command(wp.0 & 0xffff),
+        WM_COPYDATA => return LRESULT(link::receive(hwnd, lp) as isize),
+        WM_LINK => link::greet(),
         WM_TIMER if wp.0 == TIMER_UPDATE => {
             // SAFETY: our own timer; from the first check on, once a day.
             unsafe { SetTimer(Some(hwnd), TIMER_UPDATE, 24 * 60 * 60 * 1000, None) };
@@ -867,6 +871,9 @@ fn run() -> Result<()> {
         let settings = Settings::load();
         let mutex = CreateMutexW(None, false, &HSTRING::from(mutex))?;
         if GetLastError() == ERROR_ALREADY_EXISTS {
+            if let Some(link) = link::given() {
+                link::hand_over(&link);
+            }
             return Ok(());
         }
         popup::identify();
@@ -907,6 +914,7 @@ fn run() -> Result<()> {
         let options = settings::create(instance)?;
         let history = history::create(instance)?;
         popup::register();
+        link::register();
         let player = start_player(volume, hwnd.0 as isize)?;
         let current = stations.iter().find(|s| s.url == last).cloned();
         APP_STATE.set(Some(App {
@@ -943,6 +951,9 @@ fn run() -> Result<()> {
         app(|a| a.tell_windows());
         if app(|a| a.settings.autoplay) || std::env::args().any(|a| a == "--play") {
             command(CMD_TOGGLE);
+        }
+        if let Some(link) = link::given() {
+            link::greet_later(hwnd, link);
         }
         SetTimer(Some(hwnd), TIMER_WATCHDOG, 5000, None);
         SetTimer(Some(hwnd), TIMER_UPDATE, 60_000, None);

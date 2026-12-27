@@ -3,7 +3,7 @@ import { exportFavorites } from './spotify-ui.js';
 import { load as loadCore } from './core.js';
 import { setLanguage, t } from './i18n.js';
 import { drawCard } from './card.js';
-import { caption, heard as addHeard, searchWords, shareLink, sharedFavorites, sharedItem, toggled } from './logic.js';
+import { appLink, caption, heard as addHeard, searchWords, shareLink, sharedFavorites, sharedItem, toggled } from './logic.js';
 import { COVERS, directory, discoverStations, findFacts } from './net.js';
 import { createPlayer } from './player.js';
 import { best, chosenStyles, DEFAULT_INFO, KEPT_DAYS, ENOUGH_MINUTES, favoriteVotes, info, liked, MOST_STYLES, nextPick, priorityProfile, profile, record, seeds, STYLES, today } from './suggest.js';
@@ -819,7 +819,14 @@ async function preview({ kind, text }) {
   const action = song ? !tv && t('Şarkıyı ara') + ' · ' + SERVICES[settings.service][0] :
     local.length === 1 ? t('Çal') : t('İstasyon ara');
   const label = song ? t('Paylaşılan şarkı · {}', text) : t('Paylaşılan istasyon · {}', text);
-  if (await ask(label, [t('Kapat'), action].filter(Boolean)) !== action) return;
+  const { platform } = navigator.userAgentData ?? {}; // Chromium's alone; others show an error where the app is missing
+  const inApp = new URLSearchParams(location.search).get('web') === '1' ? '' : appLink(platform, kind, text);
+  // Windows asks for the app and stays silent without it; Android wants a press.
+  if (inApp && platform === 'Windows') location.href = inApp;
+  const press = inApp && platform === 'Android' && t('Uygulamada aç');
+  const answer = await ask(label, [t('Kapat'), press, action].filter(Boolean));
+  if (press && answer === press) location.href = inApp;
+  if (answer !== action) return;
   if (song) look(text);
   else if (local.length === 1) play(local[0]);
   else {

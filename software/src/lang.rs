@@ -37,6 +37,18 @@ pub const SONG_DETAILS: Text = [
     "Cover, song and artist facts",
 ];
 pub const COPY_LINK: Text = ["Paylaşım bağlantısını kopyala", "Copy share link"];
+pub const SHARED_SONG: Text = [
+    "Paylaşılan şarkı: {}\n\nŞarkıyı arayayım mı?",
+    "Shared song: {}\n\nSearch for the song?",
+];
+pub const SHARED_STATION: Text = [
+    "Paylaşılan istasyon: {}\n\nÇalayım mı?",
+    "Shared station: {}\n\nPlay it?",
+];
+pub const SHARED_UNKNOWN: Text = [
+    "Paylaşılan istasyon: {}\n\nListende yok, arayayım mı?",
+    "Shared station: {}\n\nIt is not in your list. Search for it?",
+];
 pub const COPY_CARD: Text = ["Kapaklı resmiyle kopyala", "Copy with the cover picture"];
 pub const SEARCH_BUTTON: Text = ["Şarkıyı ara", "Search the song"];
 pub const STATIONS: Text = ["İstasyonlar", "Stations"];
