@@ -25,6 +25,8 @@
     <string name="tv_search">Ara</string>
     <string name="tv_discover">Keşfet</string>
     <string name="tv_sleep">Uyku</string>
+    <string name="tv_no_song">Şu an şarkı adı yok.</string>
+    <string name="tv_not_playing">Önce bir istasyon çal.</string>
     <string name="tv_empty">Liste boş. Geri’ye, sonra ↑ ve Ara’ya bas.</string>
     <string name="play">Çal</string>
     <string name="stop">Durdur</string>
