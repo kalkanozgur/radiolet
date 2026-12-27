@@ -418,6 +418,7 @@ try {
     await run(`navigator.share = async ({ url }) => { window.shared = url; }`);
     await click('#share-version');
     check('About shares the version', (await run('window.shared')).endsWith(`/releases/tag/v${await text('#version')}`), await run('window.shared'));
+    check('About leads to the form', /\/feedback#web\/\d+\.\d+\.\d+$/.test(await run('document.getElementById("feedback").href')), await run('document.getElementById("feedback").href'));
     await click('#about .back');
     check('back from About to the settings', (await run('location.hash')) === '#settings' && (await focused()) === 'open-about', await focused());
     await click('.option', 'Dil');

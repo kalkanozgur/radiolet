@@ -131,6 +131,7 @@ pub const DELETED: Text = ["Silindi. Kaydet geri ekler.", "Deleted. Save restore
 
 // Settings and about.
 pub const ABOUT: Text = ["Hakkında", "About"];
+pub const FEEDBACK: Text = ["Hata bildir veya öner", "Report or suggest"];
 pub const ABOUT_NEW: Text = ["Hakkında: {} çıktı", "About: {} is out"];
 pub const QUIT: Text = ["Çıkış", "Quit"];
 pub const START_WITH_WINDOWS: Text = ["Windows ile başlat", "Start with Windows"];

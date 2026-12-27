@@ -1007,6 +1007,7 @@ $('menu').onclick = () => open('settings');
 $('open-about').onclick = () => open('about');
 $('share-version').hidden = tv;
 $('share-version').onclick = shareVersion;
+$('feedback').href = `feedback#${tv ? 'tv' : 'web'}/${$('version').textContent}`;
 document.addEventListener('fullscreenchange', renderSettings);
 $('sleep').onclick = sleepMenu;
 $('share-current').onclick = () => share(player.state.song, current()?.name);

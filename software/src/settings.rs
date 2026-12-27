@@ -79,7 +79,16 @@ fn services() -> [&'static str; MENU.len() + 1] {
     std::array::from_fn(|i| MENU.get(i).map_or_else(|| t(lang::OFF), |s| SERVICES[*s].0))
 }
 /// Below the version and its link, which are rows of their own.
-const ABOUT: [(Text, &str, &str); 3] = [
+const ABOUT: [(Text, &str, &str); 4] = [
+    // Opens the form for faults and ideas and fills the version in.
+    (
+        lang::FEEDBACK,
+        "",
+        concat!(
+            "https://kalkanozgur.github.io/radiolet/feedback#windows/",
+            env!("CARGO_PKG_VERSION")
+        ),
+    ),
     (lang::LICENSE, "MIT", ""),
     (
         lang::SOURCE,
