@@ -6,6 +6,7 @@ Etiket `tv-vX.Y.Z` (ADR-0008). 0.3.0 ve öncesi: kökteki `CHANGELOG.md`.
 - `↓` istasyonları dört sütunda açar, çalan istasyondan başlar; OK dinletir, Geri hiçbir şeyi değiştirmeden çalana döner.
 - `↑` menüyü açar: Favori, Ara, Keşfet, Geçmiş, Uyku, Düzenle, Ayarlar. Listede olmayan istasyonda Listeye ekle.
 - `→` ile yanlışlıkla geçilen istasyondan `←` ile geri dönülür, Akıllı Next açıkken de.
+- TV'nin ana ekranında RadioLet satırı: Önceki, Çal / Durdur, Sonraki ve istasyonların. Uygulamayı açmadan, uygulama kapalıyken de çalışır. İlk açılıştan sonra en alta gelir; yukarı taşımak veya gizlemek TV'nin "Ana ekranınızı özelleştirme" bölümünden. Google TV'de görünmeyebilir.
 - Menüdeki düğmelerin yeri sabit: o an işe yaramayan (şarkı adı yokken Favori, radyo dururken Uyku) soluk durur, basılınca nedenini söyler.
 - Düzeltme: radyo arka planda çalarken TV'nin ana ekranındaki kartta "Aç" ve "Durdur" çalışmıyordu.
 - TV'nin artık kendi sürümleri var; uygulama yalnız onları önerir. 0.3.0 ve öncesi bu sürümü kendisi göremez: `radiolet-tv.apk` bir kez elle kurulur, istasyonlar ve favoriler kalır.

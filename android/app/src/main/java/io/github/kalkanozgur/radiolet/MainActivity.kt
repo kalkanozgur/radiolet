@@ -373,6 +373,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         connection?.let(MediaController::releaseFuture)
         connection = null
         controller = null
+        if (remote && Build.VERSION.SDK_INT >= 26) HomeRow.refresh(this)
         super.onStop()
     }
 

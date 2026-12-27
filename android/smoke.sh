@@ -80,6 +80,10 @@ expect SearchActivity
 key BACK; key BACK
 expect MainActivity
 
+# Leaving the app writes its row on the home screen: three buttons and the stations.
+key HOME; sleep 8
+adb logcat -d -s Radiolet | grep -E 'home row: [0-9]{2} cards' || { echo "expected the home row"; failed=1; }
+
 # Android 9 cannot hold a key from here, so the long press is a touch on the first station.
 adb shell am force-stop "$app"
 launch "$screen"

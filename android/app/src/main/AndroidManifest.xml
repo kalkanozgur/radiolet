@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
+    <!-- For the app's own row on the home screen of Android TV; granted without a question. -->
+    <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
+
     <!-- The home screens of televisions (Android TV, Google TV): Media3 lets their card stop the radio only when it can see them. -->
     <queries>
         <package android:name="com.google.android.tvrecommendations" />
@@ -76,6 +79,21 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"
             android:label="@string/about" />
+
+        <!-- The row on the home screen of Android TV. The permission is one that only such a home screen has. -->
+        <activity
+            android:name=".RowActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:permission="com.android.providers.tv.permission.ACCESS_ALL_EPG_DATA"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+
+        <provider
+            android:name=".RowPictures"
+            android:authorities="${applicationId}.row"
+            android:exported="true"
+            android:permission="com.android.providers.tv.permission.ACCESS_ALL_EPG_DATA" />
 
         <!-- Open to the system, headsets and remotes; it plays only stations from the list. -->
         <service
