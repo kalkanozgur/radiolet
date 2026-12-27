@@ -74,10 +74,27 @@ fun taggedStations(tag: String, country: String?): List<Found> {
     return found(SEARCH + "40&tagExact=true&tag=" + encode(tag) + where)
 }
 
+private val AT_HOME =
+    Regex("^(10|127|192\\.168|169\\.254|172\\.(1[6-9]|2\\d|3[01]))\\.|\\.(local|lan|home|internal)$")
+
+/**
+ * Whether the directory may be asked about a stream by its address: not when that has a password or
+ * a key in it, nor when it leads into a home network. The same rule as in net.rs and net.js.
+ * shortcut: a key inside the path looks like any other path, ask by name alone if that matters.
+ */
+fun mayAsk(url: String): Boolean {
+    val host = url.split('/').getOrElse(2) { "" }.substringBefore(':').lowercase(Locale.ROOT)
+    return '.' in host && !AT_HOME.containsMatchIn(host) && url.none { it in "?#@" }
+}
+
+/** The directory's entries for a station's address; none for an address that stays here. */
+private fun byAddress(station: Station) =
+    if (mayAsk(station.url)) DIRECTORY + "byurl?url=" + encode(station.url) else null
+
 /** What the directory knows of a station of the list: by its address, or else by its name. */
 fun describeStation(station: Station, country: String): Info? {
     fun best(all: List<Found>) = (all.firstOrNull { it.info.tags.isNotEmpty() } ?: all.firstOrNull())?.info
-    return best(found(DIRECTORY + "byurl?url=" + encode(station.url)))
+    return byAddress(station)?.let { best(found(it)) }
         ?: best(
             found(SEARCH + "40&name=" + encode(station.name) + inCountry(country))
                 .filter { it.station.name.equals(station.name, true) },
@@ -114,7 +131,7 @@ fun logoAddress(station: Station): String? {
         return (0 until answer.length()).map { answer.getJSONObject(it).optString("favicon") }
             .firstOrNull { it.startsWith("http://") || it.startsWith("https://") }
     }
-    return first(DIRECTORY + "byurl?url=" + encode(station.url))
+    return byAddress(station)?.let(::first)
         ?: first(SEARCH + "10&nameExact=true&name=" + encode(station.name))
 }
 

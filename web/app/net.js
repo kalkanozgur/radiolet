@@ -7,6 +7,18 @@ const SEARCH = `${DIRECTORY}search?hidebroken=true&order=clickcount&reverse=true
 const e = encodeURIComponent;
 const TAG_LIMIT = 40;
 
+const AT_HOME = /^(10|127|192\.168|169\.254|172\.(1[6-9]|2\d|3[01]))\.|\.(local|lan|home|internal)$/;
+
+/**
+ * Whether the directory may be asked about a stream by its address: not when that has a password or
+ * a key in it, nor when it leads into a home network. The same rule as in net.rs and Net.kt.
+ * shortcut: a key inside the path looks like any other path, ask by name alone if that matters.
+ */
+export function mayAsk(url) {
+  const host = (url.split('/')[2] ?? '').split(':')[0].toLowerCase();
+  return host.includes('.') && !AT_HOME.test(host) && !/[?#@]/.test(url);
+}
+
 async function json(url, signal = AbortSignal.timeout(10_000)) {
   const answer = await fetch(url, { signal });
   if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
@@ -40,12 +52,14 @@ export function directory(clean) {
       found(`${SEARCH}${TAG_LIMIT}&tagExact=true&tag=${e(tag)}${country === null ? '&language=english' : within(country)}`, signal),
     async describe(station, country, signal) {
       const pick = (all) => (all.find((f) => f.info.tags.length) ?? all[0])?.info;
-      return pick(await found(`${DIRECTORY}byurl?url=${e(station.url)}`, signal)) ?? pick(await found(byName(station, 40) + within(country), signal)) ?? null;
+      const listed = mayAsk(station.url) ? pick(await found(`${DIRECTORY}byurl?url=${e(station.url)}`, signal)) : null;
+      return listed ?? pick(await found(byName(station, 40) + within(country), signal)) ?? null;
     },
     /** The station's logo address, by its stream address or else its exact name; '' for none. */
     async logo(station) {
       const first = async (url) => (await json(url)).map((s) => s.favicon).find((f) => f?.startsWith('https://'));
-      return (await first(`${DIRECTORY}byurl?url=${e(station.url)}`)) ?? (await first(byName(station, 10))) ?? '';
+      const listed = mayAsk(station.url) ? await first(`${DIRECTORY}byurl?url=${e(station.url)}`) : null;
+      return listed ?? (await first(byName(station, 10))) ?? '';
     },
   };
 }
