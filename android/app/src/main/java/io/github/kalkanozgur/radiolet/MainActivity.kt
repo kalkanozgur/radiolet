@@ -1,5 +1,6 @@
 package io.github.kalkanozgur.radiolet
 
+import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
@@ -281,6 +282,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
      * The arrows work the radio itself: left and right change the station, up opens the menu and down
      * the stations. Only in those two do they move a focus. A held key counts once, but for walking the stations.
      */
+    @SuppressLint("GestureBackNavigation") // Where Back is no key any more, showPart() has registered for it.
     private fun remoteKey(event: KeyEvent): Boolean {
         val down = event.action == KeyEvent.ACTION_DOWN
         val pressed = down && event.repeatCount == 0

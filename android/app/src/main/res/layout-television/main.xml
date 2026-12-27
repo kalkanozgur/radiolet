@@ -1,19 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- What is on fills the television: there the arrows work the radio itself (MainActivity.remoteKey).
-     The menu and the stations only come when asked for, so no button is ever behind the list. -->
+     The menu and the stations only come when asked for, so no button is ever behind the list.
+     Code asks for the ids that the phone lacks only where the resource "remote" is true, which is here. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:layout_marginLeft="@dimen/edge_x"
     android:layout_marginTop="@dimen/edge_y"
     android:layout_marginRight="@dimen/edge_x"
     android:layout_marginBottom="@dimen/edge_y"
-    android:orientation="vertical">
+    android:orientation="vertical"
+    tools:ignore="InconsistentLayout">
 
+    <!-- The antenna changes with the state, so it cannot be a drawable of the name. -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="40dp"
-        android:gravity="center_vertical">
+        android:gravity="center_vertical"
+        tools:ignore="UseCompoundDrawables">
 
         <ImageView
             android:id="@+id/antenna"
@@ -75,10 +80,9 @@
 
                 <LinearLayout
                     android:id="@+id/now"
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="32dp"
-                    android:layout_weight="1"
                     android:focusable="false"
                     android:orientation="vertical">
 
