@@ -1,5 +1,5 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-27 15:36 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-27 16:08 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
 v0.3.0 yayında (Windows, Android, web; 2026-12-27) ve telefonda kurulu; TV'ler 0.2.2 ya da deneme sürümünde, uygulama içinden güncellenecek. Üç platform aynı görünümde (`docs/parity.md`). Web: https://kalkanozgur.github.io/radiolet/ (`main`e giren `web/` değişikliği kendiliğinden yayımlanır).
@@ -8,18 +8,16 @@ v0.3.0 yayında (Windows, Android, web; 2026-12-27) ve telefonda kurulu; TV'ler 
 - Keşfet, Akıllı Next, dört öncelik ve Enter ile tür/sanatçı araması Android (`Taste.kt`, `Explore.kt`) ve Windows'ta (`taste.rs`, `explore.rs`, `discover.rs`). TV'de denenmedi. Spotify listesi: Android telefon ve Windows favorileri web uygulamasına aktarır (`docs/spotify.md`)
 - Paylaşım üç platformda (ADR-0007): Android "Paylaş" ve bağlantıyı uygulamada açma, Windows'ta sağ tıkla kopyalama. `assetlinks.json` `kalkanozgur.github.io` deposunda; gerçek telefonda ve TV'de denenmedi (0.3.0 ile denenebilir). Yeni tasarım fikri "Frekans bırak" uygulanmadı: `research/notes/2026-12-27_share-design.md`
 - `codex/plan` dalı `main`e alındı (yalnız web): Keşfet, Akıllı Next, dört öncelik, sanatçı/tür araması, Spotify listesi, paylaşım. Anlatım: `docs/discovery.md`, `docs/spotify.md`, ADR-0006; düzeltilenler ve denenenler devlog 2026-12-27'de. Dal ve `.claude/worktrees/codex-plan` duruyor, silinmesi kullanıcıya sorulacak
-- Tema: siyah görünüm Windows ve web'de "AMOLED" oldu, Koyu/Sistem yine gri; Android'de koyu siyah kalır (kullanıcı istedi)
-- Android (#51, #52): aramada `+` sayfayı açık tutar, süzgeç, bekleme, ♪, öneri izni, ayarlar sayfası, geçmişte kapak, YouTube yedeği, 15 sn takılma denetimi. CI telefon ve TV emülatöründe gezer (`phone.sh`, `smoke.sh`); gerçek telefonda denenmedi
 
 ## Açık sorun / blokaj
 - TV'de kablosuz hata ayıklama kendiliğinden kapanıyor (sebep bilinmiyor)
 - `ios` iş akışı 2026-12-26 13:11'de askıya alındı (kullanıcı; GitHub Mac sırasında hata veriyordu). Açmak: `gh workflow enable ios.yml`
 
 ## Açık sorular
+- Spotify listesi aktarımı: politika Spotify'ı başka servisin yayınıyla birleştirmeyi yasaklıyor; özellik buna takılabilir, yaygınlaşmadan karar verilecek
 - iOS kurulumu: karar Sideloadly (ücretsiz, arkadaşın kendi Apple kimliği, 7 günde bir yenileme); ilk eşleştirme kabloyla, sonrası aynı Wi-Fi. TestFlight (99 USD/yıl) seçilmedi. Arkadaş aynı Wi-Fi'da değilse uygulama 7 gün sonra açılmaz; Sideloadly Apple parolası ister (ayrı Apple kimliği önerildi)
 
 ## Yapılacaklar
-- Spotify aktarımını gerçek hesapla dene (Client ID kullanıcıda; hesaba sormadan yazma).
 - Web: gerçek TV, telefon ve Chrome'da dene: kumanda tuşları, arka plan kartı, medya tuşu, bildirim düğmeleri, kurulum, paylaşım paneli. Spotify eşleştirmesinde birden çok sanatçı ve remaster desteğini değerlendir
 - iOS kalanları: `release.yml`'e `radiolet.ipa` (dikkat: macOS runner sırası yayını bekletebilir), uygulama ikonu
 - Android: M21'de imzalı sürüm; kullanıcının 3 istasyonu yeniden eklenecek (yedek: `~\radiolet-signing\phone-backup-2026-12-25`); gözle: geçmiş yenilenmesi, kartta logo, Spotify araması; bellek (telefon, TV)
@@ -30,9 +28,11 @@ v0.3.0 yayında (Windows, Android, web; 2026-12-27) ve telefonda kurulu; TV'ler 
 - Uzun süre ölçümünü yinele (`soak.ps1`; önceki koşuda radyo yalnız 1 sa 46 dk çalmıştı)
 
 ## Sıradaki adımlar (sırayla)
-1. 0.3.0 geri bildirimi: hatalar 0.3.1 ile. Yayında denenmemiş olanlar: gerçek TV'de sanatçı araması, geçmiş/favoriler, paylaşım bağlantısı, temalar, bellek; Spotify aktarımı gerçek hesapla. Kayıtlı deneme sürümü `dev` sayfasında; `main` de kendini 0.3.0 sayar, sonraki sürüme kadar deneme kuranlara haber gitmez
-2. Paylaşım bağlantısını gerçek telefonda dene; eski TV'yi (`MiTV-AYFR0`) uygulama içinden güncelle, sonra arkadaşlara gönder; marka tescili taraması (yapılmadı)
-3. iOS (0.3.0'dan sonra): web sürümü iTunes + iCloud ve Sideloadly kur (bu PC'de yok), `ios` iş akışı artifact'ındaki IPA'yı yükle (90 günde silinir; Actions > `ios` > Run workflow), çalma/arka plan/şarkı adı/kilit ekranını dene
+1. **0.3.1, yalnız Android TV:** çalan radyo ana ekran olur (← → istasyon, OK dur/çal, ↑ menü, ↓ rehber). Etiket `tv-v0.3.1`, dosya `radiolet-tv.apk`; TV'lere bir kez elle kurulur (ADR-0008)
+2. **Telefon, Windows ve web** sürümleri ayrı ayrı ele alınır; her birinin kendi numarası ve notları olur (ADR-0008)
+3. **Sonraki özellik, "Sevdiğin sanatçılar":** girişsiz; 3-10 sanatçı, türleri Keşfet ve Akıllı Next'e girer; TV'de hazır listeden seçilir. Spotify/YouTube girişiyle öneri elendi: Spotify politikası profil çıkarmayı yasaklıyor, kişisel uygulama en çok 5 kişi (2026-12-27'de bakıldı)
+4. Denenmemiş: TV'de açık tema ve bellek; Spotify aktarımı gerçek hesapla. Hata çıkarsa ilgili platformun sürümünde. `main` kendini 0.3.0 sayar, sonraki sürüme kadar deneme kuranlara haber gitmez
+5. iOS: iTunes + iCloud ve Sideloadly kur, `ios` artifact'ındaki IPA'yı yükle (90 günde silinir), çalma/arka plan/kilit ekranını dene. Marka tescili taraması yapılmadı
 
 ## Dokunma
 - `docs/rules/` (kopya; kaynağı ai-skill deposunda)
