@@ -623,6 +623,8 @@ fn command(cmd: usize) {
         }
         settings::CMD_NEXT if app(|a| a.settings.smart_next) => discover::start(true),
         settings::CMD_NEXT | settings::CMD_PREVIOUS => step(cmd),
+        // Suggestions are switched on where they show.
+        CMD_DISCOVER if !app(|a| a.settings.suggest) => search::open_suggestions(),
         CMD_DISCOVER => discover::start(false),
         settings::CMD_MUTE => {
             app(|a| a.mute(!a.muted));

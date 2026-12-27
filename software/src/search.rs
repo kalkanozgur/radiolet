@@ -81,6 +81,13 @@ pub fn open() {
     }
 }
 
+/// With the box empty and the first tab chosen, which is where suggestions are.
+pub fn open_suggestions() {
+    POPULAR.set(false);
+    panel::set_text(control(app(|a| a.search), ID_QUERY), "");
+    open();
+}
+
 fn set_status(hwnd: HWND, text: &str) {
     panel::set_text(control(hwnd, ID_STATUS), text);
 }

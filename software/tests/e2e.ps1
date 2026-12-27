@@ -121,14 +121,15 @@ try {
   Check 'back returns from search to the panel' ($was -and -not [U]::IsWindowVisible($search) -and [U]::IsWindowVisible($panel))
   $got = Copied-Link $panel 30; Check 'a station gives its link' ($got -eq 'https://kalkanozgur.github.io/radiolet/#station=Radyo%20Sputnik') $got
 
-  # The list is news only, so what is suggested from it is news too.
+  # What the directory suggests may be music, but it is heard at 1 % only.
   $options = [U]::Find($app.Id, 'RadioletSettings'); $rows = [U]::GetDlgItem($options, 50); $settings = "$Out\appdata\radiolet\settings.txt"
   function Row($row) { [void][U]::SendMessage($rows, 0x186, [IntPtr]$row, [NullString]::Value); Command $options 1; Start-Sleep -Milliseconds 400 }
   function Current { @(Get-Content "$Out\appdata\radiolet\state.txt")[1] }
   function Discovered($id) { $before = Current; Command $main $id; foreach ($i in 1..32) { Start-Sleep -Milliseconds 500; if ((Current) -ne $before) { break } }; $now = Current; if ($now -ne $before -and -not (Select-String -Path $list -SimpleMatch $now -Quiet)) { $now } }
-  $got = Discovered 23; Check 'the compass plays a station that is not in the list' $got "$got, $(Status)"; Screenshot $panel panel-discovered
+  Command $main 23; Start-Sleep -Milliseconds 600; Check 'without suggestions the compass opens the page that offers them' ([U]::IsWindowVisible([U]::GetDlgItem($search, 26))); Command $search 2; Start-Sleep -Milliseconds 500
   Command $main 15; Start-Sleep -Milliseconds 500; Row 14; $got = (Get-Content $settings) -match '^(smart_next|suggestions)='; Check 'Smart Next turns the listening history on' ("$got" -eq 'suggestions=1 smart_next=1') "$got"; Screenshot $options settings-discovery
-  Command $options 2; Start-Sleep -Milliseconds 500; $got = Discovered 17; Check 'next goes on to another suggestion' $got "$got, $(Status)"; Screenshot $panel panel-smart
+  Command $options 2; Start-Sleep -Milliseconds 500; $got = Discovered 23; Check 'the compass plays a station that is not in the list' $got "$got, $(Status)"; Screenshot $panel panel-discovered
+  $got = Discovered 17; Check 'next goes on to another suggestion' $got "$got, $(Status)"; Screenshot $panel panel-smart
   Command $main 15; Start-Sleep -Milliseconds 500; Row 11; $got = (Get-Content $settings) -match '^(smart_next|suggestions)='; Check 'without the history Smart Next is off' ("$got" -eq 'suggestions=0 smart_next=0') "$got"
   Command $options 2; Start-Sleep -Milliseconds 400; Command $main 11; Start-Sleep -Milliseconds 300; [void][U]::SendMessage($text, 0xC, [IntPtr]0, 'haber'); Command $search 1; Start-Sleep 5
   Check 'Enter looks for the genre too' ([U]::Text([U]::GetDlgItem($search, 23)) -match 'tıkla') ([U]::Text([U]::GetDlgItem($search, 23))); Screenshot $search search-genre
