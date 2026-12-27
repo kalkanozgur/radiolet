@@ -21,6 +21,7 @@ const ID_BACK: usize = 2; // IDCANCEL, so Esc triggers it
 const ID_CLEAR: usize = 61;
 const ID_ALL: usize = 63;
 const ID_LIKED: usize = 64;
+const ID_SPOTIFY: usize = 65;
 pub const ID_LIST: usize = 60;
 pub const ID_STATUS: usize = 62;
 const KEPT: usize = 200;
@@ -252,6 +253,7 @@ fn fill(hwnd: HWND) {
     LIKED.set(liked.iter().map(|h| h.song.clone()).collect());
     let mut all = if favorites { liked } else { read(path()) };
     all.reverse();
+    let exportable = favorites && !all.is_empty();
     let status = if !favorites && !app(|a| a.settings.history) {
         lang::HISTORY_OFF
     } else if all.is_empty() && favorites {
@@ -268,10 +270,10 @@ fn fill(hwnd: HWND) {
         .collect();
     SHOWN.set(all);
     panel::set_rows(control(hwnd, ID_LIST), &labels);
-    // SAFETY: shows or hides our own button; clearing the history leaves the favorites alone.
-    unsafe {
-        let show = if favorites { SW_HIDE } else { SW_SHOWNA };
-        let _ = ShowWindow(control(hwnd, ID_CLEAR), show);
+    // Clearing the history leaves the favorites alone.
+    for (id, on) in [(ID_CLEAR, !favorites), (ID_SPOTIFY, exportable)] {
+        // SAFETY: shows or hides our own button.
+        let _ = unsafe { ShowWindow(control(hwnd, id), if on { SW_SHOWNA } else { SW_HIDE }) };
     }
     for tab in [ID_ALL, ID_LIKED] {
         panel::repaint(control(hwnd, tab), None);
@@ -293,6 +295,7 @@ pub fn relabel(hwnd: HWND) {
         (ID_LIST, lang::HISTORY),
         (ID_ALL, lang::ALL_SONGS),
         (ID_LIKED, lang::FAVORITES),
+        (ID_SPOTIFY, lang::TO_SPOTIFY),
     ] {
         panel::set_text(control(hwnd, id), lang::t(text));
     }
@@ -366,6 +369,7 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
             let on = FAVORITES.get() == (item.CtlID as usize == ID_LIKED);
             panel::draw_button(item, "", true, panel::Look::Choice(on));
         }
+        ID_SPOTIFY => panel::draw_button(item, "\u{E8A7}", true, panel::Look::Pill),
         _ => panel::draw_button(item, "\u{E72B}", false, panel::Look::Plain),
     }
 }
@@ -400,6 +404,12 @@ extern "system" fn history_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
                 ID_CLEAR if code == BN_CLICKED => {
                     forget();
                     fill(hwnd);
+                }
+                ID_SPOTIFY if code == BN_CLICKED => {
+                    let link = SHOWN.with_borrow(|all| {
+                        share::favorites_link(all.iter().map(|h| h.song.as_str()))
+                    });
+                    settings::open_web(&link);
                 }
                 ID_BACK if code == BN_CLICKED => panel::open(),
                 _ => {}
@@ -470,6 +480,13 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 ID_LIKED,
                 panel::BUTTON,
                 [162, 50, 308, 78],
+            ),
+            (
+                w!("BUTTON"),
+                w!(""),
+                ID_SPOTIFY,
+                panel::BUTTON,
+                [150, 8, 308, 40],
             ),
         ],
     )?;

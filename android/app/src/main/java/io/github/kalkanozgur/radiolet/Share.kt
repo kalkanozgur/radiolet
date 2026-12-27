@@ -24,6 +24,10 @@ object Share {
         return "$PAGE#${if (item.isSong) SONG else STATION}=${URLEncoder.encode(item.text.trim(), "UTF-8")}"
     }
 
+    /** The web app makes the Spotify playlist; names it would refuse stay here. */
+    fun favoritesLink(songs: List<String>) = "$PAGE?web=1#favorites=" +
+        URLEncoder.encode(songs.filter(::valid).joinToString("\n") { it.trim() }, "UTF-8")
+
     /** Any app can send an address here, so nothing in it is trusted. */
     private fun isOurs(address: String) = address.substringBefore('#').substringBefore('?') == PAGE
 

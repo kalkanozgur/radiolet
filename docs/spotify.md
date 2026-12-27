@@ -6,6 +6,13 @@
 2. Redirect URI alanına web uygulamasındaki adresi birebir kaydet. Yerel örnek `http://127.0.0.1:18741/spotify-callback.html`. [Spotify dönüş kuralları](https://developer.spotify.com/personal/documentation/web-api/concepts/redirect_uri) gereği localhost kullanma. Yayında HTTPS gerekir. Sunucu erişim günlüklerinde sorgu parametrelerini kaydetme.
 3. Aynı kökenden Radiolet’i aç. Geçmiş → Favoriler → Spotify yolundan yalnızca Client ID gir. Başarılı bağlantıdan sonra tarayıcıda saklanır. Client Secret kullanılmaz.
 
+## Android telefon ve Windows
+
+Geçmiş → Favoriler → Spotify, `https://kalkanozgur.github.io/radiolet/?web=1#favorites=…` adresini tarayıcıda açar; bağlanma, eşleştirme ve onay yukarıdaki web sayfasındadır. Bunun için Redirect URI olarak `https://kalkanozgur.github.io/radiolet/spotify-callback.html` da kayıtlı olmalı.
+
+- Favori adları adresin # bölümündedir, sunucuya gitmez. Web uygulaması onları okuyunca adresten siler, kendi favorilerine eklemez. Tarayıcı geçmişinde kalabilirler.
+- Satır başına bir şarkı, en yeni başta (`sharedFavorites`). Windows bağlantıyı 29.000 karakterde keser, yaklaşık 500 şarkı.
+
 ## Veri ve onay
 
 - Bağlan ve eşleştir ayrı pencerede [PKCE](https://developer.spotify.com/personal/documentation/web-api/concepts/authorization-code-pkce-flow) ile yalnızca playlist-modify-private ister. Erişim belirteci bellektedir. Pencereyi kapatınca sonraki aktarımda tekrar bağlan.

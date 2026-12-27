@@ -40,6 +40,8 @@
     <string name="all_songs">All</string>
     <string name="favorites">Favorites</string>
     <string name="clear_history">Delete</string>
+    <string name="spotify" translatable="false">Spotify</string>
+    <string name="to_spotify">Copy to Spotify</string>
     <string name="no_songs">No songs yet.</string>
     <string name="no_favorites">No favorites yet.</string>
     <string name="history_off">Song history is off.</string>

@@ -31,6 +31,9 @@ class HistoryActivity : Screen() {
             History.clear(this)
             fill()
         }
+        findViewById<View>(R.id.spotify).setOnClickListener {
+            Settings.openBrowser(this, Share.favoritesLink(shown.map { it.song }))
+        }
         val list = findViewById<ListView>(R.id.list)
         list.emptyView = findViewById(R.id.empty)
         list.adapter = rows
@@ -81,7 +84,11 @@ class HistoryActivity : Screen() {
         findViewById<View>(R.id.all).isActivated = !favorites
         findViewById<View>(R.id.favorites).isActivated = favorites
         // Clearing the history leaves the favorites alone.
-        findViewById<View>(R.id.clear).visibility = if (favorites) View.INVISIBLE else View.VISIBLE
+        // The playlist needs typing, which a remote cannot do.
+        val spotify = favorites && kept.isNotEmpty() && !resources.getBoolean(R.bool.remote)
+        findViewById<View>(R.id.spotify).visibility = if (spotify) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.clear).visibility =
+            if (spotify) View.GONE else if (favorites) View.INVISIBLE else View.VISIBLE
         findViewById<TextView>(R.id.empty).setText(
             when {
                 favorites -> R.string.no_favorites

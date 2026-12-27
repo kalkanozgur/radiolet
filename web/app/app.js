@@ -2,7 +2,7 @@
 import { exportFavorites } from './spotify-ui.js';
 import { load as loadCore } from './core.js';
 import { setLanguage, t } from './i18n.js';
-import { heard as addHeard, searchWords, shareLink, sharedItem, toggled } from './logic.js';
+import { heard as addHeard, searchWords, shareLink, sharedFavorites, sharedItem, toggled } from './logic.js';
 import { directory, discoverStations, facts } from './net.js';
 import { createPlayer } from './player.js';
 import { best, DEFAULT_INFO, KEPT_DAYS, ENOUGH_MINUTES, favoriteVotes, info, liked, nextPick, priorityProfile, profile, record, seeds, STYLES, today } from './suggest.js';
@@ -730,6 +730,10 @@ function share(song, station) {
   dialog.showModal();
 }
 
+function toSpotify(songs) {
+  exportFavorites($('playlist'), songs, read('spotifyClientId', ''), (id) => write('spotifyClientId', id));
+}
+
 async function preview({ kind, text }) {
   const song = kind === 'song';
   const local = song ? [] : stations().filter((s) => s.name === text);
@@ -782,7 +786,12 @@ function route(event) {
     searching.abort();
     showPlayer();
     if (opener?.isConnected) opener.focus();
-    if (/^#(station|song)=/.test(location.hash)) {
+    if (location.hash.startsWith('#favorites=')) {
+      const songs = sharedFavorites(location.hash);
+      history.replaceState(null, '', location.pathname + location.search);
+      if (!songs.length) toast(t('Geçersiz paylaşım bağlantısı.'));
+      else if (!document.querySelector('dialog[open]')) toSpotify(songs.map((song) => ({ song })));
+    } else if (/^#(station|song)=/.test(location.hash)) {
       const item = sharedItem(location.hash);
       history.replaceState(null, '', location.pathname + location.search);
       if (!item) toast(t('Geçersiz paylaşım bağlantısı.'));
@@ -1014,8 +1023,7 @@ $('all').onclick = () => {
   favorites = false;
   renderSongs();
 };
-$('spotify-export').onclick = () => exportFavorites($('playlist'), read('favorites', []).toReversed(),
-  read('spotifyClientId', ''), (id) => write('spotifyClientId', id));
+$('spotify-export').onclick = () => toSpotify(read('favorites', []).toReversed());
 $('favorites').onclick = () => {
   favorites = true;
   renderSongs();

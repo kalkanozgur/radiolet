@@ -300,7 +300,7 @@ fn set_start_with_windows(on: bool) -> bool {
     unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, RUN_KEY, APP, REG_SZ.0, data, size) }.is_ok()
 }
 
-fn open_web(url: &str) {
+pub fn open_web(url: &str) {
     // SAFETY: the string outlives the call; callers pass https addresses of our own.
     unsafe {
         ShellExecuteW(

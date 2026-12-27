@@ -82,3 +82,10 @@ export function sharedItem(hash) {
   const [kind, text] = params.entries().next().value;
   return params.size === 1 && validTitle(text) ? { kind, text: text.trim() } : null;
 }
+
+/** The songs the Windows or Android app hands over for the playlist, one a line. */
+export function sharedFavorites(hash) {
+  const params = new URLSearchParams(hash.slice(1));
+  const songs = (params.get('favorites') ?? '').split('\n').filter(Boolean);
+  return params.size === 1 && songs.every(validTitle) ? songs : [];
+}

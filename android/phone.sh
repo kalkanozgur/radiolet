@@ -174,6 +174,9 @@ picture 10-playing
 tap 'content-desc="Geçmiş"'
 sleep 2
 picture 11-history
+tap 'text="Favoriler"'
+if wait_for 'Henüz favori yok' 2; then gone 'text="Spotify"'; else see 'text="Spotify"'; fi
+picture 12-favorites
 
 adb logcat -d -b crash > "$out/crash.txt"
 if grep -A 20 "Process: $app" "$out/crash.txt"; then exit 1; fi

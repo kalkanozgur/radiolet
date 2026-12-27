@@ -16,7 +16,7 @@ pub enum Kind {
 }
 
 /// None for a name the other side would refuse; the same rule as `validTitle` of the web app.
-fn link(kind: Kind, text: &str) -> Option<String> {
+fn escaped(text: &str) -> Option<String> {
     let text = text.trim();
     let hidden = |c: char| {
         c.is_control()
@@ -25,12 +25,32 @@ fn link(kind: Kind, text: &str) -> Option<String> {
     if text.is_empty() || text.encode_utf16().count() > 512 || text.contains(hidden) {
         return None;
     }
+    let text = Uri::EscapeComponent(&HSTRING::from(text)).ok()?;
+    Some(text.to_string_lossy())
+}
+
+fn link(kind: Kind, text: &str) -> Option<String> {
     let kind = match kind {
         Kind::Song => "song",
         Kind::Station => "station",
     };
-    let text = Uri::EscapeComponent(&HSTRING::from(text)).ok()?;
-    Some(format!("{PAGE}#{kind}={}", text.to_string_lossy()))
+    Some(format!("{PAGE}#{kind}={}", escaped(text)?))
+}
+
+/// The web app makes the Spotify playlist of these songs, the newest first.
+pub fn favorites_link<'a>(songs: impl Iterator<Item = &'a str>) -> String {
+    let mut link = format!("{PAGE}?web=1#favorites=");
+    for (i, song) in songs.filter_map(escaped).enumerate() {
+        // shortcut: some 500 songs; Windows was seen to pass on 30 000 characters, send in parts if more are wanted.
+        if link.len() + song.len() > 29_000 {
+            break;
+        }
+        if i > 0 {
+            link += "%0A";
+        }
+        link += &song;
+    }
+    link
 }
 
 fn copy(text: &str) -> Result<()> {
@@ -64,6 +84,12 @@ mod tests {
             link(Kind::Song, "A&B - 100% #1+?").as_deref(),
             Some("https://kalkanozgur.github.io/radiolet/#song=A%26B%20-%20100%25%20%231%2B%3F")
         );
+        let songs = ["A&B - Ç+1", "a\u{202e}b", " C - D "];
+        assert_eq!(
+            favorites_link(songs.into_iter()),
+            "https://kalkanozgur.github.io/radiolet/?web=1#favorites=A%26B%20-%20%C3%87%2B1%0AC%20-%20D"
+        );
+        assert!(favorites_link(std::iter::repeat_n("Ç", 9000)).len() <= 29_003);
         for bad in ["", "  ", "a\nb", "a\u{202e}b", &"a".repeat(513)] {
             assert_eq!(link(Kind::Song, bad), None);
         }
