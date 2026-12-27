@@ -1,5 +1,5 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-27 21:10 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-27 21:17 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
 v0.3.0 yayında (Windows, Android, web; 2026-12-27) ve telefonda kurulu; TV'lerde imzalı deneme sürümü var (salon f10798a, mutfak b003d77; ikisi de MiTV-AYFR0). Üç platform aynı görünümde (`docs/parity.md`). Web: https://kalkanozgur.github.io/radiolet/ (`main`e giren `web/` değişikliği kendiliğinden yayımlanır).
@@ -12,7 +12,7 @@ v0.3.0 yayında (Windows, Android, web; 2026-12-27) ve telefonda kurulu; TV'lerd
 
 ## Açık sorun / blokaj
 - TV'de kablosuz hata ayıklama kendiliğinden kapanıyor (sebep bilinmiyor); bağlanınca kullanıcının onayıyla `adb tcpip 5555`, TV yeniden başlayana kadar açık kalır
-- Windows `e2e.ps1` tamamı 72/72 (2026-12-27 19:49). "back returns from search to the panel" önceden bir kez kalmıştı, sebebi kanıtlanmadı; kalırsa öndeki programı yazar. Sürümden önce bir temiz koşu daha
+- Windows `e2e.ps1` arka arkaya iki kez temiz: 74/74 ve 76/76 (2026-12-27 21:16). "back returns from search to the panel" önceden bir kez kalmıştı, sebebi kanıtlanmadı; kalırsa öndeki programı yazar. Sürümden önce kalan: 8 saatlik `soak.ps1`
 - `ios` iş akışı 2026-12-26 13:11'de askıya alındı (kullanıcı; GitHub Mac sırasında hata veriyordu). Açmak: `gh workflow enable ios.yml`
 
 ## Açık sorular
@@ -31,7 +31,7 @@ v0.3.0 yayında (Windows, Android, web; 2026-12-27) ve telefonda kurulu; TV'lerd
 ## Sıradaki adımlar (sırayla)
 1. **0.3.1, yalnız Android TV:** kod `main`de. Kalan: son imzalı `dev` sürümünü iki TV'ye kur; satır, kart, OK'e uzun basma, QR ve belleği dene; `android/CHANGELOG-tv.md`'ye tarih, onayla `tv-v0.3.1` etiketi, TV'lere bir kez elle kurulum (ADR-0008); indirme sayfası `/tv` o ana kadar 0.3.0 verir
 2. **0.3.1, Android telefon** (ADR-0009, TV'den bağımsız): yayın hazır (`release-android.yml`, `phone-v0.3.1`). Eksikler, beğen/beğenme, kapaklı paylaşım ve tanıtım sayfası kodda. Kalan: bunları gerçek telefonda denemek, Bluetooth kulaklık, `android/CHANGELOG-phone.md`'ye tarih, onayla etiket. Windows ve web sırası: `docs/plan-clients.md`
-3. **"Sevdiğin tarzlar"** (sanatçı yerine; kullanıcı kararı), "Beğenmedim" ve kapaklı paylaşım (ADR-0010) Android telefonda; web ve Windows'a kaldı. Windows'un tanıtım sayfası ekranda görülmedi, `e2e.ps1` onunla koşmadı. Spotify/YouTube girişiyle öneri elendi: Spotify politikası profil çıkarmayı yasaklıyor, kişisel uygulama en çok 5 kişi (2026-12-27'de bakıldı)
+3. **"Sevdiğin tarzlar"** (sanatçı yerine; kullanıcı kararı), "Beğenmedim" ve kapaklı paylaşım (ADR-0010) Android telefonda; web ve Windows'a kaldı. Windows'un tanıtım sayfası `e2e.ps1`'de. Spotify/YouTube girişiyle öneri elendi: Spotify politikası profil çıkarmayı yasaklıyor, kişisel uygulama en çok 5 kişi (2026-12-27'de bakıldı)
 4. Denenmemiş: gerçek TV'de açık tema, Google TV'nin ana ekran kartı; Spotify aktarımı gerçek hesapla. Hata çıkarsa ilgili platformun sürümünde. `main` kendini 0.3.0 sayar, sonraki sürüme kadar deneme kuranlara haber gitmez
 5. iOS: iTunes + iCloud ve Sideloadly kur, `ios` artifact'ındaki IPA'yı yükle (90 günde silinir), çalma/arka plan/kilit ekranını dene. Marka tescili taraması yapılmadı
 

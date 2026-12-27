@@ -172,6 +172,7 @@ try {
   Command $main 13; Check 'quits cleanly' ($app.WaitForExit(4000) -and $app.ExitCode -eq 0)
 
   Set-Content $list ("Drop | http://127.0.0.1:18099/drop`nLive | http://127.0.0.1:18099/live`nDead | http://127.0.0.1:1/x`n" + (1..12 | ForEach-Object { "Uzun listede çok uzun adlı istasyon $_ | http://127.0.0.1:1/$_`n" }) + "Titled | http://127.0.0.1:18099/titled`n")
+  $file = "$Out\appdata\radiolet\settings.txt"; Set-Content $file ((Get-Content $file) -replace 'guide=1', 'guide=0')
   $app = Start-Process $Exe -PassThru; Start-Sleep 1; $main = [U]::Find($app.Id, 'Radiolet')
   Command $main 1000; Start-Sleep 20
   Command $main 1001; $peak = Peak 5; Command $main 10; Start-Sleep 3
@@ -181,6 +182,9 @@ try {
   Check 'stop closes the stream' (@($lines -match 'open /live').Count -eq @($lines -match 'close /live').Count)
   Check 'silent after stop' ((Peak 1) -eq 0)
   $panel = [U]::Find($app.Id, 'RadioletPanel'); $rows = [U]::GetDlgItem($panel, 30)
+  $options = [U]::Find($app.Id, 'RadioletSettings')
+  Tray 0x202; Check 'new texts of the guide come in the place of the panel' ([U]::IsWindowVisible($options) -and -not [U]::IsWindowVisible($panel)); Screenshot $options guide-once
+  Command $options 2; Start-Sleep -Milliseconds 400; Check 'and its arrow leads to the panel' ([U]::IsWindowVisible($panel) -and -not [U]::IsWindowVisible($options)); Command $panel 2; Start-Sleep -Milliseconds 500
   Tray 0x202; Check 'left click opens the panel' ([U]::IsWindowVisible($panel)) "status: $(Status)"
   Check 'panel lists stations' ([int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value) -eq 16)
   Tray 0x205; Start-Sleep 2; Check 'right click plays the last station' ((Status) -eq 'Çalıyor: Live') (Status); Screenshot $panel panel-playing
