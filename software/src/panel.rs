@@ -42,7 +42,6 @@ const CARD: [i32; 4] = [0, 308, WIDTH, 372];
 const TILE: [i32; 4] = [12, 316, 60, 364];
 /// Title and artist; a click there looks the song up.
 pub const SONG_AREA: [i32; 4] = [70, 312, 268, 350];
-const SPEAKER: [i32; 4] = [12, 380, 40, 408];
 pub const LOGO_SIZE: i32 = 28;
 const LOGO: [i32; 4] = [12, 10, 12 + LOGO_SIZE, 10 + LOGO_SIZE];
 const NAME: [i32; 4] = [46, 6, 146, 42];
@@ -465,7 +464,7 @@ pub fn refresh(panel: HWND) {
     };
     if window_text(control(panel, ID_PERCENT)) != percent {
         set_text(control(panel, ID_PERCENT), &percent);
-        repaint(panel, Some(&rect(SPEAKER)));
+        repaint(control(panel, settings::CMD_MUTE), None);
     }
     let bar = control(panel, ID_VOLUME);
     if send(bar, TBM_GETPOS, 0, 0) != volume as isize {
@@ -1031,6 +1030,11 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
         CMD_SEARCH => draw_button(item, "\u{E721}", true, Look::Pill),
         CMD_EDIT => draw_button(item, "\u{E70F}", false, Look::Plain),
         CMD_SETTINGS => draw_button(item, "\u{E713}", false, Look::Plain),
+        settings::CMD_MUTE => {
+            let muted = app(|a| a.muted || a.volume == 0);
+            let speaker = if muted { "\u{E74F}" } else { "\u{E767}" };
+            draw_button(item, speaker, false, Look::Plain)
+        }
         CMD_HISTORY => draw_button(item, "\u{E81C}", false, Look::Circle { main: false }),
         CMD_SONG => draw_tile(item),
         CMD_LIKE => {
@@ -1210,7 +1214,6 @@ pub fn paint(hwnd: HWND, rest: impl FnOnce(HDC)) {
 
 fn paint_panel(dc: HDC) {
     let (theme, fonts) = (THEME.get(), FONTS.get());
-    let icon = fonts.icon;
     let logo = app(|a| a.logos[a.icon_index()]);
     let r = rect(LOGO);
     // SAFETY: `dc` is valid for this paint message; the icon lives as long as the program.
@@ -1228,9 +1231,6 @@ fn paint_panel(dc: HDC) {
         };
         fill(dc, &line, theme.accent);
     }
-    let muted = app(|a| a.muted || a.volume == 0);
-    let speaker = if muted { "\u{E74F}" } else { "\u{E767}" };
-    text(dc, speaker, rect(SPEAKER), icon, theme.text, DT_CENTER);
 }
 
 /// The row of a list at a point of the screen, or -1.
@@ -1407,6 +1407,7 @@ extern "system" fn panel_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
                 | CMD_LIKE
                 | settings::CMD_NEXT
                 | settings::CMD_PREVIOUS
+                | settings::CMD_MUTE
                 | CMD_HISTORY
                 | CMD_DISCOVER
                     if code == BN_CLICKED =>
@@ -1431,7 +1432,7 @@ extern "system" fn panel_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
             app(|a| a.set_volume(volume, done));
             set_text(control(hwnd, ID_PERCENT), &format!("%{volume}"));
             repaint(bar, None);
-            repaint(hwnd, Some(&rect(SPEAKER)));
+            repaint(control(hwnd, settings::CMD_MUTE), None);
         }
         WM_NOTIFY => {
             // SAFETY: every WM_NOTIFY starts with an NMHDR, and NM_CUSTOMDRAW from a trackbar
@@ -1632,6 +1633,13 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
             (w!("STATIC"), w!(""), ID_STATE, LABEL, [70, 350, 268, 368]),
             (w!("BUTTON"), w!(""), CMD_LIKE, BUTTON, [274, 324, 306, 356]),
             (
+                w!("BUTTON"),
+                w!(""),
+                settings::CMD_MUTE,
+                BUTTON,
+                [10, 380, 40, 408],
+            ),
+            (
                 w!("msctls_trackbar32"),
                 w!(""),
                 ID_VOLUME,
@@ -1707,6 +1715,7 @@ pub fn relabel(panel: HWND) {
         (CMD_EDIT, lang::EDIT_LIST),
         (CMD_SETTINGS, lang::SETTINGS),
         (ID_LIST, lang::STATIONS),
+        (settings::CMD_MUTE, lang::MUTE),
         (ID_VOLUME, lang::VOLUME),
         (settings::CMD_PREVIOUS, lang::PREVIOUS),
         (CMD_DISCOVER, lang::DISCOVER),

@@ -15,7 +15,7 @@
     <string name="delete_question">Delete %1$s?</string>
     <string name="more">%1$s: options</string>
     <string name="remote_hint">OK: listen  ·  hold OK: edit  ·  Back: what is on</string>
-    <string name="tv_menu">↑  Menu</string>
+    <string name="tv_menu">↑  Menu  ·  hold OK: mute</string>
     <string name="tv_stations">↓  Stations</string>
     <string name="tv_open">OK: open  ·  ↓: close</string>
     <string name="tv_previous">←  Previous</string>
@@ -32,6 +32,8 @@
     <string name="play">Play</string>
     <string name="play_or_stop">Play or stop</string>
     <string name="stop">Stop</string>
+    <string name="muted">Muted</string>
+    <string name="unmute">Unmute</string>
     <string name="stopped">Stopped</string>
     <string name="playing">Playing</string>
     <string name="sleep">Sleep timer</string>

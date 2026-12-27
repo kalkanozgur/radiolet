@@ -102,6 +102,15 @@ adb exec-out uiautomator dump /dev/tty | grep -F 'Shared station · Radyo Eksen'
 key BACK
 expect MainActivity
 
+# Holding OK mutes. Again a touch, and last, because the first key after a touch is lost.
+key MEDIA_PLAY; sleep 5
+at=$(adb exec-out uiautomator dump /dev/tty | sed -n 's/.*id\/toggle"[^>]*bounds="\[\([0-9]*\),\([0-9]*\)\].*/\1 \2/p')
+# shellcheck disable=SC2086 # two numbers
+set -- $at
+adb shell input swipe $(($1 + 60)) $(($2 + 60)) $(($1 + 60)) $(($2 + 60)) 1000
+picture 8-muted
+adb exec-out uiautomator dump /dev/tty | grep -F 'Muted' > /dev/null || { echo 'not muted'; failed=1; }
+
 # The emulator's own TV apps crash too, so only this app counts.
 adb logcat -d -b crash > "$out/crash.txt"
 if grep -A 20 "Process: $app" "$out/crash.txt"; then exit 1; fi
