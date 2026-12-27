@@ -90,6 +90,11 @@
     <string name="by_address">Add by stream address</string>
     <string name="open_on">Open on %1$s</string>
     <string name="copy_song">Copy the song name</string>
+    <string name="share">Share</string>
+    <string name="close">Close</string>
+    <string name="shared_song">Shared song · %1$s</string>
+    <string name="shared_station">Shared station · %1$s</string>
+    <string name="bad_link">Invalid share link.</string>
     <string name="theme">Theme</string>
     <string name="theme_system">System</string>
     <string name="theme_dark">Dark</string>

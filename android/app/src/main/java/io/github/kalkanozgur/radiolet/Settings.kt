@@ -128,8 +128,17 @@ object Settings {
         if (!open(context, address)) Toast.makeText(context, R.string.no_browser, Toast.LENGTH_LONG).show()
     }
 
-    private fun open(context: Context, address: String) = try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address)))
+    /** Past this app, which would open its own links. */
+    fun openBrowser(context: Context, address: String) {
+        val browser = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER)
+        val view = Intent(Intent.ACTION_VIEW, Uri.parse(address)).apply { selector = browser }
+        if (!open(context, view)) Toast.makeText(context, R.string.no_browser, Toast.LENGTH_LONG).show()
+    }
+
+    private fun open(context: Context, address: String) = open(context, Intent(Intent.ACTION_VIEW, Uri.parse(address)))
+
+    private fun open(context: Context, intent: Intent) = try {
+        context.startActivity(intent)
         true
     } catch (_: ActivityNotFoundException) {
         false

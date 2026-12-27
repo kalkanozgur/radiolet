@@ -33,6 +33,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
+            <!-- Shared songs and stations; only this one address, so that Spotify still returns to the web app. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="kalkanozgur.github.io"
+                    android:path="/radiolet/"
+                    android:scheme="https" />
+            </intent-filter>
         </activity>
 
         <activity

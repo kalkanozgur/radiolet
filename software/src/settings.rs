@@ -512,11 +512,12 @@ fn choose(hwnd: HWND, row: usize, names: &[&str], current: usize) -> Option<usiz
     unsafe {
         let _ = ClientToScreen(list, &mut at);
     }
-    menu(hwnd, at, names, current)
+    menu(hwnd, at, names, Some(current))
 }
 
-/// A menu with its top right corner at `at`.
-fn menu(hwnd: HWND, at: POINT, names: &[&str], current: usize) -> Option<usize> {
+/// A menu at `at`: a choice with its top right corner there and the current one marked, or, with
+/// nothing to mark, one of actions beside the mouse.
+pub fn menu(hwnd: HWND, at: POINT, names: &[&str], current: Option<usize>) -> Option<usize> {
     // SAFETY: the menu is destroyed before returning; the names outlive their calls.
     let picked = unsafe {
         let menu = CreatePopupMenu().ok()?;
@@ -524,8 +525,11 @@ fn menu(hwnd: HWND, at: POINT, names: &[&str], current: usize) -> Option<usize> 
             let _ = AppendMenuW(menu, MF_STRING, i + 1, &HSTRING::from(*name));
         }
         let last = names.len() as u32;
-        let _ = CheckMenuRadioItem(menu, 1, last, current as u32 + 1, MF_BYCOMMAND.0);
-        let flags = TPM_RETURNCMD | TPM_RIGHTALIGN | TPM_NONOTIFY;
+        let mut flags = TPM_RETURNCMD | TPM_NONOTIFY;
+        if let Some(current) = current {
+            let _ = CheckMenuRadioItem(menu, 1, last, current as u32 + 1, MF_BYCOMMAND.0);
+            flags |= TPM_RIGHTALIGN;
+        }
         let picked = TrackPopupMenu(menu, flags, at.x, at.y, None, hwnd, None);
         let _ = DestroyMenu(menu);
         picked.0

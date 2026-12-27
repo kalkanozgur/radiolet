@@ -16,7 +16,7 @@ Türkçe: [README.tr.md](README.tr.md)
 
 Android (phone or TV, Android 6 or later): download `radiolet.apk` from the same release and open it; Android asks you to allow installs from that source. The app offers newer releases by itself (also Settings > "i" > "Check for updates").
 
-On the phone the song on air sits above the play buttons: tap its name to open it on the service chosen in the settings (Spotify at first), hold it to copy the name, tap the heart to keep it in the favorites. The settings offer a dark (black, for AMOLED), light or system theme, and Turkish, English or the device's language.
+On the phone the song on air sits above the play buttons: tap its name to open it on the service chosen in the settings (Spotify at first), hold it to copy the name or share a link, tap the heart to keep it in the favorites. The settings offer a dark (black, for AMOLED), light or system theme, and Turkish, English or the device's language.
 
 Dev builds: the [`dev` pre-release](https://github.com/kalkanozgur/radiolet/releases/tag/dev) is rebuilt from `main` after every merge; the apps never offer it as an update. Each pull request gets its own build, `radiolet-pr<number>-<author>`, under Artifacts on its `ci` run (its APK is debug-signed, so uninstall the released app first).
 
@@ -24,7 +24,8 @@ The interface is in Turkish. To remove it, turn off "Windows ile başlat", quit,
 
 ## Usage
 - Left-click the tray icon: open the panel (stations, song, volume, search, and ⋮ for settings).
-- Right-click: play or stop the last station. The play/pause button of a headset or keyboard does the same.
+- Right-click a station, or a song in the player or the history, to copy a link to it. The link opens in the web app, or in the Android app where that is installed, and plays nothing before you say so.
+- Right-click the icon: play or stop the last station. The play/pause button of a headset or keyboard does the same.
 - Previous and next, in the panel or on a headset or keyboard: play the station above or below in the list.
 - Icon (a radio tower): grey with faint waves is stopped, green is playing, orange with the sound spreading outward is connecting, red with a cross is no connection.
 - Search uses [radio-browser.info](https://www.radio-browser.info). Results come while you type; with an empty box there are two tabs, suggestions for you and the most played stations of your country. A click listens to a station, the plus at its right adds it (keyboard: Enter listens, `+` or Insert adds). Each row shows the country code, genres and bit rate; they are kept in `%APPDATA%\radiolet\info.txt`. A station you have listened to also says whether it sends song names (a ♪ at its right), kept in `songs.txt` there.
@@ -41,9 +42,9 @@ The interface is in Turkish. To remove it, turn off "Windows ile başlat", quit,
 - The clock button beside next opens the history: station and song, the last 200, kept only on this computer in `%APPDATA%\radiolet\history.txt`. A song is listed once, where it was last heard. Click a song to look it up; the bin clears it, and turning the history off in the settings deletes it.
 
 ## Web app
-`web/` is the same radio as an installable page, with no server and no packages: the station list code is the Windows app's, compiled to WebAssembly. Not published yet; run it with `sh web/build.sh` (needs `rustup target add wasm32-unknown-unknown`) and `python -m http.server --directory web/app`.
+`web/` is the same radio as an installable page, with no server and no packages: the station list code is the Windows app's, compiled to WebAssembly. It is at **<https://kalkanozgur.github.io/radiolet/>**. To run your own copy: `sh web/build.sh` (needs `rustup target add wasm32-unknown-unknown`) and `python -m http.server --directory web/app`.
 
-Beyond the Windows app it can discover stations that fit your taste ([how, in Turkish](docs/discovery.md)), find stations by artist or genre when you press Enter, copy your favorites into a private Spotify playlist with your own Client ID ([setup, in Turkish](docs/spotify.md)), and share a song or station as a link. The web app talks to: the station you play, radio-browser.info, station logos, iTunes (song facts and artist genres) and MusicBrainz (artist genres, only after Enter) — both switched off with "Cover, song and artist facts" — and Spotify, only when you connect it.
+Beyond the Windows app it can discover stations that fit your taste ([how, in Turkish](docs/discovery.md)), find stations by artist or genre when you press Enter, and copy your favorites into a private Spotify playlist with your own Client ID ([setup, in Turkish](docs/spotify.md)). The web app talks to: the station you play, radio-browser.info, station logos, iTunes (song facts and artist genres) and MusicBrainz (artist genres, only after Enter) — both switched off with "Cover, song and artist facts" — and Spotify, only when you connect it.
 - The screens are the Android app's: the list, search with suggestions, history and favorites, sleep timer. `?tv=1` lays them out for a television, walked with the arrow keys.
 - In the search a click listens and the plus adds, as on Windows. Suggestions stay off until turned on there; the minutes heard stay in the browser.
 - It reads and writes the same `stations.txt` by import and export; the two do not sync by themselves.

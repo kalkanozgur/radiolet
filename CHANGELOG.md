@@ -5,7 +5,9 @@ Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 - Web: pusula düğmesi zevkine uyan bir istasyon çalar; "Akıllı Next" açılırsa Sonraki de önerilerde ilerler, öneri yoksa listeyle sürer. Dört öncelik: Akıllı, Sanatçı, Tarz, Tercihlerim. Öneri izni ister.
 - Web: aramada Enter, sanatçı veya türe uyan istasyonları da bulur. Bunun için yazılan metin iTunes ve MusicBrainz'e gider; "Kapak, şarkı ve sanatçı bilgisi" ayarı kapalıysa gitmez.
 - Web: favorilerden özel Spotify listesi (kendi Client ID'nle; TV düzeninde yok).
-- Web: şarkı ve istasyon paylaşım bağlantısı; açan kişi onaylamadan bir şey çalmaz.
+- Şarkı ve istasyon paylaşım bağlantısı; açan kişi onaylamadan bir şey çalmaz. Web ve Android telefonda "Paylaş" (Android'de istasyonun menüsünde ve şarkıya basılı tutunca), Windows'ta sağ tık > "Paylaşım bağlantısını kopyala".
+- Android (TV dahil): paylaşım bağlantısı uygulamada açılır; listedeki istasyonu çalmayı, olmayanı aramayı, şarkıyı seçili serviste aramayı önerir.
+- Web uygulaması yayında: https://kalkanozgur.github.io/radiolet/
 - Windows ve web: koyu tema yeniden gri; 0.2.2'deki tam siyah görünüm ayarlarda "AMOLED" teması. Android'de koyu tema siyah kalır.
 
 ## [0.2.2] - 2026-12-26
