@@ -2,6 +2,9 @@
 Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 
 ## Yayınlanmadı
+- Android (TV dahil): pusula düğmesi zevkine uyan bir istasyon çalar. Ayarlar > Keşif: "Akıllı Next" açılınca Sonraki bildirimde, kulaklıkta ve kumandada da önerilerde ilerler; öneri önceliği (Akıllı, Sanatçı, Tarz, Tercihlerim), müzik tarzları, favori desteği, tekrarı azaltma.
+- Android: aramada Enter, sanatçı veya türe uyan istasyonları da bulur. Yazılan metin iTunes ve MusicBrainz'e gider; "Kapak, şarkı ve sanatçı bilgisi" kapalıysa gitmez.
+- Android: öneriler şarkı geçmişinin ve favorilerin türlerine de bakar.
 - Web: pusula düğmesi zevkine uyan bir istasyon çalar; "Akıllı Next" açılırsa Sonraki de önerilerde ilerler, öneri yoksa listeyle sürer. Dört öncelik: Akıllı, Sanatçı, Tarz, Tercihlerim. Öneri izni ister.
 - Web: aramada Enter, sanatçı veya türe uyan istasyonları da bulur. Bunun için yazılan metin iTunes ve MusicBrainz'e gider; "Kapak, şarkı ve sanatçı bilgisi" ayarı kapalıysa gitmez.
 - Web: favorilerden özel Spotify listesi (kendi Client ID'nle; TV düzeninde yok).

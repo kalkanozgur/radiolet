@@ -50,7 +50,7 @@
     <string name="previous">Önceki istasyon</string>
     <string name="next">Sonraki istasyon</string>
     <string name="menu">Ayarlar</string>
-    <string name="covers">Kapak ve şarkı bilgisi (Deezer)</string>
+    <string name="covers">Kapak, şarkı ve sanatçı bilgisi</string>
     <string name="keep_songs">Şarkı geçmişi tut</string>
     <string name="keep_listening">Öneri için geçmiş tut</string>
     <string name="suggested">Önerilen</string>
@@ -101,6 +101,22 @@
     <string name="language">Dil / Language</string>
     <string name="language_auto">Otomatik</string>
     <string name="artists">Sanatçı türleri (MusicBrainz)</string>
-    <string name="covers_note">Şarkı adını Deezer’a gönderir; kapak, tarz ve yıl getirir.</string>
+    <string name="covers_note">Kapak, tarz ve yıl için şarkı adını Deezer’a; sanatçının türü için Enter ile aradığını iTunes ve MusicBrainz’e gönderir.</string>
     <string name="artists_note">Sanatçı adlarını MusicBrainz’e gönderir; öneriler dinlediğin sanatçıların türüne de bakar.</string>
+    <string name="discover">İstasyon keşfet</string>
+    <string name="next_pick">Sonraki öneri</string>
+    <string name="no_other">Başka öneri yok.</string>
+    <string name="match">Eşleşme: %1$s</string>
+    <string name="discovery">Keşif</string>
+    <string name="smart_next">Akıllı Next</string>
+    <string name="smart_next_note">Sonraki, listedeki istasyon yerine bir öneriye geçer; bildirimde, kulaklıkta ve kumandada da. Önceki listede kalır.</string>
+    <string name="next_priority">Öneri önceliği</string>
+    <string name="by_smart">Akıllı</string>
+    <string name="by_artist">Sanatçı</string>
+    <string name="by_style">Tarz</string>
+    <string name="by_preferences">Tercihlerim</string>
+    <string name="styles">Müzik tarzları</string>
+    <string name="no_styles">Seçilmedi</string>
+    <string name="boost_favorites">Favori sanatçıları öne çıkar</string>
+    <string name="reduce_repeats">Tekrarı azalt</string>
 </resources>

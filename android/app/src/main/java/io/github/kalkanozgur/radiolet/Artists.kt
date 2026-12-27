@@ -60,6 +60,12 @@ object Artists {
         emptyMap()
     }
 
+    /** Whether the service can take a question now; whoever hears yes asks it. */
+    fun mayAsk(): Boolean = synchronized(GENRES) {
+        val time = SystemClock.elapsedRealtime()
+        (time - asked >= PAUSE_MS).also { if (it) asked = time }
+    }
+
     /**
      * Counts the artist of a song that just began, and asks about one artist not asked about yet;
      * the rest have their turn with the next songs. Blocks.
@@ -69,8 +75,7 @@ object Artists {
         of(song, station)?.let { Suggest.count(log(context), it, MOST_LINES) }
         val known = known(context)
         val artist = heard(context).firstOrNull { it.first !in known }?.first ?: return
-        if (SystemClock.elapsedRealtime() - asked < PAUSE_MS) return
-        asked = SystemClock.elapsedRealtime()
+        if (!mayAsk()) return
         try {
             val genres = genres(artistTags(artist)).joinToString(",")
             // Not kept when it was switched off in the meantime.

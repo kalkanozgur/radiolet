@@ -46,6 +46,9 @@ class SearchActivity : Screen(), Player.Listener {
     private lateinit var byAddress: View
     private var searchId = 0
 
+    /** The words Enter was pressed on; they are looked for as a genre and an artist too. */
+    private var submitted = ""
+
     /** With an empty box: the popular stations instead of the suggested ones. */
     private var popular = false
 
@@ -205,11 +208,12 @@ class SearchActivity : Screen(), Player.Listener {
         search(false)
     }
 
-    /** What is typed, or the chosen tab. [submitted] with Enter; else the typing only paused and the keyboard stays. */
-    private fun search(submitted: Boolean) {
+    /** What is typed, or the chosen tab. [enter] with Enter; else the typing only paused and the keyboard stays. */
+    private fun search(enter: Boolean) {
         query.removeCallbacks(typed)
         val words = words()
         if (words.length == 1) return
+        if (enter) submitted = words
         showTabs()
         val country = country()
         val suggesting = words.isEmpty() && !popular
@@ -223,16 +227,26 @@ class SearchActivity : Screen(), Player.Listener {
             status.setText(R.string.suggestions_off)
             return
         }
-        if (submitted) {
+        if (enter) {
             getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(query.windowToken, 0)
         }
         // With a remote the next press has to land on the results, not in the text box.
-        load(submitted) {
+        val media = controller?.currentMediaItem
+        val song = media?.mediaMetadata?.title?.toString()?.takeIf { media.mediaMetadata.artist != null }.orEmpty()
+        val heard = Suggest.recent(this)
+        val broad = submitted == words
+        load(enter) {
             when {
-                suggesting -> suggested(country)
+                suggesting -> suggested(country, song, media?.mediaId, heard)
                 words.isEmpty() -> Answer(popularStations(country), getString(R.string.most_played))
                 else -> {
-                    val found = searchStations(words, if (homeOnly) country else "")
+                    val where = if (homeOnly) country else ""
+                    val found = if (broad) {
+                        val known = History.songs(this) + History.favorites(this)
+                        Explore.search(words, where, known, Settings.on(this, Settings.COVERS))
+                    } else {
+                        searchStations(words, where)
+                    }
                     val line = if (remote) R.string.found_hint else R.string.found
                     Answer(found, if (found.isEmpty()) "" else getString(line, found.size))
                 }
@@ -240,8 +254,8 @@ class SearchActivity : Screen(), Player.Listener {
         }
     }
 
-    private fun suggested(country: String): Answer {
-        val picks = Suggest.picks(this, country)
+    private fun suggested(country: String, song: String, url: String?, heard: List<String>): Answer {
+        val picks = Suggest.picks(this, country, song, url, heard)
         val reason = if (picks.fromList) R.string.by_list else R.string.by_history
         val line = if (picks.found.isEmpty()) getString(R.string.nothing_yet) else getString(reason, picks.liked)
         return Answer(picks.found, line)

@@ -14,11 +14,11 @@ const val USER_AGENT = "radiolet/0.1"
 
 private const val DIRECTORY = "https://all.api.radio-browser.info/json/stations/"
 private const val SEARCH = DIRECTORY + "search?hidebroken=true&order=clickcount&reverse=true&limit="
-private const val ARTISTS = "https://musicbrainz.org/ws/2/artist/?fmt=json&limit=1&query="
+private const val ARTISTS = "https://musicbrainz.org/ws/2/artist/?fmt=json&limit="
 private const val MOST_ANSWER = 2_000_000
 
 /** A station as the directory describes it. */
-class Found(
+data class Found(
     val station: Station,
     val info: Info,
     /** As the directory has it: "turkish", "english,german", or empty. */
@@ -28,8 +28,10 @@ class Found(
     /** Bit rate in kbit/s; 0 when the directory does not know. */
     val rate: Int = 0,
     val clicks: Int = 0,
+    /** Why it was found, when that is not plain. */
+    val why: String = "",
 ) {
-    val detail = listOf(info.country, info.tags.take(3).joinToString(", "), if (rate > 0) "$rate kbps" else "")
+    val detail = listOf(why, info.country, info.tags.take(3).joinToString(", "), if (rate > 0) "$rate kbps" else "")
         .filter(String::isNotEmpty).joinToString(" · ")
 }
 
@@ -88,13 +90,20 @@ fun describeStation(station: Station, country: String): Info? {
  */
 @Throws(IOException::class, JSONException::class)
 fun artistTags(artist: String): List<String> {
-    // Quotes and backslashes would end the phrase in the service's query language.
-    val phrase = "artist:\"" + artist.replace('"', ' ').replace('\\', ' ') + "\""
-    val answer = download(ARTISTS + encode(phrase), MOST_ANSWER, "$USER_AGENT (https://github.com/kalkanozgur/radiolet)")
-    val first = JSONObject(answer.decodeToString()).getJSONArray("artists").optJSONObject(0)
+    val first = askBrainz(artist, 1).optJSONObject(0)
     if (first == null || !first.optString("name").equals(artist, true)) return emptyList()
     val tags = first.optJSONArray("tags") ?: return emptyList()
     return (0 until tags.length()).map { tags.getJSONObject(it).optString("name") }
+}
+
+/** The artists MusicBrainz finds for a name, the likeliest first. */
+@Throws(IOException::class, JSONException::class)
+fun askBrainz(artist: String, most: Int): JSONArray {
+    // Quotes and backslashes would end the phrase in the service's query language.
+    val phrase = "artist:\"" + artist.replace('"', ' ').replace('\\', ' ') + "\""
+    val url = "$ARTISTS$most&query=" + encode(phrase)
+    val answer = download(url, MOST_ANSWER, "$USER_AGENT (https://github.com/kalkanozgur/radiolet)")
+    return JSONObject(answer.decodeToString()).getJSONArray("artists")
 }
 
 /** The address of the station's logo: by its stream address, or else by its exact name. */

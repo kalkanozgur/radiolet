@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -40,6 +41,9 @@ import androidx.media3.session.SessionResult
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
+import org.json.JSONException
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -50,6 +54,7 @@ private const val AFTER_ERROR_MS = 5_000L
 private const val STUCK_MS = 15_000L
 private const val GIVE_UP_MS = 30 * 60_000L
 private const val MINUTE_MS = 60_000L
+private const val DISCOVER_MS = 15_000L
 
 /** Stops the radio after [SLEEP_MINUTES], 0 turns that off; the session extras tell the time as [SLEEP_AT]. */
 val SLEEP = SessionCommand("radiolet.sleep", Bundle.EMPTY)
@@ -63,6 +68,11 @@ val LIKE = SessionCommand("radiolet.like", Bundle.EMPTY)
 val PREVIEW = SessionCommand("radiolet.preview", Bundle.EMPTY)
 const val PREVIEW_NAME = "name"
 const val PREVIEW_URL = "url"
+
+/** Plays a suggestion, or with [OR_NEXT] the next station when there is none; the answer may carry a [MESSAGE]. */
+val DISCOVER = SessionCommand("radiolet.discover", Bundle.EMPTY)
+const val OR_NEXT = "or_next"
+const val MESSAGE = "message"
 
 /** The station's name, the song and its genre and year travel in the metadata. */
 const val FACTS = "facts"
@@ -90,6 +100,12 @@ class RadioService : MediaSessionService() {
 
     /** The song on air, as the station sends it. */
     private var song = ""
+
+    /** Since when the station plays without a break; 0 when it does not. */
+    private var playingSince = 0L
+
+    /** The answer to whoever asked for a suggestion that is still being looked for. */
+    private var discovery: SettableFuture<SessionResult>? = null
 
     /** Counts the minutes heard, for the suggestions. */
     private val minute = object : Runnable {
@@ -194,6 +210,71 @@ class RadioService : MediaSessionService() {
         }
     }
 
+    /** Another choice was made meanwhile. */
+    private fun cancelDiscovery() {
+        val asked = discovery ?: return
+        discovery = null
+        asked.set(SessionResult(SessionResult.RESULT_SUCCESS))
+    }
+
+    /** Looks for a suggestion and plays it; [orNext] falls back on the list. */
+    private fun discover(orNext: Boolean): ListenableFuture<SessionResult> {
+        discovery?.let { return it }
+        val asked = SettableFuture.create<SessionResult>()
+        discovery = asked
+        val url = player.currentMediaItem?.mediaId
+        // Left after a few seconds: not what was wanted.
+        val skipped = playingSince > 0 && SystemClock.elapsedRealtime() - playingSince in 3_000 until 20_000
+        fun end(picks: Picks?) {
+            if (discovery !== asked) return
+            discovery = null
+            val next = picks?.let { Suggest.next(this, it.found, url, skipped) }
+            var message = 0
+            if (next != null) {
+                Suggest.learn(this, next.station.url, next.info)
+                tune(next.station)
+            } else if (!orNext || !walk(1)) {
+                message = when {
+                    picks == null -> R.string.search_failed
+                    picks.found.isEmpty() -> R.string.nothing_yet
+                    else -> R.string.no_other
+                }
+            }
+            asked.set(SessionResult(SessionResult.RESULT_SUCCESS, Bundle().apply { putInt(MESSAGE, message) }))
+        }
+        handler.postDelayed({ end(null) }, DISCOVER_MS)
+        val now = song
+        val heard = Suggest.recent(this)
+        thread {
+            val picks = try {
+                Suggest.picks(this, Locale.getDefault().country, now, url, heard)
+            } catch (_: IOException) {
+                null
+            } catch (_: JSONException) {
+                null
+            }
+            handler.post { end(picks) }
+        }
+        return asked
+    }
+
+    private fun tune(station: Station) {
+        player.setMediaItem(mediaItem(station))
+        player.prepare()
+        player.play()
+    }
+
+    /** To the station before or after in the list; false when that is empty. */
+    private fun walk(step: Int): Boolean {
+        val stations = Stations.load(this)
+        if (stations.isEmpty()) return false
+        val url = player.currentMediaItem?.mediaId ?: Stations.last(this)?.url
+        val now = stations.indexOfFirst { it.url == url }
+        // From a station that is only being tried out, either way leads to the first one.
+        tune(stations[if (now < 0) 0 else (now + step).mod(stations.size)])
+        return true
+    }
+
     private fun sleepIn(minutes: Int) {
         handler.removeCallbacks(sleep)
         val extras = Bundle()
@@ -206,14 +287,22 @@ class RadioService : MediaSessionService() {
     }
 
     private inner class Watcher : Player.Listener {
+        /** The address of the station chosen last. */
+        private var tuned = ""
+
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             // A paused live stream would go on from old audio, so pausing hangs up.
             if (!playWhenReady) {
+                cancelDiscovery()
                 handler.removeCallbacks(reconnect)
                 player.stop()
                 showSong("")
                 sleepIn(0)
             }
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            playingSince = if (isPlaying) SystemClock.elapsedRealtime() else 0
         }
 
         // A phone call or an assistant is over: go on live, not from the old audio in the buffer.
@@ -251,6 +340,8 @@ class RadioService : MediaSessionService() {
             if (item == null) return
             // Only a newly chosen station has no artist line; a new song of the same one has.
             if (item.mediaMetadata.artist == null) {
+                if (item.mediaId != tuned) cancelDiscovery()
+                tuned = item.mediaId
                 song = ""
                 offerLike()
                 dress(item.mediaId, "")
@@ -292,7 +383,7 @@ class RadioService : MediaSessionService() {
         }
     }
 
-    /** Next and previous walk through the station list; the player itself only ever holds one station. */
+    /** Next and previous walk through the station list, or next through the suggestions; the player itself only ever holds one station. */
     private inner class StationPlayer : ForwardingSimpleBasePlayer(player) {
         override fun getState(): State = super.getState().run {
             val commands = availableCommands.buildUpon().addAll(*NEXT, *PREVIOUS).build()
@@ -305,17 +396,7 @@ class RadioService : MediaSessionService() {
                 in PREVIOUS -> -1
                 else -> return super.handleSeek(index, positionMs, command)
             }
-            val stations = Stations.load(this@RadioService)
-            if (stations.isNotEmpty()) {
-                val url = player.currentMediaItem?.mediaId ?: Stations.last(this@RadioService)?.url
-                val now = stations.indexOfFirst { it.url == url }
-                this@RadioService.player.run {
-                    // From a station that is only being tried out, either way leads to the first one.
-                    setMediaItem(mediaItem(stations[if (now < 0) 0 else (now + step).mod(stations.size)]))
-                    prepare()
-                    play()
-                }
-            }
+            if (step > 0 && Settings.smartNext(this@RadioService)) discover(true) else walk(step)
             return Futures.immediateVoidFuture()
         }
     }
@@ -324,7 +405,7 @@ class RadioService : MediaSessionService() {
         override fun onConnect(session: MediaSession, controller: ControllerInfo): ConnectionResult {
             val result = ConnectionResult.AcceptedResultBuilder(session, controller)
             if (controller.packageName == packageName) {
-                result.setAvailableSessionCommands(SessionCommands.Builder().add(SLEEP).add(LIKE).add(PREVIEW).build())
+                result.setAvailableSessionCommands(SessionCommands.Builder().add(SLEEP).add(LIKE).add(PREVIEW).add(DISCOVER).build())
             }
             return result.build()
         }
@@ -338,12 +419,9 @@ class RadioService : MediaSessionService() {
             if (command == SLEEP && player.playWhenReady) sleepIn(args.getInt(SLEEP_MINUTES))
             if (command == PREVIEW) {
                 val name = args.getString(PREVIEW_NAME).orEmpty()
-                Stations.fromInput(name, args.getString(PREVIEW_URL).orEmpty())?.let {
-                    player.setMediaItem(mediaItem(it))
-                    player.prepare()
-                    player.play()
-                }
+                Stations.fromInput(name, args.getString(PREVIEW_URL).orEmpty())?.let(::tune)
             }
+            if (command == DISCOVER) return discover(args.getBoolean(OR_NEXT))
             val station = player.currentMediaItem?.mediaMetadata?.station
             if (command == LIKE && song.isNotEmpty() && station != null) {
                 History.toggle(this@RadioService, Heard(now(), History.clean(station.toString()), song))
