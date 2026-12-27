@@ -474,8 +474,8 @@ try {
     check('i opens About', (await run('location.hash')) === '#about' && (await text('#about')).includes('MIT') && (await fits()), await text('#version'));
     await shot('about');
     await run(`navigator.share = async ({ url }) => { window.shared = url; }`);
-    await click('#share-version');
-    check('About shares the version', (await run('window.shared')).endsWith(`/releases/tag/v${await text('#version')}`), await run('window.shared'));
+    await click('#share-app');
+    check('About shares the address of the app', (await run('window.shared')) === site, await run('window.shared'));
     check('About leads to the form', /\/feedback#web\/\d+\.\d+\.\d+$/.test(await run('document.getElementById("feedback").href')), await run('document.getElementById("feedback").href'));
     await click('#open-guide');
     check('the guide is found in About', (await run('location.hash')) === '#guide' && (await run(`document.querySelector('#guide-new').checkVisibility()`)));

@@ -23,7 +23,7 @@ test('the language follows the choice, else the browser', () => {
   assert.equal(t('Sil'), 'Sil');
 });
 
-test('About shows the version of the release', () => {
-  const [, version] = read('../../software/Cargo.toml').match(/^version = "(.+)"$/m);
-  assert.ok(read('index.html').includes(`<b id="version">${version}</b>`));
+test('the version About shows has its notes', () => {
+  const [, version] = read('index.html').match(/<b id="version">([^<]+)</);
+  assert.ok(read('../CHANGELOG.md').includes(`\n## [${version}] - 20`), version);
 });

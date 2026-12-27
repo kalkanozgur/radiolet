@@ -27,7 +27,7 @@ export const EN = {
   'tarayıcının menüsünde “Ana ekrana ekle” veya “Yükle”.': '“Add to Home Screen” or “Install” in the menu of the browser.',
   'başka cihaza Ayarlar’dan dosyayla taşınır.': 'a file from the settings takes it to another device.',
   'Paylaş': 'Share',
-  'Bu sürümü paylaş': 'Share this version',
+  'RadioLet’i paylaş': 'Share RadioLet',
   '{} paylaş': 'Share {}',
   'Şarkı': 'Song',
   'İstasyon': 'Station',

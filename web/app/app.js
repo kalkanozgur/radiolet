@@ -796,9 +796,9 @@ function share(song, station = '', cover) {
   draw();
 }
 
-/** The page where the apps of this version are downloaded. */
-async function shareVersion() {
-  const url = `https://github.com/kalkanozgur/radiolet/releases/tag/v${$('version').textContent}`;
+/** The address of the app itself. */
+async function shareApp() {
+  const url = location.origin + location.pathname;
   try {
     if (navigator.share) return await navigator.share({ title: 'RadioLet', url });
     await navigator.clipboard.writeText(url);
@@ -1099,8 +1099,8 @@ $('menu').onclick = () => open('settings');
 $('open-about').onclick = () => open('about');
 $('open-guide').onclick = () => open('guide');
 $('guide-done').onclick = close;
-$('share-version').hidden = tv;
-$('share-version').onclick = shareVersion;
+$('share-app').hidden = tv;
+$('share-app').onclick = shareApp;
 $('feedback').href = `feedback#${tv ? 'tv' : 'web'}/${$('version').textContent}`;
 document.addEventListener('fullscreenchange', renderSettings);
 $('sleep').onclick = sleepMenu;
