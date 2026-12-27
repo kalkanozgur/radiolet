@@ -131,7 +131,7 @@ try {
   Command $options 2; Start-Sleep -Milliseconds 500; $got = Discovered 23; Check 'the compass plays a station that is not in the list' $got "$got, $(Status)"; Screenshot $panel panel-discovered
   $got = Discovered 17; Check 'next goes on to another suggestion' $got "$got, $(Status)"; Screenshot $panel panel-smart
   Command $main 15; Start-Sleep -Milliseconds 500; Row 11; $got = (Get-Content $settings) -match '^(smart_next|suggestions)='; Check 'without the history Smart Next is off' ("$got" -eq 'suggestions=0 smart_next=0') "$got"
-  Command $options 2; Start-Sleep -Milliseconds 400; Command $main 11; Start-Sleep -Milliseconds 300; [void][U]::SendMessage($text, 0xC, [IntPtr]0, 'haber'); Command $search 1; Start-Sleep 5
+  Command $options 2; Start-Sleep -Milliseconds 400; Command $main 11; Start-Sleep -Milliseconds 300; [void][U]::SendMessage($text, 0xC, [IntPtr]0, 'haber'); Command $search 1; Start-Sleep 8
   Check 'Enter looks for the genre too' ([U]::Text([U]::GetDlgItem($search, 23)) -match 'tıkla') ([U]::Text([U]::GetDlgItem($search, 23))); Screenshot $search search-genre
   Command $search 2; Start-Sleep -Milliseconds 500; Command $main 1000
 

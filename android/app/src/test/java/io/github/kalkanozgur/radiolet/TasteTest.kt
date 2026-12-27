@@ -20,6 +20,14 @@ class TasteTest {
     }
 
     @Test
+    fun aSlowAnswerDoesNotHoldTheOthersUp() {
+        val start = System.nanoTime()
+        val answers = together(listOf({ 1 }, { Thread.sleep(5000); 2 }), 300)
+        assertEquals(listOf(1, null), answers.map { it.getOrNull() })
+        assertTrue(System.nanoTime() - start < 3_000_000_000)
+    }
+
+    @Test
     fun anArtistCountsFromTwoSongsOrAFavoriteOn() {
         val a = track("İz - One")
         same(base, Taste.personal(base, listOf(a, track("iz - ONE")), emptyList(), day))
