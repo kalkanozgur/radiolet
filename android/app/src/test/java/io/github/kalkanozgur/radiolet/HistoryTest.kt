@@ -39,11 +39,32 @@ class HistoryTest {
 
     @Test
     fun theCoverIsOfTheSongAskedFor() {
-        assertTrue(fits("Alessi London", "Alessi Brothers", "London (Remix)"))
-        assertTrue(fits("ISIN KARACA Yetinmeyi Bilir Misin", "Işın Karaca", "Yetinmeyi Bilir misin?"))
-        assertTrue(fits("Beyonce Halo", "Beyoncé", "Halo"))
-        assertEquals(false, fits("Alessi London", "Eros Ramazzotti", "Adesso tu (feat. London Session Orchestra)"))
-        assertEquals(false, fits("Winston Wright Any Day Now", "Elvis Presley", "Any Day Now"))
+        val album = Album("album", 0, "2001")
+        fun found(artist: String, title: String) = listOf(Recording(artist, "id", title, "2001-07-05", listOf(album)))
+        for ((song, artist, title) in listOf(
+            Triple("Alessi - London (Radio Edit)", "Alessi Brothers", "London"),
+            Triple("ISIN KARACA - Yetinmeyi Bilir Misin", "Işın Karaca", "Yetinmeyi Bilir misin?"),
+            Triple("Duman feat. Someone - Halo ft. Other - Live", "Duman", "Halo"),
+            Triple("Kuzu Kuzu - Tarkan", "Tarkan", "Kuzu Kuzu"),
+        )) assertEquals(song, listOf("album"), match(song, found(artist, title))?.albums)
+        for ((song, artist, title) in listOf(
+            Triple("Athena - Ben Böyleyim", "Athena Ensemble", "Ben"),
+            Triple("Işın Karaca - Yetinmeyi Bilir Misin", "Kâni Karaca", "Yetinmeyi Bilir Misin"),
+            Triple("Winston Wright - Any Day Now", "Elvis Presley", "Any Day Now"),
+            Triple("Haberler", "Haberler", "Haberler"),
+        )) assertNull(song, match(song, found(artist, title)))
+    }
+
+    @Test
+    fun theArtistsOwnFirstAlbumGivesTheCover() {
+        val live = Recording("A", "id", "B", "1999", listOf(Album("live", 3, "1998"), Album("best", 6, "1997")))
+        val first = Recording("A", "id", "B", "1984-02", listOf(Album("again", 0, "2009"), Album("undated", 0, ""), Album("first", 0, "1984")))
+        val track = match("A - B", listOf(live, first, live))!!
+        assertEquals(listOf("first", "again", "undated", "live", "best"), track.albums)
+        assertEquals("1984-02", track.year)
+        assertEquals("New wave · 1984", songFacts(likeliest(listOf("pop" to 2, "new wave" to 5)), track.year))
+        assertEquals("rock", likeliest(listOf("grunge" to 2, "rock" to 2, "ska punk" to 2)))
+        assertEquals("", likeliest(emptyList()))
     }
 
     @Test

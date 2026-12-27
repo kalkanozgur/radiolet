@@ -1,5 +1,6 @@
 package io.github.kalkanozgur.radiolet
 
+import android.os.SystemClock
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -14,8 +15,11 @@ const val USER_AGENT = "radiolet/0.1"
 
 private const val DIRECTORY = "https://all.api.radio-browser.info/json/stations/"
 private const val SEARCH = DIRECTORY + "search?hidebroken=true&order=clickcount&reverse=true&limit="
-private const val ARTISTS = "https://musicbrainz.org/ws/2/artist/?fmt=json&limit="
-private const val MOST_ANSWER = 2_000_000
+private const val BRAINZ = "https://musicbrainz.org/ws/2/"
+
+/** It takes one question a second from an address. */
+private const val PAUSE_MS = 1_100L
+private const val MOST_ANSWER = 3_000_000
 
 /** A station as the directory describes it. */
 data class Found(
@@ -34,6 +38,8 @@ data class Found(
     val detail = listOf(why, info.country, info.tags.take(3).joinToString(", "), if (rate > 0) "$rate kbps" else "")
         .filter(String::isNotEmpty).joinToString(" · ")
 }
+
+fun <T> JSONArray.map(read: (JSONObject) -> T) = (0 until length()).map { read(getJSONObject(it)) }
 
 private fun encode(text: String) = URLEncoder.encode(text, "UTF-8")
 
@@ -101,13 +107,39 @@ fun describeStation(station: Station, country: String): Info? {
         )
 }
 
+private val turn = Any()
+private var asked = 0L
+
+/**
+ * Asks MusicBrainz; blocks. Everyone waits here for their turn. When the service is full it refuses most
+ * questions, so it is asked up to [tries] times, as long as the answer is [wanted]. It asks a program for a
+ * way to reach its makers.
+ */
+@Throws(IOException::class, JSONException::class)
+fun askBrainz(path: String, tries: Int = 1, wanted: () -> Boolean = { true }): JSONObject {
+    repeat(tries) {
+        synchronized(turn) {
+            val left = asked + PAUSE_MS - SystemClock.elapsedRealtime()
+            if (left > 0) Thread.sleep(left)
+            asked = SystemClock.elapsedRealtime()
+        }
+        if (!wanted()) throw BusyException()
+        try {
+            val answer = download("$BRAINZ$path&fmt=json", MOST_ANSWER, "$USER_AGENT (https://github.com/kalkanozgur/radiolet)")
+            return JSONObject(answer.decodeToString())
+        } catch (_: BusyException) {
+        }
+    }
+    throw BusyException()
+}
+
 /**
  * The tags MusicBrainz' listeners gave an artist of exactly this name; none when it has no such
- * artist. The service asks a program for a way to reach its makers.
+ * artist.
  */
 @Throws(IOException::class, JSONException::class)
 fun artistTags(artist: String): List<String> {
-    val first = askBrainz(artist, 1).optJSONObject(0)
+    val first = brainzArtists(artist, 1).optJSONObject(0)
     if (first == null || !first.optString("name").equals(artist, true)) return emptyList()
     val tags = first.optJSONArray("tags") ?: return emptyList()
     return (0 until tags.length()).map { tags.getJSONObject(it).optString("name") }
@@ -115,12 +147,10 @@ fun artistTags(artist: String): List<String> {
 
 /** The artists MusicBrainz finds for a name, the likeliest first. */
 @Throws(IOException::class, JSONException::class)
-fun askBrainz(artist: String, most: Int): JSONArray {
+fun brainzArtists(artist: String, most: Int): JSONArray {
     // Quotes and backslashes would end the phrase in the service's query language.
     val phrase = "artist:\"" + artist.replace('"', ' ').replace('\\', ' ') + "\""
-    val url = "$ARTISTS$most&query=" + encode(phrase)
-    val answer = download(url, MOST_ANSWER, "$USER_AGENT (https://github.com/kalkanozgur/radiolet)")
-    return JSONObject(answer.decodeToString()).getJSONArray("artists")
+    return askBrainz("artist?limit=$most&query=" + encode(phrase)).getJSONArray("artists")
 }
 
 /** The address of the station's logo: by its stream address, or else by its exact name. */

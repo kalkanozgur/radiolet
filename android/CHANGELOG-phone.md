@@ -9,5 +9,5 @@ Etiket `phone-vX.Y.Z` (ADR-0008, ADR-0009). 0.3.0 ve öncesi: kökteki `CHANGELO
 - "Yenilikler ve kullanım" sayfası: yeni sürümden sonra bir kez kendiliğinden açılır, sonra Ayarlar > Hakkında'da durur.
 - Ayarlar > Hakkında > "Hata bildir veya öner": formu tarayıcıda açar; sürüm ve telefon modeli yazılı gelir. Göndermek sana kalır, uygulama kendisi bir şey göndermez.
 - Gizlilik: adresinde parola veya anahtar olan ya da ev ağındaki istasyonun adresi, türü ve logosu aranırken dışarı gönderilmez; yalnız adıyla sorulur.
-- Düzeltme: çalan şarkıyı bulamayınca Deezer başka bir şarkı döndürüyor, onun kapağı ve yılı gösteriliyordu. Artık yalnız sanatçısı ve adı tutan şarkınınki alınır; yoksa istasyonun logosu kalır.
+- Kapak, tarz ve yıl artık Deezer'dan değil, MusicBrainz ve Cover Art Archive'dan gelir; başka şarkının kapağı gösterilmez. Kapak birkaç saniye sonra gelebilir, o ana kadar istasyonun logosu durur; aynı şarkı yeniden çalınca hemen gelir.
 - Telefonun artık kendi sürümleri var; uygulama yalnız onları önerir. 0.3.0 ve öncesi bu sürümü kendisi göremez: `radiolet.apk` bir kez elle kurulur, istasyonlar ve favoriler kalır.

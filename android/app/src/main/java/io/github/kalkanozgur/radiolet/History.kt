@@ -91,6 +91,10 @@ object History {
         added(songs(context), heard)?.let { write(context, SONGS, it) }
     }
 
+    /** Genre and year from when the song was heard before; empty when they are not known. */
+    fun factsOf(context: Context, song: String) =
+        (songs(context) + favorites(context)).lastOrNull { it.facts.isNotEmpty() && normalize(it.song) == normalize(song) }?.facts.orEmpty()
+
     fun describe(context: Context, song: String, facts: String) =
         write(context, SONGS, described(songs(context), clean(song), facts))
 

@@ -15,11 +15,14 @@ import java.security.MessageDigest
 import java.text.Normalizer
 import java.util.Locale
 
-/* Song covers from Deezer and station logos from radio-browser.info; all of it blocks. */
+/* Songs from MusicBrainz, their covers from the Cover Art Archive, station logos from radio-browser.info; all of it blocks. */
 
 /** A picture or an answer is small; anything larger is not one. */
 private const val MOST_BYTES = 200_000
 private const val MOST_PIXELS = 1024
+
+/** The service is full now, and may not be in a second. */
+class BusyException : IOException("busy")
 
 /** The whole body; fails when there is nothing, or more than [most] bytes. */
 fun download(address: String, most: Int = MOST_BYTES, agent: String = USER_AGENT): ByteArray {
@@ -29,6 +32,7 @@ fun download(address: String, most: Int = MOST_BYTES, agent: String = USER_AGENT
     connection.readTimeout = 5_000
     connection.setRequestProperty("User-Agent", agent)
     try {
+        if (connection.responseCode == HttpURLConnection.HTTP_UNAVAILABLE) throw BusyException()
         val all = ByteArrayOutputStream()
         connection.inputStream.use {
             val part = ByteArray(16_384)
@@ -46,78 +50,151 @@ fun download(address: String, most: Int = MOST_BYTES, agent: String = USER_AGENT
     }
 }
 
-class Track(val facts: String, val cover: ByteArray?)
+/** A song MusicBrainz knows: its artist, the year it came out, and the albums it is on, the likeliest cover first. */
+class Track(val artist: String, val year: String, val albums: List<String>)
+
+/** One of the recordings MusicBrainz answers with; [artistId] is its own name for the first artist. */
+class Recording(val artist: String, val artistId: String, val title: String, val date: String, val albums: List<Album>)
+
+/** The lower the [rank], the likelier it has the cover people know: an official album of the artist's own. */
+class Album(val id: String, val rank: Int, val date: String)
+
+/** Enough while the service refuses four questions of five, as it did when it was measured. */
+private const val TRIES = 12
+
+private const val MOST_ALBUMS = 3
 
 /** A short genre and a four digit year, one of them alone, or nothing. */
 fun songFacts(genre: String, date: String): String {
     val year = date.take(4).takeIf { it.length == 4 && it.all(Char::isDigit) && it != "0000" }
-    val name = genre.filter { !it.isISOControl() }.take(24).trim()
+    val name = genre.filter { !it.isISOControl() }.take(24).trim().replaceFirstChar { it.uppercase(Locale.ROOT) }
     return listOfNotNull(name.takeIf(String::isNotEmpty), year).joinToString(" · ")
 }
 
-private fun deezer(path: String) = JSONObject(download("https://api.deezer.com/$path", 500_000).decodeToString())
-
 private val MARKS = Regex("\\p{Mn}+")
 private val BETWEEN_WORDS = Regex("[^\\p{L}\\p{N}]+")
+private val GUESTS = Regex("\\s(feat|ft)\\b.*", RegexOption.IGNORE_CASE)
+
+/** What means something in the service's query language. */
+private val SIGNS = Regex("[-+&|!(){}\\[\\]^\"~*?:\\\\/]")
 
 private fun wordsOf(text: String) = Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD)
     .replace(MARKS, "").replace('ı', 'i').split(BETWEEN_WORDS).filter(String::isNotEmpty).toSet()
 
-/** Whether a song found is the one asked for: Deezer answers with another one rather than with nothing. */
-fun fits(words: String, artist: String, title: String): Boolean {
-    val asked = wordsOf(words)
-    return listOf(artist, Settings.searchWords(title)).all { wordsOf(it).any(asked::contains) }
+/** Without guests and what stands in brackets, which only some write. */
+private fun bare(text: String) = Settings.searchWords(text).replace(GUESTS, "")
+
+/** The two names in "Artist - Title"; null when there are none. What follows a second dash is a remark. */
+private fun namesIn(song: String) =
+    song.split(" - ").map(::bare).takeIf { it.size > 1 }?.take(2)?.takeIf { names -> names.all { wordsOf(it).isNotEmpty() } }
+
+/**
+ * The [song] among the recordings found, or null: a catalogue this large always finds something. The whole
+ * title has to be the same, and one artist's words all among the other's. Some stations write the title first.
+ */
+fun match(song: String, found: List<Recording>): Track? {
+    val (first, second) = namesIn(song)?.map(::wordsOf) ?: return null
+    fun same(artist: Set<String>, title: Set<String>, it: Recording): Boolean {
+        val credit = wordsOf(it.artist)
+        return wordsOf(bare(it.title)) == title && credit.isNotEmpty() && (credit.containsAll(artist) || artist.containsAll(credit))
+    }
+    val same = found.filter { same(first, second, it) }.ifEmpty { found.filter { same(second, first, it) } }
+    val albums = same.flatMap { it.albums }.sortedWith(compareBy({ it.rank }, { it.date.ifEmpty { "9999" } }))
+    return Track(
+        same.firstOrNull()?.artistId ?: return null,
+        same.map { it.date }.filter(String::isNotEmpty).minOrNull().orEmpty(),
+        albums.map { it.id }.distinct(),
+    )
 }
 
-/** What Deezer knows of the song in [words]; null when nothing, or it cannot be asked. */
-fun findTrack(words: String): Track? = try {
-    val songs = deezer("search?limit=5&q=" + URLEncoder.encode(words, "UTF-8")).getJSONArray("data")
-    val album = (0 until songs.length()).map(songs::getJSONObject)
-        .firstOrNull { fits(words, it.getJSONObject("artist").getString("name"), it.getString("title")) }
-        ?.getJSONObject("album") ?: throw JSONException("only other songs")
-    val cover = try {
-        download(album.getString("cover_medium"))
+private fun recording(it: JSONObject): Recording {
+    val artists = it.getJSONArray("artist-credit").map { artist -> artist }
+    val albums = it.optJSONArray("releases")?.map { release ->
+        val group = release.getJSONObject("release-group")
+        val kinds = group.optJSONArray("secondary-types")?.toString().orEmpty()
+        val mixed = "Compilation" in kinds || "Various Artists" in release.optString("artist-credit")
+        val rank = (if (release.optString("status") == "Official") 0 else 12) + (if (mixed) 6 else 0) +
+            (if (kinds.isEmpty()) 0 else 3) + when (group.optString("primary-type")) { "Album" -> 0; "Single", "EP" -> 1; else -> 2 }
+        Album(group.getString("id"), rank, release.optString("date"))
+    }
+    return Recording(
+        artists.joinToString(" ") { artist -> artist.optString("name") },
+        artists[0].getJSONObject("artist").getString("id"),
+        it.optString("title"),
+        it.optString("first-release-date"),
+        albums.orEmpty(),
+    )
+}
+
+/** What MusicBrainz knows of "Artist - Title"; null when nothing. It may take [tries] seconds. */
+@Throws(IOException::class, JSONException::class)
+fun findTrack(song: String, tries: Int = TRIES, wanted: () -> Boolean = { true }): Track? {
+    val (first, second) = namesIn(song)?.map { History.normalize(it.replace(SIGNS, " ")) } ?: return null
+    fun question(artist: String, title: String) = "(recording:\"$title\" AND artist:($artist))"
+    val query = question(first, second) + " OR " + question(second, first)
+    // Famous songs have hundreds of recordings, and the one people know may be anywhere among the first hundred.
+    val answer = askBrainz("recording?limit=100&query=" + URLEncoder.encode(query, "UTF-8"), tries, wanted)
+    return match(song, answer.getJSONArray("recordings").map(::recording))
+}
+
+/** The genre most people give an artist, rather one the station directory has too; empty when there is none. */
+fun likeliest(genres: List<Pair<String, Int>>) =
+    genres.maxWithOrNull(compareBy({ it.second }, { it.first in Taste.STYLES }))?.first.orEmpty()
+
+@Throws(IOException::class, JSONException::class)
+fun genreOf(track: Track, wanted: () -> Boolean): String =
+    likeliest(
+        askBrainz("artist/${track.artist}?inc=genres", TRIES, wanted).getJSONArray("genres")
+            .map { it.optString("name") to it.optInt("count") },
+    )
+
+/** The cover of the first album that has one in the Cover Art Archive; null when none has. */
+fun coverOf(track: Track): ByteArray? = track.albums.take(MOST_ALBUMS).firstNotNullOfOrNull {
+    try {
+        download("https://coverartarchive.org/release-group/$it/front-250")
     } catch (_: IOException) {
         null
     }
-    // Genre and year are the album's; without them the cover still counts.
-    val facts = try {
-        val full = deezer("album/" + album.getLong("id"))
-        val genre = full.optJSONObject("genres")?.optJSONArray("data")?.optJSONObject(0)?.optString("name")
-        songFacts(genre.orEmpty(), full.optString("release_date"))
-    } catch (_: IOException) {
-        ""
-    } catch (_: JSONException) {
-        ""
-    }
-    Track(facts, cover)
-} catch (_: IOException) {
-    null
-} catch (_: JSONException) {
-    null
 }
 
 /** Whether Deezer's open catalogue knows the song: the shops themselves do not tell a program. */
 @Throws(IOException::class, JSONException::class)
-fun isReleased(words: String): Boolean =
-    deezer("search?limit=1&q=" + URLEncoder.encode(words, "UTF-8")).getInt("total") > 0
+fun isReleased(words: String): Boolean {
+    val address = "https://api.deezer.com/search?limit=1&q=" + URLEncoder.encode(words, "UTF-8")
+    return JSONObject(download(address).decodeToString()).getInt("total") > 0
+}
 
 /** A file name for something that comes from the network. */
 private fun nameOf(text: String) = MessageDigest.getInstance("SHA-256").digest(text.toByteArray())
     .take(8).joinToString("") { "%02x".format(it) }
 
-/** Covers of the songs in the history and the favorites, small, for their rows. */
+/** Covers of the songs in the history and the favorites: for their rows, and for when a song is heard again. */
 object Covers {
+    private const val SIDE = 250
+
     private fun folder(context: Context) = File(context.filesDir, "covers")
 
     fun file(context: Context, song: String) = File(folder(context), nameOf(song))
+
+    /** The one kept, unless an older version kept it, too small for anything but a row. */
+    fun large(context: Context, song: String): ByteArray? {
+        val bytes = file(context, song).takeIf(File::exists)?.readBytes() ?: return null
+        return bytes.takeIf { sizeOf(it).outWidth >= SIDE }
+    }
+
+    /** For a row, where half the size is enough. */
+    fun row(context: Context, song: String): Bitmap? {
+        val bytes = file(context, song).takeIf(File::exists)?.readBytes() ?: return null
+        val half = BitmapFactory.Options().apply { inSampleSize = if (sizeOf(bytes).outWidth >= SIDE) 2 else 1 }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, half)
+    }
 
     /** Keeps the cover of a song just heard. */
     fun keep(context: Context, song: String, picture: ByteArray) {
         prune(context)
         try {
             folder(context).mkdirs()
-            file(context, song).writeBytes(small(picture, 96, Bitmap.CompressFormat.JPEG) ?: return)
+            file(context, song).writeBytes(small(picture, SIDE, Bitmap.CompressFormat.JPEG) ?: return)
         } catch (_: IOException) {
             return // The row shows the station's letter.
         }
@@ -154,10 +231,14 @@ fun stationLogo(context: Context, station: Station): ByteArray? {
     }
 }
 
+private fun sizeOf(bytes: ByteArray) = BitmapFactory.Options().apply {
+    inJustDecodeBounds = true
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, this)
+}
+
 /** Decoded no larger than needed, and encoded again, so only a real picture is kept. */
 private fun small(bytes: ByteArray, side: Int, format: Bitmap.CompressFormat): ByteArray? {
-    val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, size)
+    val size = sizeOf(bytes)
     if (size.outWidth !in 1..MOST_PIXELS || size.outHeight !in 1..MOST_PIXELS) return null
     val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
     val out = ByteArrayOutputStream()

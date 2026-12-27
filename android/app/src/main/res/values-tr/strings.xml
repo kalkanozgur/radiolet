@@ -121,7 +121,7 @@
     <string name="language">Dil / Language</string>
     <string name="language_auto">Otomatik</string>
     <string name="artists">Sanatçı türleri (MusicBrainz)</string>
-    <string name="covers_note">Kapak, tarz ve yıl için şarkı adını Deezer’a; sanatçının türü için Enter ile aradığını iTunes ve MusicBrainz’e gönderir.</string>
+    <string name="covers_note">Tarz, yıl ve kapak (Cover Art Archive) için şarkı adını MusicBrainz’e; sanatçının türü için Enter ile aradığını iTunes ve MusicBrainz’e gönderir.</string>
     <string name="artists_note">Sanatçı adlarını MusicBrainz’e gönderir; öneriler dinlediğin sanatçıların türüne de bakar.</string>
     <string name="discover">İstasyon keşfet</string>
     <string name="next_pick">Sonraki öneri</string>

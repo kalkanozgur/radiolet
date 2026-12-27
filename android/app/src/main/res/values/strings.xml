@@ -123,7 +123,7 @@
     <string name="language">Language / Dil</string>
     <string name="language_auto">Automatic</string>
     <string name="artists">Genres of artists (MusicBrainz)</string>
-    <string name="covers_note">Sends the song name to Deezer for cover, genre and year, and what you search with Enter to iTunes and MusicBrainz for the artist\u2019s genre.</string>
+    <string name="covers_note">Sends the song name to MusicBrainz for genre, year and cover (from the Cover Art Archive), and what you search with Enter to iTunes and MusicBrainz for the artist\u2019s genre.</string>
     <string name="artists_note">Sends artist names to MusicBrainz; the suggestions then follow what the artists you hear play.</string>
     <string name="discover">Discover a station</string>
     <string name="next_pick">Next recommendation</string>
