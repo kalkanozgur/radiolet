@@ -783,7 +783,9 @@ pub fn menu(hwnd: HWND, at: POINT, names: &[&str], marks: Marks) -> Option<usize
                 }
                 _ => MF_STRING,
             };
-            let _ = AppendMenuW(menu, flags, i + 1, &HSTRING::from(*name));
+            // A single one would underline the next letter instead of showing.
+            let name = HSTRING::from(name.replace('&', "&&"));
+            let _ = AppendMenuW(menu, flags, i + 1, &name);
         }
         let last = names.len() as u32;
         let mut flags = TPM_RETURNCMD | TPM_NONOTIFY;

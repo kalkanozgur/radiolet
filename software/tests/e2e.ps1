@@ -143,6 +143,13 @@ try {
   Command $main 15; Start-Sleep -Milliseconds 500; Row 11; $got = (Get-Content $settings) -match '^(smart_next|suggestions)='; Check 'without the history Smart Next is off' ("$got" -eq 'suggestions=0 smart_next=0') "$got"
   $got = [int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value); Check 'the settings show the refused ones' ($got -eq 20) "$got rows"
   [void][U]::SendMessage($rows, 0x186, [IntPtr]19, [NullString]::Value); Start-Sleep -Milliseconds 300; Screenshot $options settings-refused
+  # The menu stays open for the next pick; with six marked the seventh is out of reach.
+  Command $options 2; Start-Sleep -Milliseconds 400; Command $main 11; Start-Sleep -Milliseconds 300; [void][U]::SendMessage($text, 0xC, [IntPtr]0, ''); Start-Sleep -Milliseconds 700
+  [void][U]::PostMessage($search, 0x111, [IntPtr]28, [IntPtr]0); foreach ($i in 1..6) { Pick-Item $search $i }; Start-Sleep -Milliseconds 500
+  $menu = [U]::Find($app.Id, '#32768'); if ($menu -ne 0) { Screenshot $menu styles-menu }; Pick-Item $search 7; Start-Sleep -Milliseconds 300; if ([U]::Find($app.Id, '#32768') -ne 0) { [void][U]::PostMessage($search, 0x100, [IntPtr]0x1B, [IntPtr]0) }; Start-Sleep 6
+  $styles = [int]("$((Get-Content $settings) -match '^styles=')" -replace '\D'); $got = [Convert]::ToString($styles, 2).Replace('0', '').Length
+  Check 'up to six styles are picked' ($got -eq 6 -and (Get-Content $settings) -contains 'next_priority=3') "$got styles"
+  $got = [U]::Text([U]::GetDlgItem($search, 23)); Check 'and choose the suggestions' ($got -match '^Sevdiğin tarzlara göre' -and [int][U]::SendMessage($found, 0x18B, [IntPtr]0, [NullString]::Value) -gt 0) $got; Screenshot $search search-chosen
   Command $options 2; Start-Sleep -Milliseconds 400; Command $main 11; Start-Sleep -Milliseconds 300; [void][U]::SendMessage($text, 0xC, [IntPtr]0, 'haber'); Command $search 1; Start-Sleep 8
   Check 'Enter looks for the genre too' ([U]::Text([U]::GetDlgItem($search, 23)) -match 'tıkla') ([U]::Text([U]::GetDlgItem($search, 23))); Screenshot $search search-genre
   Command $search 2; Start-Sleep -Milliseconds 500; Command $main 1000
@@ -244,7 +251,7 @@ $seen = foreach ($i in 1..10) {
   Command $options 2; Start-Sleep -Milliseconds 300; Tray 0x205; Check 'right click plays the next station' ((Status) -match 'Drop') (Status)
   Command $panel 18; Start-Sleep 4; Screenshot $panel panel-muted; Check 'the speaker on the panel mutes' ((Status) -eq 'Sessiz: Drop' -or (Status) -match 'Bağlanıyor') (Status); Command $main 18
   Command $main 15; Start-Sleep -Milliseconds 400; Choose 6; Pick-Item $options 2; $got = "$(Setting left_click) $(Setting right_click)"; Check 'one click always opens the panel' ($got -eq '1 0') $got
-  Command $options 51; Start-Sleep -Milliseconds 300; Check 'about page' ([int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value) -eq 7); Screenshot $options about; Choose 2; Start-Sleep -Milliseconds 300; Check 'the guide opens from About' ([int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value) -eq 8); Screenshot $options guide; Command $options 2; Start-Sleep -Milliseconds 300; Check 'and goes back to it' ([int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value) -eq 7)
+  Command $options 51; Start-Sleep -Milliseconds 300; Check 'about page' ([int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value) -eq 7); Screenshot $options about; Choose 2; Start-Sleep -Milliseconds 300; Check 'the guide opens from About' ([int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value) -eq 10); Screenshot $options guide; Command $options 2; Start-Sleep -Milliseconds 300; Check 'and goes back to it' ([int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value) -eq 7)
   Set-Clipboard '-'; Choose 1; Start-Sleep -Milliseconds 500; $got = "$(Get-Clipboard -Raw)".Trim(); Check 'about page copies the link of the version' ($got -match '/releases/tag/(v\d|dev$)') $got
   Command $options 2; Command $options 2; Start-Sleep -Milliseconds 300
 
@@ -275,6 +282,9 @@ $seen = foreach ($i in 1..10) {
   $random = New-Object Random 7; foreach ($i in 1..80) { Command $main @(1000, 1001, 1002, 1015, 10, 17, 18, 14, 15, 12, 11, 101)[$random.Next(12)]; Start-Sleep -Milliseconds $random.Next(5, 200) }
   Check 'survives fast mixed commands' (-not $app.HasExited)
   Command $main 13; Check 'quits cleanly again' ($app.WaitForExit(4000))
+} catch {
+  # A script that stopped half way has not passed.
+  "FAIL  the test stopped: $_ $($_.InvocationInfo.PositionMessage)"; $script:failed++
 } finally {
   if ($clipboard) { Set-Clipboard $clipboard }
   foreach ($p in $app, $server) { if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id } }
