@@ -100,6 +100,8 @@ class RadioService : MediaSessionService() {
     private lateinit var wakeLock: PowerManager.WakeLock
 
     /** The song on air, as the station sends it. */
+    /** Read by the thread that looks for its cover, too. */
+    @Volatile
     private var song = ""
 
     /** Since when the station plays without a break; 0 when it does not. */
@@ -219,19 +221,41 @@ class RadioService : MediaSessionService() {
         if (named != item) player.replaceMediaItem(player.currentMediaItemIndex, named)
     }
 
-    /** Fetches the cover of the song, or else the station's logo, off the main thread. */
+    /**
+     * Puts the station's logo on the song, and its cover, year and genre once they are found: that can take
+     * a while, so what was found is kept and there at once when the song is heard again.
+     */
     private fun dress(url: String, name: String) {
         // Taken from the item, so that a station only being tried out gets its logo too.
         val station = Station(player.currentMediaItem?.mediaMetadata?.station?.toString() ?: return, url)
         val covers = Settings.on(this, Settings.COVERS) && " - " in name
+        val wanted = { song == name }
         thread {
-            val track = if (covers) findTrack(Settings.searchWords(name)) else null
-            if (track?.cover != null && Settings.on(this, Settings.SONG_HISTORY)) Covers.keep(this, name, track.cover)
-            val picture = track?.cover ?: stationLogo(this, station)
-            handler.post {
-                val facts = track?.facts.orEmpty()
-                if (facts.isNotEmpty() && Settings.on(this, Settings.SONG_HISTORY)) History.describe(this, name, facts)
-                decorate(url, name, picture, facts)
+            val kept = if (covers) Covers.large(this, name) else null
+            val known = if (covers) History.factsOf(this, name) else ""
+            var picture = kept ?: stationLogo(this, station)
+            fun show(facts: String) {
+                val now = picture
+                handler.post {
+                    if (facts != known && Settings.on(this, Settings.SONG_HISTORY)) History.describe(this, name, facts)
+                    decorate(url, name, now, facts)
+                }
+            }
+            show(known)
+            if (!covers || kept != null && known.isNotEmpty()) return@thread
+            try {
+                val track = findTrack(name, wanted = wanted) ?: return@thread
+                val cover = kept ?: coverOf(track)
+                TestLog.add(if (cover == null) "no cover" else "cover")
+                if (cover != null && Settings.on(this, Settings.SONG_HISTORY)) Covers.keep(this, name, cover)
+                picture = cover ?: picture
+                if (known.isNotEmpty()) return@thread show(known)
+                show(songFacts("", track.year))
+                val genre = genreOf(track, wanted)
+                if (genre.isNotEmpty()) show(songFacts(genre, track.year))
+            } catch (_: IOException) {
+                TestLog.add("no answer about the song")
+            } catch (_: JSONException) {
             }
         }
     }

@@ -1,7 +1,6 @@
 package io.github.kalkanozgur.radiolet
 
 import android.content.Context
-import android.os.SystemClock
 import org.json.JSONException
 import java.io.File
 import java.io.IOException
@@ -16,10 +15,6 @@ object Artists {
 
     /** Only the most heard artists count. */
     private const val COUNTED = 8
-
-    /** The service takes one question a second. */
-    private const val PAUSE_MS = 1_100L
-    private var asked = -PAUSE_MS
 
     /** An artist's tags as the station directory spells them; anything else is dropped. */
     private val GENRES = listOf(
@@ -60,12 +55,6 @@ object Artists {
         emptyMap()
     }
 
-    /** Whether the service can take a question now; whoever hears yes asks it. */
-    fun mayAsk(): Boolean = synchronized(GENRES) {
-        val time = SystemClock.elapsedRealtime()
-        (time - asked >= PAUSE_MS).also { if (it) asked = time }
-    }
-
     /**
      * Counts the artist of a song that just began, and asks about one artist not asked about yet;
      * the rest have their turn with the next songs. Blocks.
@@ -75,7 +64,6 @@ object Artists {
         of(song, station)?.let { Suggest.count(log(context), it, MOST_LINES) }
         val known = known(context)
         val artist = heard(context).firstOrNull { it.first !in known }?.first ?: return
-        if (!mayAsk()) return
         try {
             val genres = genres(artistTags(artist)).joinToString(",")
             // Not kept when it was switched off in the meantime.

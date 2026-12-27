@@ -78,11 +78,8 @@ object Explore {
             wanted,
         )
         if (local.isNotEmpty() || !ask) return local
-        val questions = mutableListOf({ shared(itunesArtists(words), wanted) })
-        if (Artists.mayAsk()) questions += { shared(brainzArtists(words), wanted) }
-        val answers = together(questions, PATIENCE).map { it.getOrDefault(emptyList()) }
-        val primary = answers[0]
-        val tags = answers.getOrElse(1) { emptyList() }
+        val questions = listOf({ shared(itunesArtists(words), wanted) }, { shared(taggedArtists(words), wanted) })
+        val (primary, tags) = together(questions, PATIENCE).map { it.getOrDefault(emptyList()) }
         return when {
             primary.isEmpty() -> tags.take(2)
             // "Alternative" and "alternative rock" agree.
@@ -99,15 +96,13 @@ object Explore {
         { genresOf(words, heard, ask) },
     )
 
-    private fun <T> JSONArray.map(read: (JSONObject) -> T) = (0 until length()).map { read(getJSONObject(it)) }
-
     private fun itunesArtists(words: String): List<Pair<String, List<String>>> {
         val url = "https://itunes.apple.com/search?media=music&entity=musicArtist&limit=20&term=" + URLEncoder.encode(words, "UTF-8")
         return JSONObject(download(url, 500_000).decodeToString()).getJSONArray("results")
             .map { it.optString("artistName") to listOf(it.optString("primaryGenreName")) }
     }
 
-    private fun brainzArtists(words: String) = askBrainz(words, 10).map { artist ->
+    private fun taggedArtists(words: String) = brainzArtists(words, 10).map { artist ->
         val tags = (artist.optJSONArray("tags") ?: JSONArray()).map { it.optString("name") to it.optInt("count") }
         artist.optString("name") to tags.filter { it.second > 0 }.sortedByDescending { it.second }.map { it.first }
     }

@@ -1,7 +1,6 @@
 package io.github.kalkanozgur.radiolet
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.util.LruCache
 import android.view.View
@@ -11,7 +10,9 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.ListView
 import android.widget.TextView
+import org.json.JSONException
 import java.io.File
+import java.io.IOException
 
 /** The songs heard, and the favorite ones. */
 class HistoryActivity : Screen() {
@@ -19,7 +20,7 @@ class HistoryActivity : Screen() {
     private var shown = emptyList<Heard>()
     private var liked = emptySet<String>()
 
-    /** A few screens of covers by song; each is 96 pixels square. */
+    /** A few screens of covers by song; each is about 125 pixels square. */
     private val covers = LruCache<String, Bitmap>(40)
 
     override fun onCreate(state: Bundle?) {
@@ -74,9 +75,15 @@ class HistoryActivity : Screen() {
         fill()
     }
 
-    /** The one kept is small, so a larger one is asked for if songs may be sent; blocks. */
+    /** When only a small one is kept, a larger one is asked for, for a moment, if songs may be sent; blocks. */
     private fun cover(heard: Heard): ByteArray? {
-        val large = if (Settings.on(this, Settings.COVERS)) findTrack(Settings.searchWords(heard.song))?.cover else null
+        val large = Covers.large(this, heard.song) ?: try {
+            if (Settings.on(this, Settings.COVERS)) findTrack(heard.song, 3)?.let(::coverOf) else null
+        } catch (_: IOException) {
+            null
+        } catch (_: JSONException) {
+            null
+        }
         return large ?: Covers.file(this, heard.song).takeIf(File::exists)?.readBytes()
     }
 
@@ -116,7 +123,7 @@ class HistoryActivity : Screen() {
             val row = old ?: layoutInflater.inflate(R.layout.row_song, parent, false)
             val heard = shown[position]
             val cover = covers[heard.song]
-                ?: BitmapFactory.decodeFile(Covers.file(this@HistoryActivity, heard.song).path)
+                ?: Covers.row(this@HistoryActivity, heard.song)
                     ?.also { covers.put(heard.song, it) }
             row.findViewById<ImageView>(R.id.picture).setImageBitmap(cover)
             row.findViewById<TextView>(R.id.badge).text = if (cover == null) heard.station.take(1).uppercase() else ""

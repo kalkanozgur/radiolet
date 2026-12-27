@@ -43,7 +43,7 @@ object Settings {
     /** Tell about newer versions without being asked. */
     const val UPDATES = "update_check"
 
-    /** Ask Deezer for cover, genre and year of each song, and iTunes and MusicBrainz for an artist searched with Enter. */
+    /** Ask MusicBrainz for genre, year and cover of each song, and with iTunes for an artist searched with Enter. */
     const val COVERS = "covers"
 
     /** Keep the list of songs heard. */
