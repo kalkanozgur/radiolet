@@ -88,7 +88,7 @@ $clipboard = Get-Clipboard -Raw # put back at the end
 function Memory { $app.Refresh(); "$([math]::Round($app.PrivateMemorySize64/1MB,1)) MB private, $([math]::Round($app.WorkingSet64/1MB,1)) MB working set" }
 
 $clip = "$Out\clip.mp3"
-curl.exe -s -m 5 -o $clip https://icecast-rian.cdnvideo.ru/voicestm
+curl.exe -s -m 5 -o $clip https://radyo24.radyotvonline.net/radyo24
 $server = Start-Process node -ArgumentList "`"$PSScriptRoot\drop-server.js`"", "`"$clip`"", "`"$log`"" -PassThru -WindowStyle Hidden
 $app = Start-Process $Exe -PassThru
 try {
@@ -99,7 +99,7 @@ try {
   "info  idle: $(Memory)"
   Command $main 101
   # News stations, so a test run plays no music.
-  Set-Content $list "# yorum`nRadyo Sputnik | https://icecast-rian.cdnvideo.ru/voicestm`nCGTN Türk | https://criturk.radyotvonline.net/"
+  Set-Content $list "# yorum`n24 Radyo | https://radyo24.radyotvonline.net/radyo24`nCGTN Türk | https://criturk.radyotvonline.net/"
   Command $main 14; Start-Sleep -Milliseconds 500; Command $main 14; Start-Sleep -Milliseconds 500
   foreach ($i in 0..1) { Command $main (1000 + $i); $peak = Peak 4; Check "station $i plays" ($peak -gt 0) "signal $([math]::Round($peak,2)) (before app volume), $(Memory)" }
   $second = Start-Process $Exe -PassThru; Check 'second instance exits' ($second.WaitForExit(3000))
@@ -119,7 +119,7 @@ try {
   Screenshot $search search
   $panel = [U]::Find($app.Id, 'RadioletPanel'); $was = [U]::IsWindowVisible($search); Command $search 2; Start-Sleep -Milliseconds 600
   Check 'back returns from search to the panel' ($was -and -not [U]::IsWindowVisible($search) -and [U]::IsWindowVisible($panel))
-  $got = Copied-Link $panel 30; Check 'a station gives its link' ($got -eq 'https://kalkanozgur.github.io/radiolet/#station=Radyo%20Sputnik') $got
+  $got = Copied-Link $panel 30; Check 'a station gives its link' ($got -eq 'https://kalkanozgur.github.io/radiolet/#station=24%20Radyo') $got
 
   # What the directory suggests may be music, but it is heard at 1 % only.
   $options = [U]::Find($app.Id, 'RadioletSettings'); $rows = [U]::GetDlgItem($options, 50); $settings = "$Out\appdata\radiolet\settings.txt"
@@ -151,15 +151,15 @@ try {
   $edit = [U]::Find($app.Id, 'RadioletEdit'); $rows = [U]::GetDlgItem($edit, 47); $name = [U]::GetDlgItem($edit, 40); $url = [U]::GetDlgItem($edit, 41)
   function Names { Start-Sleep -Milliseconds 400; (Get-Content $list | ForEach-Object { ($_ -split ' \| ')[0] }) -join ',' }
   function Pick($row) { [void][U]::SendMessage($rows, 0x186, [IntPtr]$row, [NullString]::Value); Command $edit (65536 + 47); Start-Sleep -Milliseconds 300 }
-  Set-Content $list "# yorum`nRadyo Sputnik | https://icecast-rian.cdnvideo.ru/voicestm`n# orta`nCGTN Türk | https://criturk.radyotvonline.net/"
+  Set-Content $list "# yorum`n24 Radyo | https://radyo24.radyotvonline.net/radyo24`n# orta`nCGTN Türk | https://criturk.radyotvonline.net/"
   Command $main 12; Start-Sleep -Milliseconds 600; Check 'pencil opens the editor' ([U]::IsWindowVisible($edit) -and -not [U]::IsWindowVisible($panel))
   Pick 1; Check 'editor shows the station' ([U]::Text($url) -eq 'https://criturk.radyotvonline.net/') ([U]::Text($name)); Screenshot $edit edit
-  Command $edit 42; $got = Names; Check 'move up' ($got -eq '# yorum,CGTN Türk,# orta,Radyo Sputnik') $got
-  [void][U]::SendMessage($name, 0xC, [IntPtr]0, 'Çin | Haber'); Command $edit 1; $got = Names; Check 'rename' ($got -eq '# yorum,Çin   Haber,# orta,Radyo Sputnik') $got
-  Command $edit 44; $got = Names; Check 'delete' ($got -eq '# yorum,# orta,Radyo Sputnik') $got; Screenshot $edit edit-deleted
-  Command $edit 1; $got = Names; Check 'save undoes a delete' ($got -eq '# yorum,# orta,Radyo Sputnik,Çin   Haber') $got
+  Command $edit 42; $got = Names; Check 'move up' ($got -eq '# yorum,CGTN Türk,# orta,24 Radyo') $got
+  [void][U]::SendMessage($name, 0xC, [IntPtr]0, 'Çin | Haber'); Command $edit 1; $got = Names; Check 'rename' ($got -eq '# yorum,Çin   Haber,# orta,24 Radyo') $got
+  Command $edit 44; $got = Names; Check 'delete' ($got -eq '# yorum,# orta,24 Radyo') $got; Screenshot $edit edit-deleted
+  Command $edit 1; $got = Names; Check 'save undoes a delete' ($got -eq '# yorum,# orta,24 Radyo,Çin   Haber') $got
   Command $edit 45; Start-Sleep -Milliseconds 200; [void][U]::SendMessage($name, 0xC, [IntPtr]0, 'Kötü'); [void][U]::SendMessage($url, 0xC, [IntPtr]0, 'dosya'); Command $edit 1
-  $got = Names; Check 'bad address refused' ($got -eq '# yorum,# orta,Radyo Sputnik,Çin   Haber') ([U]::Text([U]::GetDlgItem($edit, 46)))
+  $got = Names; Check 'bad address refused' ($got -eq '# yorum,# orta,24 Radyo,Çin   Haber') ([U]::Text([U]::GetDlgItem($edit, 46)))
   [void][U]::PostMessage($name, 0x100, [IntPtr]0x1B, [IntPtr]0); Start-Sleep -Milliseconds 500; Check 'Esc returns to the panel' ([U]::IsWindowVisible($panel) -and -not [U]::IsWindowVisible($edit))
   $cpu = $app.TotalProcessorTime; Start-Sleep 8; $app.Refresh()
   "info  playing: CPU $([math]::Round(($app.TotalProcessorTime - $cpu).TotalSeconds / 8 * 100, 2)) % of one core, $(Memory)"
