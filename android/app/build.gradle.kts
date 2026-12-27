@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.kalkanozgur.radiolet"
         minSdk = 23
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.2.2"
+        versionCode = 5
+        versionName = "0.3.0"
         // `-PtestBuild=<commit>` makes a build for testers, which keeps a log.
         val testBuild = providers.gradleProperty("testBuild").getOrElse("")
         buildConfigField("String", "TEST_BUILD", "\"$testBuild\"")

@@ -55,7 +55,7 @@ Windows 11 x64'te denendi. Windows 10 ve ARM64: doğrulanmadı.
 | Çalarken özel bellek | ≤ 30 MB |
 | Exe boyutu | ≤ 1 MB |
 | APK boyutu (sürüm derlemesi) | ≤ 2 MB |
-| Android'de arka planda çalarken bellek (PSS) | Telefonda ≤ 40 MB (ölçülen 19); TV'de ≤ 60 MB (ölçülen 48–53) |
+| Android'de arka planda çalarken bellek (PSS) | Telefonda ekran hiç açılmadan ≤ 40 MB (ölçülen 19), ekran açıldıktan sonra ≤ 60 MB (ölçülen 43–55); TV'de ≤ 60 MB (ölçülen 48–53) |
 | Android'de çalarken işlemci | TBD (ölçülen: telefonda bir küçük çekirdeğin %16'sı, TV'de bir çekirdeğin %6'sı) |
 | Çalarken işlemci | bir çekirdeğin ≤ %3'ü |
 | MP3/AAC yayında çalarken kesinti (60 sn) | 0 |
