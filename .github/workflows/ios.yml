@@ -33,6 +33,7 @@ jobs:
         run: |
           id=$(xcrun simctl list devices available | grep iPhone | grep -oE '[0-9A-F-]{36}' | tail -1)
           echo "SIM=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id"    # warms up during the build; opening the app on a cold one took 4 minutes
           xcodebuild test -project Radiolet.xcodeproj -scheme Radiolet -derivedDataPath build \
             -destination "platform=iOS Simulator,id=$id" CODE_SIGNING_ALLOWED=NO
       - name: Simülatörde aç, ekran görüntüsü al
