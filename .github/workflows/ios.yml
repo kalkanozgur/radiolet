@@ -1,5 +1,6 @@
 # Yalnız ios/ veya bu dosya değişince (Mac sırası uzun olabiliyor), bir de elle:
-# simülatörde birim testleri, açılış ve ekran görüntüsü, sonra imzasız IPA (Sideloadly yeniden imzalar).
+# kurallar Linux'ta denenir, sonra Mac'te birim testleri, simülatörde uçtan uca deneme ve ekran görüntüleri,
+# bir de imzasız IPA (Sideloadly yeniden imzalar).
 name: ios
 
 on:
@@ -18,7 +19,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  rules:
+    # What needs no iPhone fails here in two minutes instead of after the wait for a Mac.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: swiftc -frontend -parse ios/Radiolet/*.swift ios/RadioletTests/*.swift ios/RadioletUITests/*.swift
+      - run: swift test --package-path ios
   ipa:
+    needs: rules
     runs-on: macos-15-intel    # GitHub drops arm64 jobs when it has no free Mac for 15 minutes
     timeout-minutes: 30
     defaults:
