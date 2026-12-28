@@ -1,8 +1,8 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-28 12:35 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-28 22:00 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
-Her platformun sürümü ayrı (ADR-0008). **Telefon 0.3.1 yayında** (`phone-v0.3.1`). **Web 0.3.1** `main`den yayımlanır: https://kalkanozgur.github.io/radiolet/. **Windows 0.3.1 hazır; kullanıcı `v0.3.1` etiketini "8 saatlik ölçüm temizse" diye onayladı** (ADR-0013); yayındaki Windows hâlâ 0.3.0. **TV** 0.3.0 yayında, TV'lerde imzalı deneme sürümü var (salon f10798a, mutfak b003d77; ikisi de MiTV-AYFR0). Üç platform aynı görünümde (`docs/parity.md`).
+Her platformun sürümü ayrı (ADR-0008). **Telefon 0.3.1 yayında** (`phone-v0.3.1`). **Web 0.3.1** `main`den yayımlanır: https://kalkanozgur.github.io/radiolet/. **Windows 0.3.1 yayında** (`v0.3.1`, "latest"; yanında telefon 0.3.1'in APK'sı, ADR-0013). **TV** 0.3.0 yayında, TV'lerde imzalı deneme sürümü var (salon f10798a, mutfak b003d77; ikisi de MiTV-AYFR0). Üç platform aynı görünümde (`docs/parity.md`).
 
 ## Son yapılanlar
 - Keşfet, Akıllı Next, dört öncelik ve Enter ile tür/sanatçı araması Android (`Taste.kt`, `Explore.kt`) ve Windows'ta (`taste.rs`, `explore.rs`, `discover.rs`). TV'de denenmedi. Spotify listesi: Android telefon ve Windows favorileri web uygulamasına aktarır (`docs/spotify.md`)
@@ -12,7 +12,7 @@ Her platformun sürümü ayrı (ADR-0008). **Telefon 0.3.1 yayında** (`phone-v0
 
 ## Açık sorun / blokaj
 - TV'de kablosuz hata ayıklama kendiliğinden kapanıyor (sebep bilinmiyor); bağlanınca kullanıcının onayıyla `adb tcpip 5555`, TV yeniden başlayana kadar açık kalır
-- Windows `e2e.ps1` son koşu: arka arkaya iki kez 87/87 (2026-12-28 00:45; bellek düzeltmesinden önceki derleme, sonrakiyle koşulmadı). Gece veya yanında biri varken test kopyasının sesi kısılmalı: sınama sesi %100'e çıkar. Bellek her kapakta ~0,5 MB artıyordu, düzeltildi (`research/measurements/2026-12-28_windows-cover-memory.md`). Etiketten önce kalan: düzeltilmiş sürümle e2e ve 12:25'te sessiz bir kopyayla başlayan 8 saatlik ölçüm (`research/measurements/long.local.csv`)
+- Windows `e2e.ps1` son koşu: arka arkaya iki kez 87/87 (2026-12-28 00:45; bellek düzeltmesinden önceki derleme, sonrakiyle koşulmadı). Gece veya yanında biri varken test kopyasının sesi kısılmalı: sınama sesi %100'e çıkar. Bellek her kapakta ~0,5 MB artıyordu, düzeltildi (`research/measurements/2026-12-28_windows-cover-memory.md`). Düzeltilmiş sürümün uzun ölçümü (`long.local.csv`, xenodochial-edison çalışma kopyasında): en çok 12,8 MB özel bellek, çökme yok, ama radyo 12:26–14:37 (2 sa 11 dk) çaldıktan sonra durmuş; 17:26–21:28 kayıt yok. Etiket kullanıcının kararıyla bu ölçüm ve e2e'siz kondu. Radyonun neden durduğu bilinmiyor (önceki koşuda da 1 sa 46 dk)
 - iOS gerçek iPhone'da hiç denenmedi; CI yalnız simülatörde açılışa bakar, orada ses çalma denenmedi. `ios` iş akışı 2026-12-28'de yeniden açıldı, yalnız `ios/` değişince çalışır; Mac sırası yine takılırsa `gh workflow disable ios.yml`
 
 ## Açık sorular
@@ -30,7 +30,7 @@ Her platformun sürümü ayrı (ADR-0008). **Telefon 0.3.1 yayında** (`phone-v0
 
 ## Sıradaki adımlar (sırayla)
 1. **0.3.1, yalnız Android TV:** kod `main`de. Kalan: son imzalı `dev` sürümünü iki TV'ye kur; satır, kart, OK'e uzun basma, QR ve belleği dene; `android/CHANGELOG-tv.md`'ye tarih, onayla `tv-v0.3.1` etiketi, TV'lere bir kez elle kurulum (ADR-0008); indirme sayfası `/tv` o ana kadar 0.3.0 verir
-2. **0.3.1, Windows:** e2e ve 8 saatlik ölçüm temizse (çökme yok, ≤ 30 MB, artış durmuş) `v0.3.1` etiketi; değilse etiketleme. `release.yml` exe'yi ve telefonun APK'sını koyar, "latest" olur. Kullanıcının bilgisayarındaki 0.3.1 düzeltmesiz derleme (yanında 0.3.0 `.bak`): yayından sonra yenile. Sonra gerçek exe ile: tarayıcıdaki bağlantı RadioLet'i açıyor mu, 0.3.0 kendini güncelliyor mu
+2. **Windows 0.3.1 yayında:** kullanıcının bilgisayarındaki düzeltmesiz 0.3.1 derlemesini yayındakiyle yenile (yanında 0.3.0 `.bak`). Gerçek exe ile: tarayıcıdaki bağlantı RadioLet'i açıyor mu, 0.3.0 Hakkında'da sürüme tıklayınca 0.3.1'e geçiyor mu. Radyonun 2 saat sonra durmasının nedenini bul. Eski davetlerdeki `latest/download/radiolet.apk` artık telefon 0.3.1 verir; 0.3.0 kuranlar Hakkında'da sürüme dokununca görür
 3. **Telefon 0.3.1'i gerçek telefonda dene:** WhatsApp'a kart, bağlantının uygulamada açılması, kapaklar, tarzlar, "Beğenmedim, geç", bellek, Bluetooth kulaklık. Hata çıkarsa 0.3.2. Web'i Android telefonda ve iPhone'da dene
 4. Denenmemiş: gerçek TV'de açık tema, Google TV'nin ana ekran kartı; Spotify aktarımı gerçek hesapla. Hata çıkarsa ilgili platformun sürümünde.
 5. iOS 0.3.1: iTunes + iCloud (Microsoft Store'unki değil) ve Sideloadly kur, `ios` artifact'ındaki IPA'yı yükle (90 günde silinir), iPhone'da dene: çalma, ekran kilitliyken çalma, kilit ekranı düğmeleri, kulaklığı çıkarma, telefon görüşmesi, ağ değişimi. Marka tescili taraması yapılmadı
