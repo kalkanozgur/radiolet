@@ -8,6 +8,8 @@ use crate::{
 };
 use std::{
     collections::BTreeSet,
+    ffi::c_void,
+    ptr::null_mut,
     sync::Mutex,
     time::{Duration, Instant},
 };
@@ -20,11 +22,14 @@ use windows::{
         HttpClient, HttpCompletionOption, HttpMethod, HttpRequestMessage, HttpResponseMessage,
         HttpStatusCode,
     },
+    Win32::Foundation::E_FAIL,
     Win32::Globalization::{
         FoldStringW, GEO_FRIENDLYNAME, GetGeoInfoEx, GetLocaleInfoEx, LOCALE_SISO3166CTRYNAME,
         MAP_COMPOSITE, MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar,
     },
-    core::{HSTRING, Result, h},
+    Win32::Networking::WinHttp::*,
+    Win32::System::Memory::{HeapOptimizeResources, HeapSetInformation},
+    core::{Error, HSTRING, PCWSTR, Result, h, w},
 };
 
 const API: &str = "https://all.api.radio-browser.info/json/stations/search?hidebroken=true&order=clickcount&reverse=true&limit=40";
@@ -346,19 +351,98 @@ fn logo_in(url: String) -> Result<Option<String>> {
     Ok(None)
 }
 
+/// Something WinHTTP opened; closed when it goes.
+struct Opened(*mut c_void);
+
+impl Opened {
+    fn new(handle: *mut c_void) -> Result<Self> {
+        if handle.is_null() {
+            return Err(Error::from_thread());
+        }
+        Ok(Self(handle))
+    }
+}
+
+impl Drop for Opened {
+    fn drop(&mut self) {
+        // SAFETY: the handle is open, and nothing uses it any more.
+        let _ = unsafe { WinHttpCloseHandle(self.0) };
+    }
+}
+
 /// A whole small file; more than `most` bytes is an error, so is nothing.
+///
+/// Not with `client`: it keeps some 0.3 MB for every server it ever met, and covers come from
+/// hundreds of them.
 pub fn bytes(url: &str, most: usize) -> Result<Vec<u8>> {
-    let client = client()?;
-    client
-        .DefaultRequestHeaders()?
-        .UserAgent()?
-        .TryParseAdd(h!("radiolet/0.1"))?;
     let uri = Uri::CreateUri(&url.into())?;
-    let response = client
-        .GetWithOptionAsync(&uri, HttpCompletionOption::ResponseHeadersRead)?
-        .join()?;
-    response.EnsureSuccessStatusCode()?;
-    body(&response, most)
+    // Windows has escaped it already; WinHTTP leaves the letters after the "?" as they are.
+    let whole = uri.AbsoluteCanonicalUri()?.to_string_lossy();
+    let path = whole
+        .split('#')
+        .next()
+        .and_then(|u| u.splitn(4, '/').nth(3));
+    let path = format!("/{}", path.unwrap_or_default());
+    let mut flags = WINHTTP_FLAG_ESCAPE_DISABLE;
+    if uri.SchemeName()? == *h!("https") {
+        flags |= WINHTTP_FLAG_SECURE;
+    }
+    let mut part = vec![0; 16384];
+    let mut all = Vec::new();
+    // SAFETY: the texts outlive the calls, the handles close in the opposite order, and every
+    // buffer is given with its real length.
+    unsafe {
+        let proxy = WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY;
+        let session = WinHttpOpen(w!("radiolet/0.1"), proxy, PCWSTR::null(), PCWSTR::null(), 0);
+        let session = Opened::new(session)?;
+        let server = WinHttpConnect(session.0, &uri.Host()?, uri.Port()? as u16, 0);
+        let server = Opened::new(server)?;
+        let request = Opened::new(WinHttpOpenRequest(
+            server.0,
+            w!("GET"),
+            &HSTRING::from(path),
+            PCWSTR::null(),
+            PCWSTR::null(),
+            std::ptr::null(),
+            flags,
+        ))?;
+        WinHttpSendRequest(request.0, None, None, 0, 0, 0)?;
+        WinHttpReceiveResponse(request.0, null_mut())?;
+        let (mut status, mut size) = (0u32, size_of::<u32>() as u32);
+        WinHttpQueryHeaders(
+            request.0,
+            WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+            PCWSTR::null(),
+            Some((&raw mut status).cast()),
+            &mut size,
+            null_mut(),
+        )?;
+        loop {
+            let mut got = 0;
+            WinHttpReadData(request.0, part.as_mut_ptr().cast(), 16384, &mut got)?;
+            if got == 0 && status == 200 && !all.is_empty() {
+                return Ok(all);
+            }
+            if got == 0 || status != 200 || all.len() + got as usize > most {
+                return Err(E_FAIL.into());
+            }
+            all.extend_from_slice(&part[..got as usize]);
+        }
+    }
+}
+
+/// Gives Windows back what the heap holds free: reading one long answer leaves up to 8 MB.
+fn tidy_heap() {
+    let version_and_flags = [1u32, 0];
+    // SAFETY: the structure this question takes is these two numbers; no heap means all of them.
+    let _ = unsafe {
+        HeapSetInformation(
+            None,
+            HeapOptimizeResources,
+            Some(version_and_flags.as_ptr().cast()),
+            size_of_val(&version_and_flags),
+        )
+    };
 }
 
 /// All of an answer; fails when there is nothing, or more than `most` bytes.
@@ -371,9 +455,7 @@ fn body(response: &HttpResponseMessage, most: usize) -> Result<Vec<u8>> {
             return Ok(all);
         }
         if part.is_empty() || all.len() + part.len() > most {
-            return Err(windows::core::Error::from_hresult(
-                windows::Win32::Foundation::E_FAIL,
-            ));
+            return Err(E_FAIL.into());
         }
         all.extend(part);
     }
@@ -594,11 +676,15 @@ pub fn find_track(song: &str, wanted: &dyn Fn() -> bool) -> Result<Option<Track>
     // Famous songs have hundreds of recordings, and the one people know may be anywhere among the
     // first hundred.
     let path = format!("recording?limit=100&query={}", escape(&query)?);
-    let answer = ask_brainz(&path, TRIES, wanted)?;
-    let found = inner_objects(&answer).into_iter();
-    let found = found.filter_map(|json| recording(&parsed(json).ok()?));
-    let found: Vec<_> = found.collect();
-    Ok(matching(song, &found))
+    let track = {
+        let answer = ask_brainz(&path, TRIES, wanted)?;
+        let found = inner_objects(&answer).into_iter();
+        let found = found.filter_map(|json| recording(&parsed(json).ok()?));
+        let found: Vec<_> = found.collect();
+        matching(song, &found)
+    };
+    tidy_heap();
+    Ok(track)
 }
 
 /// The genre most people give an artist, rather one the station directory has too.
@@ -740,6 +826,35 @@ pub fn parse_title(meta: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_whole_small_file_counts() {
+        use std::io::{Read, Write};
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let site = format!("http://{}", server.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for stream in server.incoming() {
+                let (mut stream, mut asked) = (stream.unwrap(), [0; 1024]);
+                let n = stream.read(&mut asked).unwrap_or(0);
+                let (status, size) = match String::from_utf8_lossy(&asked[..n]).split(' ').nth(1) {
+                    Some("/a?b=c" | "/%C5%9F%20a.png?b=%C3%BC") => ("200 OK", 40_000),
+                    Some("/empty") => ("200 OK", 0),
+                    _ => ("404 Not Found", 10),
+                };
+                let head = format!(
+                    "HTTP/1.1 {status}\r\nContent-Length: {size}\r\nConnection: close\r\n\r\n"
+                );
+                let _ = stream.write_all(&[head.into_bytes(), vec![7; size]].concat());
+            }
+        });
+        let get = |path: &str, most| bytes(&format!("{site}{path}"), most);
+        assert_eq!(get("/a?b=c", 40_000).unwrap(), [7; 40_000]);
+        assert!(get("/ş a.png?b=ü#c", 40_000).is_ok());
+        assert!(get("/a?b=c", 39_999).is_err());
+        assert!(get("/empty", 10).is_err());
+        assert!(get("/none", 10).is_err());
+        assert!(bytes("not an address", 10).is_err());
+    }
 
     #[test]
     fn song_facts_keep_only_what_reads_well() {
