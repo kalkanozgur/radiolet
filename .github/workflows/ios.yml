@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   ipa:
-    runs-on: macos-15
+    runs-on: macos-15-intel    # GitHub drops arm64 jobs when it has no free Mac for 15 minutes
     timeout-minutes: 30
     defaults:
       run:
