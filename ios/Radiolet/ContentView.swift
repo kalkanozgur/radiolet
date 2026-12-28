@@ -126,6 +126,8 @@ private struct NowCard: View {
             sleep
         }
         .buttonStyle(.borderless)
+        // Any larger, the six do not fit next to each other.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     private var card: some View {
@@ -134,7 +136,7 @@ private struct NowCard: View {
         return HStack(spacing: 16) {
             Badge(picture: player.picture, letters: station.map(library.badge) ?? "", side: 96)
             VStack(alignment: .leading, spacing: 4) {
-                Text(title.isEmpty ? station?.name ?? "RadioLet" : title).font(.headline).lineLimit(2)
+                Text(title.isEmpty ? station?.name ?? "RadioLet" : title).font(.headline).lineLimit(2).minimumScaleFactor(0.6)
                 if !artist.isEmpty { Text(artist).font(.subheadline).lineLimit(1) }
                 Text(line).font(.footnote).foregroundStyle(.secondary).lineLimit(3)
             }
@@ -237,6 +239,7 @@ private struct StationRow: View {
                     Spacer(minLength: 0)
                     if library.singing.contains(station.url) { Note() }
                 }
+                .multilineTextAlignment(.leading)
                 .contentShape(Rectangle())
             }
             .accessibilityLabel(isOn ? t("row_playing", station.name) : station.name)
@@ -292,7 +295,7 @@ struct Badge: View {
 /// The station sends the names of its songs.
 struct Note: View {
     var body: some View {
-        Image(systemName: "music.note").font(.footnote).foregroundStyle(.secondary).accessibilityLabel(t("sends_songs"))
+        Image(systemName: "music.note").font(.footnote).foregroundStyle(Color.secondary).accessibilityLabel(t("sends_songs"))
     }
 }
 

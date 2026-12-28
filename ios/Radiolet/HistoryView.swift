@@ -39,12 +39,13 @@ struct HistoryView: View {
                 HStack(spacing: 12) {
                     Badge(picture: cover, letters: String(heard.station.prefix(1)).uppercased(), side: 48)
                     VStack(alignment: .leading) {
-                        Text(heard.song).foregroundStyle(.primary)
+                        Text(heard.song).foregroundStyle(Color.primary)
                         Text([heard.station, heard.facts, String(heard.time.dropFirst(5))].filter { !$0.isEmpty }.joined(separator: " · "))
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(Color.secondary)
                     }
                     Spacer(minLength: 0)
                 }
+                .multilineTextAlignment(.leading)
                 .contentShape(Rectangle())
             }
             .contextMenu { SongMenu(song: heard.song, station: heard.station, picture: cover) }

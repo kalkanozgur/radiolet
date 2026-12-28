@@ -11,8 +11,8 @@ struct RadioletApp: App {
                 .environmentObject(player)
                 .environmentObject(library)
                 .onOpenURL { url in
-                    library.received = Share.parse(url.absoluteString)
-                    if library.received == nil { library.notice = t("bad_link") }
+                    library.received = Share.parse(url)
+                    if library.received == nil { library.notice = t("bad_link") + " " + url.absoluteString }
                 }
         }
     }

@@ -128,7 +128,7 @@ struct StylesView: View {
                     let isOn = picked.contains(style)
                     Button { Settings.choose(isOn ? picked.filter { $0 != style } : picked + [style]) } label: {
                         HStack {
-                            Text(t("style.\(style)")).foregroundStyle(.primary)
+                            Text(t("style.\(style)")).foregroundStyle(Color.primary)
                             Spacer()
                             if isOn { Image(systemName: "checkmark").accessibilityHidden(true) }
                         }

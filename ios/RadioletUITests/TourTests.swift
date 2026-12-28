@@ -163,17 +163,17 @@ final class TourTests: XCTestCase {
         see("stations")
         sleep(2)
         picture("20-export")
-        app.terminate()
-
-        launch()
-        tap("Settings")
+        // The list goes to a file and comes back from it.
+        find("Save to Files", 10)?.tap()
+        tap("Save")
         tap("Open a list file")
         sleep(3)
         picture("21-import")
-        app.terminate()
-
-        launch()
-        tap("Settings")
+        find("stations", 20)?.tap()
+        see("Stations in the file: ")
+        picture("21-import-asked")
+        tap("Add to the end")
+        see("The list has changed.")
         tap("About")
         see("radio-browser.info")
         see("Report a fault or suggest something")
@@ -288,6 +288,7 @@ final class TourTests: XCTestCase {
 
     private func miss(_ what: String, _ line: UInt) {
         XCTFail(what, line: line)
+        print(app.debugDescription)
         picture("missing-\(line)")
     }
 

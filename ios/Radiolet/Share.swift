@@ -37,6 +37,13 @@ enum Share {
         return Item(isSong: kind == "song", text: text.trimmed)
     }
 
+    /// What the system hands over when a link opens the app.
+    static func parse(_ url: URL) -> Item? {
+        let address = url.absoluteString
+        guard url.scheme?.lowercased() == "radiolet", let (_, rest) = address.halves(at: "#") ?? address.halves(at: "%23") else { return nil }
+        return parse(scheme + "#" + rest)
+    }
+
     /// The words that go with a link: the song, where it was heard, and the link itself.
     static func caption(_ item: Item, station: String) -> String? {
         guard let link = link(item) else { return nil }

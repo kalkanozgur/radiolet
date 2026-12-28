@@ -14,6 +14,10 @@ final class LinkTests: XCTestCase {
         let song = Share.Item(isSong: true, text: "A - B")
         XCTAssertEqual(Share.parse(page + "#song=A%20-%20B"), song)
         XCTAssertEqual(Share.parse("radiolet:#song=A%20-%20B"), song)
+        for link in ["radiolet:#song=A+-+B", "radiolet://#song=A%20-%20B", "RADIOLET:///#song=A+-+B"] {
+            XCTAssertEqual(Share.parse(URL(string: link)!), song, link)
+        }
+        XCTAssertNil(Share.parse(URL(string: "other:#song=A+-+B")!))
     }
 
     func testTheCaptionNamesTheSongAndTheStation() {

@@ -84,11 +84,12 @@ struct SearchView: View {
                     VStack(alignment: .leading) {
                         Text(item.station.name).fontWeight(isOn ? .bold : .regular).foregroundStyle(isOn ? Color.accentColor : .primary)
                         Text([isOn ? t("playing") : "", item.detail, isMine ? t("in_list") : ""].filter { !$0.isEmpty }.joined(separator: " · "))
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(Color.secondary)
                     }
                     Spacer(minLength: 0)
                     if library.singing.contains(item.id) { Note() }
                 }
+                .multilineTextAlignment(.leading)
                 .contentShape(Rectangle())
             }
             Button { add(item) } label: { Image(systemName: isMine ? "checkmark" : "plus").frame(width: 44, height: 44) }
