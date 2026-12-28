@@ -130,7 +130,7 @@ struct StylesView: View {
                         HStack {
                             Text(t("style.\(style)")).foregroundStyle(.primary)
                             Spacer()
-                            if isOn { Image(systemName: "checkmark") }
+                            if isOn { Image(systemName: "checkmark").accessibilityHidden(true) }
                         }
                     }
                     .disabled(!isOn && picked.count >= Taste.mostStyles)

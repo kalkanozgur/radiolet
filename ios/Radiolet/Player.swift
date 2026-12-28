@@ -66,6 +66,7 @@ final class Player: ObservableObject {
         guard let url = URL(string: station.url) else { return }
         cancelDiscovery()
         library.remember(station)
+        if current?.url != station.url { picture = nil }
         current = station
         song = ""    // the previous station's song must not stay on screen
         dress()

@@ -36,7 +36,7 @@ final class LinkTests: XCTestCase {
         let link = Share.favoritesLink(["A&B - Ç+1", "a\u{202e}b", " C - D "])
         XCTAssertEqual(link, page + "?web=1#favorites=A%26B+-+%C3%87%2B1%0AC+-+D")
         XCTAssertNotNil(URL(string: link))
-        XCTAssertNotNil(URL(string: Share.feedbackLink(version: "0.4.0", device: "iPhone15,2")))
+        XCTAssertNotNil(URL(string: Share.feedbackLink(version: "0.3.1", device: "iPhone15,2")))
     }
 
     func testAListFileComesBackAsItWas() {

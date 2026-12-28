@@ -238,7 +238,8 @@ final class TourTests: XCTestCase {
     }
 
     private func tap(_ name: String, line: UInt = #line) {
-        let named = NSPredicate(format: "label == %@", name)
+        // A row says its value after its name.
+        let named = NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ", ")
         let button = app.buttons.matching(named).firstMatch
         for turn in 0..<4 {
             // A list makes only the rows it shows.

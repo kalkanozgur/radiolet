@@ -1,7 +1,7 @@
 # Changelog — iOS
 Etiketi ve yayını yok: imzasız `radiolet.ipa`, `ios` iş akışının artifact'ıdır, Sideloadly ile kurulur (ADR-0004). Öbür platformlarla karşılaştırma: `docs/parity.md`.
 
-## [0.4.0] - 2026-12-28
+## [0.3.1] - 2026-12-28
 Öbür platformlarda olanların hepsi. Simülatörde denendi, gerçek iPhone'da henüz denenmedi.
 - **İstasyon arama:** yazdıkça bulur; klavyenin ara tuşu türe ve sanatçıya da bakar. Dokun: dinle, `+`: listene ekle. Popüler istasyonlar, ülke süzgeci, adresle ekleme.
 - **Öneriler ve Keşfet:** 24 tarzdan en çok altısı seçilir veya dinlediklerin izinle kullanılır. "Beğendim, ekle" ve "Beğenmedim, geç"; istenirse Sonraki de öneriye geçer (Akıllı Next).
@@ -12,7 +12,7 @@ Etiketi ve yayını yok: imzasız `radiolet.ipa`, `ios` iş akışının artifac
 - Türkçe ve İngilizce, sistemin diline göre. Uygulama simgesi. Görünen ad "RadioLet".
 - Şarkı adlarını okuyan bağlantı koparsa yeniden kurulur; eskiden ad güncellenmez olurdu.
 
-## [0.3.1] - 2026-12-28
+## [0.3.0] - 2026-12-28
 İlk denenebilir sürüm. Gerçek iPhone'da henüz denenmedi.
 - İstasyon listesi: 9 istasyonla gelir (öbür platformlarla aynı). `+` ile ad ve adres yazılarak eklenir, sola kaydırınca silinir.
 - Arka planda ve ekran kilitliyken çalma.
