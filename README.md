@@ -22,7 +22,7 @@ On the phone the song on air sits above the play buttons: tap its name to open i
 
 The compass button plays a station that fits your taste, and with "Smart Next" in the settings the next button, headset and remote go on through such suggestions ([how, in Turkish](docs/discovery.md)). In the search, Enter also finds stations by genre or artist.
 
-Dev builds: the [`dev` pre-release](https://github.com/kalkanozgur/radiolet/releases/tag/dev) is rebuilt from `main` after every merge; the apps never offer it as an update. Each pull request gets its own build, `radiolet-pr<number>-<author>`, under Artifacts on its `ci` run (its APK is debug-signed, so uninstall the released app first).
+Dev builds: the [`dev` pre-release](https://github.com/kalkanozgur/radiolet/releases/tag/dev) is rebuilt from `main` after every merge that changes Windows or Android; the apps never offer it as an update. Each pull request gets its own build, `radiolet-pr<number>-<author>`, under Artifacts on its `ci` run (its APK is debug-signed, so uninstall the released app first).
 
 The interface is in Turkish. To remove it, turn off "Windows ile başlat", quit, then delete the exe, `%APPDATA%\radiolet` and the "RadioLet Radyo" Start menu entry (written at each start, for the media card).
 
