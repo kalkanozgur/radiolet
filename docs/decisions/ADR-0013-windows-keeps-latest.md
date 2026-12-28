@@ -1,6 +1,6 @@
 # ADR-0013 — Windows `v*` etiketinde ve "latest"te kalır
 
-- **Durum** Öneri (2026-12-28); `v0.3.1` etiketinin onayıyla kabul edilir. ADR-0008'in açık bıraktığı soruyu Windows için yanıtlar, oradaki `windows-vX.Y.Z` adının yerine geçer.
+- **Durum** Kabul (kullanıcı, 2026-12-28; `v0.3.1` etiketi 8 saatlik ölçüm temiz bitince). ADR-0008'in açık bıraktığı soruyu Windows için yanıtlar, oradaki `windows-vX.Y.Z` adının yerine geçer.
 - **Karar** Windows sürümünün etiketi `vX.Y.Z` kalır ve yalnız o "latest" yapılır. Numarası ve notları yine kendisinindir (`software/Cargo.toml`, kökteki `CHANGELOG.md`).
 - **Neden** Kurulu 0.3.0 yalnız `releases/latest`e bakar ve `v` ile üç sayıdan başka etiketi sürüm saymaz (`update.rs` `numbers`): `windows-v0.3.1` onlara "güncel" görünürdü. Böyle kalınca herkes uygulamanın içinden günceller, güncelleyici değişmez, README bağlantısı da çalışır.
 - **Yanındaki APK** Sürüme en yeni `phone-v*` sürümünün `radiolet.apk`'sı olduğu gibi eklenir (`release.yml` artık APK derlemez).

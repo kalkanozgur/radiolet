@@ -1,8 +1,8 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-28 01:09 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2026-12-28 12:35 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
-Her platformun sürümü ayrı (ADR-0008). **Telefon 0.3.1 yayında** (`phone-v0.3.1`). **Web 0.3.1** `main`den yayımlanır: https://kalkanozgur.github.io/radiolet/. **Windows 0.3.1 hazır, `v0.3.1` etiketini bekliyor** (ADR-0013 öneri); yayındaki Windows hâlâ 0.3.0. **TV** 0.3.0 yayında, TV'lerde imzalı deneme sürümü var (salon f10798a, mutfak b003d77; ikisi de MiTV-AYFR0). Üç platform aynı görünümde (`docs/parity.md`).
+Her platformun sürümü ayrı (ADR-0008). **Telefon 0.3.1 yayında** (`phone-v0.3.1`). **Web 0.3.1** `main`den yayımlanır: https://kalkanozgur.github.io/radiolet/. **Windows 0.3.1 hazır; kullanıcı `v0.3.1` etiketini "8 saatlik ölçüm temizse" diye onayladı** (ADR-0013); yayındaki Windows hâlâ 0.3.0. **TV** 0.3.0 yayında, TV'lerde imzalı deneme sürümü var (salon f10798a, mutfak b003d77; ikisi de MiTV-AYFR0). Üç platform aynı görünümde (`docs/parity.md`).
 
 ## Son yapılanlar
 - Keşfet, Akıllı Next, dört öncelik ve Enter ile tür/sanatçı araması Android (`Taste.kt`, `Explore.kt`) ve Windows'ta (`taste.rs`, `explore.rs`, `discover.rs`). TV'de denenmedi. Spotify listesi: Android telefon ve Windows favorileri web uygulamasına aktarır (`docs/spotify.md`)
@@ -12,7 +12,7 @@ Her platformun sürümü ayrı (ADR-0008). **Telefon 0.3.1 yayında** (`phone-v0
 
 ## Açık sorun / blokaj
 - TV'de kablosuz hata ayıklama kendiliğinden kapanıyor (sebep bilinmiyor); bağlanınca kullanıcının onayıyla `adb tcpip 5555`, TV yeniden başlayana kadar açık kalır
-- Windows `e2e.ps1` son koşu: arka arkaya iki kez 87/87 (0.3.1 derlemesi, 2026-12-28 00:45). Gece veya yanında biri varken test kopyasının sesi kısılmalı: sınama sesi %100'e çıkar. Etiketten önce kalan: 8 saatlik `soak.ps1`. 20 dakikalık sessiz çalmada bellek 10,6 → 13,2 MB çıktı ve düzleşmedi (sınır 30 MB; `research/measurements/2026-12-28_windows-quiet-play.md`)
+- Windows `e2e.ps1` son koşu: arka arkaya iki kez 87/87 (2026-12-28 00:45; bellek düzeltmesinden önceki derleme, sonrakiyle koşulmadı). Gece veya yanında biri varken test kopyasının sesi kısılmalı: sınama sesi %100'e çıkar. Bellek her kapakta ~0,5 MB artıyordu, düzeltildi (`research/measurements/2026-12-28_windows-cover-memory.md`). Etiketten önce kalan: düzeltilmiş sürümle e2e ve 12:25'te sessiz bir kopyayla başlayan 8 saatlik ölçüm (`research/measurements/long.local.csv`)
 - `ios` iş akışı 2026-12-26 13:11'de askıya alındı (kullanıcı; GitHub Mac sırasında hata veriyordu). Açmak: `gh workflow enable ios.yml`
 
 ## Açık sorular
@@ -30,7 +30,7 @@ Her platformun sürümü ayrı (ADR-0008). **Telefon 0.3.1 yayında** (`phone-v0
 
 ## Sıradaki adımlar (sırayla)
 1. **0.3.1, yalnız Android TV:** kod `main`de. Kalan: son imzalı `dev` sürümünü iki TV'ye kur; satır, kart, OK'e uzun basma, QR ve belleği dene; `android/CHANGELOG-tv.md`'ye tarih, onayla `tv-v0.3.1` etiketi, TV'lere bir kez elle kurulum (ADR-0008); indirme sayfası `/tv` o ana kadar 0.3.0 verir
-2. **0.3.1, Windows:** önce 8 saatlik ölçüm 0.3.1 ile (`soak.ps1 -Install`, yeni exe açıkken), sonra `v0.3.1` etiketi (onayla; `release.yml` exe'yi ve telefonun APK'sını koyar, "latest" olur). Önce ADR-0013 onayı: kurulu Android 0.3.0'lar da telefon 0.3.1'i görür. Sonra gerçek exe ile: tarayıcıdaki bağlantı RadioLet'i açıyor mu, 0.3.0 kendini güncelliyor mu
+2. **0.3.1, Windows:** e2e ve 8 saatlik ölçüm temizse (çökme yok, ≤ 30 MB, artış durmuş) `v0.3.1` etiketi; değilse etiketleme. `release.yml` exe'yi ve telefonun APK'sını koyar, "latest" olur. Kullanıcının bilgisayarındaki 0.3.1 düzeltmesiz derleme (yanında 0.3.0 `.bak`): yayından sonra yenile. Sonra gerçek exe ile: tarayıcıdaki bağlantı RadioLet'i açıyor mu, 0.3.0 kendini güncelliyor mu
 3. **Telefon 0.3.1'i gerçek telefonda dene:** WhatsApp'a kart, bağlantının uygulamada açılması, kapaklar, tarzlar, "Beğenmedim, geç", bellek, Bluetooth kulaklık. Hata çıkarsa 0.3.2. Web'i Android telefonda ve iPhone'da dene
 4. Denenmemiş: gerçek TV'de açık tema, Google TV'nin ana ekran kartı; Spotify aktarımı gerçek hesapla. Hata çıkarsa ilgili platformun sürümünde.
 5. iOS: iTunes + iCloud ve Sideloadly kur, `ios` artifact'ındaki IPA'yı yükle (90 günde silinir), çalma/arka plan/kilit ekranını dene. Marka tescili taraması yapılmadı
