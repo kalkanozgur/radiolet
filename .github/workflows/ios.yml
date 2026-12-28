@@ -1,6 +1,6 @@
 # Yalnız ios/ veya bu dosya değişince (Mac sırası uzun olabiliyor), bir de elle:
-# kurallar Linux'ta denenir, sonra Mac'te birim testleri, simülatörde uçtan uca deneme ve ekran görüntüleri,
-# bir de imzasız IPA (Sideloadly yeniden imzalar).
+# kurallar Linux'ta denenir; sonra iki Mac'te aynı anda simülatörde uçtan uca deneme (ekran görüntüleriyle)
+# ve imzasız IPA (Sideloadly yeniden imzalar).
 name: ios
 
 on:
@@ -27,25 +27,17 @@ jobs:
       - uses: actions/checkout@v7
       - run: swiftc -frontend -parse ios/Radiolet/*.swift ios/RadioletTests/*.swift ios/RadioletUITests/*.swift
       - run: swift test --package-path ios
-  ipa:
+  tour:
     needs: rules
     runs-on: macos-15-intel    # GitHub drops arm64 jobs when it has no free Mac for 15 minutes
     timeout-minutes: 60
     defaults:
       run:
         working-directory: ios
-    env:
-      XCODEGEN: 2.49.1
-      XCODEGEN_SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
     steps:
       - uses: actions/checkout@v7
       - name: Proje dosyası
-        # Homebrew builds it from source on this Mac, which takes eight minutes.
-        run: |
-          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN/xcodegen.zip"
-          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c
-          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
-          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
+        run: ./project.sh
       - name: Derle, simülatörü aç
         # Runner images differ in the simulators they carry: take the newest iPhone there is.
         run: |
@@ -55,23 +47,41 @@ jobs:
           xcodebuild build-for-testing -quiet -project Radiolet.xcodeproj -scheme Radiolet -derivedDataPath build \
             -destination "platform=iOS Simulator,id=$id" CODE_SIGNING_ALLOWED=NO
           xcrun simctl bootstatus "$id" -b
-      - name: Birim testleri ve uçtan uca deneme
+      - name: Birim testleri
+        run: |
+          xcodebuild test-without-building -project Radiolet.xcodeproj -scheme Radiolet -derivedDataPath build \
+            -destination "platform=iOS Simulator,id=$SIM" -only-testing:RadioletTests
+          xcrun simctl uninstall "$SIM" io.github.kalkanozgur.radiolet    # they open the app; the tour begins with a new one
+      - name: Uçtan uca deneme
         id: tour
         run: |
           xcodebuild test-without-building -project Radiolet.xcodeproj -scheme Radiolet -derivedDataPath build \
-            -destination "platform=iOS Simulator,id=$SIM" -parallel-testing-enabled NO -resultBundlePath tour.xcresult
+            -destination "platform=iOS Simulator,id=$SIM" -only-testing:RadioletUITests -resultBundlePath tour.xcresult
       - name: Ekran görüntülerini çıkar
         if: ${{ !cancelled() && steps.tour.outcome != 'skipped' }}
+        # Without the many that XCTest adds by itself.
         run: |
-          xcrun xcresulttool export attachments --path tour.xcresult --output-path screens
-          cd screens
-          jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' manifest.json |
-            while IFS=$'\t' read -r file name; do mv "$file" "${name%%_*}.${file##*.}"; done
+          xcrun xcresulttool export attachments --path tour.xcresult --output-path all > /dev/null
+          mkdir screens
+          jq -r '.[].attachments[] | select(.suggestedHumanReadableName | test("^[a-z0-9-]+_[^/]*[.]png$")) |
+            [.exportedFileName, .suggestedHumanReadableName] | @tsv' all/manifest.json |
+            while IFS=$'\t' read -r file name; do cp "all/$file" "screens/${name%%_*}.png"; done
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && steps.tour.outcome != 'skipped' }}
         with:
           name: ios-screens
           path: ios/screens
+  ipa:
+    needs: rules
+    runs-on: macos-15-intel    # GitHub drops arm64 jobs when it has no free Mac for 15 minutes
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v7
+      - name: Proje dosyası
+        run: ./project.sh
       - name: İmzasız IPA
         run: |
           xcodebuild build -quiet -project Radiolet.xcodeproj -scheme Radiolet -configuration Release \

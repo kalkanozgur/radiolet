@@ -37,7 +37,8 @@ final class TourTests: XCTestCase {
 
         // In a pocket: without sound iOS would suspend the app within seconds.
         XCUIDevice.shared.press(.home)
-        sleep(20)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 20), "did not leave the screen")
+        RunLoop.current.run(until: Date().addingTimeInterval(20))    // sleep() would also hold up the news about the app
         XCTAssertEqual(app.state, .runningBackground, "suspended in the background")
         app.activate()
         XCTAssertTrue(now(says: "Playing"), "silent after the background")
@@ -55,6 +56,10 @@ final class TourTests: XCTestCase {
         tap("Favorites")
         see("Copy to Spotify")
         picture("06-favorites")
+        // A song opens on the chosen service, here in the browser.
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "SomaFM Left Coast 70s")).firstMatch.tap()
+        let browser = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        XCTAssertTrue(browser.wait(for: .runningForeground, timeout: 40), "the song did not open")
     }
 
     func test2SharedLinks() {
@@ -62,6 +67,7 @@ final class TourTests: XCTestCase {
         see("Radio Paradise Rock")
         // Asks first; what is in the list is played, the rest is searched for.
         open("radiolet:#station=Radyo+Eksen")
+        picture("07-link")
         see("Shared station · Radyo Eksen")
         picture("07-shared")
         tap("Close")
@@ -270,7 +276,7 @@ final class TourTests: XCTestCase {
     private func open(_ link: String) {
         XCUIDevice.shared.system.open(URL(string: link)!)
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["Open"]
-        if ask.waitForExistence(timeout: 3) { ask.tap() }
+        if ask.waitForExistence(timeout: 1) { ask.tap() }
     }
 
     private func picture(_ name: String) {

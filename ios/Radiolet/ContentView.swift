@@ -93,7 +93,8 @@ func openSong(_ song: String) {
     }
 }
 
-/// The song that is on, or the station played last.
+/// The song that is on, or the station played last. Rows of their own: in a list a long press belongs to the whole
+/// row, and the one on the song would cover the buttons.
 private struct NowCard: View {
     let open: () -> Void
     @EnvironmentObject private var player: Player
@@ -103,48 +104,50 @@ private struct NowCard: View {
     private var tried: Station? { player.current.flatMap { library.isListed($0) ? nil : $0 } }
 
     var body: some View {
+        card.listRowSeparator(.hidden)
+        if let tried {
+            HStack {
+                Button(t("keep_station")) { keep(tried) }
+                if Settings.suggests, !library.unwanted.contains(where: { $0.url == tried.url }) {
+                    Button(t("never_suggest")) { refuse(tried) }
+                }
+            }
+            .buttonStyle(.bordered)
+            .listRowSeparator(.hidden)
+        }
+        HStack {
+            control(player.playing ? "stop" : "play", player.playing ? "stop.fill" : "play.fill") { player.toggle() }
+                .font(.largeTitle)
+            control("previous", "backward.fill") { player.previous() }
+            control(Settings.on(Settings.smartNext) ? "next_pick" : "next", "forward.fill") { player.next() }
+            control("discover", "safari") { if Settings.suggests { player.discover() } else { open() } }
+                .opacity(player.discovering ? 0.4 : 1)
+            heart
+            sleep
+        }
+        .buttonStyle(.borderless)
+    }
+
+    private var card: some View {
         let station = player.current ?? library.last
         let (artist, title) = History.parts(player.song)
-        VStack(spacing: 16) {
-            HStack(spacing: 16) {
-                Badge(picture: player.picture, letters: station.map(library.badge) ?? "", side: 96)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title.isEmpty ? station?.name ?? "RadioLet" : title).font(.headline).lineLimit(2)
-                    if !artist.isEmpty { Text(artist).font(.subheadline).lineLimit(1) }
-                    Text(line).font(.footnote).foregroundStyle(.secondary).lineLimit(3)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+        return HStack(spacing: 16) {
+            Badge(picture: player.picture, letters: station.map(library.badge) ?? "", side: 96)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title.isEmpty ? station?.name ?? "RadioLet" : title).font(.headline).lineLimit(2)
+                if !artist.isEmpty { Text(artist).font(.subheadline).lineLimit(1) }
+                Text(line).font(.footnote).foregroundStyle(.secondary).lineLimit(3)
             }
-            .contentShape(Rectangle())
-            .onTapGesture { if !player.song.isEmpty { openSong(player.song) } }
-            .contextMenu { if !player.song.isEmpty { SongMenu(song: player.song, station: station?.name ?? "", picture: player.picture) } }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("now")
-            .accessibilityAddTraits(player.song.isEmpty ? [] : .isButton)
-
-            if let tried {
-                HStack {
-                    Button(t("keep_station")) { keep(tried) }
-                    if Settings.suggests, !library.unwanted.contains(where: { $0.url == tried.url }) {
-                        Button(t("never_suggest")) { refuse(tried) }
-                    }
-                }
-                .buttonStyle(.bordered)
-            }
-
-            HStack {
-                control(player.playing ? "stop" : "play", player.playing ? "stop.fill" : "play.fill") { player.toggle() }
-                    .font(.largeTitle)
-                control("previous", "backward.fill") { player.previous() }
-                control(Settings.on(Settings.smartNext) ? "next_pick" : "next", "forward.fill") { player.next() }
-                control("discover", "safari") { if Settings.suggests { player.discover() } else { open() } }
-                    .opacity(player.discovering ? 0.4 : 1)
-                heart
-                sleep
-            }
-            .buttonStyle(.borderless)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.vertical, 4)
+        .contentShape(Rectangle())
+        .onTapGesture { if !player.song.isEmpty { openSong(player.song) } }
+        .contextMenu {
+            if !player.song.isEmpty { SongMenu(song: player.song, station: station?.name ?? "", picture: player.picture) }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("now")
+        .accessibilityAddTraits(player.song.isEmpty ? [] : .isButton)
     }
 
     private var line: String {
