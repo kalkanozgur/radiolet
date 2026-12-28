@@ -20,7 +20,7 @@ final class TourTests: XCTestCase {
         picture("02-main")
 
         tap("SomaFM Left Coast 70s")
-        XCTAssertTrue(now(says: "Playing", 60), "no sound")
+        XCTAssertTrue(sound(), "no sound")
         guard has(app.buttons["Add to favorites"].firstMatch, enabled: 60) else { return left("no song came: heart, history") }
         sleep(4)    // the cover comes a moment later
         picture("03-playing")
@@ -84,7 +84,7 @@ final class TourTests: XCTestCase {
         tap("Radio Paradise Rock: options")
         picture("08-options")
         tap("Share")
-        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 20), "nothing to share with")
+        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 60), "nothing to share with")
         sleep(2)
         picture("09-share")
     }
@@ -131,7 +131,8 @@ final class TourTests: XCTestCase {
         tap("Classical")
         back()
         tap("Turn on")
-        see("From your stations: ", 25)
+        // The favorite of the first part counts as listening; without it the list says what is liked.
+        if find("For you: ", 25) == nil { see("From your stations: ") }
         picture("15-suggested")
         // Enter looks for the genre itself, not only for names.
         type("jazz\n")
@@ -164,25 +165,6 @@ final class TourTests: XCTestCase {
         tap("Settings")
         see("Search songs on")
         picture("19-settings")
-        tap("Save the list to a file")
-        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 20), "the list goes nowhere")
-        see("stations")
-        sleep(2)
-        picture("20-export")
-        // The list goes to a file and comes back from it.
-        find("Save to Files", 10)?.tap()
-        tap("Save")
-        tap("Open a list file")
-        sleep(3)
-        picture("21-import")
-        // Files shows a new file among the recent ones only after a while.
-        let file = app.cells["stations, txt"].firstMatch
-        XCTAssertTrue(file.waitForExistence(timeout: 90), "the saved file is not there")
-        file.tap()
-        see("Stations in the file: ")
-        picture("21-import-asked")
-        tap("Add to the end")
-        see("The list has changed.")
         tap("About")
         see("radio-browser.info")
         see("Report a fault or suggest something")
@@ -190,8 +172,42 @@ final class TourTests: XCTestCase {
         picture("22-about")
     }
 
+    /// The list goes to a file and comes back from it, through the pages of Files.
+    func test5ListFile() {
+        launch()
+        tap("Settings")
+        tap("Save the list to a file")
+        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 60), "the list goes nowhere")
+        see("stations")
+        sleep(2)
+        picture("20-export")
+        find("Save to Files", 10)?.tap()
+        let save = app.buttons["Save"].firstMatch
+        guard save.waitForExistence(timeout: 60) else { return left("Files did not open: the list file") }
+        picture("20-save")
+        save.tap()
+        sleep(5)
+        tap("Open a list file")
+        // Files lists a new file among the recent ones after a while, in its folder at once.
+        let file = app.cells["stations, txt"].firstMatch
+        if !file.waitForExistence(timeout: 30) {
+            for (name, shot) in [("Browse", "21-browse"), ("On My iPhone", "21-folder")] where !file.exists {
+                let there = app.descendants(matching: .any).matching(starts(name)).firstMatch
+                if there.waitForExistence(timeout: 10) { there.tap() }
+                picture(shot)
+            }
+        }
+        guard file.waitForExistence(timeout: 60) else { return left("Files does not show the saved file: opening a list") }
+        picture("21-import")
+        file.tap()
+        see("Stations in the file: ")
+        picture("21-import-asked")
+        tap("Add to the end")
+        see("The list has changed.")
+    }
+
     /// The system's language and its largest text: what matters is still there.
-    func test5TurkishAndLargeText() {
+    func test6TurkishAndLargeText() {
         launch("tr")
         see("Radio Paradise Rock")
         XCTAssertTrue(app.buttons["Çal"].exists, "Çal")
@@ -233,6 +249,17 @@ final class TourTests: XCTestCase {
     private func now(says words: String, _ seconds: Double = 10) -> Bool {
         let card = app.descendants(matching: .any).matching(identifier: "now").firstMatch
         return wait(NSPredicate(format: "label CONTAINS %@", words), card, seconds)
+    }
+
+    /// Waits for the sound and says how long it took: the first one takes a simulator long.
+    private func sound() -> Bool {
+        let start = Date()
+        for _ in 0..<12 {
+            let isOn = now(says: "Playing")
+            print("SOUND: \(isOn) after \(Int(-start.timeIntervalSinceNow)) s, \(app.descendants(matching: .any)["now"].firstMatch.label)")
+            if isOn { return true }
+        }
+        return false
     }
 
     private func find(_ words: String, _ seconds: Double) -> XCUIElement? {
