@@ -35,6 +35,7 @@ Rol: senior yazılımcı; `research/` işlerinde araştırmacı-analist
 | Web dosyası eklenir/silinir | `web/app/sw.js` içindeki `SHELL` |
 | Windows sürümü (`software/Cargo.toml`) | `Cargo.lock`, `CHANGELOG.md` başlığı, `v*` etiketi ("latest" olan tek yayın; `release.yml` yanına en yeni telefon APK'sını koyar, ADR-0013) |
 | Web sürümü (`web/app/index.html` Hakkında satırı) | `web/CHANGELOG.md` başlığı; etiketi yok, `main`e girince yayımlanır |
+| iOS sürümü (`ios/project.yml` > `MARKETING_VERSION`) | `ios/CHANGELOG.md` başlığı; etiketi ve yayını yok, IPA `ios` iş akışının artifact'ı |
 | Yeni yayın türü | Windows güncelleyicisi "latest" sürümde `radiolet.exe` arar: başka platformun yayını "latest" yapılmaz |
 | Telefon veya TV (`-Ptv`) sürümü (`android/app/build.gradle.kts`) | `android/CHANGELOG-phone.md` / `-tv.md` başlığı, `phone-v*` / `tv-v*` etiketi (ADR-0008, 0009); `versionCode` ortak artar, TV'ninki büyük kalır |
 | Kullanıcıya anlatılacak yenilik ("Yenilikler ve kullanım" sayfası) | Android'de `guide_*` metinleri (`values`, `values-tr` ve `-television` karşılıkları, satır sayıları eşit) ve `GuideActivity.EDITION` (artarsa sayfa bir kez açılır). Web'de `index.html` > `guide`, `i18n.js`, `app.js` > `GUIDE`; Windows'ta `lang.rs` > `GUIDE_LINES`, `settings.rs` > `GUIDE` |

@@ -51,4 +51,4 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 | Adresle istasyon ekleme | ✓ arama sayfasında | ✓ arama sayfasında | ○ |
 | Tepsi tıklamaları, Windows ile başlat | — | — | — |
 
-iOS: CI askıda ve deneyecek cihaz yok; derlenemeyen koda özellik eklenmez, tablo sonrası için durur.
+iOS: CI yeniden açık (yalnız `ios/` değişince çalışır), gerçek iPhone'da henüz denenmedi. ○ satırlar kullanıcı seçtikçe eklenir.
