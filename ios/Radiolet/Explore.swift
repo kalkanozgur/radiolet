@@ -74,8 +74,8 @@ enum Explore {
         if !local.isEmpty || !ask { return local }
         let answers = await together(
             [{ try await shared(iTunes(words), wanted) }, { try await shared(tagged(words), wanted) }], most: patience
-        ).map { (try? $0.get()) ?? [] }
-        let (primary, tags) = (answers[0], answers[1])
+        )
+        let (primary, tags) = ((try? answers[0].get()) ?? [], (try? answers[1].get()) ?? [])
         guard let first = primary.first else { return Array(tags.prefix(2)) }
         // "Alternative" and "alternative rock" agree.
         return !tags.isEmpty && !tags.contains { $0.contains(first) || first.contains($0) } ? [] : primary

@@ -169,7 +169,7 @@ actor Brainz {
     }
 
     /// Asks up to `tries` times, as long as the task is not cancelled.
-    func ask<T: Decodable>(_ type: T.Type, _ path: String, tries: Int) async throws -> T {
+    func ask<T: Decodable & Sendable>(_ type: T.Type, _ path: String, tries: Int) async throws -> T {
         for _ in 0..<tries {
             try await turn()
             do {
