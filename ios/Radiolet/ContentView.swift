@@ -89,7 +89,7 @@ func isThere<T>(_ value: Binding<T?>) -> Binding<Bool> {
 /// Looks the song up on the chosen service, in its app when that is installed.
 func openSong(_ song: String) {
     Task { @MainActor in
-        if let url = await Settings.search(song) { UIApplication.shared.open(url) }
+        if let url = await Settings.search(song) { await UIApplication.shared.open(url) }
     }
 }
 

@@ -56,18 +56,19 @@ jobs:
             -destination "platform=iOS Simulator,id=$id" CODE_SIGNING_ALLOWED=NO
           xcrun simctl bootstatus "$id" -b
       - name: Birim testleri ve uçtan uca deneme
+        id: tour
         run: |
           xcodebuild test-without-building -project Radiolet.xcodeproj -scheme Radiolet -derivedDataPath build \
             -destination "platform=iOS Simulator,id=$SIM" -parallel-testing-enabled NO -resultBundlePath tour.xcresult
       - name: Ekran görüntülerini çıkar
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tour.outcome != 'skipped' }}
         run: |
           xcrun xcresulttool export attachments --path tour.xcresult --output-path screens
           cd screens
           jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' manifest.json |
             while IFS=$'\t' read -r file name; do mv "$file" "${name%%_*}.${file##*.}"; done
       - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tour.outcome != 'skipped' }}
         with:
           name: ios-screens
           path: ios/screens
