@@ -116,6 +116,12 @@ final class TourTests: XCTestCase {
         picture("13-styles")
         back()
         see("Styles you love: Blues, Classical")
+        if find("From the styles you love", 25) == nil {
+            // The directory may not answer once; opening the page again asks again.
+            picture("14-no-answer")
+            back()
+            tap("Find stations")
+        }
         see("From the styles you love", 25)
         see("Match: blues")
         gone("Turn on")
@@ -169,7 +175,10 @@ final class TourTests: XCTestCase {
         tap("Open a list file")
         sleep(3)
         picture("21-import")
-        find("stations", 20)?.tap()
+        // Files shows a new file among the recent ones only after a while.
+        let file = app.cells["stations, txt"].firstMatch
+        XCTAssertTrue(file.waitForExistence(timeout: 90), "the saved file is not there")
+        file.tap()
         see("Stations in the file: ")
         picture("21-import-asked")
         tap("Add to the end")
@@ -249,10 +258,18 @@ final class TourTests: XCTestCase {
         let button = app.buttons.matching(named).firstMatch
         for turn in 0..<4 {
             // A list makes only the rows it shows.
-            if button.waitForExistence(timeout: turn == 0 ? 10 : 1), button.isHittable { return button.tap() }
+            if button.waitForExistence(timeout: turn == 0 ? 10 : 1) {
+                if button.isHittable { return button.tap() }
+                // The button of a menu says it cannot be hit; a finger on it can.
+                let screen = app.windows.firstMatch.frame, bar = app.navigationBars.firstMatch.frame.maxY
+                if button.isEnabled, (bar..<screen.maxY).contains(button.frame.midY), screen.width > button.frame.midX {
+                    return button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                }
+            }
             app.swipeUp()
         }
         miss("nothing to tap: \(name)", line)
+        for _ in 0..<3 { app.swipeDown() }    // the next step looks for its button from the top
     }
 
     private func flip(_ name: String, line: UInt = #line) {
