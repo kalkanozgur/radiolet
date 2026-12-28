@@ -22,7 +22,7 @@ Telefonda çalan şarkı, çalma düğmelerinin üstünde durur: adına dokununc
 
 Pusula düğmesi zevkine uyan bir istasyon çalar; ayarlardaki "Akıllı Next" açılırsa Sonraki düğmesi, kulaklık ve kumanda da böyle önerilerde ilerler ([nasıl](docs/discovery.md)). Aramada Enter, tür veya sanatçıya göre de istasyon bulur.
 
-Dev build: [`dev` ön sürümü](https://github.com/kalkanozgur/radiolet/releases/tag/dev) her merge'den sonra `main`den yeniden derlenir; uygulamalar onu güncelleme olarak önermez. Her PR'ın kendi derlemesi vardır: `ci` çalışmasının Artifacts bölümünde `radiolet-pr<no>-<geliştirici>` (APK'sı debug imzalıdır, önce yayındaki uygulamayı kaldır).
+Dev build: [`dev` ön sürümü](https://github.com/kalkanozgur/radiolet/releases/tag/dev) Windows'u veya Android'i değiştiren her merge'den sonra `main`den yeniden derlenir; uygulamalar onu güncelleme olarak önermez. Her PR'ın kendi derlemesi vardır: `ci` çalışmasının Artifacts bölümünde `radiolet-pr<no>-<geliştirici>` (APK'sı debug imzalıdır, önce yayındaki uygulamayı kaldır).
 
 Kaldırmak için "Windows ile başlat" ayarını kapat, çık, exe'yi ve `%APPDATA%\radiolet` klasörünü ve Başlat menüsündeki "RadioLet Radyo" kısayolunu sil (medya kartı için her açılışta yazılır).
 
