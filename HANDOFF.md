@@ -13,7 +13,7 @@ Her platformun sürümü ayrı (ADR-0008). **Telefon 0.3.1 yayında** (`phone-v0
 ## Açık sorun / blokaj
 - TV'de kablosuz hata ayıklama kendiliğinden kapanıyor (sebep bilinmiyor); bağlanınca kullanıcının onayıyla `adb tcpip 5555`, TV yeniden başlayana kadar açık kalır
 - Windows `e2e.ps1` son koşu: arka arkaya iki kez 87/87 (2026-12-28 00:45; bellek düzeltmesinden önceki derleme, sonrakiyle koşulmadı). Gece veya yanında biri varken test kopyasının sesi kısılmalı: sınama sesi %100'e çıkar. Bellek her kapakta ~0,5 MB artıyordu, düzeltildi (`research/measurements/2026-12-28_windows-cover-memory.md`). Etiketten önce kalan: düzeltilmiş sürümle e2e ve 12:25'te sessiz bir kopyayla başlayan 8 saatlik ölçüm (`research/measurements/long.local.csv`)
-- `ios` iş akışı 2026-12-26 13:11'de askıya alındı (kullanıcı; GitHub Mac sırasında hata veriyordu). Açmak: `gh workflow enable ios.yml`
+- iOS gerçek iPhone'da hiç denenmedi; CI yalnız simülatörde açılışa bakar, orada ses çalma denenmedi. `ios` iş akışı 2026-12-28'de yeniden açıldı, yalnız `ios/` değişince çalışır; Mac sırası yine takılırsa `gh workflow disable ios.yml`
 
 ## Açık sorular
 - Spotify listesi aktarımı: politika Spotify'ı başka servisin yayınıyla birleştirmeyi yasaklıyor; özellik buna takılabilir, yaygınlaşmadan karar verilecek
@@ -21,7 +21,7 @@ Her platformun sürümü ayrı (ADR-0008). **Telefon 0.3.1 yayında** (`phone-v0
 
 ## Yapılacaklar
 - Web: gerçek TV, telefon ve Chrome'da dene: kumanda tuşları, arka plan kartı, medya tuşu, bildirim düğmeleri, kurulum, paylaşım paneli. Spotify eşleştirmesinde birden çok sanatçı ve remaster desteğini değerlendir
-- iOS kalanları: `release.yml`'e `radiolet.ipa` (dikkat: macOS runner sırası yayını bekletebilir), uygulama ikonu
+- iOS kalanları: `docs/parity.md`'deki ○ satırlar (hangileri, kullanıcı seçecek), uygulama simgesi, görünen ad "Radiolet" (öbürlerinde "RadioLet"). IPA yalnız artifact; yayın onayla ve "latest" yapılmadan
 - Android: M21'de imzalı sürüm; kullanıcının 3 istasyonu yeniden eklenecek (yedek: `~\radiolet-signing\phone-backup-2026-12-25`); gözle: geçmiş yenilenmesi, kartta logo, Spotify araması; bellek (telefon, TV)
 - Gözle bakılacaklar: koyu açılır menüler, tepside bağlanma animasyonu, Windows medya kartı, toast tıklaması ve düğmesi, simgenin ilk çalıştırmada görünmesi, animasyon kapalıyken ad ipucu, gri simgenin açık görev çubuğunda görünüşü; başka DPI ölçekleri ve açık temada arama/düzenleme sayfaları
 - Telefonda kalanlar (gerçek cihaz): Bluetooth kulaklık, şarkı kopyalama, TalkBack ile gezinme, 30 dk sonra durma. Emülatör turu arama, kulaklık, zamanlayıcı ve büyük yazıyı kapsıyor (`phone.sh`)
@@ -33,7 +33,7 @@ Her platformun sürümü ayrı (ADR-0008). **Telefon 0.3.1 yayında** (`phone-v0
 2. **0.3.1, Windows:** e2e ve 8 saatlik ölçüm temizse (çökme yok, ≤ 30 MB, artış durmuş) `v0.3.1` etiketi; değilse etiketleme. `release.yml` exe'yi ve telefonun APK'sını koyar, "latest" olur. Kullanıcının bilgisayarındaki 0.3.1 düzeltmesiz derleme (yanında 0.3.0 `.bak`): yayından sonra yenile. Sonra gerçek exe ile: tarayıcıdaki bağlantı RadioLet'i açıyor mu, 0.3.0 kendini güncelliyor mu
 3. **Telefon 0.3.1'i gerçek telefonda dene:** WhatsApp'a kart, bağlantının uygulamada açılması, kapaklar, tarzlar, "Beğenmedim, geç", bellek, Bluetooth kulaklık. Hata çıkarsa 0.3.2. Web'i Android telefonda ve iPhone'da dene
 4. Denenmemiş: gerçek TV'de açık tema, Google TV'nin ana ekran kartı; Spotify aktarımı gerçek hesapla. Hata çıkarsa ilgili platformun sürümünde.
-5. iOS: iTunes + iCloud ve Sideloadly kur, `ios` artifact'ındaki IPA'yı yükle (90 günde silinir), çalma/arka plan/kilit ekranını dene. Marka tescili taraması yapılmadı
+5. iOS 0.3.1: iTunes + iCloud (Microsoft Store'unki değil) ve Sideloadly kur, `ios` artifact'ındaki IPA'yı yükle (90 günde silinir), iPhone'da dene: çalma, ekran kilitliyken çalma, kilit ekranı düğmeleri, kulaklığı çıkarma, telefon görüşmesi, ağ değişimi. Marka tescili taraması yapılmadı
 
 ## Dokunma
 - `docs/rules/` (kopya; kaynağı ai-skill deposunda)
