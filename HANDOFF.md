@@ -13,7 +13,7 @@ Her platformun sürümü ayrı (ADR-0008). **Telefon 0.3.1 yayında** (`phone-v0
 ## Açık sorun / blokaj
 - TV'de kablosuz hata ayıklama kendiliğinden kapanıyor (sebep bilinmiyor); bağlanınca kullanıcının onayıyla `adb tcpip 5555`, TV yeniden başlayana kadar açık kalır
 - Windows `e2e.ps1` son koşu: arka arkaya iki kez 87/87 (2026-12-28 00:45; bellek düzeltmesinden önceki derleme, sonrakiyle koşulmadı). Gece veya yanında biri varken test kopyasının sesi kısılmalı: sınama sesi %100'e çıkar. Bellek her kapakta ~0,5 MB artıyordu, düzeltildi (`research/measurements/2026-12-28_windows-cover-memory.md`). Düzeltilmiş sürümün uzun ölçümü (`long.local.csv`, xenodochial-edison çalışma kopyasında): en çok 12,8 MB özel bellek, çökme yok, ama radyo 12:26–14:37 (2 sa 11 dk) çaldıktan sonra durmuş; 17:26–21:28 kayıt yok. Etiket kullanıcının kararıyla bu ölçüm ve e2e'siz kondu. Radyonun neden durduğu bilinmiyor (önceki koşuda da 1 sa 46 dk)
-- iOS gerçek iPhone'da hiç denenmedi; simülatör turu (`ios/RadioletUITests`) kilit ekranı düğmelerini, telefon görüşmesini ve kulaklığı deneyemez. `ios` iş akışı yalnız `ios/` değişince, Intel Mac'te çalışır (arm64 işleri boş Mac bulamayınca 15 dk sonra düşüyordu); bir koşu ~35 dk
+- iOS gerçek iPhone'da hiç denenmedi; simülatör turu (`ios/RadioletUITests`) kilit ekranı düğmelerini, telefon görüşmesini ve kulaklığı deneyemez. `ios` iş akışı yalnız `ios/` değişince, Intel Mac'te çalışır; bir koşu ~35 dk. GitHub 15 dk boş Mac bulamazsa işi düşürür: `gh run rerun <no> --failed`
 
 ## Açık sorular
 - Spotify listesi aktarımı: politika Spotify'ı başka servisin yayınıyla birleştirmeyi yasaklıyor; özellik buna takılabilir, yaygınlaşmadan karar verilecek

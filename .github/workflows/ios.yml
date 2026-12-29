@@ -1,6 +1,6 @@
 # Yalnız ios/ veya bu dosya değişince (Mac sırası uzun olabiliyor), bir de elle:
-# kurallar Linux'ta denenir; sonra iki Mac'te aynı anda simülatörde uçtan uca deneme (ekran görüntüleriyle)
-# ve imzasız IPA (Sideloadly yeniden imzalar).
+# kurallar Linux'ta denenir; sonra Mac'te imzasız IPA (Sideloadly yeniden imzalar) ve simülatörde
+# uçtan uca deneme (ekran görüntüleriyle).
 name: ios
 
 on:
@@ -27,9 +27,9 @@ jobs:
       - uses: actions/checkout@v7
       - run: swiftc -frontend -parse ios/Radiolet/*.swift ios/RadioletTests/*.swift ios/RadioletUITests/*.swift
       - run: swift test --package-path ios
-  tour:
+  mac:    # one job: GitHub drops a job that finds no free Mac for 15 minutes, with arm64 more often
     needs: rules
-    runs-on: macos-15-intel    # GitHub drops arm64 jobs when it has no free Mac for 15 minutes
+    runs-on: macos-15-intel
     timeout-minutes: 60
     defaults:
       run:
@@ -38,6 +38,17 @@ jobs:
       - uses: actions/checkout@v7
       - name: Proje dosyası
         run: ./project.sh
+      - name: İmzasız IPA
+        run: |
+          xcodebuild build -quiet -project Radiolet.xcodeproj -scheme Radiolet -configuration Release \
+            -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+          mkdir Payload && cp -R build/Build/Products/Release-iphoneos/Radiolet.app Payload/
+          zip -qr radiolet.ipa Payload
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ios
+          path: ios/radiolet.ipa
+          if-no-files-found: error
       - name: Derle, simülatörü aç
         # Runner images differ in the simulators they carry: take the newest iPhone there is.
         run: |
@@ -71,25 +82,3 @@ jobs:
         with:
           name: ios-screens
           path: ios/screens
-  ipa:
-    needs: rules
-    runs-on: macos-15-intel    # GitHub drops arm64 jobs when it has no free Mac for 15 minutes
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: ios
-    steps:
-      - uses: actions/checkout@v7
-      - name: Proje dosyası
-        run: ./project.sh
-      - name: İmzasız IPA
-        run: |
-          xcodebuild build -quiet -project Radiolet.xcodeproj -scheme Radiolet -configuration Release \
-            -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO
-          mkdir Payload && cp -R build/Build/Products/Release-iphoneos/Radiolet.app Payload/
-          zip -qr radiolet.ipa Payload
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ios
-          path: ios/radiolet.ipa
-          if-no-files-found: error

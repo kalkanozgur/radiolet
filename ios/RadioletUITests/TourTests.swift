@@ -71,6 +71,9 @@ final class TourTests: XCTestCase {
         see("Shared station · Radyo Eksen")
         picture("07-shared")
         tap("Close")
+        // Another link takes the place of a question that is still there.
+        open("radiolet:#station=ROCK+FM")
+        see("Shared station · ROCK FM")
         open("radiolet:#song=Air+-+Kelly")
         see("Open on Spotify")
         tap("Close")

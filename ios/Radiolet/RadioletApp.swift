@@ -11,8 +11,10 @@ struct RadioletApp: App {
                 .environmentObject(player)
                 .environmentObject(library)
                 .onOpenURL { url in
-                    library.received = Share.parse(url)
-                    if library.received == nil { library.notice = t("bad_link") }
+                    guard let item = Share.parse(url) else { return library.notice = t("bad_link") }
+                    // While the question of an earlier link is on its way out, a new one would not show.
+                    library.received = nil
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { library.received = item }
                 }
         }
     }
