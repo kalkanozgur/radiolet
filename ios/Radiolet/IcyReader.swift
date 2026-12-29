@@ -38,6 +38,14 @@ final class IcyReader: NSObject, URLSessionDataDelegate {
         completionHandler(metaInt > 0 ? .allow : .cancel)
     }
 
+    /// The server ended it while the player may still have sound: without this no more songs would be named.
+    func urlSession(_ session: URLSession, task ended: URLSessionTask, didCompleteWithError error: Error?) {
+        guard ended === task, metaInt > 0, let url = ended.originalRequest?.url else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            if let self, ended === self.task { self.start(url) }
+        }
+    }
+
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         guard dataTask === task else { return }    // late data of the previous station
         var i = data.startIndex

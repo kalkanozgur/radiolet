@@ -1,6 +1,6 @@
 import Foundation
 
-struct Station: Codable, Equatable, Identifiable {
+struct Station: Codable, Hashable, Identifiable {
     var name: String
     var url: String
     var id: String { url }
@@ -35,6 +35,20 @@ enum Stations {
             .drop { $0 == "#" }
             .trimmingCharacters(in: .whitespaces)
         return clean.isEmpty ? nil : Station(name: clean, url: address)
+    }
+
+    /// The list file of the other platforms: one "Name | URL" a line; what would not play is left out.
+    static func parse(_ text: String) -> [Station] {
+        var lines = text.unicodeScalars
+        if lines.first == "\u{FEFF}" { lines.removeFirst() }
+        return String(lines).split(whereSeparator: \.isNewline).compactMap { line in
+            guard let bar = line.firstIndex(of: "|"), line.first(where: { !$0.isWhitespace }) != "#" else { return nil }
+            return make(name: String(line[..<bar]), url: String(line[line.index(after: bar)...]))
+        }.unique(by: \.url)
+    }
+
+    static func text(_ list: [Station]) -> String {
+        list.map { "\($0.name) | \($0.url)\n" }.joined()
     }
 
     private static let key = "stations"

@@ -1,5 +1,6 @@
 # Yalnız ios/ veya bu dosya değişince (Mac sırası uzun olabiliyor), bir de elle:
-# simülatörde birim testleri, açılış ve ekran görüntüsü, sonra imzasız IPA (Sideloadly yeniden imzalar).
+# kurallar Linux'ta denenir; sonra Mac'te imzasız IPA (Sideloadly yeniden imzalar) ve simülatörde
+# uçtan uca deneme (ekran görüntüleriyle).
 name: ios
 
 on:
@@ -18,40 +19,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ipa:
-    runs-on: macos-15-intel    # GitHub drops arm64 jobs when it has no free Mac for 15 minutes
-    timeout-minutes: 30
+  rules:
+    # What needs no iPhone fails here in two minutes instead of after the wait for a Mac.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: swiftc -frontend -parse ios/Radiolet/*.swift ios/RadioletTests/*.swift ios/RadioletUITests/*.swift
+      - run: swift test --package-path ios
+  mac:    # one job: GitHub drops a job that finds no free Mac for 15 minutes, with arm64 more often
+    needs: rules
+    runs-on: macos-15-intel
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: ios
     steps:
       - uses: actions/checkout@v7
       - name: Proje dosyası
-        run: command -v xcodegen || brew install xcodegen; xcodegen generate
-      - name: Birim testleri (simülatör)
-        # Runner images differ in the simulators they carry: take the newest iPhone there is.
-        run: |
-          id=$(xcrun simctl list devices available | grep iPhone | grep -oE '[0-9A-F-]{36}' | tail -1)
-          echo "SIM=$id" >> "$GITHUB_ENV"
-          xcrun simctl boot "$id"    # warms up during the build; opening the app on a cold one took 4 minutes
-          xcodebuild test -project Radiolet.xcodeproj -scheme Radiolet -derivedDataPath build \
-            -destination "platform=iOS Simulator,id=$id" CODE_SIGNING_ALLOWED=NO
-      - name: Simülatörde aç, ekran görüntüsü al
-        run: |
-          xcrun simctl bootstatus "$SIM" -b
-          xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/Radiolet.app
-          pid=$(xcrun simctl launch "$SIM" io.github.kalkanozgur.radiolet | awk '{print $NF}')
-          sleep 15
-          xcrun simctl io "$SIM" screenshot screen.png
-          kill -0 "$pid"    # a crash at launch passes the unit tests
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
-        with:
-          name: ios-screen
-          path: ios/screen.png
+        run: ./project.sh
       - name: İmzasız IPA
         run: |
-          xcodebuild build -project Radiolet.xcodeproj -scheme Radiolet -configuration Release \
+          xcodebuild build -quiet -project Radiolet.xcodeproj -scheme Radiolet -configuration Release \
             -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO
           mkdir Payload && cp -R build/Build/Products/Release-iphoneos/Radiolet.app Payload/
           zip -qr radiolet.ipa Payload
@@ -60,3 +49,36 @@ jobs:
           name: ios
           path: ios/radiolet.ipa
           if-no-files-found: error
+      - name: Derle, simülatörü aç
+        # Runner images differ in the simulators they carry: take the newest iPhone there is.
+        run: |
+          id=$(xcrun simctl list devices available | grep iPhone | grep -oE '[0-9A-F-]{36}' | tail -1)
+          echo "SIM=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id"    # warms up during the build; opening the app on a cold one took 4 minutes
+          xcodebuild build-for-testing -quiet -project Radiolet.xcodeproj -scheme Radiolet -derivedDataPath build \
+            -destination "platform=iOS Simulator,id=$id" CODE_SIGNING_ALLOWED=NO
+          xcrun simctl bootstatus "$id" -b
+      - name: Birim testleri
+        run: |
+          xcodebuild test-without-building -project Radiolet.xcodeproj -scheme Radiolet -derivedDataPath build \
+            -destination "platform=iOS Simulator,id=$SIM" -only-testing:RadioletTests
+          xcrun simctl uninstall "$SIM" io.github.kalkanozgur.radiolet    # they open the app; the tour begins with a new one
+      - name: Uçtan uca deneme
+        id: tour
+        run: |
+          xcodebuild test-without-building -project Radiolet.xcodeproj -scheme Radiolet -derivedDataPath build \
+            -destination "platform=iOS Simulator,id=$SIM" -only-testing:RadioletUITests -resultBundlePath tour.xcresult
+      - name: Ekran görüntülerini çıkar
+        if: ${{ !cancelled() && steps.tour.outcome != 'skipped' }}
+        # Without the many that XCTest adds by itself.
+        run: |
+          xcrun xcresulttool export attachments --path tour.xcresult --output-path all > /dev/null
+          mkdir screens
+          jq -r '.[].attachments[] | select(.suggestedHumanReadableName | test("^[a-z0-9-]+_[^/]*[.]png$")) |
+            [.exportedFileName, .suggestedHumanReadableName] | @tsv' all/manifest.json |
+            while IFS=$'\t' read -r file name; do cp "all/$file" "screens/${name%%_*}.png"; done
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.tour.outcome != 'skipped' }}
+        with:
+          name: ios-screens
+          path: ios/screens

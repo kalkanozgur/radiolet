@@ -2,13 +2,14 @@
 name: Radiolet
 options:
   bundleIdPrefix: io.github.kalkanozgur
+  developmentLanguage: en
   deploymentTarget:
     iOS: "16.0"
 settings:
   base:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.3.1"
-    CURRENT_PROJECT_VERSION: "1"
+    CURRENT_PROJECT_VERSION: "2"
 targets:
   Radiolet:
     type: application
@@ -17,14 +18,20 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.kalkanozgur.radiolet
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     info:
       path: Radiolet/Info.plist
       properties:
-        CFBundleDisplayName: Radiolet
+        CFBundleDisplayName: RadioLet
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         UIBackgroundModes: [audio]
+        # radiolet:#s=… açar; https bağlantısını uygulamaya vermek ücretli Apple üyeliği ister.
+        CFBundleURLTypes:
+          - CFBundleURLName: io.github.kalkanozgur.radiolet
+            CFBundleURLSchemes: [radiolet]
         # Radyo yayınlarının çoğu http://; ATS istisnası: docs/decisions/ADR-0004
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
@@ -34,11 +41,18 @@ targets:
     sources: [RadioletTests]
     dependencies:
       - target: Radiolet
+  RadioletUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [RadioletUITests]
+    dependencies:
+      - target: Radiolet
 schemes:
   Radiolet:
     build:
       targets:
         Radiolet: all
         RadioletTests: [test]
+        RadioletUITests: [test]
     test:
-      targets: [RadioletTests]
+      targets: [RadioletTests, RadioletUITests]
