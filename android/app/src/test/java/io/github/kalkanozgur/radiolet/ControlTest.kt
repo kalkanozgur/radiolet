@@ -105,4 +105,8 @@ class ControlTest {
         val text = Messages.text(Playing(items = List(5000) { "%016x".format(it) to "ş".repeat(40) }))
         assertTrue(text.toByteArray().size < Messages.MOST - 512 && Messages.parse(text).items.size > 300)
     }
+
+    /** Opening a port is for the user to decide (ADR-0016). */
+    @Test
+    fun startsOff() = assertTrue(Settings.REMOTE in Settings.STARTS_OFF)
 }

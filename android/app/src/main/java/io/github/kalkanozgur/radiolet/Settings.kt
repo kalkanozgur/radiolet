@@ -83,10 +83,13 @@ object Settings {
     /** Start the last station when the app is opened; starts off. */
     const val PLAY_ON_OPEN = "play_on_open"
 
+    /** Off until the user turns them on. */
+    internal val STARTS_OFF = setOf(PLAY_ON_OPEN, ARTISTS, SMART_NEXT, REMOTE)
+
     fun on(context: Context, key: String) = state(context).getBoolean(
         key,
         when (key) {
-            PLAY_ON_OPEN, ARTISTS, SMART_NEXT -> false
+            in STARTS_OFF -> false
             // Asked for on the search page; older versions kept it unasked, and there it stays on.
             LISTENING -> Suggest.hasLog(context)
             else -> true
