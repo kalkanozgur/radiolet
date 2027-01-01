@@ -1,0 +1,183 @@
+diff --git a/android/app/src/main/java/io/github/kalkanozgur/radiolet/MainActivity.kt b/android/app/src/main/java/io/github/kalkanozgur/radiolet/MainActivity.kt
+index ca34cdf..81cd557 100644
+--- a/android/app/src/main/java/io/github/kalkanozgur/radiolet/MainActivity.kt
++++ b/android/app/src/main/java/io/github/kalkanozgur/radiolet/MainActivity.kt
+@@ -81,6 +81,19 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
+     /** From Android 16 on the Back key no longer comes as a key. */
+     private val back by lazy { OnBackInvokedCallback { showPart(Part.PLAYER) } }
+     private var stations = emptyList<Station>()
++
++    // Experiment: groups at the left, the stations of the chosen one at the right.
++    private var groups = emptyList<Pair<String, List<Station>>>()
++    private var group = 0
++    private val places = HashMap<Int, Int>()
++    private lateinit var names: android.widget.ListView
++    private fun inGroup() = if (remote) groups.getOrNull(group)?.second.orEmpty() else stations
++    private fun makeGroups() {
++        fun fake(n: Int, word: String) = (1..n).map { Station("$word istasyonu $it FM", "http://example.invalid/$word/$it") }
++        groups = listOf("Listem" to stations, "Gece" to stations.takeLast(4), "Sabah haberleri" to stations.take(3),
++            "Sana göre" to fake(7, "Öneri"), "Günün sürprizi" to fake(1, "Sürpriz"), "Son çalınan" to fake(20, "Eski"),
++            "Büyük liste" to fake(500, "Uzun adlı deneme")) + (1..8).map { "Grup $it" to fake(30, "Grup$it") }
++    }
+     private var connection: ListenableFuture<MediaController>? = null
+     private var controller: MediaController? = null
+ 
+@@ -156,12 +169,29 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
+         if (Settings.on(this, Settings.UPDATES)) Update.check(this, asked = false)
+         // With nothing loaded the service starts the last station.
+         toggle.setOnClickListener { controller?.run { if (isMuted()) volume = 1f else if (playWhenReady) pause() else play() } }
++        if (remote) {
++            makeGroups()
++            names = findViewById(R.id.names)
++            names.adapter = android.widget.ArrayAdapter(this, R.layout.group_row, groups.map { it.first })
++            names.setItemChecked(0, true)
++            names.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
++                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
++                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, at: Int, id: Long) {
++                    if (at == group) return
++                    places[group] = list.selectedItemPosition
++                    group = at
++                    names.setItemChecked(at, true)
++                    rows.notifyDataSetChanged()
++                    list.setSelection(maxOf(places[at] ?: 0, 0))
++                }
++            }
++        }
+         list = findViewById(R.id.list)
+         list.apply {
+             emptyView = this@MainActivity.findViewById(R.id.empty)
+             adapter = rows
+             setOnItemClickListener { _, _, position, _ ->
+-                val station = stations[position]
++                val station = inGroup()[position]
+                 if (remote) {
+                     trail.clear()
+                     if (!isPlaying(station)) play(station)
+@@ -281,7 +311,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
+                 (0 until childCount).map(::getChildAt).firstOrNull { it.visibility == View.VISIBLE }?.requestFocus()
+             }
+             Part.GUIDE -> {
+-                val now = stations.indexOf(onAir() ?: Stations.last(this))
++                val now = inGroup().indexOf(onAir() ?: Stations.last(this))
+                 if (now >= 0) list.setSelection(now)
+                 list.requestFocus()
+             }
+@@ -331,8 +361,17 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
+                     Part.PLAYER -> if (pressed) { if (forward) next() else previous() }
+                     // Runs on over the ends of the rows, which the grid itself does not.
+                     Part.GUIDE -> if (down) {
+-                        val to = list.selectedItemPosition + if (forward) 1 else -1
+-                        if (to in stations.indices) list.setSelection(to)
++                        val at = list.selectedItemPosition
++                        val columns = (list as android.widget.GridView).numColumns
++                        if (names.hasFocus()) {
++                            if (forward && inGroup().isNotEmpty()) list.requestFocus()
++                        } else if (!forward && at % columns == 0) {
++                            names.requestFocus()
++                            names.setSelectionFromTop(group, names.getChildAt(group - names.firstVisiblePosition)?.top ?: 0)
++                        } else {
++                            val to = at + if (forward) 1 else -1
++                            if (to in inGroup().indices) list.setSelection(to)
++                        }
+                     }
+                 }
+             }
+@@ -727,13 +766,13 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
+     }
+ 
+     private val rows = object : BaseAdapter() {
+-        override fun getCount() = stations.size
+-        override fun getItem(position: Int) = stations[position]
++        override fun getCount() = inGroup().size
++        override fun getItem(position: Int) = inGroup()[position]
+         override fun getItemId(position: Int) = position.toLong()
+ 
+         override fun getView(position: Int, old: View?, parent: ViewGroup): View {
+             val row = old ?: layoutInflater.inflate(R.layout.row, parent, false)
+-            val station = stations[position]
++            val station = inGroup()[position]
+             row.findViewById<TextView>(R.id.badge).text = badgeOf(station)
+             if (remote) {
+                 // Four cells in a row; the name needs the room of the badge.
+diff --git a/android/app/src/main/res/drawable/group_row.xml b/android/app/src/main/res/drawable/group_row.xml
+new file mode 100644
+index 0000000..ec441b4
+--- /dev/null
++++ b/android/app/src/main/res/drawable/group_row.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:drawable="@drawable/badge" android:state_checked="true" />
++    <item android:drawable="@android:color/transparent" />
++</selector>
+diff --git a/android/app/src/main/res/layout-television/main.xml b/android/app/src/main/res/layout-television/main.xml
+index e5c92a3..37e02b3 100644
+--- a/android/app/src/main/res/layout-television/main.xml
++++ b/android/app/src/main/res/layout-television/main.xml
+@@ -241,12 +241,28 @@
+             android:orientation="vertical"
+             android:visibility="invisible">
+ 
+-            <FrameLayout
++            <LinearLayout
+                 android:layout_width="match_parent"
+                 android:layout_height="0dp"
+                 android:layout_marginTop="8dp"
+                 android:layout_weight="1">
+ 
++                <ListView
++                    android:id="@+id/names"
++                    android:layout_width="200dp"
++                    android:layout_height="match_parent"
++                    android:layout_marginEnd="16dp"
++                    android:choiceMode="singleChoice"
++                    android:divider="@null"
++                    android:drawSelectorOnTop="true"
++                    android:listSelector="@drawable/focus"
++                    android:scrollbars="none" />
++
++            <FrameLayout
++                android:layout_width="0dp"
++                android:layout_height="match_parent"
++                android:layout_weight="1">
++
+                 <GridView
+                     android:id="@+id/list"
+                     android:layout_width="match_parent"
+@@ -254,7 +270,7 @@
+                     android:drawSelectorOnTop="true"
+                     android:horizontalSpacing="8dp"
+                     android:listSelector="@drawable/focus"
+-                    android:numColumns="4"
++                    android:numColumns="3"
+                     android:verticalSpacing="6dp" />
+ 
+                 <TextView
+@@ -265,6 +281,7 @@
+                     android:text="@string/tv_empty"
+                     android:textSize="20sp" />
+             </FrameLayout>
++            </LinearLayout>
+ 
+             <TextView
+                 style="@style/Arrow"
+diff --git a/android/app/src/main/res/layout/group_row.xml b/android/app/src/main/res/layout/group_row.xml
+new file mode 100644
+index 0000000..b746d7f
+--- /dev/null
++++ b/android/app/src/main/res/layout/group_row.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<CheckedTextView xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@android:id/text1"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:background="@drawable/group_row"
++    android:ellipsize="end"
++    android:gravity="center_vertical"
++    android:maxLines="1"
++    android:minHeight="48dp"
++    android:paddingStart="16dp"
++    android:paddingEnd="12dp"
++    android:textColor="?android:attr/textColorPrimary"
++    android:textSize="18sp" />

@@ -1,0 +1,25 @@
+set,name,codec,lufs_10s,lufs_45s,lra,true_peak_dbfs,url
+dance,Dance Wave!,mp3,-6.0,-5.9,0.8,2.6,https://dancewave.online/dance.mp3
+pop,Power POP,aac,-6.3,-6.1,1.1,1.5,https://listen.powerapp.com.tr/powerpop/128/chunks.m3u8
+dance,Dance Wave Retro!,mp3,-7.5,-7.1,1.0,1.9,https://dancewave.online/retrodance.mp3
+pop,Power FM,mp3,-7.4,-7.2,1.1,0.4,https://live.powerapp.com.tr/powerfmadver/mpeg/icecast.audio
+news,Karadenizim FM 101.9,mp3,-7.7,-7.4,1.1,0.7,https://karadenizimfm.kesintisizyayin.com/9990/stream
+varsayilan,Türk Rock FM,mp3,-10.3,-7.6,4.7,2.3,https://yayin5.radyohizmeti.com/8090/stream
+jazz,Jazz Radio Christmas Jazz,mp3,-8.9,-8.9,3.4,1.6,http://jzr-events-01.ice.infomaniak.ch/jzr-events-01.mp3
+varsayilan,Rock Antenne Classic,mp3,-9.1,-9.3,1.1,0.1,https://stream.rockantenne.de/classic-perlen/stream/mp3
+varsayilan,Radio Paradise Rock,mp3,-8.5,-9.7,3.4,0.3,https://stream.radioparadise.com/rock-192
+varsayilan,ROCK FM,aac,-6.8,-10.2,11.1,2.1,https://rockfm.rockfm.com.tr:9450/stream
+pop,90lar turkey,mp3,-10.9,-10.7,1.3,0.5,http://37.247.98.8/stream/166/
+varsayilan,CGTN Türk Radyo,mp3,-11.9,-12.5,2.3,0.2,https://criturk.radyotvonline.net/
+varsayilan,SomaFM Underground 80s,mp3,-12.8,-13.1,1.4,-1.6,https://ice6.somafm.com/u80s-128-mp3
+jazz,Costa del Mar - Smooth Sax,mp3,-13.2,-13.1,1.4,-2.2,http://stream.cdm-smoothsax.com:8024/stream-mp3-Smooth
+classical,naxi radio - classical,mp3,-14.1,-14.1,0.9,-0.8,http://naxidigital-classic128.streaming.rs:8030/;stream.nsv
+talk,1310 The Ticket,mp3,-18.4,-15.2,5.5,-3.5,http://18533.live.streamtheworld.com/KTCKAM_SC
+talk,Times Radio,aac,-15.3,-15.7,1.8,-1.7,https://timesradio.wireless.radio/stream
+metal,Radio Caprice - Nu Metal,aac,-16.6,-16.5,7.7,-2.3,http://79.111.14.76:8002/numetal
+varsayilan,SomaFM Left Coast 70s,mp3,-16.6,-16.8,2.1,-2.8,https://ice2.somafm.com/seventies-128-mp3
+classical,Avro Klassiek,mp3,-16.9,-17.5,3.5,-3.3,https://icecast.omroep.nl/radio4-bb-mp3
+varsayilan,Radyo Eksen,aac,-20.6,-17.5,7.4,-4.2,https://dygedge.radyotvonline.net/radyoeksen/playlist.m3u8
+jazz,Nightwave Plaza MP3 182,mp3,-18.4,-17.9,1.1,-6.1,http://radio.plaza.one/mp3
+classical,Radio Swiss Classic 106.9 FM,mp3,-21.1,-20.7,5.8,-6.5,https://stream.srg-ssr.ch/m/rsc_de/mp3_128
+varsayilan,Radyo Sputnik,mp3,-23.2,-22.7,1.5,-11.4,https://icecast-rian.cdnvideo.ru/voicestm
