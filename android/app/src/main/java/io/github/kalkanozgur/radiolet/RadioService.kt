@@ -49,8 +49,6 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
 import org.json.JSONException
 import java.io.IOException
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import kotlin.concurrent.thread
 
@@ -328,9 +326,11 @@ class RadioService : MediaSessionService() {
 
     /** To the station before or after in the list; false when that is empty. */
     private fun walk(step: Int): Boolean {
-        val stations = Stations.load(this)
-        if (stations.isEmpty()) return false
+        val groups = Stations.grouped(Stations.text(this))
         val url = player.currentMediaItem?.mediaId ?: Stations.last(this)?.url
+        // Round inside the group of the station on.
+        val stations = groups.find { group -> group.stations.any { it.url == url } }?.stations ?: groups.flatMap { it.stations }
+        if (stations.isEmpty()) return false
         val now = stations.indexOfFirst { it.url == url }
         // From a station that is only being tried out, either way leads to the first one.
         tune(stations[if (now < 0) 0 else (now + step).mod(stations.size)])
@@ -531,8 +531,6 @@ class RadioService : MediaSessionService() {
     private companion object {
         /** By the number Media3 gives them. */
         val STATES = listOf("", "idle", "buffering", "ready", "ended")
-
-        fun now(): String = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date())
 
         val NEXT = intArrayOf(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
         val PREVIOUS = intArrayOf(Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)

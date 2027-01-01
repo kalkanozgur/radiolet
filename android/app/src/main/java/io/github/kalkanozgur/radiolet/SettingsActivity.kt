@@ -157,7 +157,6 @@ class SettingsActivity : Page() {
 
     private fun askImport(imported: String, found: List<Station>) {
         if (found.isEmpty()) return tell(getString(R.string.no_result))
-        val old = Stations.load(this)
         fun change(write: () -> Unit) = try {
             write()
             tell(getString(R.string.list_changed))
@@ -167,9 +166,14 @@ class SettingsActivity : Page() {
         AlertDialog.Builder(this)
             .setMessage(getString(R.string.stations_in_file, found.size))
             .setNeutralButton(R.string.cancel, null)
-            .setNegativeButton(R.string.replace_list) { _, _ -> change { Stations.write(this, Stations.merged(imported, found)) } }
-            .setPositiveButton(R.string.append_list) { _, _ -> change { Stations.save(this, (old + found).distinctBy { it.url }) } }
+            .setNegativeButton(R.string.replace_list) { _, _ -> change { Stations.write(this, Stations.cleaned(imported)) } }
+            .setPositiveButton(R.string.append_list) { _, _ -> change { Stations.write(this, appended(imported)) } }
             .show()
+    }
+
+    /** The list with the new stations of a file at the ends of their groups. */
+    private fun appended(imported: String) = Stations.grouped(Stations.cleaned(imported)).fold(Stations.text(this)) { text, group ->
+        group.stations.fold(text) { now, station -> Stations.added(now, station, group.name) ?: now }
     }
 
     private fun tell(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()

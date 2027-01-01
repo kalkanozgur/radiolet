@@ -1,6 +1,6 @@
 # Ortak veri biçimi (0.3.2)
 
-Windows, Android ve web aynı kuralları uygular; ortak örnekler `testdata/` içinde ve üç platformun testleri onları okur. Grup ve `lists.txt` örnekleri, okuyan kodla birlikte Aşama 4'te eklenir. Hepsi düz metin, UTF-8, satır başına bir kayıt. Dışarıdan gelen her ad ve adres bugünkü temizlikten geçer.
+Windows, Android ve web aynı kuralları uygular; ortak örnekler `testdata/` içinde ve üç platformun testleri onları okur. Gruplarınki `testdata/stations-edit.txt`, şarkı listelerininki `testdata/song-lists.txt`. Hepsi düz metin, UTF-8, satır başına bir kayıt. Dışarıdan gelen her ad ve adres bugünkü temizlikten geçer.
 
 ## 1. İstasyon grupları: `stations.txt`
 ```text
@@ -12,7 +12,8 @@ SomaFM Left Coast 70s | https://…
 - Bir istasyon, üstündeki en yakın grup satırına aittir. İlk grup satırından öncekiler **ana listedir**; ana liste hep en üsttedir.
 - Aynı adlı iki grup (büyük/küçük harf ve boşluk farkı sayılmaz) tek grup gösterilir, sırası ilkininkidir.
 - Bir adres dosyada bir kez bulunur, yani istasyon tek gruptadır.
-- **Ekleme:** ana listenin son istasyonundan sonra; grup seçiliyse o grubun sonuna.
+- **Ekleme:** ana listenin son istasyonundan sonra (dosyada grup yoksa dosyanın sonuna); grup seçiliyse o grubun sonuna.
+- **Yukarı/aşağı taşıma** grubun içinde kalır. Başka gruba taşınan satır yazıldığı gibi o grubun sonuna gider; grup yoksa dosyanın sonuna açılır.
 - **Grup silme:** grup satırı gider, istasyonları ana listenin sonuna taşınır. Yoksa üstteki gruba karışırlardı.
 - **Eski sürüm:** grup satırını yorum sayar, bütün istasyonları tek listede gösterir. Yeni istasyonu dosyanın sonuna, yani son gruba ekler.
 
@@ -23,7 +24,8 @@ SomaFM Left Coast 70s | https://…
 ```
 - `@list` satırı: kimlik (16 onaltılık hane, rastgele) ve ad (40 karakter). Altındaki satırlar `favorites.txt` ile aynı biçimdedir.
 - `favorites.txt` değişmez. Bir şarkı Favoriler'de olmadan da bir listede olabilir. En çok 12 liste; sınır yalnız yeni liste açarken geçerlidir, eşitlemeyle gelen fazlası gösterilir.
-- Şarkı bir listede bir kez bulunur. Aynı şarkı: NFC, `İ` → `i`, küçük harf, boşluklar teke iner (`same_as` / `normalize`; örnekler `testdata/same-song.txt`).
+- Okurken kimliği 16 küçük onaltılık hane olmayan veya adı boş olan liste, şarkılarıyla birlikte atlanır; aynı kimlikli ikinci bölüm ilkine katılır, ad ilkininkidir. İlk `@list` satırından önceki şarkılar atlanır.
+- Şarkı bir listede bir kez bulunur, yeni şarkı sona yazılır. Aynısı eklenirse eski kayıt kalır. Aynı şarkı: NFC, `İ` → `i`, küçük harf, boşluklar teke iner (`same_as` / `normalize`; örnekler `testdata/same-song.txt`).
 
 ## 3. Eşitleme dosyası
 Hesabın gizli klasöründe cihaz başına bir dosya: `device-<kimlik>.txt`. Her cihaz yalnız kendi dosyasını yazar, hepsini okur, birleştirir ve **birleşmiş hâli** kendi dosyasına yazar. Uygulaması `web/app/sync.js`, örnekleri `testdata/sync-merge.txt`.

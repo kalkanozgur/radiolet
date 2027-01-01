@@ -38,95 +38,71 @@ class StationsTest {
         assertThrows(IOException::class.java) { Stations.fromFile(byteArrayOf(0x41, 0x7C, -1, -2)) }
     }
 
-    private val a = Station("A", "http://a")
-    private val b = Station("B", "http://b")
-    private val c = Station("C", "http://c")
-    private val list = "# mine\nA | http://a\n# @group: Night\nB|http://b\nnot a station\n"
-
-    private fun merged(text: String, vararg stations: Station) = Stations.merged(text, stations.toList())
-
-    @Test
-    fun anUnchangedListKeepsItsText() {
-        assertEquals(list, merged(list, a, b))
-        val odd = "\uFEFF# x\r\n  A|http://a  \rB | http://b"
-        assertEquals(odd, merged(odd, a, b))
-    }
-
-    @Test
-    fun commentsSurviveEveryChange() {
-        assertEquals("${list}C | http://c\n", merged(list, a, b, c))
-        assertEquals("# mine\n# @group: Night\nB|http://b\nnot a station\n", merged(list, b))
-        assertEquals("# mine\nA | http://a\n# @group: Night\nnot a station\n", merged(list, a))
-        assertEquals(list.replace("A | http://a", "C | http://a"), merged(list, Station("C", "http://a"), b))
-        val swapped = "# mine\nB | http://b\n# @group: Night\nA | http://a\nnot a station\n"
-        assertEquals(swapped, merged(list, b, a))
-        assertEquals("# mine\nA | http://a\n# @group: Night\nB | http://b\nnot a station\n", merged(swapped, a, b))
-        assertEquals("# mine\n# @group: Night\nnot a station\n", merged(list))
-    }
-
-    @Test
-    fun newStationsInTheMiddleStayByTheirNeighbours() {
-        // Nothing to pair with: it goes directly before the common end.
-        assertEquals(list.replace("A | http://a\n", "C | http://c\nA | http://a\n"), merged(list, c, a, b))
-        val d = Station("D", "http://d")
-        assertEquals("# mine\nC | http://c\nD | http://d\n# @group: Night\nB|http://b\nnot a station\n", merged(list, c, d, b))
-        // Without a common end the surplus goes last, as Windows appends.
-        assertEquals("# mine\nB | http://b\n# @group: Night\nC | http://c\nnot a station\nA | http://a\n", merged(list, b, c, a))
-    }
-
     @Test
     fun importDropsDuplicatesAndKeepsComments() {
         val file = "\uFEFF# mine\r\nA | http://a\r\nAgain | http://a\r\n# @group: Night\r\nB | http://b c\r\nB | http://b\r\n"
-        val found = Stations.fromFile(file.toByteArray())
-        assertEquals("\uFEFF# mine\r\nA | http://a\r\n# @group: Night\r\nB | http://b\r\n", Stations.merged(file, found))
+        assertEquals("\uFEFF# mine\r\nA | http://a\r\n# @group: Night\r\nB | http://b\r\n", Stations.cleaned(file))
     }
 
     @Test
-    fun aDuplicateDoesNotMoveOthersToAnotherGroup() {
-        val file = "A | http://a\nAgain | http://a\n# @group: Night\nB | http://b\nAgain | http://a\nC | http://c\n"
-        val kept = "A | http://a\n# @group: Night\nB | http://b\nC | http://c\n"
-        assertEquals(kept, Stations.merged(file, Stations.fromFile(file.toByteArray())))
+    fun editsKeepLineEndsAndBom() {
+        val text = "\uFEFF# x\r\nA | http://a\r\nB | http://b"
+        val c = Station("C", "http://c")
+        assertEquals("\uFEFF# x\r\nA | http://a\r\nB | http://b\nC | http://c\r\n", Stations.added(text, c))
+        assertEquals("\uFEFF# x\r\nC | http://c\r\nB | http://b\n", Stations.replaced(text, Station("A", "http://a"), c))
+        assertEquals("C | http://c\n", Stations.added("", c))
     }
 
-    /** The same file tests the Windows app. */
-    @Test
-    fun editsAsTheSharedCasesSay() {
-        val cases = File("../../testdata/stations-edit.txt").readText().replace("\r\n", "\n").split("= ").drop(1)
-        for (case in cases) {
+    /** The same files test the Windows and the web app. */
+    private fun cases(name: String) =
+        File("../../testdata/$name").readText().replace("\r\n", "\n").split("= ").drop(1).map { case ->
             fun part(mark: String) = case.lines().drop(1).filter { it.startsWith(mark) }.joinToString("") { it.drop(2) + "\n" }
-            val text = part("< ")
-            val order = part("! ").trimEnd().split(' ', limit = 3)
-            val all = Stations.parse(text).toMutableList()
-            val at = all.indexOfFirst { it.url == order[1] }
-            when (order[0]) {
-                "add" -> all += Station(order[2], order[1])
-                "remove" -> all.removeAt(at)
-                "rename" -> all[at] = Station(order[2], order[1])
-                "up" -> all.add(at - 1, all.removeAt(at))
-                "down" -> all.add(at + 1, all.removeAt(at))
+            Triple(case, part("< ") to part("> "), part("! ").removeSuffix("\n"))
+        }
+
+    @Test
+    fun editsStationsAsTheSharedCasesSay() {
+        val cases = cases("stations-edit.txt")
+        for ((case, texts, change) in cases) {
+            val (text, after) = texts
+            val order = change.trimEnd().split(' ', limit = 3)
+            fun station() = Stations.parse(text).first { it.url == order[1] }
+            val result = when (order[0]) {
+                "add" -> Stations.added(text, Station(order[2], order[1])) ?: text
+                "put" -> Stations.added(text, Station("Yeni", order[1]), order[2]) ?: text
+                "remove" -> Stations.removed(text, station())
+                "rename" -> Stations.replaced(text, station(), Station(order[2], order[1]))
+                "up" -> Stations.swapped(text, station(), true)
+                "down" -> Stations.swapped(text, station(), false)
+                "move" -> Stations.moved(text, station(), order.getOrElse(2) { "" })
+                "rename-group" -> Stations.renamedGroup(text, order[1], order[2])
+                "delete-group" -> Stations.withoutGroup(text, order[1])
+                "groups" -> Stations.grouped(text).joinToString("") { group -> "${group.name}: ${group.stations.joinToString { it.name }}\n" }
                 else -> error(order[0])
             }
-            assertEquals(case, part("> "), Stations.merged(text, all))
+            assertEquals(case, after, result)
         }
-        assertEquals(7, cases.size)
+        assertEquals(20, cases.size)
     }
 
     @Test
-    fun lineEndsAndBomStay() {
-        val crlf = "\uFEFF# x\r\nA | http://a\r\nB | http://b"
-        assertEquals("\uFEFF# x\r\nC | http://c\r\nB | http://b", merged(crlf, c, b))
-        assertEquals("\uFEFF# x\r\nA | http://a\r\nC | http://c", merged(crlf, a, c))
-        assertEquals("$crlf\nC | http://c\n", merged(crlf, a, b, c))
-        assertEquals("\uFEFF# x\r\nB | http://b", merged(crlf, b))
-        assertEquals("# only\nA | http://a\n", merged("# only", a))
-        assertEquals("A | http://a\n", merged("", a))
-    }
-
-    @Test
-    fun whatIsMergedLoadsAsTheList() {
-        val texts = listOf("", list, Stations.DEFAULTS, "\uFEFFA | http://a\r\nA | http://a\r\n# end", "B | http://b\rC | http://c")
-        val lists = listOf(emptyList(), listOf(a), listOf(c, b, a), listOf(b, c), listOf(a, a, b), Stations.parse(Stations.DEFAULTS).reversed())
-        for (text in texts) for (stations in lists) assertEquals(stations, Stations.parse(Stations.merged(text, stations)))
+    fun editsSongListsAsTheSharedCasesSay() {
+        val cases = cases("song-lists.txt")
+        for ((case, texts, change) in cases) {
+            val all = SongLists.read(texts.first)
+            val order = change.split('\t')
+            val result = when (order[0]) {
+                "new" -> SongLists.added(all, order[1], order[2])
+                "rename" -> SongLists.renamed(all, order[1], order[2])
+                "delete" -> SongLists.deleted(all, order[1])
+                "put" -> SongLists.put(all, order[1], Heard(order[2], order[3], order[4], order.getOrElse(5) { "" }))
+                "take" -> SongLists.taken(all, order[1], order[2])
+                "read" -> all
+                else -> error(order[0])
+            }
+            assertEquals(case, texts.second, SongLists.text(result))
+        }
+        assertEquals(14, cases.size)
     }
 
     @Test

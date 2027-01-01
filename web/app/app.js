@@ -4,11 +4,12 @@ import { load as loadCore } from './core.js';
 import { setLanguage, t } from './i18n.js';
 import { drawCard } from './card.js';
 import { changed as changedLevels, ENOUGH, factor, gain, listen as listenIn } from './loudness.js';
-import { appLink, caption, heard as addHeard, playable, playedSongs, searchWords, shareLink, sharedFavorites, sharedItem, songSource, toggled } from './logic.js';
+import { create, format, has, MOST_LISTS, newId, parse as parseLists, put, rename, take } from './lists.js';
+import { appLink, caption, heard as addHeard, normalize, playable, playedSongs, searchWords, shareLink, sharedFavorites, sharedItem, songSource, toggled } from './logic.js';
 import { COVERS, directory, discoverStations, findFacts } from './net.js';
 import { createPlayer } from './player.js';
 import { artistProfile, best, blend, chosenStyles, DEFAULT_INFO, KEPT_DAYS, ENOUGH_MINUTES, favoriteVotes, info, liked, MOST_STYLES, nextPick, PAGE, plan, priorityProfile, profile, record, shownBefore, STYLES, today } from './suggest.js';
-import { arrows, ask, choose, element, icon, menu, toast } from './ui.js';
+import { arrows, ask, askText, choose, element, icon, menu, toast } from './ui.js';
 
 // Same order as the Windows app; `settings.service` is a position in this list.
 const SERVICES = [
@@ -200,7 +201,8 @@ function step(by) {
 }
 
 function walk(by) {
-  const all = stations();
+  // Around the group of the station that is on.
+  const all = core.groups(text).find((g) => g.stations.some((s) => s.url === current()?.url))?.stations ?? stations();
   if (!all.length) return;
   const at = all.findIndex((s) => s.url === current()?.url);
   play(all[at < 0 ? 0 : (at + by + all.length) % all.length]);
@@ -313,6 +315,7 @@ function showPlayer() {
   $('like').hidden = !song;
   const on = song && isFavorite(song);
   setIcon($('like'), on ? 'hearted' : 'heart', on ? t('Favorilerden çıkar') : t('Favorilere ekle'));
+  $('song-more').hidden = !song;
   $('like').classList.toggle('liked', Boolean(on));
   // A television has nothing to search with.
   const opens = Boolean(song) && !tv;
@@ -437,12 +440,12 @@ function setList(changed) {
 }
 
 function renderList() {
-  const focused = document.activeElement?.dataset?.url;
-  const all = stations();
+  const { url: focused, group: focusedGroup } = document.activeElement?.dataset ?? {};
+  const groups = core.groups(text);
   const what = known();
   const songs = singing();
-  $('list').replaceChildren(
-    ...all.map((station) => {
+  const rows = (list) =>
+    list.map((station) => {
       const row = element('button', { className: 'row', type: 'button' }, element('span', { className: 'mark' }, badgeOf(station, what)), element('span', {}, station.name));
       if (songs.includes(station.url)) row.append(noteIcon());
       row.dataset.url = station.url;
@@ -459,18 +462,55 @@ function renderList() {
         stationMenu(row, station);
       };
       return element('li', {}, row, more);
-    }),
-  );
-  $('empty').hidden = all.length > 0;
+    });
+  $('list').replaceChildren(...groups.flatMap(({ name, stations: list }) => (name ? [groupHead(name), ...rows(list)] : rows(list))));
+  $('empty').hidden = groups.some((g) => g.stations.length);
   if (focused) focusStation(focused);
+  else if (focusedGroup) focusGroup(focusedGroup);
   showPlayer();
+}
+
+function groupHead(name) {
+  const head = element('button', { type: 'button', textContent: name });
+  head.dataset.group = name;
+  head.setAttribute('aria-haspopup', 'menu');
+  head.onclick = () => groupMenu(head, name);
+  head.oncontextmenu = (event) => {
+    event.preventDefault();
+    groupMenu(head, name);
+  };
+  return element('li', { className: 'head' }, element('h2', {}, head));
+}
+
+const focusGroup = (name) => [...$('list').querySelectorAll('.head button')].find((b) => normalize(b.dataset.group) === normalize(name))?.focus();
+
+function groupMenu(anchor, name) {
+  menu(anchor, [
+    {
+      text: t('Grubun adını değiştir'),
+      run: async () => {
+        const typed = await askText(t('Grup adı'), name);
+        if (typed !== null && setList(core.renameGroup(text, name, typed))) focusGroup(typed.trim());
+      },
+    },
+    {
+      text: t('Grubu sil'),
+      run: () => {
+        const first = core.groups(text).find((g) => g.name === name)?.stations[0];
+        setList(core.withoutGroup(text, name));
+        focusStation(first?.url ?? current()?.url);
+      },
+    },
+  ]);
 }
 
 const focusStation = (url) => [...$('list').querySelectorAll('.row')].find((r) => r.dataset.url === url)?.focus();
 
 function stationMenu(anchor, station) {
-  const all = stations();
-  const at = all.findIndex((s) => s.url === station.url && s.name === station.name);
+  const groups = core.groups(text);
+  const own = groups.find((g) => g.stations.some((s) => s.url === station.url));
+  const all = own?.stations ?? [];
+  const at = all.findIndex((s) => s.url === station.url);
   const move = (changed) => {
     setList(changed);
     focusStation(station.url);
@@ -481,7 +521,27 @@ function stationMenu(anchor, station) {
     ...(settings.even && !$('volume-row').hidden ? [{ text: t('Ses ayarı…'), run: () => pickTrim(station) }] : []),
     ...(at > 0 ? [{ text: t('Yukarı taşı'), run: () => move(core.up(text, station)) }] : []),
     ...(at < all.length - 1 ? [{ text: t('Aşağı taşı'), run: () => move(core.down(text, station)) }] : []),
+    { text: t('Gruba taşı…'), run: () => groupChoice(anchor, station, groups, own) },
     { text: t('Sil'), run: () => remove(station) },
+  ]);
+}
+
+function groupChoice(anchor, station, groups, own) {
+  const move = (name) => {
+    setList(core.move(text, station, name));
+    focusStation(station.url);
+  };
+  menu(anchor, [
+    // Without groups there is only the main list.
+    ...(groups.length > 1 ? groups.map((g) => ({ text: g.name || t('Ana liste'), checked: g === own, run: () => g !== own && move(g.name) })) : []),
+    {
+      text: t('Yeni grup…'),
+      run: async () => {
+        const name = await askText(t('Grup adı'));
+        // No name would mean the main list.
+        if (name?.trim()) move(name);
+      },
+    },
   ]);
 }
 
@@ -751,6 +811,14 @@ async function picks(signal) {
 
 // 'all' (heard here), 'favorites' or 'on-air' (what the station says it played).
 let tab = 'all';
+/** The list the favorites tab shows; empty for the favorites themselves. */
+let listId = '';
+const lists = () => parseLists(read('lists', ''));
+const shownList = () => lists().find((l) => l.id === listId);
+function saveLists(all) {
+  write('lists', format(all));
+  renderSongs();
+}
 let played = { songs: [] }; // null songs: those heard of the station here
 const radioTime = (at) => new Date(at * 1000).toLocaleString('sv').slice(0, 16);
 
@@ -794,14 +862,22 @@ async function openTab(name) {
 function renderSongs() {
   if ($('history').hidden) return;
   const kept = read('favorites', []);
+  const list = shownList();
   const likedSongs = new Set(kept.map((f) => f.song));
   const favorites = tab === 'favorites';
   const onAir = tab === 'on-air';
   const heardHere = () => read('history', []).filter((h) => h.station === played.station?.name).toReversed();
-  const shown = onAir ? played.songs ?? heardHere() : (favorites ? kept : read('history', [])).toReversed();
+  // A list keeps the lines of lists.txt, which have no cover.
+  const covers = read('listCovers', {});
+  const mine = () => (list ? list.songs.map((s) => ({ ...s, cover: covers[s.song] })) : kept);
+  const shown = onAir ? played.songs ?? heardHere() : (favorites ? mine() : read('history', [])).toReversed();
   const at = [...$('songs').children].findIndex((li) => li.contains(document.activeElement));
   const column = at < 0 ? 0 : [...$('songs').children[at].children].indexOf(document.activeElement);
   for (const id of ['all', 'favorites', 'on-air']) $(id).setAttribute('aria-pressed', id === tab);
+  // Pressed once more, it opens the lists.
+  $('favorites').replaceChildren(element('span', {}, list?.name ?? t('Favoriler')), element('span', { ariaHidden: 'true' }, '▾'));
+  if (favorites) $('favorites').setAttribute('aria-haspopup', 'menu');
+  else $('favorites').removeAttribute('aria-haspopup');
   $('songs-note').hidden = !onAir;
   if (onAir) {
     const page = played.page && !tv ? [' · ', element('a', { href: played.page, target: '_blank', rel: 'noopener' }, t('Radyonun sayfası'))] : [];
@@ -810,10 +886,10 @@ function renderSongs() {
   // Clearing the history leaves the favorites alone.
   $('clear').hidden = tab !== 'all';
   // It needs typing and a second window.
-  $('spotify-export').hidden = !favorites || !kept.length || tv;
+  $('spotify-export').hidden = !favorites || !shown.length || tv;
   $('no-songs').hidden = shown.length > 0;
   // An empty list of the station is one still asked for.
-  $('no-songs').textContent = onAir && played.songs ? '' : favorites ? t('Henüz favori yok.') : settings.keep || onAir ? t('Henüz şarkı yok.') : t('Şarkı geçmişi kapalı.');
+  $('no-songs').textContent = onAir && played.songs ? '' : favorites ? (list ? t('Bu listede henüz şarkı yok.') : t('Henüz favori yok.')) : settings.keep || onAir ? t('Henüz şarkı yok.') : t('Şarkı geçmişi kapalı.');
   $('songs').replaceChildren(
     ...shown.map((h) => {
       const detail = [h.station, h.facts, h.when.slice(5)].filter(Boolean).join(' · ');
@@ -832,10 +908,105 @@ function renderSongs() {
       star.onclick = () => like(h.station, h.song);
       const send = element('button', { className: 'icon', onclick: () => share(h.song, h.station, h.cover) }, icon('share'));
       send.setAttribute('aria-label', t('{} paylaş', h.song));
-      return element('li', {}, row, send, star);
+      const more = element('button', { className: 'icon more', type: 'button' }, icon('more'));
+      more.setAttribute('aria-label', t('{}: seçenekler', h.song));
+      more.setAttribute('aria-haspopup', 'menu');
+      const options = (anchor) => songMenu(anchor, h.station, h.song);
+      more.onclick = () => options(more);
+      row.oncontextmenu = (event) => {
+        event.preventDefault();
+        options(row);
+      };
+      return element('li', {}, row, send, star, more);
     }),
   );
-  if (at >= 0) $('songs').children[Math.min(at, shown.length - 1)]?.children[column].focus();
+  if (at >= 0) ($('songs').children[Math.min(at, shown.length - 1)]?.children[column] ?? $(tab)).focus();
+}
+
+// --- song lists ---
+
+function songMenu(anchor, station, song) {
+  menu(anchor, [{ text: t('Listeye ekle…'), run: () => listChoice(anchor, station, song) }]);
+}
+
+/** Puts the song into a list, or takes it out of one that has it. */
+function listChoice(anchor, station, song) {
+  const known = read('history', []).findLast((h) => h.song === song) ?? read('favorites', []).find((f) => f.song === song);
+  const change = (all, list) => {
+    if (has(list, song)) take(list, song);
+    else {
+      put(list, { when: now(), station, song, facts: known?.facts });
+      if (known?.cover) write('listCovers', { ...read('listCovers', {}), [song]: known.cover });
+    }
+    saveLists(all);
+  };
+  menu(anchor, [
+    ...lists().map(({ id, name, songs }) => ({
+      text: name,
+      checked: has({ songs }, song),
+      // Read again: another tab may have changed them.
+      run: () => {
+        const all = lists();
+        const list = all.find((l) => l.id === id);
+        if (list) change(all, list);
+      },
+    })),
+    { text: t('Yeni liste…'), run: () => newList((all) => change(all, all.at(-1))) },
+  ]);
+}
+
+/** Asks for a name and opens a list under it; `then` gets all of them, the new one last. */
+async function newList(then) {
+  const full = () => lists().length >= MOST_LISTS && (toast(t('En çok 12 liste olabilir.')), true);
+  if (full()) return;
+  const name = await askText(t('Liste adı'));
+  if (name === null || full()) return;
+  const all = lists();
+  if (create(all, newId(), name)) then(all);
+}
+
+function listMenu() {
+  const show = (id) => {
+    listId = id;
+    renderSongs();
+    $('favorites').focus();
+  };
+  const list = shownList();
+  const edit = (change) => {
+    const all = lists();
+    change(all, all.findIndex((l) => l.id === list.id));
+    saveLists(all);
+    $('favorites').focus();
+  };
+  menu($('favorites'), [
+    { text: t('Favoriler'), checked: !list, run: () => show('') },
+    ...lists().map(({ id, name }) => ({ text: name, checked: id === list?.id, run: () => show(id) })),
+    {
+      text: t('Yeni liste…'),
+      run: () => newList((all) => {
+        listId = all.at(-1).id;
+        saveLists(all);
+        $('favorites').focus();
+      }),
+    },
+    ...(list ? [
+      {
+        text: t('Listenin adını değiştir'),
+        run: async () => {
+          const name = await askText(t('Liste adı'), list.name);
+          if (name !== null) edit((all, at) => at >= 0 && rename(all[at], name));
+        },
+      },
+      {
+        text: t('Listeyi sil'),
+        run: async () => {
+          if (shownList()?.songs.length && (await ask(t('{} silinsin mi?', list.name), [t('Vazgeç'), t('Sil')])) !== t('Sil')) return;
+          listId = '';
+          edit((all, at) => at >= 0 && all.splice(at, 1));
+        },
+      },
+    ] : []),
+  ]);
 }
 
 // --- screens: the address says which one, so the browser's back button works ---
@@ -1201,7 +1372,7 @@ async function importList(file) {
   if (!found.length) return ask(t('Dosyada istasyon bulunamadı.'), [t('Tamam')]);
   const answer = await ask(t('{} istasyon bulundu.', found.length), [t('Vazgeç'), t('Sona ekle'), t('Listeyi değiştir')]);
   if (answer === t('Listeyi değiştir')) setList(content);
-  else if (answer === t('Sona ekle')) setList(found.reduce((all, s) => core.add(all, s.name, s.url) ?? all, text));
+  else if (answer === t('Sona ekle')) setList(core.groups(content).reduce((all, g) => g.stations.reduce((more, s) => core.add(more, s.name, s.url, g.name) ?? more, all), text));
   else return;
   toast(t('Liste güncellendi.'));
 }
@@ -1295,10 +1466,9 @@ $('query').oninput = () => {
 $('all').onclick = () => {
   openTab('all');
 };
-$('spotify-export').onclick = () => toSpotify(read('favorites', []).toReversed());
-$('favorites').onclick = () => {
-  openTab('favorites');
-};
+$('spotify-export').onclick = () => toSpotify((shownList()?.songs ?? read('favorites', [])).toReversed());
+$('favorites').onclick = () => (tab === 'favorites' ? listMenu() : openTab('favorites'));
+$('song-more').onclick = () => songMenu($('song-more'), player.state.station.name, player.state.song);
 $('on-air').onclick = () => openTab('on-air');
 $('clear').onclick = () => {
   forget('history');
@@ -1327,7 +1497,7 @@ document.addEventListener('keydown', (event) => {
   event.preventDefault();
 });
 
-// OK held down on a station opens its menu, as on the television app.
+// OK held down on a station or a song opens its menu, as on the television app.
 let held = null;
 let opened = false;
 document.addEventListener(
@@ -1335,7 +1505,7 @@ document.addEventListener(
   (event) => {
     if (event.key !== 'Enter') return;
     if (event.repeat && held) event.preventDefault();
-    const row = event.target.closest?.('#list .row') ?? (event.repeat ? held : null);
+    const row = event.target.closest?.('#list .row, #songs .row') ?? (event.repeat ? held : null);
     if (!row) return;
     event.preventDefault();
     if (!event.repeat) held = row;
@@ -1355,6 +1525,7 @@ document.addEventListener('keyup', (event) => {
 
 // Another tab of the app changed the list.
 addEventListener('storage', (event) => {
+  if (event.key === 'radiolet.lists') return renderSongs();
   if (event.key !== 'radiolet.list') return;
   text = read('list', text);
   renderList();

@@ -10,6 +10,8 @@ Etiket `tv-vX.Y.Z` (ADR-0008). 0.3.0 ve öncesi: kökteki `CHANGELOG.md`.
 - Ayarlar > Genel > Tampon: 0,5, 1, 3, 5 veya 8 sn. Ses bu kadar birikince başlar; eskiden hep 1 saniyeydi, artık Windows'taki gibi 3 saniye. Yayın takılıyorsa artır.
 - İstasyonların ses düzeyi dengelendi: her istasyon çalarken bir kez ölçülür (10. saniyede ilk, 45. saniyede kesin değer) ve yüksek olanlar −18 LUFS'a kısılır; sessizler yükseltilmez, müzik sıkıştırılmaz. Ayarlar > Genel > Ses düzeyini dengele; başta açık.
 - `↑` > Düzenle > "Ses ayarı…": o istasyon için beş kademe ince ayar.
+- `↑` > Düzenle > "Gruba taşı…": istasyonlar gruplara ayrılır ("Gece", "Haber"). Önceki ve sonraki, çalan istasyonun grubunda döner. Grubun başlığından adı değişir veya grup silinir; silinince istasyonlar ana listeye döner. `←` ve `→` da grupta kalır.
+- Geçmiş'te şarkının menüsünde "Listeye ekle…": Favoriler'in yanında en çok 12 şarkı listesi. Bir şarkı birden çok listede olabilir; kalp bugünkü gibi Favoriler içindir. Geçmiş'te Favoriler sekmesine bir daha basınca listeler açılır: seç, yeni aç, adını değiştir, sil.
 
 ## [0.3.1] - {{yayın tarihi}}
 - Yeni ana ekran: çalan radyo ekranı doldurur ve kumanda onu doğrudan yönetir. `←` önceki, `→` sonraki istasyon, OK durdurur veya çalar.

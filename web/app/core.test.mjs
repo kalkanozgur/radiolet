@@ -13,3 +13,35 @@ test('the Windows list code answers through WebAssembly', async () => {
   assert.equal(core.remove(text, core.parse(text)[0]), '# baş\r\n');
   assert.equal(core.isName('SÜPER FM', 'Süper FM'), true);
 });
+
+test('station groups follow the shared examples', async () => {
+  const core = await load(readFile(new URL('core.wasm', import.meta.url)));
+  const cases = (await readFile(new URL('../../testdata/stations-edit.txt', import.meta.url), 'utf8')).replaceAll('\r', '').split(/^= /m).slice(1);
+  assert.equal(cases.length, 20);
+  for (const one of cases) {
+    const [name, ...lines] = one.split('\n');
+    const marked = (mark) => lines.filter((l) => l.startsWith(mark)).map((l) => l.slice(2));
+    // A bare "<" or ">" is an empty line.
+    const text = (mark) => lines.filter((l) => l === mark || l.startsWith(`${mark} `)).map((l) => `${l.slice(2)}\n`).join('');
+    const before = text('<');
+    const [op, ...rest] = marked('! ')[0].split(' ');
+    if (op === 'groups') {
+      const shown = core.groups(before).map((g) => `${g.name}: ${g.stations.map((s) => s.name).join(', ')}`);
+      assert.deepEqual(shown.map((s) => s.trim()), marked('> ').map((s) => s.trim()), name);
+      continue;
+    }
+    const station = core.parse(before).find((s) => s.url === rest[0]);
+    const after = {
+      remove: () => core.remove(before, station),
+      rename: () => core.replace(before, station, rest.slice(1).join(' '), station.url),
+      up: () => core.up(before, station),
+      down: () => core.down(before, station),
+      add: () => core.add(before, rest[1], rest[0]),
+      put: () => core.add(before, 'Yeni', rest[0], rest[1]),
+      move: () => core.move(before, station, rest.slice(1).join(' ')),
+      'rename-group': () => core.renameGroup(before, rest[0], rest.slice(1).join(' ')),
+      'delete-group': () => core.withoutGroup(before, rest.join(' ')),
+    }[op]();
+    assert.equal(after ?? before, text('>'), name);
+  }
+});

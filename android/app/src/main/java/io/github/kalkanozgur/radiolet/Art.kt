@@ -168,7 +168,7 @@ fun isReleased(words: String): Boolean {
 private fun nameOf(text: String) = MessageDigest.getInstance("SHA-256").digest(text.toByteArray())
     .take(8).joinToString("") { "%02x".format(it) }
 
-/** Covers of the songs in the history and the favorites: for their rows, and for when a song is heard again. */
+/** Covers of the songs in the history, the favorites and the lists: for their rows, and for when a song is heard again. */
 object Covers {
     private const val SIDE = 250
 
@@ -201,9 +201,10 @@ object Covers {
         History.changed?.invoke()
     }
 
-    /** Removes the pictures of songs that are in neither list any more. */
+    /** Removes the pictures of songs that are in none of them any more. */
     fun prune(context: Context) {
-        val wanted = (History.songs(context) + History.favorites(context)).map { nameOf(it.song) }.toSet()
+        val listed = History.lists(context).flatMap { it.songs }
+        val wanted = (History.songs(context) + History.favorites(context) + listed).map { nameOf(it.song) }.toSet()
         folder(context).listFiles()?.filter { it.name !in wanted }?.forEach(File::delete)
     }
 }

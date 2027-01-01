@@ -409,7 +409,7 @@ fn add(hwnd: HWND) {
     let Some((station, info)) = selected(hwnd) else {
         return set_status(hwnd, lang::t(lang::PICK_FIRST));
     };
-    match stations::add(&station) {
+    match stations::add(&station, "") {
         Ok(()) => {
             set_status(hwnd, &lang::with(lang::LISTED, &station.name));
             app(|a| {

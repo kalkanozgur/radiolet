@@ -15,6 +15,10 @@ const REMOVE: u32 = 4;
 const UP: u32 = 5;
 const DOWN: u32 = 6;
 const IS_NAME: u32 = 7;
+const GROUPS: u32 = 8;
+const MOVE: u32 = 9;
+const RENAME_GROUP: u32 = 10;
+const WITHOUT_GROUP: u32 = 11;
 
 /// None when the change cannot be made: bad input, an address twice, a line no longer there.
 fn run(op: u32, input: &str) -> Option<String> {
@@ -30,10 +34,19 @@ fn run(op: u32, input: &str) -> Option<String> {
         ADD => {
             let text = next();
             let station = Station::from_input(next(), next())?;
-            let more = stations::appended(text, &station)?;
-            Some(format!("{text}{more}"))
+            stations::added(text, &station, next())
         }
-        REPLACE | REMOVE | UP | DOWN => {
+        // The names of the groups with how many stations each has, in the order of PARSE.
+        GROUPS => {
+            let all = stations::grouped(next()).into_iter();
+            let pairs: Vec<_> = all
+                .flat_map(|g| [g.name, g.stations.len().to_string()])
+                .collect();
+            Some(pairs.join("\0"))
+        }
+        RENAME_GROUP => stations::renamed_group(next(), next(), next()),
+        WITHOUT_GROUP => Some(stations::without_group(next(), next())),
+        REPLACE | REMOVE | UP | DOWN | MOVE => {
             let text = next();
             let (name, url) = (next().into(), next().into());
             let old = Station { name, url };
@@ -45,6 +58,7 @@ fn run(op: u32, input: &str) -> Option<String> {
                 }
                 REMOVE => Change::Remove,
                 UP => Change::Up,
+                MOVE => Change::Move(next()),
                 _ => Change::Down,
             };
             stations::edit_text(text, &old, change)
@@ -105,6 +119,14 @@ mod tests {
             "# a\n"
         );
         assert_eq!(run(IS_NAME, "SÜPER FM\0Süper FM").unwrap(), "1");
+        let text = run(MOVE, &format!("{text}\0A\0http://a\0Gece")).unwrap();
+        assert_eq!(text, "# a\n# @group: Gece\nA | http://a\n");
+        assert_eq!(run(GROUPS, &text).unwrap(), "\00\0Gece\01");
+        assert_eq!(run(RENAME_GROUP, &format!("{text}\0gece\0 ")), None);
+        assert_eq!(
+            run(WITHOUT_GROUP, &format!("{text}\0gece")).unwrap(),
+            "# a\nA | http://a\n"
+        );
         assert_eq!(run(99, ""), None);
     }
 }

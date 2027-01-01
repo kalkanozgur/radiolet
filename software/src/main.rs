@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 mod art;
+mod ask;
 mod card;
 mod discover;
 mod edit;
@@ -8,6 +9,7 @@ mod history;
 mod icon;
 mod lang;
 mod link;
+mod lists;
 mod logos;
 mod loudness;
 mod marquee;
@@ -121,6 +123,9 @@ struct App {
     panel: HWND,
     player: Sender<Job>,
     stations: Vec<Station>,
+    /// The names of the groups and where each begins in `stations`; the first is the main list.
+    groups: Vec<(String, usize)>,
+    ask: HWND,
     /// Country and genres by station address.
     info: HashMap<String, stations::Info>,
     /// Never to be suggested again.
@@ -389,14 +394,42 @@ impl App {
         self.player(move |p| p.SetIsMuted(muted));
     }
 
-    /// Plays the next (1) or previous (-1) station; past the end of the list comes the other end.
+    /// Plays the next (1) or previous (-1) station of its group; past the end comes the other end.
     fn step(&mut self, by: isize) {
-        let len = self.stations.len() as isize;
         let at = self.stations.iter().position(|s| self.is_current(s));
-        let to = at.map_or(0, |i| (i as isize + by).rem_euclid(len));
-        if let Some(station) = self.stations.get(to as usize).cloned() {
+        let to = at.map_or(0, |i| {
+            let (_, group) = self.group_of(i);
+            let (row, len) = ((i - group.start) as isize, group.len() as isize);
+            group.start + (row + by).rem_euclid(len) as usize
+        });
+        if let Some(station) = self.stations.get(to).cloned() {
             self.play(station);
         }
+    }
+
+    fn take_list(&mut self, list: Vec<stations::Group>) {
+        self.stations.clear();
+        self.groups.clear();
+        for group in list {
+            self.groups.push((group.name, self.stations.len()));
+            self.stations.extend(group.stations);
+        }
+    }
+
+    /// The group of a station in the list, and which rows it has there.
+    fn group_of(&self, row: usize) -> (&str, std::ops::Range<usize>) {
+        let all = self.stations.len();
+        let Some(at) = self.groups.iter().rposition(|(_, start)| *start <= row) else {
+            return ("", 0..all);
+        };
+        let end = self.groups.get(at + 1).map_or(all, |(_, start)| *start);
+        (&self.groups[at].0, self.groups[at].1..end)
+    }
+
+    /// The group's name to stand above its first station.
+    fn heading(&self, row: usize) -> Option<&str> {
+        let (name, rows) = self.group_of(row);
+        (rows.start == row && !name.is_empty()).then_some(name)
     }
 
     /// The country shown in a station's badge; its first letter when unknown.
@@ -590,12 +623,13 @@ fn error_box(text: &str) {
 /// Must not be called from inside `app()`.
 /// Gives every control its text in the chosen language; it is also their name to a screen reader.
 fn relabel() {
-    let [panel, search, edit, options, history] = app(|a| a.flyouts());
+    let [panel, search, edit, options, history, ask] = app(|a| a.flyouts());
     panel::relabel(panel);
     search::relabel(search);
     edit::relabel(edit);
     settings::relabel(options);
     history::relabel(history);
+    ask::relabel(ask);
     refresh();
 }
 
@@ -669,7 +703,7 @@ fn command(cmd: usize) {
         CMD_KEEP => {
             // The button stays when the list cannot be written.
             if let Some(station) = app(|a| a.tried())
-                && stations::add(&station).is_ok()
+                && stations::add(&station, "").is_ok()
             {
                 app(|a| stations::save_info(&a.info));
                 panel::fill_list(app(|a| a.panel));
@@ -933,7 +967,7 @@ fn run() -> Result<()> {
             return Ok(());
         }
         popup::identify();
-        let stations = stations::load().unwrap_or_else(|e| {
+        let list = stations::load_groups().unwrap_or_else(|e| {
             error_box(&lang::with(lang::LIST_UNREADABLE, &e.to_string()));
             Vec::new()
         });
@@ -969,10 +1003,12 @@ fn run() -> Result<()> {
         let edit = edit::create(instance)?;
         let options = settings::create(instance)?;
         let history = history::create(instance)?;
+        let ask = ask::create(instance)?;
         popup::register();
         link::register();
         let player = start_player(volume, hwnd.0 as isize)?;
-        let current = stations.iter().find(|s| s.url == last).cloned();
+        let mut all = list.iter().flat_map(|g| &g.stations);
+        let current = all.find(|s| s.url == last).cloned();
         APP_STATE.set(Some(App {
             hwnd,
             search,
@@ -982,7 +1018,9 @@ fn run() -> Result<()> {
             history,
             panel,
             player,
-            stations,
+            stations: Vec::new(),
+            groups: Vec::new(),
+            ask,
             info: stations::load_info(),
             unwanted: stations::load_unwanted(),
             results: Vec::new(),
@@ -1003,6 +1041,7 @@ fn run() -> Result<()> {
             icons,
             logos,
         }));
+        app(|a| a.take_list(list));
         relabel();
         update_tray(NIM_ADD);
         tray::show_beside_clock();
@@ -1019,7 +1058,7 @@ fn run() -> Result<()> {
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
             LAST_MESSAGE.set((msg.message, msg.lParam.0));
-            if ![panel, search, edit, options, history]
+            if ![panel, search, edit, options, history, ask]
                 .iter()
                 .any(|w| IsDialogMessageW(*w, &msg).as_bool())
             {

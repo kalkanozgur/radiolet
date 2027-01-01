@@ -133,7 +133,7 @@ DeepSeek'in liste ve TV, Nemotron'un TV cevabı kullanıcının kararlarından s
 | 1 | ✓ **Temel:** Android yorum düzeltmesi, liste ve eşitleme veri biçimi, ortak test dosyaları, ADR'ler | hepsi | M | 0 |
 | 2 | ✓ **Öneri çeşitliliği** ([ölçüm](../research/measurements/2027-01-01_suggestion-variety.md), [kurallar](discovery.md#çeşitlilik)) | hepsi | M | 1 |
 | 3 | ✓ **Ses dengesi** ([ölçüm](../research/measurements/2027-01-01_loudness-evened.md); uygulama içi işlemci ve bellek ölçümü kaldı) | hepsi | L | 0 |
-| 4 | **Gruplar ve şarkı listeleri** | hepsi | L | 1 |
+| 4 | ✓ **Gruplar ve şarkı listeleri** | hepsi | L | 1 |
 | 6 | **Google girişi ve eşitleme** | hepsi | L | 0, 1, 4 |
 | 7 | **Cihazları yönetme** | hepsi, web sınırlı | L | 6 |
 | ek | ✓ **Küçük istekler:** Android'de tampon ayarı ([ölçüm](../research/measurements/2027-01-01_android-buffer.md)), Akıllı Next düğmesi | hepsi | S | — |

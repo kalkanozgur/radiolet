@@ -52,6 +52,13 @@ private val CONFIRM = intArrayOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_
 /** What the television shows: what is on, the same with the menu open, or all the stations. */
 private enum class Part { PLAYER, MENU, GUIDE }
 
+/** A cell of the station list: a station, the title of a group, or the room left beside either. */
+private sealed interface Cell {
+    data class Of(val station: Station) : Cell
+    data class Title(val group: String) : Cell
+    data class Blank(val ofTitle: Boolean) : Cell
+}
+
 /** Stations already asked about, so that the directory is asked once a run. */
 private val asked = HashSet<String>()
 
@@ -80,7 +87,13 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
 
     /** From Android 16 on the Back key no longer comes as a key. */
     private val back by lazy { OnBackInvokedCallback { showPart(Part.PLAYER) } }
+    /** The list as it is shown: the stations in order, and with their titles between the groups. */
     private var stations = emptyList<Station>()
+    private var groups = emptyList<Group>()
+    private var cells = emptyList<Cell>()
+
+    /** Stations side by side: a television has a grid. */
+    private val columns by lazy { if (remote) 4 else 1 }
     private var connection: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
 
@@ -101,7 +114,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         toggle = findViewById(R.id.toggle)
         now = findViewById(R.id.now)
         now.setOnClickListener { song()?.let { Settings.searchSong(this, it) } }
-        now.setOnLongClickListener { song()?.let { Share.openSongMenu(this, now, it, onAir()?.name.orEmpty(), artwork()) } != null }
+        now.setOnLongClickListener { song()?.let { Share.openSongMenu(this, now, Heard(now(), History.clean(onAir()?.name.orEmpty()), it), artwork()) } != null }
         // TalkBack says what the two presses do.
         now.accessibilityDelegate = object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
@@ -112,7 +125,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
                 info.addAction(AccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, getString(R.string.more, song().orEmpty())))
             }
         }
-        stations = Stations.load(this)
+        reload()
         playOnOpen = state == null && intent.data == null && Settings.on(this, Settings.PLAY_ON_OPEN)
         findViewById<View>(R.id.search).setOnClickListener {
             startActivity(Intent(this, SearchActivity::class.java))
@@ -172,8 +185,12 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         list.apply {
             emptyView = this@MainActivity.findViewById(R.id.empty)
             adapter = rows
-            setOnItemClickListener { _, _, position, _ ->
-                val station = stations[position]
+            setOnItemClickListener { _, row, position, _ ->
+                val station = when (val cell = cells[position]) {
+                    is Cell.Title -> return@setOnItemClickListener openGroupMenu(row, cell.group)
+                    is Cell.Blank -> return@setOnItemClickListener
+                    is Cell.Of -> cell.station
+                }
                 if (remote) {
                     trail.clear()
                     if (!isPlaying(station)) play(station)
@@ -185,10 +202,10 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
                 }
             }
             setOnItemLongClickListener { _, row, position, _ ->
-                openMenu(row, position)
+                openCellMenu(row, position)
                 true
             }
-            Stations.last(this@MainActivity)?.let { setSelection(stations.indexOf(it)) }
+            Stations.last(this@MainActivity)?.let { setSelection(cellOf(it)) }
             if (!remote) requestFocus()
         }
         keep = findViewById(R.id.keep)
@@ -293,7 +310,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
                 (0 until childCount).map(::getChildAt).firstOrNull { it.visibility == View.VISIBLE }?.requestFocus()
             }
             Part.GUIDE -> {
-                val now = stations.indexOf(onAir() ?: Stations.last(this))
+                val now = cellOf(onAir() ?: Stations.last(this))
                 if (now >= 0) list.setSelection(now)
                 list.requestFocus()
             }
@@ -329,11 +346,11 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
                 if (pressed) showPart(Part.PLAYER)
             }
             KeyEvent.KEYCODE_DPAD_UP -> {
-                if (part == Part.GUIDE) return false
+                if (part == Part.GUIDE) return down && skipBlank(-columns)
                 if (pressed) showPart(Part.MENU)
             }
             KeyEvent.KEYCODE_DPAD_DOWN -> {
-                if (part == Part.GUIDE) return false
+                if (part == Part.GUIDE) return down && skipBlank(columns)
                 if (pressed) showPart(if (part == Part.MENU) Part.PLAYER else Part.GUIDE)
             }
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
@@ -343,13 +360,24 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
                     Part.PLAYER -> if (pressed) { if (forward) next() else previous() }
                     // Runs on over the ends of the rows, which the grid itself does not.
                     Part.GUIDE -> if (down) {
-                        val to = list.selectedItemPosition + if (forward) 1 else -1
-                        if (to in stations.indices) list.setSelection(to)
+                        val step = if (forward) 1 else -1
+                        var to = list.selectedItemPosition + step
+                        while (cells.getOrNull(to) is Cell.Blank) to += step
+                        if (to in cells.indices) list.setSelection(to)
                     }
                 }
             }
             else -> return false
         }
+        return true
+    }
+
+    /** The grid would step onto an empty cell; then the last filled one of that row is taken. */
+    private fun skipBlank(step: Int): Boolean {
+        var to = minOf(list.selectedItemPosition + step, cells.lastIndex)
+        if (cells.getOrNull(to) !is Cell.Blank) return false
+        while (cells[to] is Cell.Blank) to--
+        list.setSelection(to)
         return true
     }
 
@@ -368,7 +396,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         if (code != KeyEvent.KEYCODE_MENU) return super.onKeyUp(code, event)
         // Opened on the press, the menu would get the release itself, and it closes on that.
         val row = list.selectedView?.takeIf { list.hasFocus() }
-        if (row != null) openMenu(row, list.selectedItemPosition) else if (remote) showPart(Part.MENU)
+        if (row != null) openCellMenu(row, list.selectedItemPosition) else if (remote) showPart(Part.MENU)
         return true
     }
 
@@ -381,7 +409,8 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
     override fun onStart() {
         super.onStart()
         // The search may have changed the list and its countries meanwhile.
-        stations = Stations.load(this)
+        reload()
+        rows.notifyDataSetChanged()
         info = Suggest.info(this)
         learnCountries()
         showNext()
@@ -456,11 +485,11 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
 
     private fun keepStation() {
         val station = unlisted() ?: return
-        if (!save(stations + station)) return
+        if (!change { Stations.added(it, station) ?: it }) return
         Stations.saveLast(this, station.url)
         Suggest.like(this, station.url)
         // The button goes away; a remote would be left without a focus.
-        list.setSelection(stations.lastIndex)
+        list.setSelection(cellOf(station))
         if (!remote) list.requestFocus()
         show()
     }
@@ -685,31 +714,60 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         }
     }
 
-    private fun save(changed: List<Station>): Boolean {
+    private fun reload() {
+        groups = Stations.grouped(Stations.text(this))
+        stations = groups.flatMap { it.stations }
+        cells = buildList {
+            for (group in groups) {
+                if (group.name.isNotEmpty()) {
+                    // A title has a row of its own, after a full one. The grid takes the height of a row from its last cell.
+                    while (size % columns != 0) add(Cell.Blank(false))
+                    add(Cell.Title(group.name))
+                    repeat(columns - 1) { add(Cell.Blank(true)) }
+                }
+                group.stations.forEach { add(Cell.Of(it)) }
+            }
+        }
+    }
+
+    /** Writes the list anew as [make] has it. */
+    private fun change(make: (String) -> String): Boolean {
         try {
-            Stations.save(this, changed)
+            Stations.write(this, make(Stations.text(this)))
         } catch (e: IOException) {
             Toast.makeText(this, getString(R.string.write_failed, e.message), Toast.LENGTH_LONG).show()
             return false
         }
-        stations = changed
+        reload()
         rows.notifyDataSetChanged()
         return true
+    }
+
+    private fun cellOf(station: Station?) = cells.indexOfFirst { it is Cell.Of && it.station == station }
+
+    /** The remote stays on a station that has moved, so it can be moved on. */
+    private fun select(station: Station) {
+        if (!list.isInTouchMode) list.setSelection(cellOf(station))
     }
 
     /** Of the station that is on, or was last; one that is only tried out is added instead. */
     private fun openCurrentMenu(anchor: View) {
         if (unlisted() != null) return keepStation()
-        val at = stations.indexOf(onAir() ?: Stations.last(this))
-        if (at >= 0) openMenu(anchor, at)
+        val now = onAir() ?: Stations.last(this)
+        if (now != null && now in stations) openMenu(anchor, now)
     }
 
-    private fun openMenu(row: View, position: Int) {
-        val station = stations[position]
-        fun swap(other: Int) {
-            val saved = save(stations.toMutableList().apply { this[position] = set(other, station) })
-            // The remote stays on the station, so it can be moved on.
-            if (saved && !list.isInTouchMode) list.setSelection(other)
+    private fun openCellMenu(row: View, position: Int) = when (val cell = cells[position]) {
+        is Cell.Of -> openMenu(row, cell.station)
+        is Cell.Title -> openGroupMenu(row, cell.group)
+        is Cell.Blank -> Unit
+    }
+
+    private fun openMenu(row: View, station: Station) {
+        val group = groups.first { station in it.stations }
+        val at = group.stations.indexOf(station)
+        fun swap(up: Boolean) {
+            if (change { Stations.swapped(it, station, up) }) select(station)
         }
         PopupMenu(this, row).apply {
             fun item(text: Int, action: () -> Unit) = menu.add(text).setOnMenuItemClickListener {
@@ -723,9 +781,41 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
                 item(R.string.copy_link) { Share.copyLink(this@MainActivity, shared) }
             }
             if (Settings.on(this@MainActivity, Settings.EVEN)) item(R.string.loudness) { pickTrim(station) }
-            if (position > 0) item(R.string.move_up) { swap(position - 1) }
-            if (position < stations.lastIndex) item(R.string.move_down) { swap(position + 1) }
+            if (at > 0) item(R.string.move_up) { swap(true) }
+            if (at < group.stations.lastIndex) item(R.string.move_down) { swap(false) }
+            item(R.string.move_to_group) { pickGroup(station, group.name) }
             item(R.string.delete) { delete(station) }
+            show()
+        }
+    }
+
+    private fun pickGroup(station: Station, now: String) {
+        // Without any group the station is in the main list and has nowhere to go but a new one.
+        val names = if (groups.size > 1) groups.map { it.name } else emptyList()
+        val labels = names.map { it.ifEmpty { getString(R.string.main_list) } } + getString(R.string.new_group)
+        fun move(to: String) {
+            if (change { Stations.moved(it, station, to) }) select(station)
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.move_to_group)
+            .setSingleChoiceItems(labels.toTypedArray(), names.indexOf(now)) { dialog, i ->
+                dialog.dismiss()
+                val to = names.getOrNull(i)
+                if (to == null) askName(R.string.group_name, "", ::move) else if (to != now) move(to)
+            }
+            .show()
+    }
+
+    private fun openGroupMenu(row: View, group: String) {
+        PopupMenu(this, row).apply {
+            menu.add(R.string.rename_group).setOnMenuItemClickListener {
+                askName(R.string.group_name, group) { name -> change { Stations.renamedGroup(it, group, name) } }
+                true
+            }
+            menu.add(R.string.delete_group).setOnMenuItemClickListener {
+                change { Stations.withoutGroup(it, group) }
+                true
+            }
             show()
         }
     }
@@ -748,7 +838,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         AlertDialog.Builder(this)
             .setMessage(getString(R.string.delete_question, station.name))
             .setPositiveButton(R.string.delete) { _, _ ->
-                if (save(stations - station) && isLoaded(station)) {
+                if (change { Stations.removed(it, station) } && isLoaded(station)) {
                     controller?.pause()
                     controller?.clearMediaItems()
                 }
@@ -758,20 +848,30 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
     }
 
     private fun edit(old: Station) = askStation(old) { new ->
-        val saved = save(stations.map { if (it == old) new else it })
+        val saved = change { Stations.replaced(it, old, new) }
         // Goes on playing under the new name; another address is connected to at once.
         if (saved && old != new && isLoaded(old)) controller?.replaceMediaItem(0, mediaItem(new))
         saved
     }
 
     private val rows = object : BaseAdapter() {
-        override fun getCount() = stations.size
-        override fun getItem(position: Int) = stations[position]
+        override fun getCount() = cells.size
+        override fun getItem(position: Int) = cells[position]
         override fun getItemId(position: Int) = position.toLong()
+        override fun getViewTypeCount() = 2
+        override fun getItemViewType(position: Int) = when (val cell = cells[position]) {
+            is Cell.Title -> 1
+            is Cell.Blank -> if (cell.ofTitle) 1 else 0
+            is Cell.Of -> 0
+        }
 
         override fun getView(position: Int, old: View?, parent: ViewGroup): View {
-            val row = old ?: layoutInflater.inflate(R.layout.row, parent, false)
-            val station = stations[position]
+            val title = getItemViewType(position) == 1
+            val row = old ?: layoutInflater.inflate(if (title) R.layout.row_group else R.layout.row, parent, false)
+            val cell = cells[position]
+            row.visibility = if (cell is Cell.Blank) View.INVISIBLE else View.VISIBLE
+            if (cell is Cell.Title) (row as TextView).text = cell.group
+            val station = (cell as? Cell.Of)?.station ?: return row
             row.findViewById<TextView>(R.id.badge).text = badgeOf(station)
             if (remote) {
                 // Four cells in a row; the name needs the room of the badge.
@@ -787,7 +887,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
             row.findViewById<View>(R.id.note).visibility = if (station.url in singing) View.VISIBLE else View.GONE
             row.findViewById<View>(R.id.more).apply {
                 contentDescription = getString(R.string.more, station.name)
-                setOnClickListener { openMenu(it, position) }
+                setOnClickListener { openMenu(it, station) }
                 // A remote cannot reach it inside a row; there a long press opens the menu.
                 if (remote) visibility = View.GONE
             }

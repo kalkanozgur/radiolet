@@ -72,7 +72,9 @@ object Share {
     }
 
     /** What a long press on a song offers. */
-    fun openSongMenu(activity: Activity, anchor: View, song: String, station: String, picture: () -> ByteArray?) {
+    fun openSongMenu(activity: Activity, anchor: View, heard: Heard, picture: () -> ByteArray?) {
+        val song = heard.song
+        val station = heard.station
         PopupMenu(activity, anchor).apply {
             menu.add(R.string.copy_song).setOnMenuItemClickListener {
                 Settings.copy(activity, song, R.string.copied)
@@ -84,6 +86,10 @@ object Share {
             }
             menu.add(R.string.copy_link).setOnMenuItemClickListener {
                 copyLink(activity, Item(true, song))
+                true
+            }
+            menu.add(R.string.add_to_list).setOnMenuItemClickListener {
+                activity.addToList(heard)
                 true
             }
             show()

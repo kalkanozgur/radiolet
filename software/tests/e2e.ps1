@@ -199,6 +199,12 @@ try {
   [void][U]::PostMessage($name, 0x100, [IntPtr]0x1B, [IntPtr]0); Start-Sleep -Milliseconds 500; Check 'Esc returns to the panel' ([U]::IsWindowVisible($panel) -and -not [U]::IsWindowVisible($edit))
   $cpu = $app.TotalProcessorTime; Start-Sleep 8; $app.Refresh()
   "info  playing: CPU $([math]::Round(($app.TotalProcessorTime - $cpu).TotalSeconds / 8 * 100, 2)) % of one core, $(Memory)"
+  Set-Content $list "Ana | http://127.0.0.1:1/a`n# @group: Gece`nBir | http://127.0.0.1:1/b`nİki | http://127.0.0.1:1/c`n# @group: Haber`nÜç | http://127.0.0.1:1/d"
+  Command $main 12; Start-Sleep -Milliseconds 500; Pick 1; Command $edit 42; $got = Names; Check 'a station does not leave its group upwards' ($got -eq 'Ana,# @group: Gece,Bir,İki,# @group: Haber,Üç') $got
+  Command $edit 43; $got = Names; Check 'it moves inside the group' ($got -eq 'Ana,# @group: Gece,İki,Bir,# @group: Haber,Üç') $got; Screenshot $edit edit-groups
+  [void][U]::PostMessage($name, 0x100, [IntPtr]0x1B, [IntPtr]0); Start-Sleep -Milliseconds 500; $all = [U]::GetDlgItem($panel, 30); Command $main 1002
+  $got = foreach ($id in 19, 19, 17) { Start-Sleep -Milliseconds 400; Command $panel $id; Start-Sleep -Milliseconds 400; [int][U]::SendMessage($all, 0x188, [IntPtr]0, [NullString]::Value) }
+  Check 'previous and next stay in the group' ("$got" -eq '1 2 1') "rows $got"; Screenshot $panel panel-groups
   Command $main 13; Check 'quits cleanly' ($app.WaitForExit(4000) -and $app.ExitCode -eq 0)
 
   Set-Content $list ("Drop | http://127.0.0.1:18099/drop`nLive | http://127.0.0.1:18099/live`nDead | http://127.0.0.1:1/x`n" + (1..12 | ForEach-Object { "Uzun listede çok uzun adlı istasyon $_ | http://127.0.0.1:1/$_`n" }) + "Titled | http://127.0.0.1:18099/titled`n")

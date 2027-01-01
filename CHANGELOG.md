@@ -9,6 +9,8 @@ Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 - Akıllı Next panelin üstündeki şimşek düğmesiyle açılıp kapanır; açıkken düğme renklidir. Açınca dinleme kaydı da açılır.
 - İstasyonların ses düzeyi dengelendi: her istasyon çalarken bir kez ölçülür (10. saniyede ilk, 45. saniyede kesin değer) ve yüksek olanlar −18 LUFS'a kısılır; sessizler yükseltilmez, müzik sıkıştırılmaz. Ayarlar > Ses düzeyini dengele; başta açık. Açıkken tek ses ayarı bütün istasyonlara geçer, istasyon başına eski ayarlar silinmez, kapatınca geri gelir.
 - İstasyona sağ tık > "Ses ayarı…": o istasyon için beş kademe ince ayar.
+- İstasyona sağ tık > "Gruba taşı…": istasyonlar gruplara ayrılır ("Gece", "Haber"). Önceki ve sonraki, çalan istasyonun grubunda döner. Grubun başlığından adı değişir veya grup silinir; silinince istasyonlar ana listeye döner. Gruplar `stations.txt`'te `# @group: Gece` satırıdır, elle de yazılabilir.
+- Şarkıya sağ tık > "Listeye ekle…": Favoriler'in yanında en çok 12 şarkı listesi. Bir şarkı birden çok listede olabilir; kalp bugünkü gibi Favoriler içindir. Geçmiş'te Favoriler sekmesine bir daha basınca listeler açılır: seç, yeni aç, adını değiştir, sil.
 
 ## [0.3.1] - 2026-12-28
 - Her platformun artık kendi notları var; bu dosya Windows'undur. Android: `android/CHANGELOG-phone.md`, `android/CHANGELOG-tv.md`. Web: `web/CHANGELOG.md`.

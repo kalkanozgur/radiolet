@@ -2,8 +2,8 @@
 //! so keyboard use, scrolling and screen reader names come from Windows.
 use crate::{
     App, CMD_DISCOVER, CMD_EDIT, CMD_HISTORY, CMD_KEEP, CMD_LIKE, CMD_NEVER, CMD_QUIT, CMD_SEARCH,
-    CMD_SETTINGS, CMD_SMART, CMD_SONG, CMD_STATION, CMD_TOGGLE, app, command, control, edit,
-    history, lang, lock, logos, loudness, marquee, search, settings,
+    CMD_SETTINGS, CMD_SMART, CMD_SONG, CMD_STATION, CMD_TOGGLE, app, ask, command, control, edit,
+    history, lang, lists, lock, logos, loudness, marquee, search, settings,
     share::{self, Kind},
     stations, titles,
 };
@@ -567,8 +567,8 @@ pub fn set_rows(list: HWND, names: &[HSTRING]) {
 
 /// Rereads the file each time, so edits made by hand show up at once.
 pub fn reload_names() -> Vec<HSTRING> {
-    if let Ok(list) = stations::load() {
-        app(|a| a.stations = list);
+    if let Ok(list) = stations::load_groups() {
+        app(|a| a.take_list(list));
     }
     app(|a| a.stations.iter().map(|s| HSTRING::from(&s.name)).collect())
 }
@@ -707,6 +707,119 @@ pub fn place(owner: HWND, panel: HWND, height: i32, flags: SET_WINDOW_POS_FLAGS)
             .max(area.top + gap);
         let _ = SetWindowPos(panel, Some(HWND_TOPMOST), x, y, 0, 0, flags | SWP_NOSIZE);
         SetThreadDpiAwarenessContext(own);
+    }
+}
+
+/// The height of a group's name above its first station.
+const HEADING: i32 = 24;
+
+/// How tall the row of a station is.
+pub fn measure(item: &mut MEASUREITEMSTRUCT) {
+    let headed = app(|a| a.heading(item.itemID as usize).is_some());
+    item.itemHeight = px(if headed { 40 + HEADING } else { 40 }) as u32;
+}
+
+/// Writes the group's name above its first station; the rest of the row is left for that.
+pub fn draw_heading(item: &DRAWITEMSTRUCT) -> DRAWITEMSTRUCT {
+    let mut rest = *item;
+    if let Some(name) = app(|a| a.heading(item.itemID as usize).map(String::from)) {
+        rest.rcItem.top += px(HEADING);
+        let (theme, r) = (THEME.get(), item.rcItem);
+        let line = RECT {
+            bottom: rest.rcItem.top,
+            ..r
+        };
+        fill(item.hDC, &line, theme.back);
+        let line = RECT {
+            left: r.left + px(8),
+            ..line
+        };
+        let font = FONTS.get().small;
+        text(item.hDC, &name, line, font, theme.accent, DT_LEFT);
+    }
+    rest
+}
+
+/// The group whose name is there: `at` is on the screen, `row` what lies under it.
+pub fn heading_at(list: HWND, row: usize, at: POINT) -> Option<String> {
+    let mut r = RECT::default();
+    send(list, LB_GETITEMRECT, row, &raw mut r as isize);
+    let below = on_screen(list, 0, r.top + px(HEADING)).y;
+    app(|a| a.heading(row).map(String::from)).filter(|_| at.y < below)
+}
+
+/// The same for a click on the chosen row.
+pub fn clicked_heading(list: HWND) -> Option<(String, POINT)> {
+    let row = send(list, LB_GETCURSEL, 0, 0);
+    let mut at = POINT::default();
+    // SAFETY: the point is a local that outlives the call.
+    unsafe {
+        let _ = GetCursorPos(&mut at);
+    }
+    let name = heading_at(list, usize::try_from(row).ok()?, at)?;
+    Some((name, at))
+}
+
+/// Writes the list anew and shows it wherever it is open.
+fn regroup(what: impl FnOnce(&str) -> Option<String>) {
+    if let Err(e) = stations::change(what) {
+        crate::error_box(&lang::with(lang::FAILED, &e.to_string()));
+    }
+    let (panel, edit) = app(|a| (a.panel, a.edit));
+    fill_list(panel);
+    edit::fill_list(edit);
+}
+
+/// What can be done with a group; `back` opens the page this was asked on.
+pub fn group_menu(hwnd: HWND, at: POINT, group: &str, back: fn()) {
+    let names = [lang::RENAME_GROUP, lang::DELETE_GROUP].map(lang::t);
+    match settings::menu(hwnd, at, &names, settings::Marks::None) {
+        Some(0) => rename_group(group, back),
+        Some(_) => regroup(|text| Some(stations::without_group(text, group))),
+        None => {}
+    }
+}
+
+fn rename_group(group: &str, back: fn()) {
+    let old = group.to_owned();
+    ask::open(lang::GROUP_NAME, group, back, move |name| {
+        regroup(|text| stations::renamed_group(text, &old, name));
+    });
+}
+
+/// The groups a station can go to, and what can be done with its own.
+pub fn move_menu(hwnd: HWND, at: POINT, station: &stations::Station, back: fn()) {
+    let (groups, now) = app(|a| {
+        let row = a.stations.iter().position(|s| s == station);
+        let now = row.map_or("", |row| a.group_of(row).0).to_owned();
+        let names = a.groups.iter().map(|(name, _)| name.clone());
+        (names.collect::<Vec<_>>(), now)
+    });
+    let name = |name: &String| match name.as_str() {
+        "" => lang::t(lang::MAIN_LIST).to_owned(),
+        name => name.to_owned(),
+    };
+    let mut names: Vec<_> = groups.iter().map(name).collect();
+    names.push(lang::t(lang::NEW_GROUP).into());
+    if !now.is_empty() {
+        names.extend([lang::RENAME_GROUP, lang::DELETE_GROUP].map(|t| lang::t(t).into()));
+    }
+    let names: Vec<_> = names.iter().map(String::as_str).collect();
+    let marked = groups.iter().position(|g| *g == now).unwrap_or(0);
+    let marks = settings::Marks::One(marked);
+    let Some(picked) = settings::menu(hwnd, at, &names, marks).filter(|p| *p != marked) else {
+        return;
+    };
+    let station = station.clone();
+    let to = move |group: &str| {
+        let change = stations::Change::Move(group);
+        regroup(|text| stations::edit_text(text, &station, change));
+    };
+    match picked.checked_sub(groups.len()) {
+        None => to(&groups[picked]),
+        Some(0) => ask::open(lang::GROUP_NAME, "", back, to),
+        Some(1) => rename_group(&now, back),
+        Some(_) => regroup(|text| Some(stations::without_group(text, &now))),
     }
 }
 
@@ -1102,7 +1215,7 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
                     cover: None,
                 })
             });
-            draw_row(item, row, false);
+            draw_row(&draw_heading(item), row, false);
         }
         CMD_TOGGLE => {
             let playing = window_text(item.hwndItem) == lang::t(lang::STOP);
@@ -1379,12 +1492,21 @@ fn open_menu(panel: HWND, from: HWND, lp: LPARAM) {
         let Some((row, at)) = menu_row(list, lp) else {
             return;
         };
+        if menu_point(lp).is_some()
+            && let Some(group) = heading_at(list, row, at)
+        {
+            return group_menu(panel, at, &group, open);
+        }
         if let Some(station) = app(|a| a.stations.get(row).cloned()) {
-            let even = app(|a| a.settings.even).then(|| lang::t(lang::LOUDNESS));
-            let more = even.as_slice();
-            if share::offer(panel, at, Kind::Station, &station.name, &station.name, more).is_some()
-            {
-                pick_trim(panel, at, &station.url);
+            let mut more = vec![lang::t(lang::MOVE_TO)];
+            if app(|a| a.settings.even) {
+                more.push(lang::t(lang::LOUDNESS));
+            }
+            let name = &station.name;
+            match share::offer(panel, at, Kind::Station, name, name, &more) {
+                Some(0) => move_menu(panel, at, &station, open),
+                Some(_) => pick_trim(panel, at, &station.url),
+                None => {}
             }
         }
         return;
@@ -1401,14 +1523,11 @@ fn open_menu(panel: HWND, from: HWND, lp: LPARAM) {
     if on_song || from == control(panel, CMD_SONG) {
         let song = lock(&crate::SONG).clone();
         let station = app(|a| a.current.as_ref().map(|s| s.name.clone()));
-        share::offer(
-            panel,
-            at,
-            Kind::Song,
-            &song,
-            &station.unwrap_or_default(),
-            &[],
-        );
+        let station = station.unwrap_or_default();
+        let more = [lang::t(lang::ADD_TO_LIST)];
+        if share::offer(panel, at, Kind::Song, &song, &station, &more).is_some() {
+            lists::offer(panel, at, open, history::entry(&station, &song));
+        }
     }
 }
 
@@ -1514,7 +1633,12 @@ extern "system" fn panel_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
             match id {
                 // Arrow keys also change the selection; only a mouse click should play it.
                 ID_LIST if code == LBN_SELCHANGE && crate::last_message() == WM_LBUTTONUP => {
-                    play_selected(hwnd)
+                    if let Some((group, at)) = clicked_heading(control(hwnd, ID_LIST)) {
+                        select_current();
+                        group_menu(hwnd, at, &group, open);
+                    } else {
+                        play_selected(hwnd)
+                    }
                 }
                 // Enter: play the selected row, or press the focused button.
                 1 if focus == control(hwnd, ID_LIST) => play_selected(hwnd),
@@ -1571,6 +1695,8 @@ extern "system" fn panel_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
                 }
             }
         }
+        // SAFETY: WM_MEASUREITEM always carries a valid MEASUREITEMSTRUCT.
+        WM_MEASUREITEM => measure(unsafe { &mut *(lp.0 as *mut MEASUREITEMSTRUCT) }),
         // SAFETY: WM_DRAWITEM always carries a valid DRAWITEMSTRUCT.
         WM_DRAWITEM => draw_item(unsafe { &*(lp.0 as *const DRAWITEMSTRUCT) }),
         WM_PAINT => paint(hwnd, paint_panel),
@@ -1642,6 +1768,8 @@ pub fn flyout_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
 }
 
 pub const BUTTON: u32 = WS_TABSTOP.0 | BS_OWNERDRAW as u32;
+/// Like `LIST`, but every row says how tall it is.
+pub const ROWS: u32 = LIST & !(LBS_OWNERDRAWFIXED as u32) | LBS_OWNERDRAWVARIABLE as u32;
 pub const LIST: u32 = WS_TABSTOP.0
     | WS_VSCROLL.0
     | (LBS_NOTIFY | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS | LBS_NOINTEGRALHEIGHT) as u32;
@@ -1754,7 +1882,7 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 [276, 8, 308, 40],
             ),
             (w!("BUTTON"), w!(""), CMD_SEARCH, BUTTON, [12, 48, 308, 82]),
-            (w!("LISTBOX"), w!(""), ID_LIST, LIST, LIST_AREA),
+            (w!("LISTBOX"), w!(""), ID_LIST, ROWS, LIST_AREA),
             (w!("BUTTON"), w!(""), CMD_KEEP, BUTTON, [12, 270, 158, 302]),
             (
                 w!("BUTTON"),
@@ -1864,13 +1992,14 @@ pub fn relabel(panel: HWND) {
 }
 
 impl App {
-    pub fn flyouts(&self) -> [HWND; 5] {
+    pub fn flyouts(&self) -> [HWND; 6] {
         [
             self.panel,
             self.search,
             self.edit,
             self.options,
             self.history,
+            self.ask,
         ]
     }
 

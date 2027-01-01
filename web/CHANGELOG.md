@@ -11,6 +11,8 @@ Adres: https://kalkanozgur.github.io/radiolet/. `main`e giren kendiliğinden yay
 - Tarayıcısı İngilizce olan, Türkiye'deki kişiye artık Türkiye'nin istasyonları da önerilir.
 - İstasyonların ses düzeyi dengelendi: her istasyon çalarken bir kez ölçülür (10. saniyede ilk, 45. saniyede kesin değer) ve yüksek olanlar −18 LUFS'a kısılır; sessizler yükseltilmez, müzik sıkıştırılmaz. Yalnız sayfanın okumasına izin veren yayınlarda ölçülür, bunun için 45 sn'lik ikinci bir bağlantı açılır. iPhone'da yok: tarayıcı sesi değiştirtmez. Ayarlar > Ses düzeyini dengele; başta açık.
 - İstasyon menüsü > "Ses ayarı…": o istasyon için beş kademe ince ayar.
+- İstasyon menüsü > "Gruba taşı…": istasyonlar gruplara ayrılır ("Gece", "Haber"). Önceki ve sonraki, çalan istasyonun grubunda döner. Grubun başlığından adı değişir veya grup silinir; silinince istasyonlar ana listeye döner.
+- Şarkının menüsünde "Listeye ekle…": Favoriler'in yanında en çok 12 şarkı listesi. Bir şarkı birden çok listede olabilir; kalp bugünkü gibi Favoriler içindir. Geçmiş'te Favoriler sekmesine bir daha basınca listeler açılır: seç, yeni aç, adını değiştir, sil.
 
 ## [0.3.1] - 2026-12-28
 - "Sevdiğin tarzlar": aramada Önerilen sekmesinde veya Ayarlar > Keşif'te 24 tarzdan en çok altısı seçilir; öneriler onlardan gelir, dinleme kaydı gerekmez.

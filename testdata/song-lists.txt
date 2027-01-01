@@ -1,0 +1,152 @@
+# Song lists: docs/data-format.md §2. "<" the file before, "!" the change with its fields, ">" the file after.
+= a new list goes to the end
+< @list	3f9a0c51d2e87b46	Yolculuk
+< 2026-12-25 15:04	Radyo Eksen	Sanatçı - Şarkı	rock, 1994
+! new	00000000000000ff	  Gece 
+> @list	3f9a0c51d2e87b46	Yolculuk
+> 2026-12-25 15:04	Radyo Eksen	Sanatçı - Şarkı	rock, 1994
+> @list	00000000000000ff	Gece
+= a list needs a name
+< @list	3f9a0c51d2e87b46	Yolculuk
+! new	00000000000000ff	  
+> @list	3f9a0c51d2e87b46	Yolculuk
+= a name has at most 40 characters
+! new	00000000000000ff	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+> @list	00000000000000ff	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+= there are at most twelve
+< @list	0000000000000000	L0
+< @list	0000000000000001	L1
+< @list	0000000000000002	L2
+< @list	0000000000000003	L3
+< @list	0000000000000004	L4
+< @list	0000000000000005	L5
+< @list	0000000000000006	L6
+< @list	0000000000000007	L7
+< @list	0000000000000008	L8
+< @list	0000000000000009	L9
+< @list	000000000000000a	L10
+< @list	000000000000000b	L11
+! new	3f9a0c51d2e87b46	Yolculuk
+> @list	0000000000000000	L0
+> @list	0000000000000001	L1
+> @list	0000000000000002	L2
+> @list	0000000000000003	L3
+> @list	0000000000000004	L4
+> @list	0000000000000005	L5
+> @list	0000000000000006	L6
+> @list	0000000000000007	L7
+> @list	0000000000000008	L8
+> @list	0000000000000009	L9
+> @list	000000000000000a	L10
+> @list	000000000000000b	L11
+= more that came from elsewhere stay
+< @list	0000000000000000	L0
+< @list	0000000000000001	L1
+< @list	0000000000000002	L2
+< @list	0000000000000003	L3
+< @list	0000000000000004	L4
+< @list	0000000000000005	L5
+< @list	0000000000000006	L6
+< @list	0000000000000007	L7
+< @list	0000000000000008	L8
+< @list	0000000000000009	L9
+< @list	000000000000000a	L10
+< @list	000000000000000b	L11
+< @list	3f9a0c51d2e87b46	Yolculuk
+! rename	3f9a0c51d2e87b46	Yol
+> @list	0000000000000000	L0
+> @list	0000000000000001	L1
+> @list	0000000000000002	L2
+> @list	0000000000000003	L3
+> @list	0000000000000004	L4
+> @list	0000000000000005	L5
+> @list	0000000000000006	L6
+> @list	0000000000000007	L7
+> @list	0000000000000008	L8
+> @list	0000000000000009	L9
+> @list	000000000000000a	L10
+> @list	000000000000000b	L11
+> @list	3f9a0c51d2e87b46	Yol
+= another name
+< @list	3f9a0c51d2e87b46	Yolculuk
+< 2026-12-25 15:04	Radyo Eksen	Sanatçı - Şarkı	rock, 1994
+< @list	00000000000000ff	Gece
+! rename	3f9a0c51d2e87b46	Tatil
+> @list	3f9a0c51d2e87b46	Tatil
+> 2026-12-25 15:04	Radyo Eksen	Sanatçı - Şarkı	rock, 1994
+> @list	00000000000000ff	Gece
+= an empty name changes nothing
+< @list	3f9a0c51d2e87b46	Yolculuk
+! rename	3f9a0c51d2e87b46	 
+> @list	3f9a0c51d2e87b46	Yolculuk
+= a list goes with its songs
+< @list	3f9a0c51d2e87b46	Yolculuk
+< 2026-12-25 15:04	Radyo Eksen	Sanatçı - Şarkı	rock, 1994
+< @list	00000000000000ff	Gece
+< 2026-12-26 10:00	ROCK FM	A - B
+! delete	3f9a0c51d2e87b46
+> @list	00000000000000ff	Gece
+> 2026-12-26 10:00	ROCK FM	A - B
+= a song goes to the end
+< @list	3f9a0c51d2e87b46	Yolculuk
+< 2026-12-25 15:04	Radyo Eksen	Sanatçı - Şarkı	rock, 1994
+< @list	00000000000000ff	Gece
+! put	3f9a0c51d2e87b46	2026-12-26 10:00	ROCK FM	A - B
+> @list	3f9a0c51d2e87b46	Yolculuk
+> 2026-12-25 15:04	Radyo Eksen	Sanatçı - Şarkı	rock, 1994
+> 2026-12-26 10:00	ROCK FM	A - B
+> @list	00000000000000ff	Gece
+= the same song is in a list once
+< @list	3f9a0c51d2e87b46	Yolculuk
+< 2026-12-25 15:04	Radyo Eksen	Sanatçı - Şarkı	rock, 1994
+! put	3f9a0c51d2e87b46	2027-01-01 10:00	Başka	SANATÇı  -  şarkı
+> @list	3f9a0c51d2e87b46	Yolculuk
+> 2026-12-25 15:04	Radyo Eksen	Sanatçı - Şarkı	rock, 1994
+= but can be in several
+< @list	3f9a0c51d2e87b46	Yolculuk
+< 2026-12-25 15:04	Radyo Eksen	Sanatçı - Şarkı	rock, 1994
+< @list	00000000000000ff	Gece
+! put	00000000000000ff	2026-12-25 15:04	Radyo Eksen	Sanatçı - Şarkı	rock, 1994
+> @list	3f9a0c51d2e87b46	Yolculuk
+> 2026-12-25 15:04	Radyo Eksen	Sanatçı - Şarkı	rock, 1994
+> @list	00000000000000ff	Gece
+> 2026-12-25 15:04	Radyo Eksen	Sanatçı - Şarkı	rock, 1994
+= a song is taken out of one list
+< @list	3f9a0c51d2e87b46	Yolculuk
+< 2026-12-25 15:04	Radyo Eksen	Sanatçı - Şarkı	rock, 1994
+< 2026-12-26 10:00	ROCK FM	A - B
+< @list	00000000000000ff	Gece
+< 2026-12-25 15:04	Radyo Eksen	Sanatçı - Şarkı	rock, 1994
+! take	3f9a0c51d2e87b46	sanatçı - ŞARKı
+> @list	3f9a0c51d2e87b46	Yolculuk
+> 2026-12-26 10:00	ROCK FM	A - B
+> @list	00000000000000ff	Gece
+> 2026-12-25 15:04	Radyo Eksen	Sanatçı - Şarkı	rock, 1994
+= what has not the right shape is left out
+< 2026-12-26 10:00	ROCK FM	A - B
+< @list	3f9a0c51d2e87b46	Yolculuk
+< 2026-12-25 15:04	Radyo Eksen	Sanatçı - Şarkı	rock, 1994
+< boş
+< @list	XYZ	Kötü
+< 2026-12-26 10:00	ROCK FM	A - B
+< @list	00000000000000ff	Gece
+< 2026-12-26 10:00	ROCK FM	A - B
+< 2026-12-26 10:00	ROCK FM	A - B
+< @list	3F9A0C51D2E87B46	Büyük harf
+< 2026-12-25 15:04	Radyo Eksen	Sanatçı - Şarkı	rock, 1994
+! read
+> @list	3f9a0c51d2e87b46	Yolculuk
+> 2026-12-25 15:04	Radyo Eksen	Sanatçı - Şarkı	rock, 1994
+> @list	00000000000000ff	Gece
+> 2026-12-26 10:00	ROCK FM	A - B
+= two parts of one list are joined
+< @list	3f9a0c51d2e87b46	Yolculuk
+< 2026-12-25 15:04	Radyo Eksen	Sanatçı - Şarkı	rock, 1994
+< @list	00000000000000ff	Gece
+< @list	3f9a0c51d2e87b46	Başka ad
+< 2026-12-26 10:00	ROCK FM	A - B
+! read
+> @list	3f9a0c51d2e87b46	Yolculuk
+> 2026-12-25 15:04	Radyo Eksen	Sanatçı - Şarkı	rock, 1994
+> 2026-12-26 10:00	ROCK FM	A - B
+> @list	00000000000000ff	Gece

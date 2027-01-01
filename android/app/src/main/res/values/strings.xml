@@ -233,4 +233,17 @@
         <item>A little quieter</item>
         <item>Quieter</item>
     </string-array>
+    <string name="move_to_group">Move to group…</string>
+    <string name="main_list">Main list</string>
+    <string name="new_group">New group…</string>
+    <string name="group_name">Group name</string>
+    <string name="rename_group">Rename group</string>
+    <string name="delete_group">Delete group</string>
+    <string name="add_to_list">Add to list…</string>
+    <string name="new_list">New list…</string>
+    <string name="list_name">List name</string>
+    <string name="rename_list">Rename list</string>
+    <string name="delete_list">Delete list</string>
+    <string name="most_lists">You can have up to 12 lists.</string>
+    <string name="no_list_songs">No songs in this list yet.</string>
 </resources>

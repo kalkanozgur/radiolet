@@ -1,5 +1,7 @@
 package io.github.kalkanozgur.radiolet
 
+import android.annotation.SuppressLint
+import android.app.AlertDialog
 import android.graphics.Bitmap
 import android.os.Bundle
 import android.util.LruCache
@@ -9,6 +11,7 @@ import android.widget.BaseAdapter
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.ListView
+import android.widget.PopupMenu
 import android.widget.TextView
 import org.json.JSONException
 import java.io.File
@@ -20,6 +23,9 @@ class HistoryActivity : Screen() {
     /** The id of the chosen tab. */
     private var tab = R.id.all
     private val favorites get() = tab == R.id.favorites
+
+    /** The list that the second tab shows; null is the favorites. */
+    private var list: String? = null
 
     /** What the station played, and the line above it; without an answer, null: what was heard of it here. */
     private var played: List<Heard>? = null
@@ -34,7 +40,10 @@ class HistoryActivity : Screen() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         setContentView(R.layout.history)
-        for (id in TABS) findViewById<View>(id).setOnClickListener { open(id) }
+        for (id in TABS) {
+            findViewById<View>(id).setOnClickListener { if (id == R.id.favorites && favorites) openLists(it) else open(id) }
+        }
+        list = state?.getString(LIST)
         findViewById<View>(R.id.clear).setOnClickListener {
             History.clear(this)
             fill()
@@ -42,22 +51,21 @@ class HistoryActivity : Screen() {
         findViewById<View>(R.id.spotify).setOnClickListener {
             Settings.openBrowser(this, Share.favoritesLink(shown.map { it.song }))
         }
-        val list = findViewById<ListView>(R.id.list)
-        list.emptyView = findViewById(R.id.empty)
-        list.adapter = rows
+        val view = findViewById<ListView>(R.id.list)
+        view.emptyView = findViewById(R.id.empty)
+        view.adapter = rows
         // The ids of a new build may differ, so the place is kept.
         open(TABS[state?.getInt(TAB) ?: 0])
         val remote = resources.getBoolean(R.bool.remote)
         // A remote has nothing to search with, and cannot reach the button inside a row.
-        list.setOnItemClickListener { _, _, position, _ ->
+        view.setOnItemClickListener { _, _, position, _ ->
             if (remote) toggle(shown[position]) else Settings.searchSong(this, shown[position].song)
         }
-        if (!remote) {
-            list.setOnItemLongClickListener { _, row, position, _ ->
-                val heard = shown[position]
-                Share.openSongMenu(this, row, heard.song, heard.station) { cover(heard) }
-                true
-            }
+        view.setOnItemLongClickListener { _, row, position, _ ->
+            val heard = shown[position]
+            // A television has nothing to copy or share with, so there only the lists are left.
+            if (remote) addToList(heard) else Share.openSongMenu(this, row, heard) { cover(heard) }
+            true
         }
     }
 
@@ -76,12 +84,56 @@ class HistoryActivity : Screen() {
     override fun onSaveInstanceState(state: Bundle) {
         super.onSaveInstanceState(state)
         state.putInt(TAB, TABS.indexOf(tab))
+        state.putString(LIST, list)
     }
 
     private fun open(id: Int) {
         tab = id
         if (id == R.id.on_air) askStation()
         fill()
+    }
+
+    private fun show(id: String?) {
+        list = id
+        fill()
+    }
+
+    /** The menu of the second tab: which list it shows, and what can be done with them. */
+    private fun openLists(anchor: View) {
+        val all = History.lists(this)
+        val own = all.find { it.id == list }
+        PopupMenu(this, anchor).apply {
+            fun item(text: CharSequence, action: () -> Unit) = menu.add(text).setOnMenuItemClickListener {
+                action()
+                true
+            }
+            fun choice(text: CharSequence, id: String?) = item(text) { show(id) }.setCheckable(true).setChecked(id == own?.id)
+            choice(getString(R.string.favorites), null)
+            for (each in all) choice(each.name, each.id)
+            item(getString(R.string.new_list)) { newList(null, ::show) }
+            if (own != null) {
+                item(getString(R.string.rename_list)) {
+                    askName(R.string.list_name, own.name) { name ->
+                        History.changeLists(this@HistoryActivity) { SongLists.renamed(it, own.id, name) }
+                    }
+                }
+                item(getString(R.string.delete_list)) { deleteList(own) }
+            }
+            show()
+        }
+    }
+
+    private fun deleteList(own: SongList) {
+        fun delete() {
+            History.changeLists(this) { SongLists.deleted(it, own.id) }
+            show(null)
+        }
+        if (own.songs.isEmpty()) return delete()
+        AlertDialog.Builder(this)
+            .setMessage(getString(R.string.delete_question, own.name))
+            .setPositiveButton(R.string.delete) { _, _ -> delete() }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     private val station get() = intent.getStringExtra(STATION).orEmpty()
@@ -128,12 +180,15 @@ class HistoryActivity : Screen() {
         fill()
     }
 
+    @SuppressLint("SetTextI18n") // A name and a mark.
     private fun fill() {
         val kept = History.favorites(this)
         liked = kept.map { it.song }.toSet()
         val onAir = tab == R.id.on_air
+        val own = History.lists(this).find { it.id == list }
+        findViewById<TextView>(R.id.favorites).text = "${own?.name ?: getString(R.string.favorites)} ▾"
         shown = when {
-            favorites -> kept.asReversed()
+            favorites -> (own?.songs ?: kept).asReversed()
             onAir -> played ?: History.songs(this).filter { it.station == History.clean(station) }.asReversed()
             else -> History.songs(this).asReversed()
         }
@@ -144,14 +199,14 @@ class HistoryActivity : Screen() {
         }
         // Clearing the history leaves the favorites alone.
         // The playlist needs typing, which a remote cannot do.
-        val spotify = favorites && kept.isNotEmpty() && !resources.getBoolean(R.bool.remote)
+        val spotify = favorites && shown.isNotEmpty() && !resources.getBoolean(R.bool.remote)
         findViewById<View>(R.id.spotify).visibility = if (spotify) View.VISIBLE else View.GONE
         findViewById<View>(R.id.clear).visibility =
             if (spotify) View.GONE else if (tab != R.id.all) View.INVISIBLE else View.VISIBLE
         // An empty list of the station is one still asked for.
         findViewById<TextView>(R.id.empty).text = if (onAir && played != null) "" else getString(
             when {
-                favorites -> R.string.no_favorites
+                favorites -> if (own == null) R.string.no_favorites else R.string.no_list_songs
                 !onAir && !Settings.on(this, Settings.SONG_HISTORY) -> R.string.history_off
                 else -> R.string.no_songs
             },
@@ -196,6 +251,7 @@ class HistoryActivity : Screen() {
         const val STATION = "station"
         const val URL = "url"
         private const val TAB = "tab"
+        private const val LIST = "list"
         private val TABS = intArrayOf(R.id.all, R.id.favorites, R.id.on_air)
     }
 }

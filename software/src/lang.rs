@@ -50,6 +50,20 @@ pub const SHARED_UNKNOWN: Text = [
     "Shared station: {}\n\nIt is not in your list. Search for it?",
 ];
 pub const LOUDNESS: Text = ["Ses ayarı…", "Loudness…"];
+pub const MOVE_TO: Text = ["Gruba taşı…", "Move to group…"];
+pub const MAIN_LIST: Text = ["Ana liste", "Main list"];
+pub const NEW_GROUP: Text = ["Yeni grup…", "New group…"];
+pub const GROUP_NAME: Text = ["Grup adı", "Group name"];
+pub const RENAME_GROUP: Text = ["Grubun adını değiştir", "Rename group"];
+pub const DELETE_GROUP: Text = ["Grubu sil", "Delete group"];
+pub const ADD_TO_LIST: Text = ["Listeye ekle…", "Add to list…"];
+pub const NEW_LIST: Text = ["Yeni liste…", "New list…"];
+pub const LIST_NAME: Text = ["Liste adı", "List name"];
+pub const RENAME_LIST: Text = ["Listenin adını değiştir", "Rename list"];
+pub const DELETE_LIST: Text = ["Listeyi sil", "Delete list"];
+pub const SURE_DELETE: Text = ["Evet, sil: {}", "Yes, delete: {}"];
+pub const MOST_LISTS: Text = ["En çok 12 liste olabilir.", "You can have up to 12 lists."];
+pub const EMPTY_LIST: Text = ["Bu listede henüz şarkı yok.", "No songs in this list yet."];
 /// For `loudness::TRIMS`.
 pub const TRIMS: [Text; 5] = [
     ["Daha yüksek", "Louder"],

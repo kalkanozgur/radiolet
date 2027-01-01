@@ -20,6 +20,7 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 | "Beğenmedim, geç": istasyon bir daha önerilmez, ayarlardan geri alınır | ✓ (TV: yok) | ✓ (TV: yok) | ✓ |
 | Paylaşılan şeyin [kapaklı resmi](decisions/ADR-0010-share-card.md), adları ve bağlantısı: sağ tık menüsünden panoya | ✓ Paylaş; kalbe basılı tutunca da (TV: yok) | ✓ Paylaş penceresinde: gönder veya kopyala | ✓ Paylaş; kalbe basılı tutunca da |
 | Listeyi dosyaya kaydetme ve dosyadan açma | ✓ (TV: yok) | ✓ | ✓ |
+| İstasyon grupları ve Favoriler'in yanında şarkı listeleri ([biçim](data-format.md)) | ✓ | ✓ | — |
 | "Yenilikler ve kullanım" sayfası, sürüm başına bir kez açılır | ✓ | ✓ | ◐ yalnız kullanım, bir kez açılır |
 | Yazarken arama, tek harfte beklemek | ✓ | ✓ | ✓ |
 | Ülke süzgeci: Tümü / ülke | ✓ | ✓ | ✓ |

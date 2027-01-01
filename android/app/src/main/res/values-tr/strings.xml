@@ -230,4 +230,17 @@
         <item>Biraz kısık</item>
         <item>Daha kısık</item>
     </string-array>
+    <string name="move_to_group">Gruba taşı…</string>
+    <string name="main_list">Ana liste</string>
+    <string name="new_group">Yeni grup…</string>
+    <string name="group_name">Grup adı</string>
+    <string name="rename_group">Grubun adını değiştir</string>
+    <string name="delete_group">Grubu sil</string>
+    <string name="add_to_list">Listeye ekle…</string>
+    <string name="new_list">Yeni liste…</string>
+    <string name="list_name">Liste adı</string>
+    <string name="rename_list">Listenin adını değiştir</string>
+    <string name="delete_list">Listeyi sil</string>
+    <string name="most_lists">En çok 12 liste olabilir.</string>
+    <string name="no_list_songs">Bu listede henüz şarkı yok.</string>
 </resources>

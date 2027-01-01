@@ -26,8 +26,6 @@ use windows::{
     core::{HSTRING, PCWSTR, Result, w},
 };
 
-/// The panel's list, but every row says how tall it is.
-const ROWS: u32 = panel::LIST & !(LBS_OWNERDRAWFIXED as u32) | LBS_OWNERDRAWVARIABLE as u32;
 const ID_OPEN: usize = 1; // IDOK, so Enter triggers it
 const ID_BACK: usize = 2; // IDCANCEL, so Esc triggers it
 pub const ID_LIST: usize = 50;
@@ -1063,7 +1061,13 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
         w!("Radiolet: ayarlar"),
         settings_proc,
         &[
-            (w!("LISTBOX"), w!(""), ID_LIST, ROWS, [12, 48, 308, 478]),
+            (
+                w!("LISTBOX"),
+                w!(""),
+                ID_LIST,
+                panel::ROWS,
+                [12, 48, 308, 478],
+            ),
             (
                 w!("BUTTON"),
                 w!(""),

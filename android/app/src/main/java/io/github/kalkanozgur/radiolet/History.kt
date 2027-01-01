@@ -2,18 +2,26 @@ package io.github.kalkanozgur.radiolet
 
 import android.content.Context
 import android.util.AtomicFile
+import android.widget.Toast
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.text.Normalizer
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 data class Heard(val time: String, val station: String, val song: String, val facts: String = "")
+
+/** The local time as the lists keep it. */
+fun now(): String = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date())
 
 /** Songs heard and favorite songs, one tab separated line each, as the Windows app keeps them. */
 object History {
     private const val KEPT = 200
     private const val SONGS = "history.txt"
     private const val FAVORITES = "favorites.txt"
+    private const val LISTS = "lists.txt"
 
     /** Told after a list was written, from whichever thread wrote it. */
     @Volatile
@@ -61,19 +69,23 @@ object History {
 
     private fun file(context: Context, name: String) = AtomicFile(File(context.filesDir, name))
 
-    private fun read(context: Context, name: String) = try {
-        parse(file(context, name).readFully().decodeToString())
+    private fun readText(context: Context, name: String) = try {
+        file(context, name).readFully().decodeToString()
     } catch (_: IOException) {
-        emptyList()
+        ""
     }
 
+    private fun read(context: Context, name: String) = parse(readText(context, name))
+
     /** A lost line does no harm, so a failed write is ignored. */
-    private fun write(context: Context, name: String, all: List<Heard>) {
+    private fun write(context: Context, name: String, all: List<Heard>) = writeText(context, name, text(all))
+
+    private fun writeText(context: Context, name: String, text: String) {
         val file = file(context, name)
         try {
             val out = file.startWrite()
             try {
-                out.write(text(all).toByteArray())
+                out.write(text.toByteArray())
                 file.finishWrite(out)
             } catch (_: IOException) {
                 file.failWrite(out)
@@ -86,6 +98,35 @@ object History {
     fun songs(context: Context) = read(context, SONGS)
 
     fun favorites(context: Context) = read(context, FAVORITES)
+
+    fun lists(context: Context) = SongLists.read(readText(context, LISTS))
+
+    /** A list may be the only place of a song: a file that cannot be read stays as it is, and a failure is told. */
+    fun changeLists(context: Context, change: (List<SongList>) -> List<SongList>) {
+        val file = file(context, LISTS)
+        try {
+            val old = try {
+                file.readFully().decodeToString()
+            } catch (_: FileNotFoundException) {
+                ""
+            }
+            val out = file.startWrite()
+            try {
+                out.write(SongLists.text(change(SongLists.read(old))).toByteArray())
+                file.finishWrite(out)
+            } catch (e: IOException) {
+                file.failWrite(out)
+                throw e
+            }
+        } catch (e: IOException) {
+            Toast.makeText(context, context.getString(R.string.write_failed, e.message), Toast.LENGTH_LONG).show()
+        }
+        changed?.invoke()
+    }
+
+    /** The genre and year of [heard], or else those known from the history. */
+    fun withFacts(context: Context, heard: Heard) =
+        if (heard.facts.isNotEmpty()) heard else heard.copy(facts = songs(context).lastOrNull { it.song == heard.song }?.facts.orEmpty())
 
     fun add(context: Context, heard: Heard) {
         added(songs(context), heard)?.let { write(context, SONGS, it) }
@@ -102,8 +143,7 @@ object History {
 
     /** With the genre and year known from the history, which outlive it there. */
     fun toggle(context: Context, heard: Heard) {
-        val facts = heard.facts.ifEmpty { songs(context).lastOrNull { it.song == heard.song }?.facts.orEmpty() }
-        write(context, FAVORITES, toggled(favorites(context), heard.copy(facts = facts)))
+        write(context, FAVORITES, toggled(favorites(context), withFacts(context, heard)))
     }
 
     fun clear(context: Context) {

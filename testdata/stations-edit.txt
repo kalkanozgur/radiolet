@@ -23,16 +23,40 @@
 > B | http://b
 > # orta
 > A | http://a
-= moving down from the main list enters the group
+= moving stays inside the group
 < A | http://a
 < B | http://b
 < # @group: Gece
 < C | http://c
-! down http://b
+< D | http://d
+! down http://c
 > A | http://a
+> B | http://b
+> # @group: Gece
+> D | http://d
 > C | http://c
+= the last one of a group does not move on into the next
+< A | http://a
+< # @group: Gece
+< B | http://b
+! down http://a
+> A | http://a
 > # @group: Gece
 > B | http://b
+= moving up finds the other part of the same group
+< # @group: Gece
+< A | http://a
+< # @group: Haber
+< B | http://b
+< #@group:  gece
+< C | http://c
+! up http://c
+> # @group: Gece
+> C | http://c
+> # @group: Haber
+> B | http://b
+> #@group:  gece
+> A | http://a
 = a new station goes to the end
 < A | http://a
 < # son
@@ -56,3 +80,116 @@
 > 
 >  B  |  http://b  
 > C | file:///c:/x
+= a new station goes after the last one of the main list
+< # baş
+< A | http://a
+< # not
+< # @group: Gece
+< B | http://b
+! add http://c C
+> # baş
+> A | http://a
+> C | http://c
+> # not
+> # @group: Gece
+> B | http://b
+= with an empty main list it goes above the first group
+< # baş
+< # @group: Gece
+< B | http://b
+! add http://c C
+> # baş
+> C | http://c
+> # @group: Gece
+> B | http://b
+= into a group it goes to its end
+< A | http://a
+< # @group: Gece
+< B | http://b
+< # @group: Haber
+< D | http://d
+! put http://c gece
+> A | http://a
+> # @group: Gece
+> B | http://b
+> Yeni | http://c
+> # @group: Haber
+> D | http://d
+= into a group that is not there yet
+< A | http://a
+! put http://c Gece
+> A | http://a
+> # @group: Gece
+> Yeni | http://c
+= an address is in the list only once
+< A | http://a
+< # @group: Gece
+! put http://a Gece
+> A | http://a
+> # @group: Gece
+= to another group, as the line was written
+< A | http://a
+< # not
+<  B  |  http://b
+< # @group: Gece
+< C | http://c
+! move http://b Gece
+> A | http://a
+> # not
+> # @group: Gece
+> C | http://c
+>  B  |  http://b
+= to a new group
+< A | http://a
+< B | http://b
+! move http://a Sabah
+> B | http://b
+> # @group: Sabah
+> A | http://a
+= back to the main list
+< A | http://a
+< # @group: Gece
+< B | http://b
+! move http://b
+> A | http://a
+> B | http://b
+> # @group: Gece
+= a group gets another name, all its parts
+< # @group: Gece
+< A | http://a
+< # @group: Haber
+< # @group: gece
+! rename-group Gece Gece yarısı
+> # @group: Gece yarısı
+> A | http://a
+> # @group: Haber
+> # @group: Gece yarısı
+= a group goes, its stations stay
+< A | http://a
+< # @group: Haber
+< B | http://b
+< # @group: Gece
+< # not
+< C | http://c
+< D | http://d
+! delete-group Gece
+> A | http://a
+> C | http://c
+> D | http://d
+> # @group: Haber
+> B | http://b
+> # not
+= the groups as they are shown
+< A | http://a
+<   #  @group:   Gece  
+< B | http://b
+< # @group:
+< # @group Haber
+< C | http://c
+< # @group: Haber
+< # @group: GECE
+< D | http://d
+! groups
+> : A
+> Gece: B, C, D
+> Haber: 

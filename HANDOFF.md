@@ -1,11 +1,12 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2027-01-01 18:13 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2027-01-01 19:08 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
 Her platformun sürümü ayrı (ADR-0008). **Telefon 0.3.1 yayında** (`phone-v0.3.1`). **Web 0.3.1** `main`den yayımlanır: https://kalkanozgur.github.io/radiolet/. **Windows 0.3.1 yayında** (`v0.3.1`, "latest"; yanında telefon 0.3.1'in APK'sı, ADR-0013). **TV** 0.3.0 yayında, TV'lerde imzalı deneme sürümü var (salon f10798a, mutfak b003d77; ikisi de MiTV-AYFR0). Üç platform aynı görünümde (`docs/parity.md`).
 
 ## Son yapılanlar
 - **0.3.2** (`docs/plan-0.3.2.md`; dal `feat/0.3.2-plan`, yerel, push edilmedi): ses ve TV denemeleri, Aşama 1 bitti (Android yorumları korur, `docs/data-format.md`, `testdata/`, ADR-0014…0017), Aşama 2 bitti (öneri çeşitliliği; `docs/discovery.md`, canlı denenmedi), Android'de tampon ayarı ve ana ekranda Akıllı Next düğmesi, Geçmiş'te "Radyoda" sekmesi (istasyonun son çaldıkları) eklendi (gerçek cihazda denenmedi, Windows e2e koşulmadı). Sırada Aşama 3; TV arayüzü 0.3.2'den sonra
+- **0.3.2, Aşama 3 ve 4 bitti** (aynı dal): ses dengesi (`docs/decisions/ADR-0017-loudness.md`) ve istasyon grupları + şarkı listeleri (`docs/data-format.md` §1–2). Birim testleri ve web e2e geçti; gerçek telefon/TV'de ve Windows arayüzünde denenmedi, `e2e.ps1` iki aşama için de koşulmadı. Ses farkı iki saat sonra 5,4 LU, hedef ≤ 3 tutmadı. **Windows exe 999 936 bayt, sınır 1 MB:** sonraki iş yer açmadan büyütmemeli. Sıradaki: Aşama 6 (giriş ve eşitleme)
 - Keşfet, Akıllı Next, dört öncelik ve Enter ile tür/sanatçı araması Android (`Taste.kt`, `Explore.kt`) ve Windows'ta (`taste.rs`, `explore.rs`, `discover.rs`). TV'de denenmedi. Spotify listesi: Android telefon ve Windows favorileri web uygulamasına aktarır (`docs/spotify.md`)
 - Paylaşım üç platformda (ADR-0007): Android "Paylaş" ve bağlantıyı uygulamada açma, Windows'ta sağ tıkla kopyalama. Kapaklı resim de üçünde (ADR-0010; `ShareCard.kt`, `card.js`, `card.rs`), sohbet uygulamasında denenmedi. Bağlantı önce uygulamayı açar (ADR-0012: Windows'ta `radiolet:`, `link.rs`); tarayıcıdan exe'ye geçiş gerçek kurulumla denenmedi. `assetlinks.json` `kalkanozgur.github.io` deposunda; gerçek telefonda ve TV'de denenmedi (0.3.0 ile denenebilir). Yeni tasarım fikri "Frekans bırak" uygulanmadı: `research/notes/2026-12-27_share-design.md`
 - TV ana ekranında RadioLet satırı, sessize alma (TV: OK'e uzun bas, Windows: paneldeki hoparlör), Hakkında'da "Hata bildir veya öner" (Google formu kullanıcının hesabında; adres ve soru numaraları `web/app/feedback.js`)

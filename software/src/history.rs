@@ -1,5 +1,5 @@
 //! What was heard: songs and their stations, kept on this computer, and the page that lists them.
-use crate::{app, control, lang, lock, panel, played, post, settings, share, stations};
+use crate::{app, control, lang, lists, lock, panel, played, post, settings, share, stations};
 use std::{
     cell::{Cell, RefCell},
     collections::HashSet,
@@ -47,7 +47,7 @@ fn path() -> std::path::PathBuf {
     stations::dir().join("history.txt")
 }
 
-fn parse(text: &str) -> Vec<Heard> {
+pub fn parse(text: &str) -> Vec<Heard> {
     let line = |line: &str| {
         let mut parts = line.splitn(4, '\t');
         Some(Heard {
@@ -114,7 +114,7 @@ fn added(text: &str, when: &str, station: &str, song: &str) -> Option<String> {
     Some(written(&all[skip..]))
 }
 
-fn written(all: &[Heard]) -> String {
+pub fn written(all: &[Heard]) -> String {
     let line = |h: &Heard| match h.facts.as_str() {
         "" => format!("{}\t{}\t{}\n", h.when, h.station, h.song),
         facts => format!("{}\t{}\t{}\t{facts}\n", h.when, h.station, h.song),
@@ -166,7 +166,9 @@ pub fn add(station: &str, song: &str) {
 
 pub fn forget() {
     let _ = fs::remove_file(path());
-    prune_covers(&covers(), &kept_songs());
+    if let Some(songs) = kept_songs() {
+        prune_covers(&covers(), &songs);
+    }
 }
 
 fn covers() -> std::path::PathBuf {
@@ -184,12 +186,14 @@ pub fn cover_of(song: &str) -> std::path::PathBuf {
     cover_in(&covers(), song)
 }
 
-fn kept_songs() -> Vec<String> {
+/// None when the lists cannot be read, so that their covers stay.
+fn kept_songs() -> Option<Vec<String>> {
     let all = read(path()).into_iter().chain(read(liked_path()));
-    all.map(|h| h.song).collect()
+    let lists = lists::songs().ok()?;
+    Some(all.map(|h| h.song).chain(lists).collect())
 }
 
-/// Removes the pictures of songs that are in neither list any more.
+/// Removes the pictures of songs that are in no list any more.
 fn prune_covers(dir: &std::path::Path, songs: &[String]) {
     let wanted: HashSet<_> = songs.iter().map(|s| cover_in(dir, s)).collect();
     let Ok(files) = fs::read_dir(dir) else { return };
@@ -202,7 +206,9 @@ fn prune_covers(dir: &std::path::Path, songs: &[String]) {
 pub fn keep_cover(song: &str, picture: &[u8]) {
     let dir = covers();
     let _ = fs::create_dir_all(&dir);
-    prune_covers(&dir, &kept_songs());
+    if let Some(songs) = kept_songs() {
+        prune_covers(&dir, &songs);
+    }
     // Without it the row shows the station's letter.
     let _ = fs::write(cover_in(&dir, song), picture);
 }
@@ -240,7 +246,7 @@ fn toggle(entry: Heard) {
     let _ = fs::write(liked_path(), written(&all));
 }
 
-fn entry(station: &str, song: &str) -> Heard {
+pub fn entry(station: &str, song: &str) -> Heard {
     let clean = |s: &str| s.replace(char::is_control, " ");
     let song = clean(song);
     let known = songs().into_iter().rfind(|h| h.song == song);
@@ -283,6 +289,8 @@ thread_local! {
     static LIKED: RefCell<HashSet<String>> = RefCell::default();
     /// The chosen tab: everything heard, the favorites or what the station played.
     static TAB: Cell<usize> = const { Cell::new(ID_ALL) };
+    /// The list on the tab of the favorites, by its id; empty for the favorites themselves.
+    static LIST: RefCell<String> = const { RefCell::new(String::new()) };
 }
 
 fn station() -> Option<stations::Station> {
@@ -341,7 +349,17 @@ fn fill(hwnd: HWND) {
     let (favorites, on_air) = (TAB.get() == ID_LIKED, TAB.get() == ID_ON_AIR);
     let liked = read(liked_path());
     LIKED.set(liked.iter().map(|h| h.song.clone()).collect());
-    let mut all = if favorites { liked } else { read(path()) };
+    let list = LIST.with_borrow(|id| lists::load().into_iter().find(|l| l.id == *id));
+    let name = list.as_ref().map_or(lang::t(lang::FAVORITES), |l| &l.name);
+    let short: String = name.chars().take(9).collect();
+    let rest = if short.len() < name.len() { "…" } else { "" };
+    panel::set_text(control(hwnd, ID_LIKED), &format!("{short}{rest} ▾"));
+    let chosen = list.is_some();
+    let mut all = match list {
+        _ if !favorites => read(path()),
+        Some(list) => list.songs,
+        None => liked,
+    };
     all.reverse();
     let line = on_air.then(|| {
         let (played, line) = ON_AIR.with_borrow(Clone::clone);
@@ -351,6 +369,8 @@ fn fill(hwnd: HWND) {
     let exportable = favorites && !all.is_empty();
     let status = if !favorites && !app(|a| a.settings.history) {
         lang::HISTORY_OFF
+    } else if all.is_empty() && favorites && chosen {
+        lang::EMPTY_LIST
     } else if all.is_empty() && favorites {
         lang::NO_FAVORITES
     } else if all.is_empty() {
@@ -393,7 +413,6 @@ pub fn relabel(hwnd: HWND) {
         (ID_CLEAR, lang::CLEAR),
         (ID_LIST, lang::HISTORY),
         (ID_ALL, lang::ALL_SONGS),
-        (ID_LIKED, lang::FAVORITES),
         (ID_ON_AIR, lang::ON_AIR),
         (ID_SPOTIFY, lang::TO_SPOTIFY),
     ] {
@@ -421,6 +440,27 @@ fn favorite(hwnd: HWND) {
     toggle(heard);
     fill(hwnd);
     panel::send(list, LB_SETTOPINDEX, top as usize, 0);
+}
+
+/// Shows the favorites or one of the other lists on their tab.
+fn show_list(id: &str) {
+    LIST.set(id.into());
+    fill(app(|a| a.history));
+}
+
+/// The lists, under their tab.
+fn pick_list(hwnd: HWND) {
+    let mut r = RECT::default();
+    // SAFETY: `r` is a local that outlives the call.
+    unsafe {
+        let _ = GetWindowRect(control(hwnd, ID_LIKED), &mut r);
+    }
+    let at = POINT {
+        x: r.right,
+        y: r.bottom,
+    };
+    let now = LIST.with_borrow(Clone::clone);
+    lists::pick(hwnd, at, &now, open, show_list);
 }
 
 /// A click: the heart at the right end of the row, or anywhere else on it.
@@ -490,6 +530,7 @@ extern "system" fn history_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
                     favorite(hwnd)
                 }
                 ID_OPEN if focus == control(hwnd, ID_LIST) => look_up(hwnd),
+                ID_LIKED if code == BN_CLICKED && TAB.get() == ID_LIKED => pick_list(hwnd),
                 ID_ALL | ID_LIKED | ID_ON_AIR if code == BN_CLICKED => {
                     TAB.set(id);
                     if id == ID_ON_AIR {
@@ -521,10 +562,17 @@ extern "system" fn history_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
         WM_PLAYED => answered(hwnd, wp.0 as u32),
         WM_CONTEXTMENU if HWND(wp.0 as _) == control(hwnd, ID_LIST) => {
             if let Some((row, at)) = panel::menu_row(control(hwnd, ID_LIST), lp)
-                && let Some((song, station)) = SHOWN
-                    .with_borrow(|all| all.get(row).map(|h| (h.song.clone(), h.station.clone())))
+                && let Some(heard) = SHOWN.with_borrow(|all| all.get(row).cloned())
             {
-                share::offer(hwnd, at, share::Kind::Song, &song, &station, &[]);
+                let more = [lang::t(lang::ADD_TO_LIST)];
+                let (song, station) = (&heard.song, &heard.station);
+                if share::offer(hwnd, at, share::Kind::Song, song, station, &more).is_some() {
+                    let list = control(hwnd, ID_LIST);
+                    let top = panel::send(list, LB_GETTOPINDEX, 0, 0);
+                    lists::offer(hwnd, at, open, heard);
+                    fill(hwnd);
+                    panel::send(list, LB_SETTOPINDEX, top as usize, 0);
+                }
             }
         }
         // SAFETY: WM_DRAWITEM always carries a valid DRAWITEMSTRUCT.

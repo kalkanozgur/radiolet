@@ -14,6 +14,8 @@ Windows tepsisinden, Android telefondan ve televizyondan radyo dinlemek; çok az
 | F15 | İsteğe bağlı istasyon önerisi; dinleme geçmişi yalnız bilgisayarda, kapatınca silinir | Var |
 | F16 | Dinleme geçmişi (istasyon, şarkı): son 200 kayıt, yalnız bilgisayarda, kapatınca silinir | Var |
 | F21 | Ses dengesi: yüksek istasyonlar ölçülüp −18 LUFS'a kısılır, istasyon başına ince ayar | Var |
+| F22 | İstasyon grupları (`stations.txt`); önceki/sonraki çalan grupta kalır | Var |
+| F23 | Favoriler'in yanında en çok 12 şarkı listesi (`lists.txt`) | Var |
 | F20 | İstasyonun son çaldığı şarkılar (Triton, SomaFM, Radyo Eksen), yalnız sekme açılınca sorulur | Var |
 | F18 | Şarkı kapağı, tarzı ve yılı (Android'de MusicBrainz ve Cover Art Archive, Windows'ta Deezer, web'de iTunes; kapatılabilir); kartta kapak, yoksa istasyon logosu | Var |
 | F19 | Favori şarkılar: karttan, bildirimden ve geçmişten ekleme, liste, önerilerde kullanım | Var |
@@ -55,7 +57,7 @@ Windows 11 x64'te denendi. Windows 10 ve ARM64: doğrulanmadı.
 | Ölçüt | Sınır |
 |---|---|
 | Çalarken özel bellek | ≤ 30 MB |
-| Exe boyutu | ≤ 1 MB |
+| Exe boyutu | ≤ 1 MB (ölçülen 1,00; 2027-01-01) |
 | APK boyutu (sürüm derlemesi) | ≤ 2 MB |
 | Android'de arka planda çalarken bellek (PSS) | Telefonda ekran hiç açılmadan ≤ 40 MB (ölçülen 19), ekran açıldıktan sonra ≤ 60 MB (ölçülen 43–55); TV'de ≤ 60 MB (ölçülen 33–53) |
 | Android'de çalarken işlemci | TBD (ölçülen: telefonda bir küçük çekirdeğin %16'sı, TV'de bir çekirdeğin %6'sı) |

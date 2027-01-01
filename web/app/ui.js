@@ -112,6 +112,26 @@ export function choose(title, options, now, most = Infinity) {
   });
 }
 
+/** A name to type; resolves to it, or to null. */
+export function askText(title, value = '') {
+  const dialog = $('choose');
+  return new Promise((done) => {
+    let answer = null;
+    const input = element('input', { value, maxLength: 40, autocomplete: 'off', ariaLabel: title });
+    const form = element(
+      'form',
+      { method: 'dialog', onsubmit: () => void (answer = input.value) },
+      input,
+      element('div', { className: 'actions' }, element('button', { type: 'button', onclick: () => dialog.close() }, t('Vazgeç')), element('button', {}, t('Kaydet'))),
+    );
+    dialog.replaceChildren(element('h2', { id: 'choose-title' }, title), form);
+    dialog.onclose = () => dialog.open || done(answer);
+    dialog.showModal();
+    input.focus();
+    input.select();
+  });
+}
+
 let hide = 0;
 export function toast(text) {
   $('toast').textContent = text;

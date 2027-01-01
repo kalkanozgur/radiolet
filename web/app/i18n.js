@@ -60,7 +60,7 @@ export const EN = {
   'Kapat': 'Close',
   'Bağlan ve eşleştir': 'Connect and match',
   'Bağlanınca favori şarkı adları arama için Spotify’a gönderilir.': 'Connecting sends favorite song names to Spotify for search.',
-  'Liste adı': 'Playlist name',
+  'Liste adı': 'List name',
   'Favori sayısı: {}': 'Favorites: {}',
   'Seçilen benzersiz şarkı: {}': 'Unique tracks selected: {}',
   'Spotify bekleniyor…': 'Waiting for Spotify…',
@@ -227,6 +227,19 @@ export const EN = {
   'İstasyon listesi, geçmiş ve ayarlar yalnız bu tarayıcıda tutulur.': 'The station list, history and settings stay in this browser.',
   '{} istasyon · OK: dinle, +: ekle': 'Stations: {} · OK: listen, +: add',
   'Şarkı adı kopyalandı': 'Song name copied',
+  'Gruba taşı…': 'Move to group…',
+  'Ana liste': 'Main list',
+  'Yeni grup…': 'New group…',
+  'Grup adı': 'Group name',
+  'Grubun adını değiştir': 'Rename group',
+  'Grubu sil': 'Delete group',
+  'Şarkı seçenekleri': 'Song options',
+  'Listeye ekle…': 'Add to list…',
+  'Yeni liste…': 'New list…',
+  'Listenin adını değiştir': 'Rename list',
+  'Listeyi sil': 'Delete list',
+  'En çok 12 liste olabilir.': 'You can have up to 12 lists.',
+  'Bu listede henüz şarkı yok.': 'No songs in this list yet.',
 };
 
 let english = false;

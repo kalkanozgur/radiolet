@@ -24,6 +24,8 @@
         <Button
             android:id="@+id/favorites"
             style="@style/Tab"
+            android:ellipsize="middle"
+            android:maxLines="1"
             android:text="@string/favorites" />
 
         <Button

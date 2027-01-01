@@ -60,7 +60,7 @@ fn set_status(hwnd: HWND, text: &str) {
     panel::set_text(control(hwnd, ID_STATUS), text);
 }
 
-fn fill_list(hwnd: HWND) {
+pub fn fill_list(hwnd: HWND) {
     let list = control(hwnd, ID_LIST);
     panel::set_rows(list, &panel::reload_names());
     let editing = EDITING.with_borrow(Clone::clone);
@@ -122,7 +122,7 @@ fn save(hwnd: HWND) {
         return set_status(hwnd, lang::t(lang::TAKEN));
     }
     let Some(old) = old else {
-        return match stations::add(&new) {
+        return match stations::add(&new, "") {
             Ok(()) => {
                 select(hwnd, Some(new));
                 set_status(hwnd, lang::t(lang::ADDED));
@@ -177,7 +177,11 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
                     cover: None,
                 })
             });
-            panel::draw_row(item, row, item.itemState.0 & ODS_SELECTED.0 != 0);
+            panel::draw_row(
+                &panel::draw_heading(item),
+                row,
+                item.itemState.0 & ODS_SELECTED.0 != 0,
+            );
         }
         ID_SAVE => panel::draw_button(item, "\u{E74E}", true, Accent),
         ID_NEW => panel::draw_button(item, "\u{E710}", false, Card),
@@ -205,6 +209,13 @@ extern "system" fn edit_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
                 ID_SAVE => save(hwnd),
                 ID_NAME | ID_URL if code == EN_CHANGE => enable_save(hwnd),
                 ID_LIST if code == LBN_SELCHANGE => {
+                    if crate::last_message() == WM_LBUTTONUP
+                        && let Some((group, at)) = panel::clicked_heading(control(hwnd, ID_LIST))
+                    {
+                        fill_list(hwnd);
+                        panel::group_menu(hwnd, at, &group, open);
+                        return LRESULT(0);
+                    }
                     let row = panel::send(control(hwnd, ID_LIST), LB_GETCURSEL, 0, 0);
                     let picked = app(|a| a.stations.get(row as usize).cloned());
                     select(hwnd, picked);
@@ -237,6 +248,15 @@ extern "system" fn edit_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
                 _ => {}
             }
         }
+        WM_CONTEXTMENU if HWND(wp.0 as _) == control(hwnd, ID_LIST) => {
+            if let Some((row, at)) = panel::menu_row(control(hwnd, ID_LIST), lp)
+                && let Some(station) = app(|a| a.stations.get(row).cloned())
+            {
+                panel::move_menu(hwnd, at, &station, open);
+            }
+        }
+        // SAFETY: WM_MEASUREITEM always carries a valid MEASUREITEMSTRUCT.
+        WM_MEASUREITEM => panel::measure(unsafe { &mut *(lp.0 as *mut MEASUREITEMSTRUCT) }),
         // SAFETY: WM_DRAWITEM always carries a valid DRAWITEMSTRUCT.
         WM_DRAWITEM => draw_item(unsafe { &*(lp.0 as *const DRAWITEMSTRUCT) }),
         WM_PAINT => panel::paint(hwnd, |dc| {
@@ -252,7 +272,7 @@ extern "system" fn edit_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
 }
 
 pub fn create(instance: HINSTANCE) -> Result<HWND> {
-    use panel::{BUTTON, LABEL, LIST};
+    use panel::{BUTTON, LABEL, ROWS};
     let text = WS_TABSTOP.0 | ES_AUTOHSCROLL as u32;
     let [name, url] = [NAME_CARD, URL_CARD].map(|[l, t, r, b]| [l + 10, t + 6, r - 10, b - 6]);
     let hwnd = panel::create_flyout(
@@ -261,7 +281,7 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
         w!("Radiolet: listeyi düzenle"),
         edit_proc,
         &[
-            (w!("LISTBOX"), w!(""), ID_LIST, LIST, [12, 52, 308, 264]),
+            (w!("LISTBOX"), w!(""), ID_LIST, ROWS, [12, 52, 308, 264]),
             (w!("BUTTON"), w!(""), ID_UP, BUTTON, [12, 272, 48, 304]),
             (w!("BUTTON"), w!(""), ID_DOWN, BUTTON, [54, 272, 90, 304]),
             (w!("STATIC"), w!(""), ID_STATUS, LABEL, [100, 272, 264, 304]),
