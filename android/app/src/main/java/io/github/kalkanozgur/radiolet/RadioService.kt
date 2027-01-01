@@ -20,9 +20,11 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.ForwardingRenderer
+import androidx.media3.exoplayer.LoadControl
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.metadata.MetadataOutput
 import androidx.media3.exoplayer.metadata.MetadataRenderer
@@ -141,6 +143,7 @@ class RadioService : MediaSessionService() {
             .build()
         player = ExoPlayer.Builder(this, Renderers(this))
             .setMediaSourceFactory(sources)
+            .setLoadControl(Waiting(this))
             .setAudioAttributes(audio, true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -554,4 +557,14 @@ private class Renderers(context: Context) : DefaultRenderersFactory(context) {
             override fun getDurationToProgressUs(positionUs: Long, elapsedRealtimeUs: Long) = 500_000L
         }
     }
+}
+
+/**
+ * Begins once as much sound is ready as the settings say. A live stream never gets further ahead than
+ * it was at the start, and Media3 alone begins with one second.
+ */
+@OptIn(UnstableApi::class)
+private class Waiting(private val context: Context) : DefaultLoadControl() {
+    override fun shouldStartPlayback(parameters: LoadControl.Parameters) =
+        isEnough(parameters.bufferedDurationUs, Settings.BUFFERS[Settings.buffer(context)], parameters.targetLiveOffsetUs)
 }

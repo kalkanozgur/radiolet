@@ -13,7 +13,7 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 | Favorilerden özel Spotify listesi | ◐ Favorileri web uygulamasına aktarır (TV: yok) | ✓ [Kurulum ve test](spotify.md) (TV: yok) | ◐ Favorileri web uygulamasına aktarır |
 | Yerel sanatçı ve tür profili | ✓ | ✓ [Keşif kuralları](discovery.md) | ✓ |
 | Tek aramada istasyon, tür ve sanatçı | ✓ Enter ile; aynı ayarla kapanır | ✓ Enter ile otomatik keşif, ülke filtresi korunur; iTunes ve MusicBrainz "Kapak, şarkı ve sanatçı bilgisi" ayarıyla kapanır | ✓ klavyenin ara tuşuyla; aynı ayarla kapanır |
-| Keşfet ve isteğe bağlı Akıllı Next | ✓ Windows’ta tepsi ve kulaklık, Android’de bildirim, kulaklık ve kumandada da | ✓ Öneri izni gerekir. Next varsayılan olarak listedeki sırayı izler, öneri çıkmazsa da ona döner. Keşif son seçimleri ve hızlı geçişleri geçici olarak geri plana alır. Her beşinci seçimde farklı bir tür arar. | ✓ kilit ekranında ve kulaklıkta da |
+| Keşfet ve isteğe bağlı Akıllı Next | ✓ Ana ekrandaki şimşek düğmesi açıp kapatır (TV’de `↑` menüsü). Windows’ta tepsi ve kulaklık, Android’de bildirim, kulaklık ve kumandada da | ✓ Öneri izni gerekir. Next varsayılan olarak listedeki sırayı izler, öneri çıkmazsa da ona döner. Keşif son seçimleri ve hızlı geçişleri geçici olarak geri plana alır. Her beşinci seçimde farklı bir tür arar. | ✓ kilit ekranında ve kulaklıkta da |
 | Aramada dokunma dinler, `+` ekler, sayfa açık kalır | ✓ (TV: OK'e uzun bas) | ✓ (`+` TV’de sağ ok ile) | ✓ |
 | Kumandayla tek tuş: `←` `→` istasyon, OK dur/çal, `↑` menü, `↓` istasyonlar; `←`, `→` ile geçileni geri alır (Windows'ta yok) | ✓ yalnız TV | — | — |
 | Listede olmayan istasyon çalarken "Beğendim, ekle" ana ekranda | ✓ | ✓ | ✓ |
@@ -35,7 +35,7 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 | Geçmişte şarkı kapağı ([kaynak](decisions/ADR-0011-cover-source.md)) | ✓ | ✓ (yalnız adresi tutulur) | ✓ |
 | İstasyon başına ses | — cihazın ses tuşları | ✓ | — |
 | Tek hareketle sessiz | ✓ yalnız TV (OK'e uzun bas) | — | — |
-| Tampon seçimi | — Media3 ayarlıyor | — tarayıcı ayarlıyor | — |
+| Tampon seçimi | ✓ 0,5–8 sn, varsayılan 3 | — tarayıcı ayarlıyor | — |
 | Ayarlar ve Hakkında sayfası | ✓ (Hakkında "i" ile) | ✓ (Hakkında "i" ile); ayrıca bildirim, tam ekran | ✓ |
 | TV'nin ana ekranında önceki, çal/durdur, sonraki ve istasyonlar | ✓ yalnız Android TV (8.0+) | — | — |
 | Hakkında'da bu sürümün indirme bağlantısını paylaşma | ✓ (Windows: panoya; TV: yok) | ◐ uygulamanın adresi, sürüm sayfası yok (TV: yok) | ◐ uygulamanın adresi, sürüm sayfası yok |

@@ -2,8 +2,8 @@
 //! so keyboard use, scrolling and screen reader names come from Windows.
 use crate::{
     App, CMD_DISCOVER, CMD_EDIT, CMD_HISTORY, CMD_KEEP, CMD_LIKE, CMD_NEVER, CMD_QUIT, CMD_SEARCH,
-    CMD_SETTINGS, CMD_SONG, CMD_STATION, CMD_TOGGLE, app, command, control, edit, history, lang,
-    lock, logos, marquee, search, settings,
+    CMD_SETTINGS, CMD_SMART, CMD_SONG, CMD_STATION, CMD_TOGGLE, app, command, control, edit,
+    history, lang, lock, logos, marquee, search, settings,
     share::{self, Kind},
     stations, titles,
 };
@@ -451,6 +451,15 @@ pub fn refresh(panel: HWND) {
     set_text(
         control(panel, settings::CMD_NEXT),
         lang::t(if smart { lang::NEXT_PICK } else { lang::NEXT }),
+    );
+    // In words for a screen reader; the glyph is the same and only lights up.
+    set_text(
+        control(panel, CMD_SMART),
+        lang::t(if smart {
+            lang::SMART_ON
+        } else {
+            lang::SMART_OFF
+        }),
     );
     // Screen readers say which service the button goes to.
     set_text(
@@ -952,6 +961,8 @@ pub enum Look {
     Circle {
         main: bool,
     },
+    /// Like a plain one, with its glyph in the accent colour while it is on.
+    Mark(bool),
     /// Round, with its glyph in the accent colour.
     Lit,
     Accent,
@@ -972,10 +983,11 @@ pub fn draw_button(item: &DRAWITEMSTRUCT, glyph: &str, labelled: bool, look: Loo
         Look::Accent | Look::Circle { main: true } => (theme.accent, theme.on_accent),
         Look::Heart(true) | Look::Lit => (if hot { theme.hover } else { theme.card }, theme.accent),
         Look::Choice(true) => (theme.hover, theme.accent),
+        Look::Mark(true) => (if hot { theme.hover } else { theme.back }, theme.accent),
         _ if hot => (theme.hover, theme.text),
         Look::Card | Look::Heart(false) | Look::Circle { .. } => (theme.card, theme.text),
         Look::Pill => (theme.card, theme.dim),
-        Look::Plain | Look::Choice(false) => (theme.back, theme.text),
+        Look::Plain | Look::Choice(false) | Look::Mark(false) => (theme.back, theme.text),
     };
     let height = r.bottom - r.top;
     let edge = if hot { theme.accent } else { theme.edge };
@@ -1110,6 +1122,10 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
             }
         }
         CMD_SEARCH => draw_button(item, "\u{E721}", true, Look::Pill),
+        CMD_SMART => {
+            let on = app(|a| a.settings.smart_next);
+            draw_button(item, "\u{E945}", false, Look::Mark(on))
+        }
         CMD_EDIT => draw_button(item, "\u{E70F}", false, Look::Plain),
         CMD_SETTINGS => draw_button(item, "\u{E713}", false, Look::Plain),
         settings::CMD_MUTE => {
@@ -1487,6 +1503,7 @@ extern "system" fn panel_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
                 },
                 CMD_TOGGLE..=CMD_QUIT
                 | CMD_SETTINGS
+                | CMD_SMART
                 | CMD_SONG
                 | CMD_LIKE
                 | settings::CMD_NEXT
@@ -1703,6 +1720,7 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
         w!("Radiolet"),
         panel_proc,
         &[
+            (w!("BUTTON"), w!(""), CMD_SMART, BUTTON, [204, 8, 236, 40]),
             (w!("BUTTON"), w!(""), CMD_EDIT, BUTTON, [240, 8, 272, 40]),
             (
                 w!("BUTTON"),

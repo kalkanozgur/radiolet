@@ -923,11 +923,20 @@ function sleepMenu() {
   );
 }
 
+/** It has little to go by without the listening history. */
+function setSmartNext(on) {
+  if (on && !settings.listening) setListening(true);
+  settings.smartNext = on;
+  cancelDiscovery();
+}
+
 function applySettings() {
   const smart = settings.smartNext && settings.listening;
   $('next').classList.toggle('smart', smart);
   setIcon($('next'), 'next', smart ? t('Sonraki öneri') : t('Sonraki istasyon'));
   $('next').title = $('next').getAttribute('aria-label');
+  $('smart').setAttribute('aria-pressed', smart);
+  $('smart').title = t('Akıllı Next');
   $('discover').title = t('İstasyon keşfet');
   document.documentElement.dataset.theme = settings.theme;
   write('settings', settings);
@@ -1041,11 +1050,7 @@ function renderSettings() {
       switchRow(t('Öneri için geçmiş tut'), settings.listening, setListening),
     ]],
     [t('Keşif'), [
-      switchRow(t('Akıllı Next'), settings.smartNext, (on) => {
-        if (on && !settings.listening) setListening(true);
-        settings.smartNext = on;
-        cancelDiscovery();
-      }),
+      switchRow(t('Akıllı Next'), settings.smartNext, setSmartNext),
       note(t('Sonraki, listedeki istasyon yerine bir öneriye geçer. Önceki listede kalır.')),
       choiceRow(t('Öneri önceliği'), [['smart', t('Akıllı')], ['artist', t('Sanatçı')], ['style', t('Tarz')], ['preferences', t('Tercihlerim')]], settings.priority, (value) => {
         settings.priority = value;
@@ -1115,6 +1120,13 @@ $('open-history').onclick = () => {
 for (const back of document.querySelectorAll('.back')) back.onclick = close;
 $('by-address').onclick = () => edit(null);
 $('cancel').onclick = () => $('form').close();
+$('smart').onclick = () => {
+  setSmartNext(!(settings.smartNext && settings.listening));
+  applySettings();
+  // With suggestions on, a station can be refused.
+  showPlayer();
+  toast(settings.smartNext ? t('Sonraki artık bir öneri çalar. Bunun için dinleme süresi bu tarayıcıda tutulur.') : t('Sonraki artık listende ilerler.'));
+};
 $('menu').onclick = () => open('settings');
 $('open-about').onclick = () => open('about');
 $('open-guide').onclick = () => open('guide');

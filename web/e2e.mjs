@@ -503,6 +503,10 @@ try {
     const found = await until(`document.querySelector('#keep').checkVisibility() && document.querySelector('#title').textContent`);
     check('discover plays a station of the styles', /Electronic/.test(found) && (await plays()), found);
     check('Next is marked as smart', await run(`document.querySelector('#next').classList.contains('smart')`));
+    await click('#smart');
+    check('its button leads Next back to the list', !(await run(`document.querySelector('#next').classList.contains('smart')`)) && (await text('#toast')) === 'Sonraki artık listende ilerler.', await text('#toast'));
+    await click('#smart');
+    check('and to suggestions again', await run(`document.querySelector('#next').classList.contains('smart') && document.querySelector('#smart').getAttribute('aria-pressed') === 'true'`));
     await click('#next');
     const second = await until(`(() => { const now = document.querySelector('#title').textContent; return now !== ${JSON.stringify(found)} && now; })()`);
     check('Smart Next plays another suggestion', /Electronic/.test(second), second);

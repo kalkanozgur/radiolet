@@ -8,7 +8,7 @@
 2. Aynı ağdaki, giriş yapılmış diğer cihazlar görülsün ve yönetilsin.
 3. Birden çok favori listesi.
 4. Daha çeşitli öneriler.
-5. TV arayüzü.
+5. TV arayüzü (2027-01-01'de 0.3.2'den sonraya alındı).
 6. İstasyonlar arası ses farkına makul bir çözüm.
 
 ## Konsey
@@ -80,7 +80,9 @@ DeepSeek'in liste ve TV, Nemotron'un TV cevabı kullanıcının kararlarından s
 
 **Bitti sayılır** (sabit aday havuzunda, üç dilde aynı test dosyası; eşikler ilk ölçümle ayarlanır; **ölçüldü 2027-01-01:** sayılar değişti, pop zevkinde bazı günler 2 ülke, kalanı tuttu): 7 öneride en az 6 yayın grubu ve 3 ülke; dünkü listeyle örtüşme ≤ %40; 20 Keşfet basışında en az 15 farklı istasyon; ortalama puan kaybı ≤ %15.
 
-### 5. TV arayüzü
+### 5. TV arayüzü: 0.3.2'den sonra
+> Kullanıcı 2027-01-01'de 0.3.2'den çıkardı. Aşağıdaki tasarım ve denemesi sonrası için duruyor.
+
 - **Oy birliği:** Tek tuş düzeni kalır (`←` `→` istasyon, OK dur/çal, `↑` menü, `↓` istasyonlar). Leanback ve Compose eklenmez.
 - **Oy ayrılığı:** `↓` ekranı. Raflar 5 (Codex, Helium, Hydrogen, DeepSeek, Nemotron; karar sorulurken 3'ü biliniyordu), iki bölme 1 (Sonnet: daha hafif, ekrana daha çok istasyon sığar).
 - **Karar (kullanıcı, 2027-01-01): iki bölme.** Çalan ekran bugünkü gibi kalır; `↓` solda liste adlarını, sağda seçili listenin istasyonlarını açar.
@@ -132,13 +134,15 @@ DeepSeek'in liste ve TV, Nemotron'un TV cevabı kullanıcının kararlarından s
 | 2 | ✓ **Öneri çeşitliliği** ([ölçüm](../research/measurements/2027-01-01_suggestion-variety.md), [kurallar](discovery.md#çeşitlilik)) | hepsi | M | 1 |
 | 3 | **Ses dengesi** | hepsi | L | 0 |
 | 4 | **Gruplar ve şarkı listeleri** | hepsi | L | 1 |
-| 5 | **TV arayüzü** ve web'in TV görünümü | TV, web | L | 2, 4 |
 | 6 | **Google girişi ve eşitleme** | hepsi | L | 0, 1, 4 |
 | 7 | **Cihazları yönetme** | hepsi, web sınırlı | L | 6 |
+| ek | ✓ **Küçük istekler:** Android'de tampon ayarı ([ölçüm](../research/measurements/2027-01-01_android-buffer.md)), Akıllı Next düğmesi | hepsi | S | — |
+| ek | **Radyonun çaldığı şarkıların listesi** ([araştırma](../research/notes/2027-01-01_station-song-lists.md)); yöntem kararı bekliyor | hepsi | M | — |
 | 8 | **Yayın:** tam test, gerçek cihazlar, notlar, sürümler | hepsi | M | hepsi |
+| Sonra | **TV arayüzü** ve web'in TV görünümü (0.3.2'den sonra) | TV, web | L | 2, 4 |
 
 - Her aşama platform başına ayrı PR; aynı dosyaya aynı anda iki ajan yazmaz. 2 ve 3 yan yana yürüyebilir.
-- **Kapsam (kullanıcı, 2027-01-01): hepsi 0.3.2'de.** Giriş ve cihaz yönetimi bitmeden 0.3.2 yayımlanmaz. Bu yüzden Aşama 0'daki Drive denemesi ilk iştir: olumsuz çıkarsa bütün sürüm gecikir, karar hemen yeniden sorulur.
+- **Kapsam (kullanıcı, 2027-01-01): TV arayüzü dışında hepsi 0.3.2'de.** Giriş ve cihaz yönetimi bitmeden 0.3.2 yayımlanmaz. Bu yüzden Aşama 0'daki Drive denemesi ilk iştir: olumsuz çıkarsa bütün sürüm gecikir, karar hemen yeniden sorulur.
 - Web `main`den kendiliğinden yayımlanıyor: yarım özellik web'de görünmesin diye bitmeyen işler ortak bir 0.3.2 dalında birikir, `main`e birlikte girer.
 
 ## Kim ne yapar

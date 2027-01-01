@@ -90,6 +90,9 @@
     <string name="source">Kaynak kod</string>
     <string name="station_data">İstasyon verisi</string>
     <string name="play_on_open">Açılınca çal</string>
+    <string name="buffer">Tampon</string>
+    <string name="seconds">%s sn</string>
+    <string name="buffer_note">Ses bu kadar birikince çalmaya başlar. Yayın takılıyorsa artır.</string>
     <string name="found_hint">%1$d istasyon · OK: dinle, uzun bas: ekle</string>
     <string name="found">%1$d istasyon · dokun: dinle, +: ekle</string>
     <string name="most_played">En çok dinlenenler</string>
@@ -133,6 +136,12 @@
     <string name="discovery">Keşif</string>
     <string name="smart_next">Akıllı Next</string>
     <string name="smart_next_note">Sonraki, listedeki istasyon yerine bir öneriye geçer; bildirimde, kulaklıkta ve kumandada da. Önceki listede kalır.</string>
+    <string name="smart_on">Akıllı Next: açık</string>
+    <string name="smart_off">Akıllı Next: kapalı</string>
+    <string name="tv_smart_on">Akıllı: açık</string>
+    <string name="tv_smart_off">Akıllı: kapalı</string>
+    <string name="smart_is_on">Sonraki artık bir öneri çalar. Bunun için dinleme süresi bu cihazda tutulur.</string>
+    <string name="smart_is_off">Sonraki artık listende ilerler.</string>
     <string name="next_priority">Öneri önceliği</string>
     <string name="by_smart">Akıllı</string>
     <string name="by_artist">Sanatçı</string>

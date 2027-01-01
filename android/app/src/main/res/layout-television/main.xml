@@ -161,6 +161,12 @@
                         android:text="@string/tv_discover" />
 
                     <Button
+                        android:id="@+id/smart"
+                        style="@style/Action"
+                        android:drawableTop="@drawable/ic_smart"
+                        android:text="@string/smart_next" />
+
+                    <Button
                         android:id="@+id/history"
                         style="@style/Action"
                         android:drawableTop="@drawable/ic_history"

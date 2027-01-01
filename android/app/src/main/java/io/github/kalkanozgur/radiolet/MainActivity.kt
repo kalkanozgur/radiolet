@@ -130,6 +130,14 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         findViewById<View>(R.id.previous).setOnClickListener { previous() }
         findViewById<View>(R.id.next).setOnClickListener { next() }
         findViewById<View>(R.id.discover).setOnClickListener { discover(false) }
+        findViewById<View>(R.id.smart).setOnClickListener {
+            val on = !Settings.smartNext(this)
+            Settings.setSmartNext(this, on)
+            showNext()
+            // With suggestions on, a station can be refused.
+            show()
+            Toast.makeText(this, if (on) R.string.smart_is_on else R.string.smart_is_off, Toast.LENGTH_LONG).show()
+        }
         findViewById<View>(R.id.history).setOnClickListener {
             startActivity(Intent(this, HistoryActivity::class.java))
         }
@@ -372,14 +380,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         stations = Stations.load(this)
         info = Suggest.info(this)
         learnCountries()
-        val smart = Settings.smartNext(this)
-        findViewById<View>(R.id.next).run {
-            contentDescription = getString(if (smart) R.string.next_pick else R.string.next)
-            if (Build.VERSION.SDK_INT >= 26) tooltipText = contentDescription
-            // Without a tint the icon is white, whatever the theme.
-            if (this is ImageButton) imageTintList = if (smart) ColorStateList.valueOf(getColor(R.color.accent)) else title.textColors
-            if (this is TextView) setText(if (smart) R.string.tv_smart_next else R.string.tv_next)
-        }
+        showNext()
         val token = SessionToken(this, ComponentName(this, RadioService::class.java))
         val future = MediaController.Builder(this, token).setListener(this).buildAsync()
         connection = future
@@ -412,6 +413,26 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
 
     /** The station that is loaded, from the list or only tried out. */
     private fun onAir() = stations.find(::isLoaded) ?: unlisted()
+
+    /** Where Next leads, on its own button and on the one that changes it. */
+    private fun showNext() {
+        val smart = Settings.smartNext(this)
+        // Without a tint the icon is white, whatever the theme.
+        val color = if (smart) ColorStateList.valueOf(getColor(R.color.accent)) else title.textColors
+        findViewById<View>(R.id.next).run {
+            contentDescription = getString(if (smart) R.string.next_pick else R.string.next)
+            if (Build.VERSION.SDK_INT >= 26) tooltipText = contentDescription
+            if (this is ImageButton) imageTintList = color
+            if (this is TextView) setText(if (smart) R.string.tv_smart_next else R.string.tv_next)
+        }
+        findViewById<View>(R.id.smart).run {
+            val name = getString(if (smart) R.string.smart_on else R.string.smart_off)
+            contentDescription = name
+            if (Build.VERSION.SDK_INT >= 26) tooltipText = name
+            if (this is ImageButton) imageTintList = color
+            if (this is TextView) setText(if (smart) R.string.tv_smart_on else R.string.tv_smart_off)
+        }
+    }
 
     /** Has the service play a suggestion, or with [orNext] the next station when there is none. */
     private fun discover(orNext: Boolean) {

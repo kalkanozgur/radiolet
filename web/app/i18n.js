@@ -86,6 +86,8 @@ export const EN = {
   'Günün sürprizi: {}': 'Surprise of the day: {}',
   'İstasyon keşfet': 'Discover a station',
   'Akıllı Next': 'Smart Next',
+  'Sonraki artık bir öneri çalar. Bunun için dinleme süresi bu tarayıcıda tutulur.': 'Next now plays a suggestion. How long you listen is kept in this browser for it.',
+  'Sonraki artık listende ilerler.': 'Next now goes through your list.',
   'Sonraki öneri': 'Next recommendation',
   'Başka öneri yok.': 'No other recommendations.',
   'Öneriler aranıyor…': 'Finding recommendations…',

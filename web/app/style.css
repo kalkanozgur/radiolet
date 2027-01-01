@@ -60,7 +60,7 @@ footer.bar { justify-content: center; min-height: 5.5rem; }
 .icon { width: 3rem; height: 3rem; display: inline-flex; align-items: center; justify-content: center; flex: none; }
 .icon.big { width: 4rem; height: 4rem; margin: 0 1rem; }
 #discover { margin-right: 0.5rem; }
-#next.smart, #discover[aria-busy="true"] { color: var(--accent); }
+#next.smart, #smart[aria-pressed="true"], #discover[aria-busy="true"] { color: var(--accent); }
 #open-history { margin-left: 0.5rem; }
 h1 { margin-left: 0.625rem; }
 #hint { flex: 1; margin-left: 1rem; font-size: 0.75rem; color: var(--muted); }

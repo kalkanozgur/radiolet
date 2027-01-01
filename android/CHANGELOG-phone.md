@@ -6,6 +6,8 @@ Etiket `phone-vX.Y.Z` (ADR-0008, ADR-0009). 0.3.0 ve öncesi: kökteki `CHANGELO
 - Adı bölünmez boşlukla gelen şarkı geçmişte ikinci kez görünmüyor.
 - Öneriler çeşitlendi: her yedi öneride sana göre dört istasyon, sevdiğine yakın bir türden, başka bir ülkeden ve günün sürprizi olarak birer istasyon. Nedeni satırda yazar. Aynı yayın grubundan iki istasyon gelmez, liste her gün değişir.
 - Keşfet artık 7 yerine 21 istasyonu dolaşır.
+- Akıllı Next ana ekrandaki şimşek düğmesiyle açılıp kapanır; açıkken düğme renklidir. Açınca dinleme kaydı da açılır.
+- Ayarlar > Genel > Tampon: 0,5, 1, 3, 5 veya 8 sn. Ses bu kadar birikince başlar; eskiden hep 1 saniyeydi, artık Windows'taki gibi 3 saniye. Yayın takılıyorsa artır.
 
 ## [0.3.1] - 2026-12-27
 - "Sevdiğin tarzlar". Arama sayfasının Önerilen sekmesinde 24 tarzdan en çok altısı seçilir (caz, türkü, arabesk, metal…); seçilen her tarzdan en az bir istasyon önerilir (uygun istasyon varsa), Keşfet de onlara göre çalar; dinleme kaydını açmak gerekmez. Önce 6 tarz vardı ve yalnız ayarlardaydı.

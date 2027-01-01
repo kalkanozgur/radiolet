@@ -1,0 +1,8 @@
+station,transport,setting_s,ready_at_start_s,wait_after_first_sound_s
+ROCK FM,mp3,1,4.7,0.0
+ROCK FM,mp3,3,4.8,0.0
+ROCK FM,mp3,8,8.0,3.7
+Radyo Eksen,hls,1,2.3,
+Radyo Eksen,hls,3,4.8,
+Radyo Eksen,hls,8,9.0,
+Radio Paradise Rock,mp3,3,8.4,0.0

@@ -286,6 +286,12 @@ impl Settings {
     }
 
     /// Styles picked by hand need nothing of what was heard.
+    fn flip_smart_next(&mut self) {
+        self.smart_next = !self.smart_next;
+        // It has little to go by without the listening history.
+        self.suggest |= self.smart_next;
+    }
+
     pub fn suggests(&self) -> bool {
         self.suggest || self.taste().by_hand()
     }
@@ -897,9 +903,7 @@ fn activate(hwnd: HWND) {
         }
         13 => s.details = !s.details,
         14 => {
-            s.smart_next = !s.smart_next;
-            // It has little to go by without the listening history.
-            s.suggest |= s.smart_next;
+            s.flip_smart_next();
         }
         15 => match choose(hwnd, row, &PRIORITIES.map(t), s.priority) {
             Some(picked) => {
@@ -935,6 +939,14 @@ fn store(s: Settings) {
     app(|a| a.settings = s);
     // Losing a setting is harmless, so a failed write is ignored.
     let _ = fs::write(path(), s.text());
+}
+
+/// The button on the panel; whether Next goes to suggestions now.
+pub fn flip_smart_next() -> bool {
+    let mut s = app(|a| a.settings);
+    s.flip_smart_next();
+    store(s);
+    s.smart_next
 }
 
 /// Asked for on the search page.

@@ -20,7 +20,7 @@ Android telefon (Android 6 ve üstü): [radiolet.apk](https://kalkanozgur.github
 
 Telefonda çalan şarkı, çalma düğmelerinin üstünde durur: adına dokununca ayarlarda seçili serviste (başta Spotify) açılır, basılı tutunca adı veya bağlantısı kopyalanır; kalp favorilere ekler, basılı tutunca şarkıyı kapağıyla paylaşır. Ayarlarda koyu (AMOLED için siyah), açık veya sisteme uyan tema ve Türkçe, İngilizce veya cihazın dili seçilir.
 
-Pusula düğmesi zevkine uyan bir istasyon çalar; ayarlardaki "Akıllı Next" açılırsa Sonraki düğmesi, kulaklık ve kumanda da böyle önerilerde ilerler ([nasıl](docs/discovery.md)). Aramada Enter, tür veya sanatçıya göre de istasyon bulur.
+Pusula düğmesi zevkine uyan bir istasyon çalar; "Akıllı Next" açıksa (şimşek düğmesi, TV'de ↑ menüsü) Sonraki düğmesi, kulaklık ve kumanda da böyle önerilerde ilerler ([nasıl](docs/discovery.md)). Aramada Enter, tür veya sanatçıya göre de istasyon bulur.
 
 Dev build: [`dev` ön sürümü](https://github.com/kalkanozgur/radiolet/releases/tag/dev) Windows'u veya Android'i değiştiren her merge'den sonra `main`den yeniden derlenir; uygulamalar onu güncelleme olarak önermez. Her PR'ın kendi derlemesi vardır: `ci` çalışmasının Artifacts bölümünde `radiolet-pr<no>-<geliştirici>` (APK'sı debug imzalıdır, önce yayındaki uygulamayı kaldır).
 
@@ -37,7 +37,7 @@ Kaldırmak için "Windows ile başlat" ayarını kapat, çık, exe'yi ve `%APPDA
 - İstasyonlar `%APPDATA%\radiolet\stations.txt` dosyasında, her satırda bir `İsim | adres`. Kalem düğmesiyle düzenlenir, sıralanır, silinir. Arama sayfasındaki "Adresle ekle" elle istasyon ekler.
 - Her istasyon kendi ses düzeyini hatırlar. Kaydırıcının yanındaki hoparlör sesi kapatır.
 - İstersen "Sana göre" sekmesinde (veya ayarlarda) 24 tarzdan en çok altısını seç: öneriler onlardan gelir, dinleme kaydı gerekmez. Listende olmayan bir istasyon çalarken "Beğendim, ekle" onu listeye alır, "Beğenmedim, geç" başka öneriye geçer ve onu bir daha önermez (`%APPDATA%\radiolet\unwanted.txt`; ayarlardan geri alınır).
-- Pusula düğmesi zevkine uyan bir istasyon çalar. Ayarlardaki "Akıllı Next" açılırsa Sonraki düğmesi, kulaklık ve buna ayarlanmış tepsi tıklaması da böyle önerilerde ilerler ([nasıl](docs/discovery.md)). Aramada Enter, tür veya sanatçıya göre de istasyon bulur.
+- Pusula düğmesi zevkine uyan bir istasyon çalar. "Akıllı Next" açıksa (şimşek düğmesi) Sonraki düğmesi, kulaklık ve buna ayarlanmış tepsi tıklaması da böyle önerilerde ilerler ([nasıl](docs/discovery.md)). Aramada Enter, tür veya sanatçıya göre de istasyon bulur.
 - Çalan şarkı, kapağıyla birlikte çalma düğmelerinin üstünde durur: tıklayınca ayarlardaki serviste ("Şarkı arama servisi"; kapatılabilir) aranır, kalp favorilere ekler. Spotify, Apple Music veya Qobuz seçiliyse önce Deezer'ın açık kataloğuna şarkıyı sorar, yoksa YouTube'u açar.
 - ⋮ düğmesi ayarları açar; üstte hakkında (ⓘ) ve çıkış bulunur. Ayarlar: Windows ile başlat, açılınca çal, simge tıklamaları, şarkı bildirimi, tampon, şarkı arama düğmesi, 
  Anahtarlar tıklayınca açılıp kapanır, diğer satırlar seçenek listesi açar. Ayarlar `%APPDATA%\radiolet\settings.txt` dosyasında durur.

@@ -30,6 +30,9 @@ class SettingsActivity : Page() {
         val languages = listOf(getString(R.string.language_auto), "Türkçe", "English")
         choice(R.string.language, languages, { Look.language(this) }) { Look.setLanguage(this, it) }
         switch(R.string.play_on_open, Settings.PLAY_ON_OPEN)
+        val seconds = Settings.BUFFERS.map { getString(R.string.seconds, if (it < 1000) "%.1f".format(it / 1000f) else "${it / 1000}") }
+        choice(R.string.buffer, seconds, { Settings.buffer(this) }) { Settings.setNumber(this, Settings.BUFFER, it) }
+        note(R.string.buffer_note)
         switch(R.string.new_versions, Settings.UPDATES)
 
         // A television has nothing to pick files with.

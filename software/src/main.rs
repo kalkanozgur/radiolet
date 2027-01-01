@@ -92,6 +92,7 @@ const CMD_LIKE: usize = 22;
 const CMD_DISCOVER: usize = 23;
 const CMD_KEEP: usize = 24;
 const CMD_NEVER: usize = 25;
+const CMD_SMART: usize = 26;
 const CMD_VOLUME: usize = 100; // + 0..=100
 const CMD_STATION: usize = 1000; // + index
 
@@ -654,6 +655,11 @@ fn command(cmd: usize) {
                 refresh();
                 discover::start(false);
             }
+        }
+        CMD_SMART => {
+            let on = settings::flip_smart_next();
+            refresh();
+            discover::tell(if on { lang::SMART_ON } else { lang::SMART_OFF });
         }
         settings::CMD_MUTE => {
             app(|a| a.mute(!a.muted));

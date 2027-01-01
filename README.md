@@ -20,7 +20,7 @@ Android phone (Android 6 or later): download [radiolet.apk](https://kalkanozgur.
 
 On the phone the song on air sits above the play buttons: tap its name to open it on the service chosen in the settings (Spotify at first), hold it to copy the name or the link, tap the heart to keep it in the favorites, hold the heart to share the song with its cover. The settings offer a dark (black, for AMOLED), light or system theme, and Turkish, English or the device's language.
 
-The compass button plays a station that fits your taste, and with "Smart Next" in the settings the next button, headset and remote go on through such suggestions ([how, in Turkish](docs/discovery.md)). In the search, Enter also finds stations by genre or artist.
+The compass button plays a station that fits your taste, and with "Smart Next" on (the bolt button, or the ↑ menu on a TV) the next button, headset and remote go on through such suggestions ([how, in Turkish](docs/discovery.md)). In the search, Enter also finds stations by genre or artist.
 
 Dev builds: the [`dev` pre-release](https://github.com/kalkanozgur/radiolet/releases/tag/dev) is rebuilt from `main` after every merge that changes Windows or Android; the apps never offer it as an update. Each pull request gets its own build, `radiolet-pr<number>-<author>`, under Artifacts on its `ci` run (its APK is debug-signed, so uninstall the released app first).
 
@@ -37,7 +37,7 @@ The interface is in Turkish. To remove it, turn off "Windows ile başlat", quit,
 - Stations live in `%APPDATA%\radiolet\stations.txt`, one `Name | URL` per line. The pencil button edits, reorders and deletes them; "Add by address" on the search page adds one by hand.
 - Every station keeps its own volume. The speaker beside the slider mutes.
 - Or pick up to six of 24 styles under "Sana göre" (or in the settings): the suggestions then follow them and no listening record is needed. While a station plays that is not in your list, "Beğendim, ekle" adds it and "Beğenmedim, geç" goes on and never suggests it again (`%APPDATA%\radiolet\unwanted.txt`; the settings take it back).
-- The compass button plays a station that fits your taste. With "Smart Next" in the settings the next button, the headset and a tray click set to it go on through such suggestions ([how, in Turkish](docs/discovery.md)). In the search, Enter also finds stations by genre or artist.
+- The compass button plays a station that fits your taste. With "Smart Next" on (the bolt button) the next button, the headset and a tray click set to it go on through such suggestions ([how, in Turkish](docs/discovery.md)). In the search, Enter also finds stations by genre or artist.
 - The song on air sits above the play buttons with its cover: a click on it looks it up on the service chosen in the settings ("Search songs on", which can also be off), the heart keeps it in the favorites. With Spotify, Apple Music or Qobuz it first asks Deezer's open catalogue whether the song exists, and opens YouTube if not.
 - The ⋮ button opens the settings, with about (ⓘ) and quit at the top: start with Windows, play on open, tray clicks, song pop-up, buffer, song search button, 
  Switches flip on a click; the other rows open a list of choices. They are saved in `%APPDATA%\radiolet\settings.txt`.

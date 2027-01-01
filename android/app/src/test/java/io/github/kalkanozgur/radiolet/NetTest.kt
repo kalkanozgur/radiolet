@@ -1,11 +1,20 @@
 package io.github.kalkanozgur.radiolet
 
+import androidx.media3.common.C
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The cases of software/src/net.rs and web/app/net.test.mjs. */
 class NetTest {
+    @Test
+    fun aStationBeginsOnceEnoughIsReady() {
+        assertFalse(isEnough(2_999_000, 3000, C.TIME_UNSET))
+        assertTrue(isEnough(3_000_000, 3000, C.TIME_UNSET))
+        // Eight seconds are never ready ten seconds behind live.
+        assertTrue(isEnough(5_000_000, 8000, 10_000_000))
+    }
+
     @Test
     fun privateAddressesStayHere() {
         val asked = listOf(

@@ -64,6 +64,14 @@ fn note(text: Option<Text>) {
     crate::refresh();
 }
 
+/// Says something on the card for a moment, unless a suggestion is being looked for.
+pub fn tell(text: Text) {
+    if STATE.with_borrow(|s| s.asked.is_none()) {
+        timer(TOLD_MS);
+        note(Some(text));
+    }
+}
+
 /// The addresses not to put first again.
 pub fn heard() -> Vec<String> {
     if !app(|a| a.settings.reduce_repeats) {
@@ -177,6 +185,5 @@ fn finish(picks: Option<Picks>) {
     if asked.or_next && !app(|a| a.stations.is_empty()) {
         return crate::step(settings::CMD_NEXT);
     }
-    timer(TOLD_MS);
-    note(Some(failure));
+    tell(failure);
 }

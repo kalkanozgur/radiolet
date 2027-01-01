@@ -156,6 +156,7 @@ try {
   $got = Answers; Check 'a station outside the list can be kept or refused' ($got -eq 'True True') $got
   $refused = Current; $got = Discovered 25; Check 'refusing goes on and is remembered' ($got -and (Select-String -Path "$Out\appdata\radiolet\unwanted.txt" -SimpleMatch $refused -Quiet)) "$refused, then $got"
   $kept = Current; Command $main 24; Start-Sleep -Milliseconds 500; $got = Answers; Check 'keeping writes it into the list' ($got -eq 'False False' -and (Select-String -Path $list -SimpleMatch $kept -Quiet)) "$kept, buttons $got"
+  Command $main 26; Start-Sleep -Milliseconds 500; $off = (Get-Content $settings) -match '^smart_next='; Command $main 26; Start-Sleep -Milliseconds 500; $on = (Get-Content $settings) -match '^smart_next='; Check 'the panel switches Smart Next off and on' ("$off $on" -eq 'smart_next=0 smart_next=1') "$off $on"
   Command $main 15; Start-Sleep -Milliseconds 500; Row 11; $got = (Get-Content $settings) -match '^(smart_next|suggestions)='; Check 'without the history Smart Next is off' ("$got" -eq 'suggestions=0 smart_next=0') "$got"
   $got = [int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value); Check 'the settings show the refused ones' ($got -eq 20) "$got rows"
   [void][U]::SendMessage($rows, 0x186, [IntPtr]19, [NullString]::Value); Start-Sleep -Milliseconds 300; Screenshot $options settings-refused

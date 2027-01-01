@@ -58,6 +58,12 @@ object Settings {
     /** Next goes on to a suggestion instead of the next station of the list. */
     const val SMART_NEXT = "smart_next"
 
+    /** How much sound is ready before a station begins or goes on after a break, a place in [BUFFERS]. */
+    const val BUFFER = "buffer"
+
+    /** In ms, as on Windows. */
+    val BUFFERS = listOf(500, 1000, 3000, 5000, 8000)
+
     /** What suggestions are chosen by, one of the numbers in [Taste]. */
     const val PRIORITY = "next_priority"
 
@@ -81,7 +87,15 @@ object Settings {
         },
     )
 
+    fun buffer(context: Context) = state(context).getInt(BUFFER, 2).coerceIn(BUFFERS.indices)
+
     fun smartNext(context: Context) = on(context, SMART_NEXT) && on(context, LISTENING)
+
+    /** It has little to go by without the listening history. */
+    fun setSmartNext(context: Context, on: Boolean) {
+        if (on) set(context, LISTENING, true)
+        set(context, SMART_NEXT, on)
+    }
 
     fun set(context: Context, key: String, value: Boolean) = state(context).edit().putBoolean(key, value).apply()
 

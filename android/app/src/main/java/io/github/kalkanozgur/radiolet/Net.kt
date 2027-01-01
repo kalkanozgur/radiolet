@@ -1,6 +1,7 @@
 package io.github.kalkanozgur.radiolet
 
 import android.os.SystemClock
+import androidx.media3.common.C
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -78,6 +79,12 @@ fun popularStations(country: String): List<Found> = found(SEARCH + "40" + inCoun
 fun taggedStations(tag: String, country: String?): List<Found> {
     val where = if (country == null) "&language=english" else inCountry(country)
     return found(SEARCH + "40&tagExact=true&tag=" + encode(tag) + where)
+}
+
+/** A stream with a known distance from live has to keep half of it, or it would never begin. */
+fun isEnough(readyUs: Long, wantedMs: Int, liveOffsetUs: Long): Boolean {
+    val wanted = wantedMs * 1000L
+    return readyUs >= if (liveOffsetUs == C.TIME_UNSET) wanted else minOf(wanted, liveOffsetUs / 2)
 }
 
 private val AT_HOME =

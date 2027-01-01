@@ -92,6 +92,9 @@
     <string name="source">Source code</string>
     <string name="station_data">Station data</string>
     <string name="play_on_open">Play on start</string>
+    <string name="buffer">Buffer</string>
+    <string name="seconds">%s s</string>
+    <string name="buffer_note">The sound begins once this much is ready. Take more when a station breaks up.</string>
     <string name="found_hint">Stations: %1$d · OK: listen, hold: add</string>
     <string name="found">Stations: %1$d · tap: listen, +: add</string>
     <string name="most_played">Most played</string>
@@ -135,6 +138,12 @@
     <string name="discovery">Discovery</string>
     <string name="smart_next">Smart Next</string>
     <string name="smart_next_note">Next goes on to a suggestion instead of the next station of the list, on the notification, headset and remote too. Previous stays in the list.</string>
+    <string name="smart_on">Smart Next: on</string>
+    <string name="smart_off">Smart Next: off</string>
+    <string name="tv_smart_on">Smart: on</string>
+    <string name="tv_smart_off">Smart: off</string>
+    <string name="smart_is_on">Next now plays a suggestion. How long you listen is kept on this device for it.</string>
+    <string name="smart_is_off">Next now goes through your list.</string>
     <string name="next_priority">Suggestions by</string>
     <string name="by_smart">Smart</string>
     <string name="by_artist">Artist</string>

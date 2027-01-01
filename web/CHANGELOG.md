@@ -4,6 +4,7 @@ Adres: https://kalkanozgur.github.io/radiolet/. `main`e giren kendiliğinden yay
 ## [0.3.2] - {{yayın tarihi}}
 - Öneriler çeşitlendi: her yedi öneride sana göre dört istasyon, sevdiğine yakın bir türden, başka bir ülkeden ve günün sürprizi olarak birer istasyon. Nedeni satırda yazar. Aynı yayın grubundan iki istasyon gelmez, liste her gün değişir.
 - Keşfet artık 7 yerine 21 istasyonu dolaşır.
+- Akıllı Next ana ekrandaki şimşek düğmesiyle açılıp kapanır; açıkken düğme renklidir. Açınca dinleme kaydı da açılır.
 - Ayarlar > Keşif: "Dinlediğin sanatçıların türü" açılınca öneriler geçmişindeki sanatçılara da bakar.
 - Tarayıcısı İngilizce olan, Türkiye'deki kişiye artık Türkiye'nin istasyonları da önerilir.
 

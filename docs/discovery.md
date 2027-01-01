@@ -4,7 +4,7 @@ Kurallar üç platformda aynı (`web/app/suggest.js`, `net.js` ↔ `Taste.kt`, `
 
 - "Sevdiğin tarzlar": listede 24 tarz vardır, en çok altısı seçilir (`Taste.STYLES`, `taste.rs` ve `suggest.js`; Android ve Windows sıra numarası sakladığı için yenisi sona eklenir, sıra `suggest.test.mjs` ile karşılaştırılır). Seçilen her tarz en iyi istasyonuyla listeye girer, kalan yerler puanla dolar; bölümler ve ülke sınırı burada uygulanmaz (`best`, `chosen`). Seçim "Tercihlerim" önceliğini açar ve dinleme kaydı kapalıyken de öneri verir; hepsi kaldırılınca Akıllı'ya döner.
 - "Beğenmedim, geç": listede olmayan istasyon çalarken çıkar. İstasyon adresi ve adıyla saklanır (Windows'ta `unwanted.txt`), öneri havuzundan listedeki istasyonlar gibi elenir. Ayarlar > Keşif > Önerilmeyenler geri alır.
-- Akıllı Next uygulama penceresine bağlı değildir: Android'de bildirim, kulaklık ve kumanda, Windows'ta kulaklık ve tepsi tıklaması da önerilerde ilerler. Ayarlar > Keşif altındadır.
+- Akıllı Next uygulama penceresine bağlı değildir: Android'de bildirim, kulaklık ve kumanda, Windows'ta kulaklık ve tepsi tıklaması da önerilerde ilerler. Ana ekrandaki şimşek düğmesi (TV'de `↑` menüsü) ve Ayarlar > Keşif açıp kapatır.
 - "Sanatçı türleri (MusicBrainz)" (Windows'ta "Şarkıcıyı MusicBrainz'e sor") açıksa istasyon profiline önce o türler karışır (%60), sonra aşağıdaki kurallar uygulanır.
 - Şarkı türü üç platformda da MusicBrainz'den gelir (sanatçıya en çok verilen tür, ADR-0011); "Rap/Hip Hop" gibi adlar dizinin yazımına çevrilir.
 
@@ -32,7 +32,7 @@ Yedi satırın dördü "Sana göre", birer satır diğer bölümlerden. Satırda
 1. Önerileri açıp aramayı boş bırak. İlk öneriler kayıtlı istasyon etiketlerinden gelir.
 2. İstasyon aramasına bir tür veya sanatçı yazıp Enter’a bas. Örneğin Porcupine Tree → rock ifadesi tür benzerliğini gösterir. O anda çalan sanatçıyı doğrulamaz.
 3. Şarkı geçmişi ve şarkı bilgileri açıkken tür bilgisi görünen bir parçayı favorilere al. Önerilenler sayfasını tekrar aç. Aynı sanatçının iki farklı şarkısı da favori gerekmeden profile katılır.
-4. Pusula listedeki istasyonları değiştirmeden bir öneri çalar. Ayarlardan Akıllı Next açılırsa Sonraki, medya tuşu ve ChannelUp aynı sırayı izler. Öneri çıkmazsa Sonraki listedeki sırayla sürer. Önceki kayıtlı listede kalır.
+4. Pusula listedeki istasyonları değiştirmeden bir öneri çalar. Akıllı Next açılırsa Sonraki, medya tuşu ve ChannelUp aynı sırayı izler. Öneri çıkmazsa Sonraki listedeki sırayla sürer. Önceki kayıtlı listede kalır.
 
 ## Beklemeden karşılaştırma
 

@@ -19,7 +19,7 @@ Windows tepsisinden, Android telefondan ve televizyondan radyo dinlemek; çok az
 | F6 | Çalan şarkı adı (ICY gönderen istasyonlarda) | Var |
 | F7 | Bağlanırken simgenin turuncu dalgaları dışa yayılır; bağlantı yokken kırmızı ve çarpılıdır | Var |
 | F8 | Android sürümü (aşağıda) ve iOS sürümü | Android telefonda ve TV'de çalışıyor; iOS TBD |
-| F9 | Kesintisiz çalma için ayarlanabilir tampon (0,5–8 sn) | Var (MP3 ve AAC; HLS'te Windows'un tamponu) |
+| F9 | Kesintisiz çalma için ayarlanabilir tampon (0,5–8 sn) | Var (Windows'ta MP3 ve AAC, HLS'te Windows'un tamponu; Android'de hepsi) |
 | F10 | Her istasyonun kendi ses düzeyi | Var |
 | F11 | Ayarlar ve hakkında sayfası | Var |
 | F12 | Şarkı değişince bildirim, şarkıyı müzik servisinde arama | Var |
@@ -42,7 +42,7 @@ Kapsam dışı: cihaza yansıtma, Last.fm, yerel müzik, beyaz gürültü, mini 
 | A9 | Yanıt vermeyen yayını söyleme; 30 dk ses gelmezse durma | Var (30 dk durma cihazda denenmedi) |
 | A10 | Şarkıyı serviste arama, geçmiş ve favoriler (bildirimde +), kapak ve logo, öneri ve popüler | Yazıldı; cihazda denenmedi |
 
-Android'de yok: istasyon başına ses, tampon ayarı, uygulama içi güncelleme, sanatçı türü sorgusu (MusicBrainz).
+Android'de yok: istasyon başına ses, uygulama içi güncelleme, sanatçı türü sorgusu (MusicBrainz).
 
 ## Çevre
 Android 6.0 (API 23) ve üstü hedeflenir; Android 12 telefonda (Galaxy M21) ve Android 14 TV'de (Vestel, Xiaomi çubuk) denendi; Android 9 TV yalnız CI'daki emülatörde. Android 7.0 ve öncesinde istasyon arama ve Let's Encrypt sertifikalı https yayınların çalışmaması beklenir: ISRG Root X1 kökü o sürümlerde yok.

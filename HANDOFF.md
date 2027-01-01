@@ -1,11 +1,11 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2027-01-01 17:30 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2027-01-01 17:55 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
 Her platformun sürümü ayrı (ADR-0008). **Telefon 0.3.1 yayında** (`phone-v0.3.1`). **Web 0.3.1** `main`den yayımlanır: https://kalkanozgur.github.io/radiolet/. **Windows 0.3.1 yayında** (`v0.3.1`, "latest"; yanında telefon 0.3.1'in APK'sı, ADR-0013). **TV** 0.3.0 yayında, TV'lerde imzalı deneme sürümü var (salon f10798a, mutfak b003d77; ikisi de MiTV-AYFR0). Üç platform aynı görünümde (`docs/parity.md`).
 
 ## Son yapılanlar
-- **0.3.2** (`docs/plan-0.3.2.md`; dal `feat/0.3.2-plan`, yerel, push edilmedi): ses ve TV denemeleri, Aşama 1 bitti (Android yorumları korur, `docs/data-format.md`, `testdata/`, ADR-0014…0017), Aşama 2 bitti (öneri çeşitliliği; `docs/discovery.md`, canlı denenmedi). Sırada Aşama 3
+- **0.3.2** (`docs/plan-0.3.2.md`; dal `feat/0.3.2-plan`, yerel, push edilmedi): ses ve TV denemeleri, Aşama 1 bitti (Android yorumları korur, `docs/data-format.md`, `testdata/`, ADR-0014…0017), Aşama 2 bitti (öneri çeşitliliği; `docs/discovery.md`, canlı denenmedi), Android'de tampon ayarı ve ana ekranda Akıllı Next düğmesi eklendi (gerçek cihazda denenmedi, Windows e2e koşulmadı). Sırada Aşama 3; TV arayüzü 0.3.2'den sonra
 - Keşfet, Akıllı Next, dört öncelik ve Enter ile tür/sanatçı araması Android (`Taste.kt`, `Explore.kt`) ve Windows'ta (`taste.rs`, `explore.rs`, `discover.rs`). TV'de denenmedi. Spotify listesi: Android telefon ve Windows favorileri web uygulamasına aktarır (`docs/spotify.md`)
 - Paylaşım üç platformda (ADR-0007): Android "Paylaş" ve bağlantıyı uygulamada açma, Windows'ta sağ tıkla kopyalama. Kapaklı resim de üçünde (ADR-0010; `ShareCard.kt`, `card.js`, `card.rs`), sohbet uygulamasında denenmedi. Bağlantı önce uygulamayı açar (ADR-0012: Windows'ta `radiolet:`, `link.rs`); tarayıcıdan exe'ye geçiş gerçek kurulumla denenmedi. `assetlinks.json` `kalkanozgur.github.io` deposunda; gerçek telefonda ve TV'de denenmedi (0.3.0 ile denenebilir). Yeni tasarım fikri "Frekans bırak" uygulanmadı: `research/notes/2026-12-27_share-design.md`
 - TV ana ekranında RadioLet satırı, sessize alma (TV: OK'e uzun bas, Windows: paneldeki hoparlör), Hakkında'da "Hata bildir veya öner" (Google formu kullanıcının hesabında; adres ve soru numaraları `web/app/feedback.js`)
@@ -18,6 +18,7 @@ Her platformun sürümü ayrı (ADR-0008). **Telefon 0.3.1 yayında** (`phone-v0
 - iOS gerçek iPhone'da hiç denenmedi; simülatör turu (`ios/RadioletUITests`) kilit ekranı düğmelerini, telefon görüşmesini ve kulaklığı deneyemez. `ios` iş akışı yalnız `ios/` değişince, Intel Mac'te çalışır; bir koşu ~35 dk. GitHub 15 dk boş Mac bulamazsa işi düşürür: `gh run rerun <no> --failed`
 
 ## Açık sorular
+- Radyonun çaldığı şarkıların listesi: kaynağa doğrudan mı sorulsun, kendi toplayıcımız mı olsun (`research/notes/2027-01-01_station-song-lists.md`; öneri: doğrudan)
 - Spotify listesi aktarımı: politika Spotify'ı başka servisin yayınıyla birleştirmeyi yasaklıyor; özellik buna takılabilir, yaygınlaşmadan karar verilecek
 - iOS kurulumu: karar Sideloadly (ücretsiz, arkadaşın kendi Apple kimliği, 7 günde bir yenileme); ilk eşleştirme kabloyla, sonrası aynı Wi-Fi. TestFlight (99 USD/yıl) seçilmedi. Arkadaş aynı Wi-Fi'da değilse uygulama 7 gün sonra açılmaz; Sideloadly Apple parolası ister (ayrı Apple kimliği önerildi)
 
@@ -55,6 +56,5 @@ Her platformun sürümü ayrı (ADR-0008). **Telefon 0.3.1 yayında** (`phone-v0
 - `MediaPlayer` yalnız kendi iş parçacığında çağrılır (`App::player`): arayüzde çağrılırsa araya mesaj girer ve uygulama çöker
 - Android'de `selector` içinde `?android:attr/...` çizimi kullanma: açılışta çöker. Yayın adresi `.pls`/`.m3u` listesi olamaz (`.m3u8` çalışır)
 
----
 ## Geri dönüş (Claude Code'a döndüğünde)
 > HANDOFF.md'yi oku. Aşağıdaki çıktı <Gemini/OpenCode>'den geldi. Uygulamadan önce mevcut kodla çelişkileri kontrol et, sonra uygula, devlog'a ekle, HANDOFF.md'yi güncelle.
