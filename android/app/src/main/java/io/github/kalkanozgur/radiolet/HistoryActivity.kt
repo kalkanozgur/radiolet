@@ -148,7 +148,8 @@ class HistoryActivity : Screen() {
         findViewById<View>(R.id.spotify).visibility = if (spotify) View.VISIBLE else View.GONE
         findViewById<View>(R.id.clear).visibility =
             if (spotify) View.GONE else if (tab != R.id.all) View.INVISIBLE else View.VISIBLE
-        findViewById<TextView>(R.id.empty).setText(
+        // An empty list of the station is one still asked for.
+        findViewById<TextView>(R.id.empty).text = if (onAir && played != null) "" else getString(
             when {
                 favorites -> R.string.no_favorites
                 !onAir && !Settings.on(this, Settings.SONG_HISTORY) -> R.string.history_off

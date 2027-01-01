@@ -757,7 +757,8 @@ function renderSongs() {
   // It needs typing and a second window.
   $('spotify-export').hidden = !favorites || !kept.length || tv;
   $('no-songs').hidden = shown.length > 0;
-  $('no-songs').textContent = favorites ? t('Henüz favori yok.') : settings.keep || onAir ? t('Henüz şarkı yok.') : t('Şarkı geçmişi kapalı.');
+  // An empty list of the station is one still asked for.
+  $('no-songs').textContent = onAir && played.songs ? '' : favorites ? t('Henüz favori yok.') : settings.keep || onAir ? t('Henüz şarkı yok.') : t('Şarkı geçmişi kapalı.');
   $('songs').replaceChildren(
     ...shown.map((h) => {
       const detail = [h.station, h.facts, h.when.slice(5)].filter(Boolean).join(' · ');
