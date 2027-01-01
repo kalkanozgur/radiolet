@@ -1,5 +1,5 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2027-01-01 22:20 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2027-01-01 22:35 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
 Her platformun sürümü ayrı (ADR-0008). **Telefon 0.3.1 yayında** (`phone-v0.3.1`). **Web 0.3.1** `main`den yayımlanır: https://kalkanozgur.github.io/radiolet/. **Windows 0.3.1 yayında** (`v0.3.1`, "latest"; yanında telefon 0.3.1'in APK'sı, ADR-0013). **TV** 0.3.0 yayında, TV'lerde imzalı deneme sürümü var (salon f10798a, mutfak b003d77; ikisi de MiTV-AYFR0). Üç platform aynı görünümde (`docs/parity.md`).
@@ -12,7 +12,7 @@ Her platformun sürümü ayrı (ADR-0008). **Telefon 0.3.1 yayında** (`phone-v0
 
 ## Açık sorun / blokaj
 - **APK imza anahtarının yerel klasörü (`~\radiolet-signing`) yok** (2027-01-01); GitHub gizlileri duruyor. `android/make-signing-key.ps1` çalıştırılmamalı: yeni anahtar üretip gizliyi ezer. Kullanıcı yedek arayacak
-- **0.3.2'nin girişi:** Google Cloud projesi `radiolet` test modunda (oturum 7 günde biter, yalnız test kullanıcısı girer). Yayından önce: gizlilik politikası sayfası, "In production", dört GitHub gizlisi (`RADIOLET_GOOGLE_ID/SECRET`, `RADIOLET_TV_GOOGLE_ID/SECRET`; yoksa giriş seçeneği gizli kalır). İstemci dosyaları `research/experiments/2027-01-01_drive-two-clients/*.local.json` (git dışı)
+- **0.3.2'nin girişi:** Google Cloud projesi `radiolet` test modunda (oturum 7 günde biter, yalnız test kullanıcısı girer). Gizlilik politikası yazıldı (`web/app/privacy.html`; `main`e girince yayında, iOS'ta bağlantısı yok). Yayından önce: Search Console'da alan adı doğrulaması, "In production", dört GitHub gizlisi (`RADIOLET_GOOGLE_ID/SECRET`, `RADIOLET_TV_GOOGLE_ID/SECRET`; yoksa giriş seçeneği gizli kalır). İstemci dosyaları `research/experiments/2027-01-01_drive-two-clients/*.local.json` (git dışı)
 - TV'de kablosuz hata ayıklama kendiliğinden kapanıyor (sebep bilinmiyor); bağlanınca kullanıcının onayıyla `adb tcpip 5555`, TV yeniden başlayana kadar açık kalır
 - Windows `e2e.ps1` son koşu: arka arkaya iki kez 87/87 (2026-12-28 00:45; bellek düzeltmesinden önceki derleme, sonrakiyle koşulmadı). Gece veya yanında biri varken test kopyasının sesi kısılmalı: sınama sesi %100'e çıkar. Bellek her kapakta ~0,5 MB artıyordu, düzeltildi (`research/measurements/2026-12-28_windows-cover-memory.md`). Düzeltilmiş sürümün uzun ölçümü (`long.local.csv`, xenodochial-edison çalışma kopyasında): en çok 12,8 MB özel bellek, çökme yok, ama radyo 12:26–14:37 (2 sa 11 dk) çaldıktan sonra durmuş; 17:26–21:28 kayıt yok. Etiket kullanıcının kararıyla bu ölçüm ve e2e'siz kondu. Duruş bir "durdur" komutuydu, en olası kaynak medya tuşu (aynı ölçüm notu)
 - iOS gerçek iPhone'da hiç denenmedi; simülatör turu (`ios/RadioletUITests`) kilit ekranı düğmelerini, telefon görüşmesini ve kulaklığı deneyemez. `ios` iş akışı yalnız `ios/` değişince, Intel Mac'te çalışır; bir koşu ~35 dk. GitHub 15 dk boş Mac bulamazsa işi düşürür: `gh run rerun <no> --failed`
@@ -22,7 +22,7 @@ Her platformun sürümü ayrı (ADR-0008). **Telefon 0.3.1 yayında** (`phone-v0
 - iOS kurulumu: karar Sideloadly (ücretsiz, arkadaşın kendi Apple kimliği, 7 günde bir yenileme); ilk eşleştirme kabloyla, sonrası aynı Wi-Fi. TestFlight (99 USD/yıl) seçilmedi. Arkadaş aynı Wi-Fi'da değilse uygulama 7 gün sonra açılmaz; Sideloadly Apple parolası ister (ayrı Apple kimliği önerildi)
 
 ## Yapılacaklar
-- Onaylı, başlanmadı: mobil veri uyarısı (Wi-Fi kapalıyken yarım saat dinleyince bir kez), hesapsız geri bildirim (önce ADR; Cloudflare Worker), Play Store (`docs/plan-clients.md` §8; 0.3.1'ler çıkınca). Yeni diller ayrıca. Telefonda denenmedi: Bluetooth kulaklık, şarkı kopyalama, TalkBack, 30 dk sonra durma
+- Onaylı, başlanmadı: mobil veri uyarısı (Wi-Fi kapalıyken yarım saat dinleyince bir kez), hesapsız geri bildirim (önce ADR; Cloudflare Worker), Play Store (`docs/plan-clients.md` §8; 0.3.1'ler çıkınca; Play sürümünden `REQUEST_INSTALL_PACKAGES` ve kendini güncelleme çıkmalı). Yeni diller ayrıca. Telefonda denenmedi: Bluetooth kulaklık, şarkı kopyalama, TalkBack, 30 dk sonra durma
 - Web: gerçek TV, telefon ve Chrome'da dene: kumanda tuşları, arka plan kartı, medya tuşu, bildirim düğmeleri, kurulum, paylaşım paneli. Spotify eşleştirmesinde birden çok sanatçı ve remaster desteğini değerlendir
 - iOS: web bağlantısı iPhone'da uygulamayı kendiliğinden açamaz (ücretli Apple üyeliği ister); web sayfasına `radiolet:` ile açan bir düğme konabilir. IPA yalnız artifact; yayın onayla ve "latest" yapılmadan
 - Android: M21'de imzalı sürüm; kullanıcının 3 istasyonu yeniden eklenecek (yedek: `~\radiolet-signing\phone-backup-2026-12-25`); gözle: geçmiş yenilenmesi, kartta logo, Spotify araması; bellek (telefon, TV)

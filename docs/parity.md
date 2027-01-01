@@ -46,6 +46,7 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 | TV'nin ana ekranında önceki, çal/durdur, sonraki ve istasyonlar | ✓ yalnız Android TV (8.0+) | — | — |
 | Hakkında'da bu sürümün indirme bağlantısını paylaşma | ✓ (Windows: panoya; TV: yok) | ◐ uygulamanın adresi, sürüm sayfası yok (TV: yok) | ◐ uygulamanın adresi, sürüm sayfası yok |
 | Hakkında'da "Hata bildir veya öner" (Google formu; platform, sürüm ve cihaz modeli yazılı gelir) | ✓ (TV: QR kod) | ✓ | ✓ (forma "Web / iPhone" diye yazılır) |
+| Hakkında'da "Gizlilik politikası" (`web/app/privacy.html`, TR + EN) | ✓ (TV: QR kod) | ✓ | — (sonraki iOS sürümünde) |
 | Tema ve dil seçimi | ✓ | ✓ | — sistemi izler |
 | Koyu tema gri, tam siyah ayrı "AMOLED" seçeneği | ◐ koyu tema siyah (kullanıcı kararı) | ✓ | — sistemi izler |
 | Yeni sürüm bildirimini kapatma | ✓ | — | — |

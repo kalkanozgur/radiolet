@@ -44,6 +44,7 @@ Rol: senior yazılımcı; `research/` işlerinde araştırmacı-analist
 | TV ana ekranı (`layout-television/main.xml`, `remoteKey`) | `android/smoke.sh` |
 | TV ana ekran satırı (`HomeRow.kt`: istek adları, `RowActivity`, `RowPictures`) | `RadioService.onStartCommand`, `AndroidManifest.xml` izinleri |
 | Bellek/boyut sonucu | `research/measurements/`, `docs/requirements.md` |
+| Dışarı giden istek, cihazda veya Drive'da saklanan veri | `web/app/privacy.html` (TR ve EN, tarihi), README'lerin ağ bölümü |
 
 ## Oturum sonu
 `HANDOFF.md`'yi güncelle, devlog'a ekle. Eksik bilgiyi varsayma, sor.

@@ -224,6 +224,7 @@ export const EN = {
   'Sürüm': 'Version',
   'Lisans': 'Licence',
   'Kaynak kod': 'Source code',
+  'Gizlilik politikası': 'Privacy policy',
   'Hata bildir veya öner': 'Report a fault or suggest something',
   'Yaz': 'Write',
   'İstasyon verisi': 'Station data',

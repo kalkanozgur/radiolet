@@ -276,4 +276,6 @@
     <string name="sign_in_first">Önce Google ile giriş yap.</string>
     <string name="network_not_allowed">Bunun için yerel ağ izni gerekiyor.</string>
     <string name="volume">Ses</string>
+    <string name="privacy">Gizlilik politikası</string>
+    <string name="read">Oku</string>
 </resources>

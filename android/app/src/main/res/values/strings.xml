@@ -279,4 +279,6 @@
     <string name="sign_in_first">Sign in with Google first.</string>
     <string name="network_not_allowed">This needs the permission for the local network.</string>
     <string name="volume">Volume</string>
+    <string name="privacy">Privacy policy</string>
+    <string name="read">Read</string>
 </resources>

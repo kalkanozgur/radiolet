@@ -536,6 +536,7 @@ try {
     await click('#share-app');
     check('About shares the address of the app', (await run('window.shared')) === site, await run('window.shared'));
     check('About leads to the form', /\/feedback#web\/\d+\.\d+\.\d+$/.test(await run('document.getElementById("feedback").href')), await run('document.getElementById("feedback").href'));
+    check('About leads to the privacy policy', (await run(`document.getElementById('privacy').href.endsWith('/privacy') && fetch('privacy.html').then((r) => r.text())`)).includes('drive.file'));
     await click('#open-guide');
     check('the guide is found in About', (await run('location.hash')) === '#guide' && (await run(`document.querySelector('#guide-new').checkVisibility()`)));
     await click('#guide .back');

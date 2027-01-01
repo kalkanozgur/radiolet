@@ -15,6 +15,7 @@ Etiket `tv-vX.Y.Z` (ADR-0008). 0.3.0 ve öncesi: kökteki `CHANGELOG.md`.
 - Google ile eşitleme, isteğe bağlı: favoriler ve şarkı listeleri bütün cihazlarında aynı olur, istersen dinleme geçmişi de. Kayıtlar kendi Drive'ındaki görünür RadioLet klasöründe durur; uygulama öteki dosyalarını göremez. İlk girişte cihazdaki şarkılar silinmez, birleştirilir. Çıkarken dosyalar Drive'ın çöp kutusuna atılabilir. Ayarlar > Hesap ve eşitleme; ekrandaki QR kodu telefonla okut, kodu yaz.
 - Telefondan veya bilgisayardan yönetme: girişten sonra Ayarlar > "Bu cihaz ağdan yönetilebilsin" açılınca aynı ağdaki, aynı hesaptaki cihazların burada çalıp durdurabilir, sesi ve istasyonu değiştirebilir (radyo açıkken). Komutlar imzalıdır, yalnız aynı hesabın cihazından kabul edilir ve internetten geçmez. Baştan kapalıdır.
 - Geçmiş'teki silme düğmesi kalktı: yanlışlıkla basınca bütün geçmiş gidiyordu. Silmek artık Ayarlar > "Şarkı geçmişini sil"de, onay sorarak. "Şarkı geçmişi tut"u kapatmak geçmişi silmez, yalnız yeni kayıt almaz.
+- Gizlilik politikası: ne nereye gidiyor, ne nerede duruyor, nasıl silinir. Hakkında > "Gizlilik politikası"; TV adresini telefon için kod olarak gösterir.
 
 ## [0.3.1] - {{yayın tarihi}}
 - Yeni ana ekran: çalan radyo ekranı doldurur ve kumanda onu doğrudan yönetir. `←` önceki, `→` sonraki istasyon, OK durdurur veya çalar.

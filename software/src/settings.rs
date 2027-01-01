@@ -79,7 +79,7 @@ fn services() -> [&'static str; MENU.len() + 1] {
 /// One more whenever the guide's texts tell about something new: then it opens by itself, once.
 const GUIDE: usize = 2;
 /// Below the version, its link and the guide, which are rows of their own.
-const ABOUT: [(Text, &str, &str); 4] = [
+const ABOUT: [(Text, &str, &str); 5] = [
     // Opens the form for faults and ideas and fills the version in.
     (
         lang::FEEDBACK,
@@ -88,6 +88,11 @@ const ABOUT: [(Text, &str, &str); 4] = [
             "https://kalkanozgur.github.io/radiolet/feedback#windows/",
             env!("CARGO_PKG_VERSION")
         ),
+    ),
+    (
+        lang::PRIVACY,
+        "",
+        "https://kalkanozgur.github.io/radiolet/privacy",
     ),
     (lang::LICENSE, "MIT", ""),
     (

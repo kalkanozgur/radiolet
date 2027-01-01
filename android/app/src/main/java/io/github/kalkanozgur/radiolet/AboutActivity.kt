@@ -17,6 +17,7 @@ class AboutActivity : Page() {
             row(getString(R.string.share_version), getString(R.string.share)) { Share.send(this, Share.versionLink(version)) }
         }
         row(getString(R.string.feedback), getString(R.string.write)) { feedback(version) }
+        row(getString(R.string.privacy), getString(R.string.read)) { privacy() }
         if (TEST_BUILD.isNotEmpty()) {
             row(getString(R.string.test_log, TEST_BUILD), getString(R.string.share)) { TestLog.share(this) }
             note(R.string.test_log_note)
@@ -31,9 +32,17 @@ class AboutActivity : Page() {
         if (!resources.getBoolean(R.bool.remote)) {
             return Settings.openWeb(this, Share.feedbackLink("phone", version, Build.MODEL))
         }
-        val view = qrView(Share.feedbackLink("tv", version, Build.MODEL))
-        view.contentDescription = getString(R.string.feedback)
-        AlertDialog.Builder(this).setTitle(R.string.feedback).setMessage(R.string.feedback_scan).setView(view)
+        code(R.string.feedback, getString(R.string.feedback_scan), Share.feedbackLink("tv", version, Build.MODEL))
+    }
+
+    private fun privacy() {
+        if (!resources.getBoolean(R.bool.remote)) return Settings.openWeb(this, PRIVACY)
+        code(R.string.privacy, PRIVACY.removePrefix("https://"), PRIVACY)
+    }
+
+    private fun code(title: Int, text: String, address: String) {
+        val view = qrView(address).apply { contentDescription = getString(title) }
+        AlertDialog.Builder(this).setTitle(title).setMessage(text).setView(view)
             .setPositiveButton(R.string.close, null).show()
     }
 
@@ -41,6 +50,7 @@ class AboutActivity : Page() {
         row(getString(name), value) { Settings.openWeb(this, address) }
 
     private companion object {
+        const val PRIVACY = "https://kalkanozgur.github.io/radiolet/privacy"
         const val SOURCE = "https://github.com/kalkanozgur/radiolet"
     }
 }
