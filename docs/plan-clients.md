@@ -12,6 +12,7 @@
 | 5 | Spotify aktarımı: kalsın mı | web, Android, Windows | karar |
 | 6 | ✓ "Sevdiğin tarzlar" ve "Beğenmedim" | Android telefon, web, Windows | yok |
 | 7 | İlk ayrı sürümler | Windows, telefon | güncelleme yolu kararı, yayın onayı |
+| 8 | Play Store sürümü (0.3.1'den sonraki ilk iş) | Android telefon | 12–15 test kullanıcısı, sonra hesap (25 $), form ve başvuru onayları |
 
 ## 1. Özel yayın adresi
 - **Sorun:** Tür ve logo aranırken istasyonun tam adresi radio-browser.info'ya gider (`net.rs` `info_of` ve `logo_of`, `Net.kt` `describeStation` ve `logoAddress`, `net.js` `describe` ve `logo`). Logo araması yüzünden yalnız türü bilinmeyen istasyonları değil, logosu saklı olmayan her istasyonu ilgilendirir.
@@ -52,3 +53,17 @@
 - Telefon: `phone-v0.3.1` yayında (2026-12-27, ADR-0009).
 - Web: 0.3.1, kendi numarası ve `web/CHANGELOG.md`; ayrıca yayımlanmaz, `main`e giren kendiliğinden çıkar.
 - Windows: 0.3.1 hazır, `v0.3.1` etiketini bekliyor. Etiketi `v*` ve "latest" kalır, yanına telefonun APK'sı konur (ADR-0013, öneri). Etiketten önce kalan: 8 saatlik ölçüm (§2.3).
+
+## 8. Play Store (kullanıcı onayı 2026-12-28; bütün 0.3.1'ler çıkınca başlar)
+- **Karar (kullanıcı, 2026-12-28):** reklam yok. Önce 12–15 test kullanıcısı bulunur, 25 $ ancak ondan sonra ödenir.
+  - Reklam neden yok: MusicBrainz ticari kullanımda ücretli plan ister, reklam kütüphanesi hafiflik ve gizlilik sözünü bozar, beklenen gelir küçük (varsayımla ayda birkaç dolar).
+  - Açık fikir: sitede "destek ol" bağlantısı; uygulamaya konmadan önce Play'in bağış kurallarına bakılır.
+1. **ADR:** mağaza ve GitHub sürümleri yan yana (ADR-0003'ün güncelleme yolu mağazada yasak). İmza: kendi anahtarımız Google'a verilirse GitHub'dan kuranlar veri kaybetmeden mağazaya geçer; önce anahtarın RSA ≥ 2048 bit olduğu doğrulanır. Uygulama kimliği ve imza yayından sonra değişmez.
+2. **Mağaza derlemesi (AAB):** `Update.kt`, güncelleme satırı ve `REQUEST_INSTALL_PACKAGES` olmadan. CI'da derlenir; izin geri gelirse test kalır.
+3. **Gizlilik politikası:** sitede TR + EN sayfa, uygulamanın Hakkında'sında bağlantı. Dışarı giden her istek yazılır (radio-browser.info, MusicBrainz, Cover Art Archive, iTunes, GitHub, geri bildirim formu).
+4. **Mağaza sayfası:** açıklama TR + EN, ekran görüntüleri, simge. Formların cevapları: veri güvenliği, içerik derecelendirmesi, arka planda çalma beyanı ve kısa video.
+5. **Kapalı test:** yeni kişisel hesapta en az 12 kişi, aralıksız 14 gün; sonra yayın izni başvurusu (genelde 7 gün içinde cevap).
+- **Kullanıcıdan (sırayla):** test kullanıcıları, Play Console hesabı (25 $, kimlik), formların gönderilmesi.
+- **Önce bakılacak:** kişisel hesapta adresin mağazada görünüp görünmediği; "RadioLet" marka taraması (TÜRKPATENT, EUIPO); Android TV'nin ek şartları; Spotify aktarımı kalacak mı (§5).
+- **Bitti sayılır:** kapalı testte kurulum ve GitHub sürümünün üzerine geçiş gerçek telefonda denenmiş, yayın izni alınmış.
+- **Kaynak (2026-12-28'de bakıldı):** [test şartı](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en), [kurma izni](https://support.google.com/googleplay/android-developer/answer/16558241?hl=en), [veri güvenliği](https://support.google.com/googleplay/android-developer/answer/10787469?hl=en), [arka plan hizmeti](https://support.google.com/googleplay/android-developer/answer/13392821?hl=en), [imza](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en).

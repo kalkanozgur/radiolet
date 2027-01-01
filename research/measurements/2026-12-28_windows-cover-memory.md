@@ -27,3 +27,9 @@ Yan yana koşuda ikisi de 14 kapak indirdi: kapak başına eskide yaklaşık 0,5
 - **Sonuç:** Artış şarkı değişmesinden değil, kapak aramasından. `HttpClient` her yeni sunucuya bağlanınca yaklaşık 0,3 MB ayırıp geri vermiyor, kapaklar ise archive.org'un çok sayıda sunucusundan geliyor. Ayrıca uzun yanıtın ayrıştırılması yığında boş yer bırakıyor.
 - **Karar:** Küçük dosyalar WinHTTP ile iner, uzun yanıttan sonra yığın toparlanır (`net.rs`).
 - **Sınırlar:** Son koşunun ikinci yarısında aynı şarkılar tekrar etti; düzleşme oradan da gelebilir. Bildirimler açıkken ölçülmedi. "Düzeltilmiş" satırlarındaki derlemede adresin "?" sonrası henüz düzeltilmemişti; bellekle ilgisi yok. Kesin sonuç gerçek yayınla 8 saatlik ölçümde.
+
+## Düzeltilmiş sürüm, gerçek yayın (12:25–14:36, sessiz kopya, Radio Paradise Rock)
+- 2 sa 10 dk kesintisiz: özel bellek 9,7 → 12,2 MB (en çok 12,8), handle 803 → 821, CPU %2,1, 31 kapak. Çökme yok.
+- 14:36'da çalma durdu: bağlantı kopması değil, "durdur" komutu. Yeniden bağlanma denemesi yok; aynı kopyaya bilerek "duraklat" verilince bellek ve handle aynı miktarda düştü. En olası kaynak medya tuşu (Windows onu son çalan uygulamaya verir); kimin gönderdiği kayıtlı değil. Duruşta bellek 10,7–11,1 MB'ta sabit kaldı.
+- **Kalan artış:** ayrı süreçte 160 albüm denendi, 108 kapak indi: 13 kapakta 6,7, 52'de 9,7, 108'de 12,6 MB. Yani kapak (yeni sunucu) başına 0,05–0,07 MB, durmuyor. Yığın toparlama 1–2 MB geri verir; `SslEmptyCacheW` ve `CertResyncCertificateChainEngine` etkisiz. Windows'un ağ katmanında kalıyor, bizim kodumuzda tutulan bir şey bulunmadı.
+- **Beklenti (hesap, ölçüm değil):** şarkı başına ~4 dk ile 8 saatte 120 kapak, 16–19 MB; 30 MB sınırına bir günden uzun kesintisiz çalmada yaklaşılır. "Artış durmuş" koşulu bu yüzden sağlanmaz.
