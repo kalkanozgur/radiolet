@@ -269,7 +269,10 @@ class SearchActivity : Screen(), Player.Listener {
             Settings.byHand(this) -> getString(R.string.by_styles)
             else -> getString(if (picks.fromList) R.string.by_list else R.string.by_history, picks.liked)
         }
-        return Answer(picks.found, line)
+        // The others are for the discovery to go on to.
+        val page = picks.found.take(Variety.PAGE)
+        Suggest.keepShown(this, page)
+        return Answer(page, line)
     }
 
     private fun load(focus: Boolean, ask: () -> Answer) {

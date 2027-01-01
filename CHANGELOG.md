@@ -3,6 +3,8 @@ Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 
 ## [0.3.2] - {{yayın tarihi}}
 - Harfleri ayrık işaretlerle gelen şarkı ("s" + çengel gibi) geçmişte ikinci kez görünmüyor.
+- Öneriler çeşitlendi: her yedi öneride sana göre dört istasyon, sevdiğine yakın bir türden, başka bir ülkeden ve günün sürprizi olarak birer istasyon. Nedeni satırda yazar. Aynı yayın grubundan iki istasyon gelmez, liste her gün değişir.
+- Keşfet artık 7 yerine 21 istasyonu dolaşır.
 
 ## [0.3.1] - 2026-12-28
 - Her platformun artık kendi notları var; bu dosya Windows'undur. Android: `android/CHANGELOG-phone.md`, `android/CHANGELOG-tv.md`. Web: `web/CHANGELOG.md`.

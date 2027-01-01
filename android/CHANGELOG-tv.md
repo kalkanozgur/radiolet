@@ -3,6 +3,8 @@ Etiket `tv-vX.Y.Z` (ADR-0008). 0.3.0 ve öncesi: kökteki `CHANGELOG.md`.
 
 ## [0.3.2] - {{yayın tarihi}}
 - İstasyon düzenlenince, taşınınca veya silinince liste dosyasındaki yorumlar artık silinmiyor.
+- Öneriler çeşitlendi: her yedi öneride sana göre dört istasyon, sevdiğine yakın bir türden, başka bir ülkeden ve günün sürprizi olarak birer istasyon. Nedeni satırda yazar. Aynı yayın grubundan iki istasyon gelmez, liste her gün değişir.
+- Keşfet artık 7 yerine 21 istasyonu dolaşır.
 
 ## [0.3.1] - {{yayın tarihi}}
 - Yeni ana ekran: çalan radyo ekranı doldurur ve kumanda onu doğrudan yönetir. `←` önceki, `→` sonraki istasyon, OK durdurur veya çalar.

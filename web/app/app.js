@@ -6,7 +6,7 @@ import { drawCard } from './card.js';
 import { appLink, caption, heard as addHeard, searchWords, shareLink, sharedFavorites, sharedItem, toggled } from './logic.js';
 import { COVERS, directory, discoverStations, findFacts } from './net.js';
 import { createPlayer } from './player.js';
-import { best, chosenStyles, DEFAULT_INFO, KEPT_DAYS, ENOUGH_MINUTES, favoriteVotes, info, liked, MOST_STYLES, nextPick, priorityProfile, profile, record, seeds, STYLES, today } from './suggest.js';
+import { artistProfile, best, blend, chosenStyles, DEFAULT_INFO, KEPT_DAYS, ENOUGH_MINUTES, favoriteVotes, info, liked, MOST_STYLES, nextPick, PAGE, plan, priorityProfile, profile, record, shownBefore, STYLES, today } from './suggest.js';
 import { arrows, ask, choose, element, icon, menu, toast } from './ui.js';
 
 // Same order as the Windows app; `settings.service` is a position in this list.
@@ -22,7 +22,9 @@ const SERVICES = [
 
 const $ = (id) => document.getElementById(id);
 const audio = $('audio');
-const country = new Intl.Locale(navigator.language).maximize().region ?? '';
+/** A browser in English says nothing about where it is, so the clock is asked first. */
+const country = /\/Istanbul$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone) ? 'TR'
+  : navigator.languages.map((l) => new Intl.Locale(l).region).find(Boolean) ?? new Intl.Locale(navigator.language).maximize().region ?? '';
 
 // Everything stays in this browser.
 const read = (key, fallback) => {
@@ -61,7 +63,7 @@ if (tv) {
 const core = await loadCore(fetch('core.wasm').then((r) => r.arrayBuffer()));
 let text = read('list', null) ?? core.defaults();
 // Suggestions are asked for on the search page; where an older version kept them unasked, they stay on.
-const settings = { theme: '', service: 0, cover: true, keep: true, listening: false, smartNext: false, priority: 'smart', styles: [], boostFavorites: true, reduceRepeats: true, notify: false, lang: '', ...read('settings', {}) };
+const settings = { theme: '', service: 0, cover: true, keep: true, listening: false, smartNext: false, priority: 'smart', styles: [], boostFavorites: true, reduceRepeats: true, artists: false, notify: false, lang: '', ...read('settings', {}) };
 document.documentElement.lang = setLanguage(settings.lang, navigator.language);
 translatePage();
 const saved = { last: '', volume: 100, volumes: {}, ...read('state', {}) };
@@ -175,8 +177,9 @@ async function discover(otherwise = toast) {
     if (!next) return otherwise(found.length ? t('Başka öneri yok.') : t('Henüz öneri çıkmadı; biraz dinle.'));
     if (skipped && recentPicks[0]?.url === url) recentPicks[0].skipped = true;
     recentPicks.unshift({ url: next.station.url, tags: next.info.tags });
-    if (recentPicks.length > 8) recentPicks.pop();
+    if (recentPicks.length > 20) recentPicks.pop();
     pickCount++;
+    keepShown([next]);
     listen(next);
   } catch {
     if (!signal.aborted) otherwise(t('Arama yapılamadı. İnternet bağlantını kontrol edip yeniden dene.'));
@@ -559,7 +562,9 @@ async function answerTo(query, signal) {
     return { found, line: found.length ? t(tv ? '{} istasyon · OK: dinle, +: ekle' : '{} istasyon · dokun: dinle, +: ekle', found.length) : t('Sonuç yok.') };
   }
   if (popular) return { found: await net.popular(country, signal), line: t('En çok dinlenenler') };
-  const { found, tags, enough } = await picks(signal);
+  const { found: all, tags, enough } = await picks(signal);
+  const found = all.slice(0, PAGE);
+  keepShown(found);
   if (!found.length) return { found, line: t('Henüz öneri çıkmadı; biraz dinle.') };
   if (byHand()) return { found, line: t('Sevdiğin tarzlara göre') };
   return { found, line: enough ? t('Öneri türleri: {}', tags) : t('Listendeki istasyonlara göre: {}', tags) };
@@ -625,6 +630,10 @@ function add({ station, info: what }) {
   markResults();
 }
 
+/** What was suggested and when, so that other days show others; nothing while no listening is kept. */
+const keepShown = (found) => settings.listening &&
+  write('shown', found.reduce((log, f) => record(log, f.station.url), read('shown', [])));
+
 /** Asked about once while the page is open, whether or not the directory had genres for them. */
 const described = new Set();
 
@@ -650,11 +659,12 @@ async function picks(signal) {
     if (found !== undefined) described.add(url);
     if (found) learn(url, (what[url] = found));
   }
-  const weighted = profile(heard, what);
-  const base = weighted.length ? weighted : profile(listed.map((s) => [s.url, 1]), what);
   const history = settings.keep ? read('history', []) : [];
+  const weighted = blend(settings.artists ? artistProfile(history, favorites, day) : [], profile(heard, what));
+  const base = weighted.length ? weighted : profile(listed.map((s) => [s.url, 1]), what);
   const shares = priorityProfile(base, history, favorites, day, settings, player.state.song, what[current()?.url]?.tags ?? []);
-  const genres = seeds(shares, settings);
+  const wanted = plan(shares, settings, country, day);
+  const genres = [...wanted.seeds, wanted.near, wanted.surprise].filter(Boolean);
   const key = JSON.stringify([country, chosen.length > 0, ...genres]);
   // Only cache directory candidates. Minutes, favorites and saved stations can change at any time.
   let pool = lastPicks?.key === key && Date.now() - lastPicks.at < 6 * 3_600_000 ? lastPicks.pool : null;
@@ -668,9 +678,16 @@ async function picks(signal) {
     if (pool.length && answers.every((a) => a.status === 'fulfilled')) lastPicks = { key, at: Date.now(), pool };
   }
   const recent = settings.reduceRepeats ? recentPicks.slice(0, 3).map((p) => p.url) : [];
-  const found = best(pool, shares, [...listed, ...read('unwanted', [])], country, recent, chosen).map((row) => {
-    const match = shares.find(([tag]) => row.info.tags.includes(tag));
-    return match ? { ...row, detail: [t('Eşleşme: {}', match[0]), row.detail].filter(Boolean).join(' · ') } : row;
+  const before = settings.reduceRepeats ? shownBefore(read('shown', []), day) : new Map();
+  const found = best(pool, shares, [...listed, ...read('unwanted', [])], country, { ...wanted, recent, shown: before, chosen }).map((row) => {
+    const match = shares.find(([tag]) => row.info.tags.includes(tag))?.[0];
+    const why = {
+      near: () => t('Benzeri: {}', wanted.near),
+      abroad: () => t('Başka ülkeden: {}', match ?? row.info.country),
+      surprise: () => t('Günün sürprizi: {}', wanted.surprise),
+      '': () => match && t('Eşleşme: {}', match),
+    }[row.why]();
+    return why ? { ...row, detail: [why, row.detail].filter(Boolean).join(' · ') } : row;
   });
   return { found, enough: (enough && weighted.length > 0) || shares !== base, tags: genres.slice(0, 2).join(', ') };
 }
@@ -955,6 +972,7 @@ function setListening(on) {
   pickCount = 0;
   settings.smartNext = false;
   forget('listened');
+  forget('shown');
 }
 
 async function pickStyles() {
@@ -1037,6 +1055,8 @@ function renderSettings() {
       listRow(t('Sevdiğin tarzlar'), styleNames() || t('Seçilmedi'), pickStyles),
       flip('boostFavorites', t('Favori sanatçıları öne çıkar')),
       flip('reduceRepeats', t('Tekrarı azalt')),
+      flip('artists', t('Dinlediğin sanatçıların türü')),
+      note(t('Öneriler geçmişindeki sanatçıların türüne de bakar; bunun için bir yere bir şey gönderilmez.')),
       ...(unwanted ? [listRow(t('Önerilmeyenler'), String(unwanted), pickUnwanted)] : []),
     ]],
     [t('İstasyon listesi'), [

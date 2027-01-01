@@ -28,8 +28,8 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 | Sonuç satırında ülke rozeti ve çalan vurgusu | ✓ | ✓ | ✓ |
 | ♪: şarkı adı gönderdiği dinlerken öğrenilen istasyon | ✓ | ◐ yalnız adı okunabilenler | ✓ |
 | Öneriler izinle açılır | ✓ (kullananlarda açık kalır) | ✓ (kullananlarda açık kalır) | ✓ |
-| Öneriler 6 saat saklanır; en çok 7, yurt içi ve dışı dengeli | ✓ | ✓ | ✓ (uygulama kapanınca unutulur) |
-| Sanatçı türü (MusicBrainz), başta kapalı | ✓ | ◐ yalnız Enter ile aramada | ✓ |
+| Öneriler: Sana göre, Benzeri, Başka ülkeden, Günün sürprizi; her gün değişir ([kurallar](discovery.md#çeşitlilik)), adaylar 6 saat saklanır | ✓ | ✓ | ✓ (uygulama kapanınca unutulur) |
+| Sanatçı türü (MusicBrainz), başta kapalı | ✓ | ✓ geçmişteki şarkıların türünden, ayrıca sorulmaz | ✓ |
 | Dükkânda yoksa YouTube'da arama | ✓ | — Deezer tarayıcıya izin vermiyor | ✓ |
 | Geçmişte bir şarkı bir kez (eski kopya kalkar) | ✓ | ✓ | ✓ |
 | Geçmişte şarkı kapağı ([kaynak](decisions/ADR-0011-cover-source.md)) | ✓ | ✓ (yalnız adresi tutulur) | ✓ |

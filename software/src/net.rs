@@ -63,6 +63,8 @@ pub struct Found {
     pub raw_tags: String,
     /// Bit rate in kbit/s; 0 when the directory does not know.
     pub rate: u32,
+    /// What a suggestion is there for: "", "near", "abroad" or "surprise".
+    pub why: &'static str,
 }
 
 fn geo_name(code: &str) -> Option<String> {
@@ -161,6 +163,7 @@ fn stations_at(url: String) -> Result<Vec<Found>> {
             language: text(h!("language")).to_lowercase(),
             raw_tags,
             rate,
+            why: "",
         });
     }
     Ok(found)

@@ -7,6 +7,7 @@ use crate::{
     settings::Settings,
     stations::{self, Info, Station},
     taste::{Listening, Shares},
+    variety::{self, Plan},
 };
 use std::{
     collections::{HashMap, HashSet},
@@ -59,6 +60,8 @@ struct Pool {
 }
 
 static POOL: Mutex<Option<Pool>> = Mutex::new(None);
+/// Held while `shown.txt` is read and written.
+static SHOWN: Mutex<()> = Mutex::new(());
 /// Stations asked about in this run, whether or not the directory had genres for them.
 static DESCRIBED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
@@ -112,6 +115,12 @@ fn parse(text: &str) -> Vec<Heard> {
     text.lines().filter_map(line).collect()
 }
 
+fn lines(log: &[Heard]) -> String {
+    log.iter()
+        .map(|h| format!("{}\t{}\t{}\n", h.day, h.url, h.minutes))
+        .collect()
+}
+
 /// One more minute of `url` today; old days fall out.
 fn add_minute(log: &mut Vec<Heard>, url: &str, day: u64) {
     log.retain(|h| h.day + KEPT_DAYS > day);
@@ -132,18 +141,40 @@ pub fn load() -> Vec<Heard> {
 pub fn record(url: &str) {
     let mut log = load();
     add_minute(&mut log, url, today());
-    let text: String = log
-        .iter()
-        .map(|h| format!("{}\t{}\t{}\n", h.day, h.url, h.minutes))
-        .collect();
     // A lost minute does no harm, so a failed write is ignored.
-    let _ = fs::write(path(), text);
+    let _ = fs::write(path(), lines(&log));
+}
+
+fn shown_path() -> PathBuf {
+    stations::dir().join("shown.txt")
+}
+
+fn shown() -> Vec<Heard> {
+    parse(&fs::read_to_string(shown_path()).unwrap_or_default())
+}
+
+/// Remembers what was suggested today, so that other days show others; kept as the minutes are.
+pub fn record_shown(found: &[Found]) {
+    // Only while the listening history is kept; turning it off deletes this too.
+    if found.is_empty() || !app(|a| a.settings.suggest) {
+        return;
+    }
+    let _held = lock(&SHOWN);
+    let (mut log, day) = (shown(), today());
+    for f in found {
+        add_minute(&mut log, &f.station.url, day);
+    }
+    let _ = fs::write(shown_path(), lines(&log));
 }
 
 pub fn forget() {
     *lock(&POOL) = None;
     discover::forget();
     let _ = fs::remove_file(path());
+    {
+        let _held = lock(&SHOWN);
+        let _ = fs::remove_file(shown_path());
+    }
     forget_artists();
 }
 
@@ -173,11 +204,7 @@ pub fn record_song(title: &str, station: &str) {
     let mut log = parse(&fs::read_to_string(&file).unwrap_or_default());
     add_minute(&mut log, &artist, today());
     let skip = log.len().saturating_sub(ARTIST_LINES);
-    let text: String = log[skip..]
-        .iter()
-        .map(|h| format!("{}\t{}\t{}\n", h.day, h.url, h.minutes))
-        .collect();
-    let _ = fs::write(file, text);
+    let _ = fs::write(file, lines(&log[skip..]));
 }
 
 pub fn genres_of(tags: &[String]) -> Vec<String> {
@@ -352,7 +379,7 @@ fn words(text: &str) -> impl Iterator<Item = String> {
         .into_iter()
 }
 
-fn talk(text: &str) -> bool {
+pub fn talk(text: &str) -> bool {
     words(text).any(|w| TALK.contains(&w.as_str()))
 }
 
@@ -362,19 +389,19 @@ fn spoken(language: &str) -> bool {
 }
 
 /// How much of what was heard is of this station's genres.
-fn fits(info: &Info, profile: &[(String, f64)]) -> f64 {
+pub fn fits(info: &Info, profile: &[(String, f64)]) -> f64 {
     let shares = profile.iter().filter(|(tag, _)| info.tags.contains(tag));
     shares.map(|(_, share)| share).sum::<f64>().min(1.0)
 }
 
-fn is_tagged(f: &Found, tag: &str) -> bool {
+pub fn is_tagged(f: &Found, tag: &str) -> bool {
     f.info.tags.iter().any(|t| t == tag)
 }
 
 /// Whether a station may be suggested at all. Talk only to those who listen to it; no station
 /// tagged with everything, with a poor sound, abroad in a language not understood, or of a
-/// genre less liked than the favourite one by far, unless that was `chosen` by hand.
-fn allowed(f: &Found, profile: &[(String, f64)], home: &str, chosen: &[&str]) -> bool {
+/// genre less liked than the favourite one by far, unless that genre was `asked` for.
+pub fn allowed(f: &Found, profile: &[(String, f64)], home: &str, asked: &[&str]) -> bool {
     let talked: f64 = profile.iter().filter(|p| talk(&p.0)).map(|p| p.1).sum();
     let tags = f.raw_tags.split(',').filter(|t| !t.trim().is_empty());
     let least = profile.first().map_or(0.0, |p| p.1.min(0.2));
@@ -382,12 +409,12 @@ fn allowed(f: &Found, profile: &[(String, f64)], home: &str, chosen: &[&str]) ->
         && tags.count() <= 10
         && !(1..48).contains(&f.rate)
         && (f.info.country == home || spoken(&f.language))
-        && (fits(&f.info, profile) >= least || chosen.iter().any(|c| is_tagged(f, c)))
+        && (fits(&f.info, profile) >= least || asked.iter().any(|tag| is_tagged(f, tag)))
 }
 
 /// Mostly how well the genres fit and how much of the station is about them, a little the
 /// language and how popular the station is.
-fn score(f: &Found, profile: &[(String, f64)], home: &str, most: u32) -> f64 {
+pub fn score(f: &Found, profile: &[(String, f64)], home: &str, most: u32) -> f64 {
     let tags = f.raw_tags.split(',').map(str::trim);
     let count = tags
         .filter(|t| !t.is_empty() && !EMPTY_TAGS.contains(t))
@@ -411,7 +438,7 @@ fn score(f: &Found, profile: &[(String, f64)], home: &str, most: u32) -> f64 {
 
 /// What makes two entries the same broadcast: the name without the words that only say it is a
 /// radio or how it is encoded.
-fn same_as(name: &str) -> String {
+pub fn same_as(name: &str) -> String {
     const NOISE: [&str; 13] = [
         "radio", "radyo", "fm", "hd", "hq", "mp3", "aac", "kbps", "live", "64", "128", "192", "320",
     ];
@@ -562,11 +589,27 @@ pub fn picks(question: Question) -> Result<Picks> {
             station_tags: info.get(&url).map_or(&[], |i| &i.tags),
         },
     );
-    let seeds = taste.seeds(&shares);
-    let pool = pool(&seeds, &country, taste.by_hand())?;
+    let day = today();
+    let plan = variety::plan(&shares, &taste, &country, day);
+    let pool = pool(&plan.asked(), &country, taste.by_hand())?;
     let known = [listed, unwanted].concat();
-    let found = best(pool, &shares, &known, &country, &heard, &taste.chosen());
-    let liked = seeds[..seeds.len().min(2)].join(", ");
+    let before = if settings.reduce_repeats {
+        let _held = lock(&SHOWN);
+        variety::shown_before(&shown(), day)
+    } else {
+        HashMap::new()
+    };
+    let wanted = variety::Wanted {
+        plan: &plan,
+        recent: &heard,
+        shown: &before,
+        chosen: &taste.chosen(),
+    };
+    let mut found = variety::best(pool, &shares, &known, &country, &wanted);
+    for f in &mut found {
+        label(f, &plan, &shares);
+    }
+    let liked = plan.seeds[..plan.seeds.len().min(2)].join(", ");
     let reason = if found.is_empty() {
         lang::t(lang::NOTHING_YET).into()
     } else if taste.by_hand() {
@@ -583,8 +626,28 @@ pub fn picks(question: Question) -> Result<Picks> {
     })
 }
 
+/// Says first in a station's line why it is there, unless it is an ordinary suggestion.
+fn label(f: &mut Found, plan: &Plan, shares: &Shares) {
+    let (text, what) = match f.why {
+        "near" => (lang::SIMILAR, plan.near),
+        "abroad" => {
+            let liked = shares.iter().find(|s| is_tagged(f, &s.0));
+            let what = liked.map_or(f.info.country.as_str(), |s| s.0.as_str());
+            (lang::FROM_ABROAD, what)
+        }
+        "surprise" => (lang::SURPRISE, plan.surprise),
+        _ => return,
+    };
+    let why = lang::with(text, what);
+    f.detail = if f.detail.is_empty() {
+        why
+    } else {
+        format!("{why} \u{b7} {}", f.detail)
+    };
+}
+
 /// What the directory has of these genres: at home and in English, or `everywhere`.
-fn pool(genres: &[String], country: &str, everywhere: bool) -> Result<Vec<Found>> {
+fn pool(genres: &[&str], country: &str, everywhere: bool) -> Result<Vec<Found>> {
     let key = format!("{country} {everywhere} {genres:?}");
     if let Some(pool) = &*lock(&POOL)
         && pool.key == key
@@ -592,8 +655,8 @@ fn pool(genres: &[String], country: &str, everywhere: bool) -> Result<Vec<Found>
     {
         return Ok(pool.found.clone());
     }
-    let mut questions: Vec<(&String, Option<&str>)> = Vec::new();
-    for tag in genres {
+    let mut questions: Vec<(&str, Option<&str>)> = Vec::new();
+    for &tag in genres {
         if everywhere {
             questions.push((tag, Some("")));
             continue;
@@ -629,58 +692,6 @@ fn pool(genres: &[String], country: &str, everywhere: bool) -> Result<Vec<Found>
         _ => {}
     }
     Ok(found)
-}
-
-/// The best of each broadcast that the list does not have, the best first; `heard` ones move back.
-fn best(
-    mut found: Vec<Found>,
-    shares: &Shares,
-    listed: &[Station],
-    country: &str,
-    heard: &[String],
-    chosen: &[&str],
-) -> Vec<Found> {
-    found.retain(|f| allowed(f, shares, country, chosen));
-    let most = found.iter().map(|f| f.clicks).max().unwrap_or(0);
-    let value = |f: &Found| {
-        let again = if heard.contains(&f.station.url) {
-            0.5
-        } else {
-            0.0
-        };
-        score(f, shares, country, most) - again
-    };
-    found.sort_by(|a, b| value(b).total_cmp(&value(a)));
-    let mut names: HashSet<_> = listed.iter().map(|s| same_as(&s.name)).collect();
-    let mut urls: HashSet<_> = listed.iter().map(|s| s.url.clone()).collect();
-    found.retain(|f| {
-        let new_name = names.insert(same_as(&f.station.name));
-        urls.insert(f.station.url.clone()) && new_name
-    });
-    // Of the styles chosen by hand each shows its best station before any shows a second.
-    if !chosen.is_empty() {
-        let mut first: Vec<usize> = Vec::new();
-        for style in chosen {
-            let best = found.iter().position(|f| is_tagged(f, style));
-            first.extend(best.filter(|i| !first.contains(i)));
-        }
-        let rest = (0..found.len()).filter(|i| !first.contains(i));
-        let order: Vec<_> = first.iter().copied().chain(rest).take(7).collect();
-        return order.into_iter().map(|i| found[i].clone()).collect();
-    }
-    // Neither home nor the rest of the world fills the whole page.
-    let (mut home, mut abroad) = (0, 0);
-    found.retain(|f| {
-        let count = if f.info.country == country {
-            &mut home
-        } else {
-            &mut abroad
-        };
-        *count += 1;
-        *count <= 4
-    });
-    found.truncate(7);
-    found
 }
 
 #[cfg(test)]
@@ -756,52 +767,8 @@ pub mod tests {
             rate: 128,
             clicks: 0,
             detail: String::new(),
+            why: "",
         }
-    }
-
-    #[test]
-    fn a_station_just_heard_moves_back_and_a_long_day_counts_less() {
-        let shares = vec![("rock".to_owned(), 1.0)];
-        let names = |listed: &[Station], heard: &[&str]| {
-            let mut loud = found("A", "rock", "", "TR");
-            loud.clicks = 30;
-            let all = vec![loud, found("B", "rock", "", "TR")];
-            let heard: Vec<_> = heard.iter().map(|h| h.to_string()).collect();
-            let best = best(all, &shares, listed, "TR", &heard, &[]);
-            let names: Vec<_> = best.into_iter().map(|f| f.station.name).collect();
-            names.join(" ")
-        };
-        assert_eq!(names(&[], &[]), "A B");
-        assert_eq!(names(&[], &["http://A"]), "B A");
-        assert_eq!(names(&[found("A", "", "", "").station], &[]), "B");
-        let log = parse("100\ta\t30\n100\tb\t120\n");
-        assert_eq!(favourites(&log, 100), [("b", 60.0), ("a", 30.0)]);
-    }
-
-    #[test]
-    fn each_style_picked_by_hand_shows_its_best_station_first() {
-        let shares = vec![("rock".to_owned(), 0.9), ("jazz".to_owned(), 0.1)];
-        let station = |name: &str, tag: &str, clicks| {
-            let mut f = found(name, tag, "english", "DE");
-            f.clicks = clicks;
-            f
-        };
-        let all = [
-            ("R1", "rock", 90),
-            ("R2", "rock", 80),
-            ("R3", "rock", 70),
-            ("J", "jazz", 1),
-        ];
-        let all: Vec<_> = all.iter().map(|(n, t, c)| station(n, t, *c)).collect();
-        let names = |chosen: &[&str]| {
-            let best = best(all.clone(), &shares, &[], "TR", &[], chosen);
-            best.into_iter()
-                .map(|f| f.station.name)
-                .collect::<Vec<_>>()
-                .join(" ")
-        };
-        assert_eq!(names(&[]), "R1 R2 R3");
-        assert_eq!(names(&["rock", "jazz"]), "R1 J R2 R3");
     }
 
     #[test]

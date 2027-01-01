@@ -92,11 +92,53 @@ class HistoryTest {
 
     @Test
     fun suggestionsMixHomeAndAbroad() {
-        fun of(country: String, n: Int) = List(n) { Found(Station("S", "http://$country$it"), Info.of(country, "rock")) }
-        val countries = Suggest.balanced(of("TR", 6) + of("US", 6), "TR").map { it.info.country }
-        assertEquals(List(4) { "TR" } + List(3) { "US" }, countries)
-        assertEquals(4, Suggest.balanced(of("TR", 6), "TR").size)
+        fun of(country: String, n: Int) =
+            List(n) { Found(Station("$country $it", "http://$country$it.example/"), Info.of(country, "rock"), "english") }
+        fun page(found: List<Found>) = Variety.best(found, listOf("rock" to 1.0), emptyList(), "TR")
+            .take(Variety.PAGE).groupingBy { it.info.country }.eachCount()
+        // Four from home and two of another country, then the rules give way to the better one.
+        assertEquals(mapOf("TR" to 5, "US" to 2), page(of("TR", 6) + of("US", 6)))
+        assertEquals(mapOf("TR" to 6), page(of("TR", 6)))
     }
+
+    /** The same file tests the Windows and the web app. */
+    @Test
+    fun suggestsAsTheSharedCasesSay() {
+        val lines = File("../../testdata/suggest.txt").readText().lines()
+            .filter { it.isNotEmpty() && !it.startsWith("#") }.map { it.split('\t') }
+        fun of(kind: String) = lines.filter { it[0] == kind }.map { it.drop(1) }
+        val stations = of("station").map { (name, url, country, tags, language, rate, clicks) ->
+            Found(Station(name, url), Info.of(country, tags), language, tags, rate.toInt(), clicks.toInt())
+        }
+        fun split(all: String, by: Char = ',') = all.split(by).filter { it.isNotEmpty() }
+        val starts = lines.indices.filter { lines[it][0] == "case" } + lines.size
+        assertEquals(7, starts.size)
+        for ((from, to) in starts.zipWithNext()) {
+            val case = lines[from].drop(1)
+            val (name, home, on, mix, hand) = case
+            val (recent, before) = case.drop(5)
+            val day = on.toLong()
+            val shares = split(mix).map { it.substringBefore('=') to it.substringAfter('=').toDouble() }
+            val chosen = split(hand)
+            val taste = Taste(if (chosen.isEmpty()) Taste.SMART else Taste.PREFERENCES, chosen, true)
+            val wanted = Variety.plan(shares, taste, home, day)
+            val block = lines.subList(from + 1, to)
+            val asked = block.single { it[0] == "plan" }.drop(1)
+            assertEquals(name, asked, listOf(wanted.seeds.joinToString(","), wanted.near, wanted.surprise))
+            val log = split(before, ' ').map { Listened(it.substringBefore('@').toLong(), it.substringAfter('@'), 1) }
+            val shown = Variety.shownBefore(log, day)
+            val found = Variety.best(stations, shares, emptyList(), home, wanted, split(recent, ' '), shown, chosen)
+            val picks = block.filter { it[0] == "pick" }.map { it.drop(1) }
+            assertEquals(name, picks, found.map { listOf(it.why, it.station.url) })
+        }
+        val owners = of("owners")
+        assertTrue(owners.isNotEmpty())
+        for ((name, url, who) in owners) assertEquals(who, Variety.owners(Station(name, url)).joinToString(","))
+    }
+
+    private operator fun <T> List<T>.component6() = this[5]
+
+    private operator fun <T> List<T>.component7() = this[6]
 
     @Test
     fun aStationNamingItselfIsNotASong() {

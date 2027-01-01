@@ -50,9 +50,8 @@ object Suggest {
     /** Every fifth discovery looks for another genre. */
     private const val DETOUR = 5
 
-    /** Stations suggested at a time; each style picked by hand has room for one. */
-    private const val PAGE = Taste.MOST_STYLES + 1
-    private const val REMEMBERED = 8
+    /** Discoveries kept in mind, so that those longest unheard come back first. */
+    private const val REMEMBERED = 20
 
     /** The last stations the directory gave, for what and when; they are ranked anew each time. */
     @Volatile
@@ -89,6 +88,9 @@ object Suggest {
 
     private fun log(context: Context) = File(context.filesDir, "listening.txt")
 
+    /** What was suggested and on which day, in the lines of [log], so that other days show others. */
+    private fun shownFile(context: Context) = File(context.filesDir, "shown.txt")
+
     fun hasLog(context: Context) = log(context).exists()
 
     fun today() = System.currentTimeMillis() / 86_400_000
@@ -105,10 +107,15 @@ object Suggest {
     }
 
     /** One more of [name] today, an address or an artist; a lost one does no harm. */
-    fun count(file: File, name: String, most: Int = Int.MAX_VALUE) {
+    fun count(file: File, name: String, most: Int = Int.MAX_VALUE) = count(file, listOf(name), most)
+
+    /** One more of each of [names], written once. */
+    private fun count(file: File, names: List<String>, most: Int) {
         val all = read(file).toMutableList()
-        val at = all.indexOfFirst { it.day == today() && it.url == name }
-        if (at < 0) all.add(Listened(today(), name, 1)) else all[at] = all[at].copy(minutes = all[at].minutes + 1)
+        for (name in names) {
+            val at = all.indexOfFirst { it.day == today() && it.url == name }
+            if (at < 0) all.add(Listened(today(), name, 1)) else all[at] = all[at].copy(minutes = all[at].minutes + 1)
+        }
         try {
             file.writeText(all.takeLast(most).joinToString("") { "${it.day}\t${it.url}\t${it.minutes}\n" })
         } catch (_: IOException) {
@@ -117,6 +124,18 @@ object Suggest {
 
     /** One more minute of this station. */
     fun record(context: Context, url: String) = count(log(context), url)
+
+    @Synchronized
+    private fun shown(context: Context) = read(shownFile(context))
+
+    /**
+     * These were suggested; nothing is kept while no listening is. The search and the discovery may say
+     * so at the same time.
+     */
+    @Synchronized
+    fun keepShown(context: Context, found: List<Found>) {
+        if (found.isNotEmpty() && Settings.on(context, Settings.LISTENING)) count(shownFile(context), found.map { it.station.url }, Int.MAX_VALUE)
+    }
 
     /** Liked by hand: that says as much as [ENOUGH_MINUTES] of listening. */
     fun like(context: Context, url: String) {
@@ -130,8 +149,10 @@ object Suggest {
     /** What a favorite song adds to its station or artist. */
     fun favorite(name: String) = Listened(today(), name, ENOUGH_MINUTES)
 
+    @Synchronized
     fun forget(context: Context) {
         log(context).delete()
+        shownFile(context).delete()
         last = null
         recent.clear()
         discovered = 0
@@ -201,7 +222,7 @@ object Suggest {
     private fun words(text: String) =
         text.replace('İ', 'i').lowercase(Locale.ROOT).split(Regex("[^\\p{L}\\p{N}]+")).filter(String::isNotEmpty)
 
-    private fun talk(text: String) = words(text).any { it in TALK }
+    fun talk(text: String) = words(text).any { it in TALK }
 
     /** "Radio" and the like are on every station. */
     fun saysSomething(tag: String) = tag !in EMPTY_TAGS
@@ -211,21 +232,21 @@ object Suggest {
     /** Turkish and English are understood here. */
     private fun spoken(language: String) = "turkish" in language || "english" in language
 
-    private fun fits(info: Info, profile: List<Pair<String, Double>>) =
+    fun fits(info: Info, profile: List<Pair<String, Double>>) =
         min(profile.filter { it.first in info.tags }.sumOf { it.second }, 1.0)
 
-    /** [chosen] styles were picked by hand: one of them is enough. */
-    fun allowed(f: Found, profile: List<Pair<String, Double>>, home: String, chosen: List<String> = emptyList()): Boolean {
+    /** One of the genres that were [asked] for is enough. */
+    fun allowed(f: Found, profile: List<Pair<String, Double>>, home: String, asked: List<String> = emptyList()): Boolean {
         val talked = profile.filter { talk(it.first) }.sumOf { it.second }
         val least = min(profile.firstOrNull()?.second ?: 0.0, 0.2)
         return (talked >= 0.1 || !(talk(f.tags) || talk(f.station.name))) &&
             f.tags.split(',').count { it.isNotBlank() } <= 10 &&
             f.rate !in 1..47 &&
             (f.info.country == home || spoken(f.language)) &&
-            (fits(f.info, profile) >= least || chosen.any { it in f.info.tags })
+            (fits(f.info, profile) >= least || asked.any { it in f.info.tags })
     }
 
-    private fun score(f: Found, profile: List<Pair<String, Double>>, home: String, most: Int): Double {
+    fun score(f: Found, profile: List<Pair<String, Double>>, home: String, most: Int): Double {
         val count = f.tags.split(',').map(String::trim).count { it.isNotEmpty() && it !in EMPTY_TAGS }
         // Three at least, so one lucky tag does not count as a pure station.
         val purity = profile.count { it.first in f.info.tags } / maxOf(count, 3).toDouble()
@@ -238,35 +259,6 @@ object Suggest {
     fun sameAs(name: String): String =
         words(name.substringBefore('(')).filter { it !in NOISE }.joinToString(" ")
             .ifEmpty { name.lowercase(Locale.ROOT) }
-
-    /** Neither home nor the rest of the world fills the whole page. */
-    fun balanced(found: List<Found>, home: String): List<Found> {
-        val (near, far) = found.partition { it.info.country == home }
-        val kept = (near.take(4) + far.take(4)).toSet()
-        return found.filter { it in kept }.take(PAGE)
-    }
-
-    /**
-     * The best of each broadcast that is not [listed], the best first; [heard] ones move back.
-     * Of the styles [chosen] by hand each shows its best station before any shows a second.
-     */
-    fun best(
-        found: List<Found>,
-        shares: Shares,
-        listed: List<Station>,
-        home: String,
-        heard: List<String> = emptyList(),
-        chosen: List<String> = emptyList(),
-    ): List<Found> {
-        val fit = found.filter { allowed(it, shares, home, chosen) }
-        val most = fit.maxOfOrNull { it.clicks } ?: 0
-        val names = listed.map { sameAs(it.name) }.toMutableSet()
-        val urls = listed.map { it.url }.toMutableSet()
-        val ordered = fit.sortedByDescending { score(it, shares, home, most) - if (it.station.url in heard) 0.5 else 0.0 }
-            .filter { sameAs(it.station.name) !in names && it.station.url !in urls && names.add(sameAs(it.station.name)) && urls.add(it.station.url) }
-        if (chosen.isEmpty()) return balanced(ordered, home)
-        return (chosen.mapNotNull { style -> ordered.firstOrNull { style in it.info.tags } } + ordered).distinct().take(PAGE)
-    }
 
     /** What the settings say the stations are chosen by. */
     private fun taste(context: Context) = Taste(
@@ -287,6 +279,7 @@ object Suggest {
         recent.addFirst(Recent(next.station.url, next.info.tags))
         if (recent.size > REMEMBERED) recent.removeLast()
         discovered++
+        keepShown(context, listOf(next))
         return next
     }
 
@@ -330,14 +323,24 @@ object Suggest {
         val base = weighted.ifEmpty { profile(listed.map { it.url to 1.0 }, info) }
         val history = if (Settings.on(context, Settings.SONG_HISTORY)) songs else emptyList()
         val shares = taste.shares(base, history, favorites, today(), song, info[url]?.tags.orEmpty())
-        val seeds = taste.seeds(shares)
-        val pool = pool(seeds, country, taste.byHand)
-        val found = best(pool, shares, listed + Settings.unwanted(context), country, heard, taste.chosen).map { f ->
-            val match = shares.firstOrNull { it.first in f.info.tags } ?: return@map f
-            f.copy(why = context.getString(R.string.match, match.first))
+        val wanted = Variety.plan(shares, taste, country, today())
+        val genres = (wanted.seeds + wanted.near + wanted.surprise).filter { it.isNotEmpty() }
+        val pool = pool(genres, country, taste.byHand)
+        val repeats = !Settings.on(context, Settings.REDUCE_REPEATS)
+        val before = if (repeats) emptyMap() else Variety.shownBefore(shown(context), today())
+        val known = listed + Settings.unwanted(context)
+        val found = Variety.best(pool, shares, known, country, wanted, heard, before, taste.chosen).map { f ->
+            val match = shares.firstOrNull { it.first in f.info.tags }?.first
+            val why = when (f.why) {
+                "near" -> context.getString(R.string.similar, wanted.near)
+                "abroad" -> context.getString(R.string.from_abroad, match ?: f.info.country)
+                "surprise" -> context.getString(R.string.surprise, wanted.surprise)
+                else -> match?.let { context.getString(R.string.match, it) }.orEmpty()
+            }
+            f.copy(why = why)
         }
         val own = (enough && weighted.isNotEmpty()) || shares != base
-        return Picks(found, seeds.take(2).joinToString(", "), !own)
+        return Picks(found, genres.take(2).joinToString(", "), !own)
     }
 
     private fun pool(genres: List<String>, country: String, everywhere: Boolean): List<Found> {

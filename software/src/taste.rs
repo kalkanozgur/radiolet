@@ -10,8 +10,8 @@ use std::collections::{HashMap, HashSet};
 pub type Shares = Vec<(String, f64)>;
 
 /// Positions in the settings' menu.
-const ARTIST: usize = 1;
-const STYLE: usize = 2;
+pub const ARTIST: usize = 1;
+pub const STYLE: usize = 2;
 pub const PREFERENCES: usize = 3;
 
 /// As the station directory spells them; the settings keep positions in here.
@@ -118,19 +118,6 @@ impl Taste {
         let share = 1.0 / chosen.len() as f64;
         let chosen = chosen.into_iter().map(|s| (s.into(), share)).collect();
         personal(&chosen, &[], liked, on.day, 0.2)
-    }
-
-    /// The genres to ask the directory for; what favorites add never pushes out a chosen one.
-    pub fn seeds(&self, shares: &Shares) -> Vec<String> {
-        let mut seeds: Vec<String> = self.chosen().into_iter().map(String::from).collect();
-        let most = if seeds.is_empty() { 3 } else { MOST_STYLES };
-        for (tag, _) in shares {
-            if !seeds.contains(tag) {
-                seeds.push(tag.clone());
-            }
-        }
-        seeds.truncate(most);
-        seeds
     }
 }
 
@@ -404,7 +391,8 @@ mod tests {
             },
         );
         assert_eq!(shares[0].0, "jazz");
-        assert_eq!(all.seeds(&shares), STYLES[..MOST_STYLES]);
+        let asked = crate::variety::plan(&shares, &all, "TR", DAY);
+        assert_eq!(asked.asked(), STYLES[..MOST_STYLES]);
     }
 
     fn recent(url: &str, skipped: bool) -> Recent {

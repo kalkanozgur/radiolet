@@ -1,0 +1,9 @@
+profile,rules,owners_min,countries_min,countries_avg,overlap_avg,overlap_max,score_all7,score_own,home_avg,stations_14_days,stations_20_presses
+rock,old,7,4,4.0,1.00,1.00,0.74,0.74,3.0,7,11
+rock,new,7,3,4.4,0.02,0.14,0.60,0.69,2.8,50,20
+pop,old,7,3,3.0,1.00,1.00,0.70,0.70,4.0,7,10
+pop,new,7,2,3.5,0.04,0.14,0.57,0.69,4.3,49,20
+jazz,old,6,3,3.0,1.00,1.00,0.78,0.78,3.0,7,10
+jazz,new,7,4,5.4,0.00,0.00,0.60,0.70,2.3,53,20
+rock-only,old,7,4,4.0,1.00,1.00,0.83,0.83,3.0,7,10
+rock-only,new,7,4,4.7,0.00,0.00,0.71,0.80,2.6,63,20

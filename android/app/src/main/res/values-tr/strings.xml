@@ -127,6 +127,9 @@
     <string name="next_pick">Sonraki öneri</string>
     <string name="no_other">Başka öneri yok.</string>
     <string name="match">Eşleşme: %1$s</string>
+    <string name="similar">Benzeri: %1$s</string>
+    <string name="from_abroad">Başka ülkeden: %1$s</string>
+    <string name="surprise">Günün sürprizi: %1$s</string>
     <string name="discovery">Keşif</string>
     <string name="smart_next">Akıllı Next</string>
     <string name="smart_next_note">Sonraki, listedeki istasyon yerine bir öneriye geçer; bildirimde, kulaklıkta ve kumandada da. Önceki listede kalır.</string>

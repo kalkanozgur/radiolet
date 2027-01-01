@@ -129,6 +129,9 @@
     <string name="next_pick">Next recommendation</string>
     <string name="no_other">No other recommendations.</string>
     <string name="match">Match: %1$s</string>
+    <string name="similar">Similar: %1$s</string>
+    <string name="from_abroad">From abroad: %1$s</string>
+    <string name="surprise">Surprise of the day: %1$s</string>
     <string name="discovery">Discovery</string>
     <string name="smart_next">Smart Next</string>
     <string name="smart_next_note">Next goes on to a suggestion instead of the next station of the list, on the notification, headset and remote too. Previous stays in the list.</string>

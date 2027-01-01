@@ -1,0 +1,425 @@
+# What every app suggests from the same stations; the tests of all three read this file.
+# station: name, address, country, tags, language, bit rate, clicks. A snapshot of radio-browser.info, 2027-01-01.
+station	Anon.FM	https://icecast.anon.fm/radio	RU	anime,dnb,downtempo,experimental,jazz,psychedelic,rock,trance	english,russian,ukrainian	192	7895
+station	# RdMix Classic Rock 70s 80s 90s	https://cast1.torontocast.com:4610/stream	CA	1960s,1970s,1980s,1990s,60s and 70s.,blues,blues rock,classic blues,classic hits,classic hits 60s 70a 80s,classic rock,classic rock  50's 60's 70's 80's 90's,classic rock oldies,classic rock oldies soul,classic rock; alternative rock indie,country,entretenimiento,hard rock,high quality audio,hits,local radio,melodic hard rock,music 70s 80s 90s,oldies,pop rock,public radio,real classic rock,rhythm and blues,rock,soft rock	english	128	1065
+station	BBC Radio 6 Music	http://as-hls-ww-live.akamaized.net/pool_81827798/live/ww/bbc_6music/bbc_6music.isml/bbc_6music-audio%3d320000.norewind.m3u8	GB	alternative,blues,dance,eclectic,electronic,experimental,funk,grime,hip hop,house,indie,jazz,metal,pop,punk,reggae,rnb,rock,ska,soul,techno,world	english	0	1064
+station	# 70s 80s 90s RdMix Network	https://cast1.torontocast.com:1830/stream	CA	1970s,1980s,1990s,2000s,charts,classic hits,classic rock,dance,entretenimiento,high quality audio,hits,local news,local radio,misc,news,oldies,ontario,pop,pop rock,public radio,rock,talk,top 100,top 40,top hits,toronto,webradio	english	192	646
+station	ESKA ROCK	http://n03-eu1.rcs.revma.com/1nnezw8qz7zuv	PL	alternative,electro rock,indie rock,metal,rock	english,polish	0	439
+station	FM4   ORF   HQ	https://orf-live.ors-shoutcast.at/fm4-q2a	AT	alternative mainstream,electronic,orf,pop,public radio,rock	english,german	192	399
+station	# 100 GREATEST HEAVY METAL	https://cast1.torontocast.com:4660/stream	CA	1960s,1970s,1980s,1990s,black metal,classic hits,classic metal,classic rock,entretenimiento,hard rock,heavy metal,local radio,metal,oldies,public radio,rock	english	192	356
+station	Radio Caroline	http://78.129.202.200:8040/;	GB	country,pop,rock	english	128	354
+station	metal rock radio	https://kathy.torontocast.com:2800/;	US	classic rock,metal,rock	english	128	307
+station	Radio Paradise Rock Mix FLAC	https://stream.radioparadise.com/rock-flac	US	alternative,eclectic,free,internet,non-commercial,rock	american english,english	1441	284
+station	181.FM - Kickin' Country	https://listen.181fm.com/181-kickincountry_128k.mp3	US	country,pop,rock,waynesboro	english	128	229
+station	Booty Bay Pirate Radio	https://radio.octowow.st/listen/booty_bay_pirate_radio/radio.mp3	US	country,electronic,fantasy,folk metal,hip hop,live shows,metal,oldies,pirate,pirate metal,rock,sea shanty,variety,video game music,world of warcraft	english	256	207
+station	Power POP	https://listen.powerapp.com.tr/powerpop/128/chunks.m3u8	TR	1970s,1980s,1990s,2000s,pop,rock	turkish	0	933
+station	Radyo Sputnik	https://icecast-rian.cdnvideo.ru/voicestm	TR	news,pop,rock	turkish	128	271
+station	Türk Rock FM	https://yayin5.radyohizmeti.com/8090/stream;	TR	metal,rock	turkish	128	201
+station	Joy FM Istanbul	http://21633.live.streamtheworld.com/JOY_FM128AAC.aac	TR	1980s,1990s,2000s,jazz,pop,rock		128	122
+station	Marmaris Yacht Marin FM	https://radio.guventechnology.com:7003//stream/radyomarin	TR	jazz,maritime,marmaris,oldies,pop,rnb,rock	english	128	58
+station	Radyo ODTU - Rock	http://stream.radyoodtu.com.tr/rock	TR	classic rock,hard rock,heavy metal,rock	turkish	128	32
+station	JoyTürk Rock	http://23613.live.streamtheworld.com/JOYTURK_ROCK128AAC.aac	TR	alternative,classic rock,rock,turkish rock	turkish	128	25
+station	RadioTEDU Rock	https://stream.radiotedu.com/rock	TR	alternative,ankara,rock	turkish	320	25
+station	S1lhoutte - Slow FM	https://anadolu.liderhost.com.tr:10973/	TR	pop,rock,slow	turkish	128	21
+station	ODTÜ	https://stream.radyoodtu.com.tr/canli	TR	latin,pop,rock		128	20
+station	Radyo Eksen 96.2	http://eksenwmp.radyotvonline.com/;stream.mp3	TR	alternative rock,indie,istanbul,rock	turkish	224	17
+station	Radio Fury Fusion	https://radyo.turcloud.com.tr/listen/radio_fury_fusion/radio.mp3	TR	alternative,black metal,gothic,heavy metal,metal,power metal,progressive rock,rock	english,turkish	128	10
+station	Soft Classic Rock Radio	http://64.71.133.122:8000/;	US	classic rock,soft rock	english	128	262
+station	Megarock Radio 320k	https://stream3.megarockradio.net:80/	US	classic rock,hard rock,metal,requests	english	320	206
+station	Classic 105	https://classic105-atunwadigital.streamguys1.com/classic105	KE	classic rock,hits,pop,talk	english	192	157
+station	#joint radio Blues Rock	https://jointil.com/stream-blues	IL	1960s,1970s,1980s,alternative rock,bluegrass,blues,blues rock,chicago blues,classic blues,classic hits,classic rock,country blues,hits,pop rock,rhythm and blues,rock,soft rock,top hits	english	320	124
+station	1000 HITS RADIO	https://stream.1000hit.ru:8000/stream128	RU	classic rock,eurodance,pop,pop dance,pop rock,rock	english,russian	128	108
+station	Radio X Classic Rock	https://media-ice.musicradio.com/RadioXClassicRockMP3	GB	classic rock,rock	british english,english	128	100
+station	Panamericana Retro Rock	https://mdstrm.com/audio/6598b728d982060896866b8a/icecast.audio	PE	1980s,1990s,2000s,classic rock,retro music,rock pop	english,spanish	127	86
+station	THE PARTY — Denver Internet Radio	https://servidor36-1.brlogic.com:7182/live	US	1970s,1980s,1990s,2000s,24/7 radio,classic r&b,classic rock,colorado internet radio,dance music,denver colorado,denver internet radio,denver radio station,disco,dj country,free online radio,funk,hip hop,independent radio,live djs,live radio,motown,music streaming,old school hip hop,online radio,pop,positive music,positive vibes,rnb,soul,the party denver,the party denver internet radio	english	96	83
+station	Radio Paradise Mellow Mix 320k AAC	http://stream.radioparadise.com/mellow-320	US	alternative,eclectic,free,internet,mellow,non-commercial	english	320	222
+station	BBC Radio 6 Music (128k)	http://as-hls-ww-live.akamaized.net/pool_81827798/live/ww/bbc_6music/bbc_6music.isml/bbc_6music-audio%3d128000.norewind.m3u8	GB	alternative	english	0	175
+station	Static – 90s & 2000s Alt Rock	https://r.bgp.rodeo/listen/static/radio.mp3	US	2000s,90s alternative,alternative,alternative rock,grunge,indie rock,post-grunge,rock	english	320	146
+station	Radio Paradise Mellow Mix FLAC	https://stream.radioparadise.com/mellow-flac	US	alternative,eclectic,free,internet,mellow,non-commercial	american english,english	1441	82
+station	TMM 1	https://listen-msmn.sharp-stream.com/nme1.mp3	GB	alternative,alternative rock,garage,indie,indie pop,indie rock,left-field dance	english	128	78
+station	Radio X 90s	http://media-ice.musicradio.com/RadioX90sMP3	GB	alternative,alternative rock,global,indie,indie rock,rock	english	128	74
+station	Zip FM 103 FM	https://stream.zeno.fm/c0ytcn43vxquv	JM	alternative,dance,dancehall,hip hop,reggae,reggaeton,rock,soca,techno	english	128	72
+station	Ariane Web Radio	https://arianeradio.com/listen/guy-de-lussigny/radio.mp3	FR	alternative,dub,electronic,independent music,rap,reggae,rock,trip-hop	arabic,chinese,dutch,english,french,german,italian,japanese,korean,portuguese,russian,spanish,thai,turkish,vietnamese	192	60
+station	Radio paradise Beyond FLAC+meta	http://stream.radioparadise.com/beyond-flacm	US	alternative,electronic,folk,rock	english	1441	52
+station	HEY RADYO	https://usa4.fastcast4u.com/proxy/radyoizmirfm/mp3stream128	TR	turkish music,turkish pop,turkish rap,turkish rock	turkish,turkçe	256	58
+station	RADYO 42 FM MEDYA KONYA PR MUSIC TURKIYE	https://a8.asurahosting.com/hls/radyo_42_fm_medya_konya_pr_music/live.m3u8	TR	local radio,public radio,turkish music,turkish pop,turkish rock,turkiye,turkısh rap		52	9
+station	181.FM - True Blues	https://listen.181fm.com/181-blues_128k.mp3	US	blues,waynesboro	english	128	111
+station	1.FM - Blues Radio	http://strm112.1.fm/blues_mobile_mp3	CH	blues	english	256	98
+station	Blues Radio UK	https://blues-radio-uk-3f77be5c.radiocult.fm/stream	GB	blues,country,rock	english	320	94
+station	1st Greek Jazz FLAC Radio AAC+	https://stream.newageradio.gr/listen/jazz/radio.aac	GR	blues,classic jazz,fusion,jazz,swing,vocal jazz	english,greek	320	77
+station	70 80 90 Vibrazioni Rock Radio	https://maggie.torontocast.com:2020/stream/vibrazionirockradio	CA	1970s,1980s,1990s,blues,blues rock,classic rock,pop rock,rock	english	128	70
+station	Suite Jazz Radio	https://jenny.torontocast.com:2000/stream/suitejazzradio	CA	blues,classic jazz,cool jazz,free jazz,jazz,jazz fusion,latin jazz,nu-jazz,vocal jazz	english	128	43
+station	Dave's Record Collection	http://music.daveking.com:8000/	US	blues,classic rock	english	0	39
+station	BMFR - Blues Music Fan Radio	https://orbit.citrus3.com:8052/stream	US	blues	american english	320	34
+station	WXPN 88.5 Philadelphia, PA	https://wxpnhi.xpn.org/xpnhi	US	blues,folk,public radio,rock	english	128	28
+station	Radyo A (Radyo Anadolu Üniversitesi)	http://canli.radyoa.anadolu.edu.tr:44445/Radyo_A_MP3	TR	blues,folk,pop rock,university radio	turkish	128	11
+station	Jazzland	https://stream.radyotvonline.net/hls/play/radyoland_jazzland.m3u8	TR	blues,jazz	turkish	160	1
+station	SomaFM Groove Salad (128k MP3)	https://ice6.somafm.com/groovesalad-128-mp3	US	ambient,chillout,downtempo,groove,lounge,sleep	english	128	922
+station	Ambient Sleeping Pill	http://radio.stereoscenic.com/asp-h	US	ambient,meditation,sleep	english	256	370
+station	EROTICA LOUNGE	https://stream.zeno.fm/89asra0sfa0uv	US	ambient,chillout,chillout+lounge,jazz fusion,nu-jazz	english	128	365
+station	Knob Bear FM - Ambience	https://fm.knobbear.com/listen/knobbear.fm/radio.mp3	JP	ambient,ambient electronic,experimental,experimental electronic music,field recordings,soundscape	english,japanese	192	289
+station	dinamo.fm sleep	http://channels.dinamo.fm/sleep-mp3	TR	ambient,chillout,lullaby,relaxing,sleep,zen	english,turkish	320	217
+station	Ambient Modern	http://radio.stereoscenic.com/mod-h	US	ambient,chillout,non-commercial,relaxation music,relaxing	english	256	210
+station	SomaFM Secret Agent (128k MP3)	https://ice2.somafm.com/secretagent-128-mp3	US	1960s,ambient,downtempo,jazz,lounge,samba	english	128	207
+station	SomaFM Space Station Soma (128k AAC)	https://ice6.somafm.com/spacestation-128-aac	US	ambient,electronica,mid-tempo	english	128	204
+station	100% ACID JAZZ	https://mpc1.mediacp.eu:8356/stream	CA	acid,acid jazz,ambient,classic jazz,free jazz,hip hop,instrumental music,instrumentales,jazz,jazz fusion,latin jazz,nu-jazz,piano jazz,relax,relaxing,smooth jazz,toronto,trumpeth	english	128	135
+station	NATURE RADIO SLEEP	https://az1.mediacp.eu/listen/natureradiosleep/radio.mp3	IT	ambient,bird,city,easy listening,forest,meditation,natura,natural,nature,new age,ocean,rain,relax,relaxation,rome,sleep,soft,suoni	english,italian	128	135
+station	Nightwave Plaza	https://radio.plaza.one/ogg	RU	ambient,chillwave,citypop,disco,electronic,elevatormusic,futurefunk,japanesedisco,lofi,mallsoft,plunderphonics,retrowave,signalwave,slowed,synthwave,vaporwave	english	96	115
+station	SomaFM Drone Zone (128k MP3)	https://ice6.somafm.com/dronezone-128-mp3	US	ambient,atmospheric,chillout,drone	english	128	107
+station	Açık Kıyı   Open Shore	https://a2.asurahosting.com:6130/radio.mp3	TR	aegean,ambient,chill,experimental,improvisation,jazz,live,soundscape	english,turkish	320	94
+station	RadyoAura	https://stream.radiaura.net/station-ea8ab46e-ae01-4b71-ad9a-fef58665b89c	TR	ai radio,ambient,haber,jazz,pop	turkish	320	20
+station	101 SMOOTH JAZZ	http://jking.cdnstream1.com/b22139_128mp3	US	easy listening,jazz,smooth jazz	english	192	3417
+station	Smooth Jazz Lounge	https://radio4.vip-radios.fm:18060/stream-128kmp3-SmoothJazzLounge	BR	jazz,smooth jazz,smooth lounge	american english,english	128	1574
+station	Classic Vinyl HD Opus	https://icecast.walmradio.com:8443/classic_opus	US	1930,1940,1950,1960,beautiful music,big band,classic hits,crooners,easy,easy listening,hd,jazz,light orchestral,lounge,oldies,opus,orchestral,otr,relaxation,strings,swing,unwind,walm	english	192	849
+station	Classic Vinyl HD	https://icecast.walmradio.com:8443/classic	US	1930,1940,1950,1960,beautiful music,big band,classic hits,crooners,easy,easy listening,hd,jazz,light orchestral,lounge,oldies,orchestral,otr,relaxation,strings,swing,unwind,walm	english	320	774
+station	SMOOTH JAZZ 24/7	http://jking.cdnstream1.com/b75154_128mp3	US	easy listening,jazz,smooth jazz	english	192	256
+station	WBGO Jazz 88.3 FM	https://ais-sa8.cdnstream1.com/3629_128.mp3	US	jazz	english	128	216
+station	yojosuknam Radio	https://stream.yojosuknam.com/live.mp3	KR	24/7,gugak,jazz,korean,lofi,pop	english,korean	0	185
+station	Christmas Soul & Jazz   G-Tunes	https://radio.g-tunes.app/christmas.mp3	BG	christmas,christmas jazz,groove,holiday,jazz,oldies,soul,swing	english	128	183
+station	JFSR - Jazz Funk Soul Radio	https://s2.radio.co/s22ae5a8a6/listen	GB	funk,jazz,soul	english	320	170
+station	RadioTEDU Jazz FLAC	https://stream.radiotedu.com/cazz-flac	TR	ankara,flac,jazz,lossless	turkish	320	141
+station	TRT3	http://rd-trtradyo3.medya.trt.com.tr/master.m3u8	TR	classical,culture,independent,jazz,oldies,opera,pop,turkish music	turkish	140	93
+station	Radyo Gökçeada	https://radyo.yayin.com.tr:6179/;	TR	1990s,aor,easy listening,jazz,slow rock,soft rock,turkish pop	english,turkish	128	45
+station	Kıyı Caz	https://caz.radioca.st/stream	TR	jazz		128	30
+station	RadioTEDU Jazz	https://stream.radiotedu.com/cazz	TR	ankara,jazz	turkish	320	24
+station	Apacik Radyo	http://stream.34bit.net/ar.mp3	TR	jazz	turkish	128	14
+station	TRT Radyo 3	http://rd-trtradyo3.medya.trt.com.tr/master_128.m3u8	TR	classical,jazz,rock		0	10
+station	Radio ZetZet	http://173.249.25.121:8000/	TR	jazz,rock	english,turkish	320	6
+station	Your Classical - Relax	http://relax.stream.publicradio.org/relax.mp3	US	classical,relax	english	128	713
+station	BBC Radio 3 (128k)	http://as-hls-ww-live.akamaized.net/pool_23461179/live/ww/bbc_radio_three/bbc_radio_three.isml/bbc_radio_three-audio%3d128000.norewind.m3u8	GB	classical	english	0	271
+station	Beethoven Piano Sonatas	https://mpc1.mediacp.eu/stream/globaltopcharts	JP	beethoven,classical,classical music,piano	english	128	187
+station	Classic FM Calm	https://media-ice.musicradio.com/ClassicFMCalmMP3	GB	classical,romantic	english	128	187
+station	Classic FM	http://media-ice.musicradio.com/ClassicFMMP3	GB	classic fm,classical	english	128	175
+station	All Classical New Releases	https://mpc1.mediacp.eu:8038/stream	JP	classical,opera	english	128	107
+station	Classic FM Movies	https://media-ice.musicradio.com/ClassicFMMoviesMP3	GB	classical,film score,movies	english	128	107
+station	Classical King FM - Evergreen Channel	https://classicalking.streamguys1.com/evergreen-aac-128k	US	classical,classical music	american english,english	256	105
+station	Christmas FM Classical & Carols	https://christmasfm.cdnstream1.com/2549_64.aac	IE	carols,christmas,classical	english	32	88
+station	An Opera Celebration	https://mpc1.mediacp.eu/stream/beethoveninsequence	JP	classical,opera	english	128	86
+station	Classical California KDFC AAC	https://18243.live.streamtheworld.com/KDFCFMAAC96_SC	US	classical,opera	english	96	85
+station	Classic FM Essential Classical	https://icecast.thisisdax.com/ClassicFM-M-Essential	GB	classical	english	48	83
+station	Alem Fm	https://turkmedya.radyotvonline.net/alemfmaac	TR	classical		128	790
+station	Radyo Spor	https://moondigitaledge.radyotvonline.net/radyospor/playlist.m3u8	TR	classical		64	97
+station	Avrasya Türk Radyo	https://sslyayin.netyayin.net:10909/	TR	classical		96	57
+station	Erzincan Cem Radyo	https://erzincan.80.yayin.com.tr/stream	TR	classical		92	52
+station	Radyo Ekin	http://yayin.turkhosted.com:6006/	TR	classical		160	49
+station	ASPOR	http://trkvz-radyolar.ercdn.net/asporradyo/playlist.m3u8	TR	classical		64	32
+station	Halk Radyo	https://anadolu.liderhost.com.tr:10876/;	TR	classical		104	26
+station	RadioTEDU Classic FLAC	https://stream.radiotedu.com/classic-flac	TR	ankara,classical,flac,lossless	turkish	320	25
+station	Turkuaz Anadolu	https://trkvz-radyolar.ercdn.net/turkuvazanadolu/playlist.m3u8	TR	classical		64	19
+station	Radyo Slow Time	http://46.20.7.103:8040/;	TR	classical		112	19
+station	Can Radyo	http://yayin1.yayindakiler.com:3124/;	TR	classical		128	18
+station	FUNKY RADIO - Only Funk Music (60's & 70's)	https://funkyradio.streamingmedia.it/audio.aac	US	1960s,1970s,1980s,70s disco,black,black music,disco,funk,funky,motown,oldies,p-funk,rare groove,rnb,soul	english,italian	132	335
+station	.100 Hip hop and RNB FM	https://ice64.securenetsystems.net/LFTM	US	hip hop,rnb,soul,urban	english	32	200
+station	Uganda DJs	https://stream.zeno.fm/muzrp86994zuv	UG	hip hop,rnb,rumba,soul	english	128	48
+station	大嶼山廣播電台 RADIO LANTAU	https://radio.dripfeed.net/listen/radiolantau/radio.mp3	HK	alternative rock,classic rock,funk,instrumental,internet radio,jazz,power pop,punk,soul,surf	english	128	43
+station	_Funky Corner Radio (Spain)	https://ais-sa2.cdnstream1.com/2447_96.aac	ES	1970s,1980s,70s disco,black,black music,disco,funk,funky,motown,oldies,p-funk,philadelphia,rare groove,rnb,soul,the sound of philadelphia	english	96	41
+station	WEFUNK	https://s-17.wefunkradio.com:8443/wefunk64.mp3	CA	funk,hip hop,soul	english	64	36
+station	RadiumFM World	https://stream.radiumfm.com/world	AQ	ai generated,jazz,news,retro,rhythm and blues,soul,swing	english	128	31
+station	The Finest Amsterdam	https://live.thefinest.amsterdam/hq	NL	boogie,dance classics,disco,electro,funk,re-edits,reggae,soul	dutch,english	256	26
+station	Easyland	https://stream.radyotvonline.net/hls/play/radyoland_easyland.m3u8	TR	chillout,funk,lounge,soul	turkish	160	3
+station	Discoland	https://stream.radyotvonline.net/hls/play/radyoland_discoland.m3u8	TR	1970s,1980s,disco,funk,soul	turkish	160	0
+station	1940s Radio HS - Pumpkin FM	https://cast2.asurahosting.com/proxy/1940sradio/stream	GB	1930s,1940s,1950s,big band,big bands,old time radio,swing,ww2	english	128	36
+station	MEGATON CAFE RADIO	http://us2.internet-radio.com:8443/stream	US	1920s,1930s,1940s,1950s,big band,fallout,jazz,oldies,swing	english	128	30
+station	Swing Street Radio	http://s6.voscast.com:11312/	US	big band,jazz,swing	english	128	27
+station	1st Greek Jazz FLAC Radio	https://stream.newageradio.gr/listen/jazz/radio.mp3	GR	blues,classic jazz,fusion,jazz,swing,vocal jazz	english,greek	128	22
+station	1st Greek Jazz FLAC Radio Lossless	https://stream.newageradio.gr/listen/jazz/radio.flac	GR	blues,classic jazz,fusion,jazz,swing,vocal jazz	english,greek	128	20
+station	HearMe - Swing n Big Band	https://radio.hearme.fm:8438/stream	GB	big band,brass,danceable,energetic,jazz,retro,swing,swing n big band	english	0	14
+station	WGMC "Swing & Blues" Stream - Rochester, NY	http://greece-media.monroe.edu/wgmc3.mp3	US	blues,community radio,rochester,swing	english	128	13
+station	Chillhouse Live	https://stream.chillhouse-live.com/live	DE	24/7,background music,cafe,chill,chill house,chillhouse,chillout,deep house,deephouse,downtempo,easy listening,focus,house,lounge,relax,rooftop,sunset,waiting room	english	320	1055
+station	Intense Radio - We love Dance 256K	https://secure.live-streams.nl/main	NL	clubhouse,dance,electronic,house,melodic,techno,trance	belarusian,dutch,english	256	317
+station	Energy 2000	https://free.rcast.net/73238	TR	1980s,1990s,2000s,club,dance,dj,electronic,hit music,house,party,pop,top 40	english	320	289
+station	4YOU.fm	https://myradio24.org/2455	PL	chillout,dance,edm,electronic,house,lofi,melodic techno	english,russian	320	230
+station	# RdMix DJSET 70s 80s 90s	https://cast1.torontocast.com:4560/stream	CA	1970s,1980s,1990s,70s disco,classic hip hop,classic hits,classic hits 60s 70a 80s,club house,dance,dance music,dance pop,dancefloor,disco,disco funk,discomusic 70,discomusic 80,dj,dj mix,dj mixes,dj remix,dj sets,electronic,euro disco,eurodance,funky,funky 70,goldies,high quality audio,hip-hop and rap oldies,hits,house,italo disco,music 70s 80s 90s,oldies,oldschool,pop,public radio,rap,studio 54,techno,vintage music,vintage radio	english	128	221
+station	UK Bass Radio	https://www.ukbassradio.com/stream	GB	breakbeat hardcore,drum and bass,drumfunk,dubstep,garage,hardcore,house,jump-up,jungle,liquid funk,neurofunk,old skool,rollers,techno,techstep,trance,uk bass,uk funky,uk garage,ukedm,ukg	british english	192	149
+station	WeRave Music Radio 01 - Dark and Underground	https://stream.zeno.fm/pjktyby8dn5tv	US	dance,deep house,electro,electronica,house,iconyc,indie dance,melodic house,melodic house & techno,polyptych,progressive house,techno,underground,werave music	english	128	113
+station	House Nation UK	https://streaming.radio.co/s06bd9d805/listen	GB	house	english	192	111
+station	Radyo Fenomen Clubbin	https://live.radyofenomen.com/fenomenclubbin/128/icecast.audio	TR	club,clubbing,dance,edm,house,party,party hits	english,turkish	56	108
+station	Ibiza X Radio	https://stream.radiojar.com/p1f2vpv37reuv	ES	dance,dance anthems,deep house,edm,electronica,house,ibiza classics,melodic techno,trance	english	0	102
+station	Club Hits 2000s	https://radio.retrolan.party:8000/radio.mp3	RU	beachclub,club dance,club hits,club house,edm,electro,house,progressive house,progressive trance	belarusian,english,russian,ukrainian	192	100
+station	Power Dance	https://listen.powerapp.com.tr/powerdance/mpeg/icecast.audio	TR	clubbing,dance,dj remix,house	turkish	250	53
+station	dinamo.fm deep	http://channels.dinamo.fm/deep-mp3	TR	deep house,house,nu disco	english,turkish	320	43
+station	Power Deep	https://listen.powerapp.com.tr/powerdeep/abr/powerdeep/128/playlist.m3u8	TR	deep house,house		150	17
+station	dinamo.fm locodyno	http://channels.dinamo.fm/locodyno-mp3	TR	dj sets,dub,electronic,house,mix,nu disco,techno	english,turkish	320	15
+station	dinamo.fm legacy	http://channels.dinamo.fm/legacy-mp3	TR	chillout,deep house,downtempo,electronica,house,nu disco,remixes,techno	english,turkish	320	7
+station	Loops Radio House Station	https://loopsdeep.ozelip.com/7806/stream	TR	house	english,turkish	64	7
+station	Mana Mana	https://mana-mana.stream.laut.fm/mana-mana	TR	dance & electronic,electropop,house,latin,lounge,new wave,oldies,remix,world music		128	3
+station	Radyo S	http://icecast.netmedya.net/radyos	TR	dance,dj mix,hits,house	turkish	64	1
+station	Houseland	https://stream.radyotvonline.net/hls/play/radyoland_houseland.m3u8	TR	deep house,house	turkish	160	1
+station	SomaFM Underground 80s (128k MP3)	https://ice6.somafm.com/u80s-128-mp3	US	1980s,new wave,uk synthpop	english	128	195
+station	80s Forever - We Keep The 80s Alive	https://premium.shoutcastsolutions.com/radio/8050/256.mp3	CH	1980s,alternative rock,gothic,indie,indie pop,manchester rave,new wave,power pop,rare 80s,rock,synthpop	english	256	44
+station	80s Forever Radio - We Keep The 80s Alive  (2. Stream)	https://s2.ssl-stream.com/listen/80s_forever/64.aac	CH	1980s,80's pop hits,80er ndw,80s alternative,80s b-side,80s international,80s rock,alternative / indie,alternative rock,indie 80s,new wave,oldies der 80er,power pop,rare 80s,synthpop,synthwave	english	256	39
+station	High Fi Dream Radio	https://www.streamvortex.com:8444/s/10280	US	alternative / indie,dream pop,dream-pop,electronic,house/soulful/deep house,indie,melodic house,neo soul,neo-soul,new wave,post punk,psychedelic,shoegaze,synthpop,synthwave,trip-hop	english	128	27
+station	DrGnu - Metal 1	http://streams.radiobob.de/bob-metal/mp3-192/mediaplayer	DE	1990s,20th century,ac/dc,acdc,alternative,anthrax,art rock,avant garde,classic,cream,danzig,drgnu,experimental,folk rock,foo fighters,garage punk,glam rock,grunge,heavy metal,heavy rock,hendrix,hits,indie,iron maiden,james taylor,korn,led zeppelin,linkin park,livestream,megadeth,metal,metallica,motorhead,motörhead,new age,new wave,nirvana,nu punk,open air,paul simon,pop,pop-rock,prog,psychedelia,punk rock,queen,rainorshine,rhythm and blues,rock,rolling stones,sex pistols,slow rock,soft rock,symphonic rock,system of a down,t-rex,talking heads,wacken,wacken open air,wacken radio,woa	english	0	27
+station	SomaFM Underground 80s (256k MP3)	https://ice6.somafm.com/u80s-256-mp3	US	1980s,new wave,uk synthpop	english	256	26
+station	Synthradio	http://77.51.182.117:8005/live192	RU	new wave,synth,synthesizer,synthwave	english	192	25
+station	LiSTNR - 80s New Wave (HLS)	http://sa46.scastream.com.au/live/780snewwave_128.stream/playlist.m3u8	AU	1980s,new wave	english	130	22
+station	DrGnu - Metallica	http://streams.radiobob.de/metallica/mp3-192/mediaplayer/	DE	1990s,20th century,ac/dc,acdc,alternative,anthrax,art rock,avant garde,classic,cream,danzig,dark knight,der dunkle parabelritter,drgnu,experimental,festivals,folk rock,foo fighters,garage punk,gig,glam rock,gothic,grunge,hardcore,heavy metal,heavy rock,hendrix,hits,indie,influencer,iron maiden,james taylor,knight,korn,led zeppelin,linkin park,live,livestream,megadeth,metal,metalcore,metallica,motorhead,motörhead,new age,new wave,nirvana,nu punk,open air,paul simon,pop,pop-rock,prog,psychedelia,punk rock,queen,rainorshine,rhythm and blues,rock,rolling stones,sex pistols,slow rock,soft rock,symphonic rock,system of a down,t-rex,talking heads,wacken,wacken open air,wacken radio,woa	english	0	19
+station	GEM New Wave Radio	http://95.217.34.48:8928/stream	IE	1980s,new wave	english	128	17
+station	DrGnu - Gothic	http://streams.radiobob.de/gothic/mp3-192/mediaplayer	DE	1990s,20th century,ac/dc,acdc,alternative,anthrax,art rock,avant garde,classic,cream,danzig,drgnu,experimental,festivals,folk rock,foo fighters,garage punk,gig,glam rock,gothic,grunge,heavy metal,heavy rock,hendrix,hits,indie,iron maiden,james taylor,korn,led zeppelin,linkin park,live,livestream,megadeth,metal,metallica,motorhead,motörhead,new age,new wave,nirvana,nu punk,open air,paul simon,pop,pop-rock,prog,psychedelia,punk rock,queen,rainorshine,rhythm and blues,rock,rolling stones,sex pistols,slow rock,soft rock,symphonic rock,system of a down,t-rex,talking heads,wacken,wacken open air,wacken radio,woa	english	0	16
+station	Teenage Kicks Radio	https://onlineradiobox.com/json/fr/teenagekicks/play	GB	1970s,1980s,electronic,new wave,pop,punk	english	128	16
+station	SomaFM Indie Pop Rocks! (128k AAC)	https://ice6.somafm.com/indiepop-128-aac	US	indie,indie pop,indie rock	english	128	227
+station	Indie X FM	https://kathy.torontocast.com:2695/stream	US	alternative rock,alternative wave,classic alternative,edm,indie,indie pop,indie rock,punk	english	320	103
+station	Rock FM 96.9	https://az10.yesstreaming.net:8060/radio.mp3	GR	alternative rock,classic rock,hard rock,indie rock,pop rock,progressive rock	english,greek	320	71
+station	BDPST ROCK Rádió (Hi-Fi / Lossless / FLAC)	http://s2.audiostream.hu:8091/bdpstrock_FLAC	HU	alternative rock,classic rock,indie rock,lossless,metal,pop rock,progressive rock,rock	english,hungarian	0	44
+station	Radio X Chilled	https://media-ice.musicradio.com/RadioXChilledMP3	GB	alternative,chilled,indie rock	english	128	28
+station	Radio Phungi - Rock	https://radio.phungi.ir:8050/rock.mp3	IR	alternative rock,grunge,hard rock,indie rock,krautrock,progressive rock,shoegaze	arabic,english,german,persian,spanish	0	27
+station	1.FM - Gorilla FM Radio	http://strm112.1.fm/gorillafm_mobile_mp3	CH	alternative rock,indie rock,progressive rock	english	256	26
+station	HearMe - Indie Rock	https://radio.hearme.fm:8056/stream	GB	alternative / indie,indie,indie rock	english	0	22
+station	Enradio	https://radyo1.radyo-dinle.tc/8098/stream	TR	indie,indie dance,indie pop,indie rock,nu disco,nu-disco,nu-jazz,pop,soft rock		128	11
+station	SomaFM Heavyweight Reggae (256k MP3)	https://ice6.somafm.com/reggae-256-mp3	US	reggae,rocksteady,roots reggae,ska	english	320	115
+station	King Dub Radio	http://london-dedicated.myautodj.com:8862/stream	FR	dub,reggae	english	192	77
+station	BBC RADIO 1XTRA UK: Amplifying black music & culture. Londres, Inglaterra	https://a.files.bbci.co.uk/ms6/live/3441A116-B12E-4D2F-ACA8-C1984642FA4B/audio/simulcast/hls/nonuk/audio_syndication_low_sbr_v1/aks/bbc_1xtra.m3u8	MX	afrobeats,amapiano,bbc,bbc radio 1,bbc radio 1xtra,bhangra,black music,dab,dancehall,drill,drum & bass,drum 'n' bass,drum and bass,drum n bass,drum&bass,drum'n'bass,dubstep,english,entertainment,entretenimiento,gospel,gospel music,grime,hip hop,house,inglaterra,jungle,juvenil,london,londres,música en inglés,música urbana,public,public radio,public service,pública,r&b/urban,radio pública,rap,reggae,reino unido,rhythmic contemporary hits,rnb,soca,trap,uk funky,uk garage,uk grime,urban,urban adult contemporary,urban contemporary,urbano	english	101	60
+station	Alpha Boys School Radio	http://alphaboys-live.streamguys1.com/alphaboys.mp3	JM	jazz,reggae,ska	english	128	59
+station	Power FM Zimbabwe	https://backupradiostreaming.zbc.co.zw:8000/radio.mp3	ZW	african music,dancehall,pop,reggae	english	192	54
+station	Bob's Ska Radio	http://51.255.235.165:5528/stream	US	punk,reggae,rocksteady,ska	english	128	46
+station	Radio Phungi - Audio Pirates	https://radio.phungi.ir:8000/radio.mp3	IR	big beat,classical,electro,folk,hip hop,metal,pop,reggae,rock	arabic,english,german,persian,spanish	192	31
+station	Roots Rock Reggae Hawaii	https://ice25.securenetsystems.net/RRRH	US	dub,hawaiian,reggae,roots reggae	english	64	25
+station	70s 80s Disco Funk ModernSoul Boogie	https://discofunk.streamingmedia.it/usa	US	1970s,1980s,70s disco,boogie,funk	english	192	229
+station	dinamo.fm discotheque	http://channels.dinamo.fm/discotheque-mp3	TR	1970s,disco,disco funk,funk	english,turkish	320	34
+station	PBSFM 106.7 Melbourne	http://playerservices.streamtheworld.com/api/livestream-redirect/3PBS_FMAACMAX.aac	AU	australian music,avant-garde,blues,community radio,electronic,experimental,funk,global,heavy metal,hip hop,indie,indipendent,jazz,latin,live,live concert,live performances,melbourne,non-commercial,reggae,rock,roots,soul,variety	english	320	24
+station	54 Funk Soul Dance (laut.fm)	http://54-funk-soul-dance.stream.laut.fm/54-funk-soul-dance	DE	dance,disco,funk,soul	english,german	128	24
+station	80s Zoom	https://playerservices.streamtheworld.com/api/livestream-redirect/SAM03AAC226_SC.mp3	GB	1980s,24/7,album tracks,clasic rock,classic hits,decades,goldies,livestream,non-stop,non-stop music,oldies,pop,progressive rock,retro,vintage,webradio	american english,british english,english	128	70
+station	Exclusively Pink Floyd - HITS	https://streaming.exclusive.radio/er-app/pinkfloydhits/icecast.audio	AE	progressive rock	english	128	40
+station	SomaFM Metal Detector (128k AAC)	https://ice6.somafm.com/metal-128-aac	US	black metal,doom metal,post-punk,progressive rock,sludge,stoner rock,trash	english	128	36
+station	Progressive Rock AZUSA	https://streaming.live365.com/a38225	US	ambient,electronic,jazz fusion,progressive rock	english	192	33
+station	radiorara	https://sonicpanel.chileservidores.cl/8004/stream	CL	ambient,eclectic,eclectic programming,experimental,folk,indie,jazz,musica chilena,poetry,progressive rock,world music	english,spanish	128	24
+station	Morow Prog Rock Radio	http://stream.fr.morow.com:8080/morow_med.mp3	FR	progressive rock	english	128	20
+station	ProgRock.com	http://pavo.prostreaming.net:8012/stream	US	progressive rock	english	192	17
+station	Totally Radio - Rock (MP3)	http://playerservices.streamtheworld.com/api/livestream-redirect/T_RAD_ROCK_S01.mp3	AU	alternative rock,blues rock,classic rock,hard rock,indie rock,pop rock,progressive rock,punk rock,rock,soft rock	english	128	16
+station	1.FM - Bossa Nova Hits	http://strm112.1.fm/bossanova_mobile_mp3	CH	latin	english	256	38
+station	KNON 89.3 FM Dallas	https://knon.streamguys1.com/live	US	country,gospel,heavy metal,hip hop,jazz,latin,reggae,rock,talk	american english	80	20
+station	1.FM - Cafe Radio	http://strm112.1.fm/caferadio_mobile_mp3	CH	latin,pop,world music	english	256	20
+station	Gretopia Radio	https://audio.stream.gretor.net/listen/gretopia_radio/radio.mp3	GB	1960s,1970s,1980s,afro soul,bachata,ballads,bossa nova,cinematic,country,folk,latin,nostalgy,pop,reggae,romantic,smooth jazz,soul,vintage	english	256	17
+station	+Exclusively Bad Bunny	https://streaming.exclusive.radio/er-app/badbunny/icecast.audio	MX	2010s,2020s,bad bunny,exclusive,exclusively,juvenil,latin,latin music,latin pop,latin urban,latino,latino urbano,mainstream urban,música urbana,pop,reggaetón,reguetón,urban,urban contemporary,urbana,urbano	english	128	15
+station	Soul FM	https://soul-fm.com/live/soul.fm	ES	afrobeat,funk,jazz,latin,neo-soul,no ads,soul,world music	english	320	14
+station	Solas Universi Radio	https://radio.solasuniversi-radio.com/listen/solasuniversi/radio.mp3	US	afrobeat,ambient,blues,chillout,cinematic,epic,house,jazz,latin,orchestral",pop,reggae,rnb,rock,soul,trance	english,espaňol,franch,italian,português (brasil)	192	13
+station	Barcelona Old Hits - PlexusRadio.com	https://stream.zeno.fm/c68hx27g22quv	ES	1980s,1990s,80s en español,latin,pop en español e inglés,rock en español,rock en inglés	english,spanish	128	13
+station	AIcustic Radio	https://radio.castpol.pl:8460/radio.mp3	PL	chillout,dance,latin,pop,rock	english,polish	192	12
+station	International Rare Groove	https://s131.radiolize.com/radio/8110/radio.mp3	GB	afrobeat,boogaloo,disco,funk,jazz,latin,reggae,soul,world music	english	64	11
+station	1.FM - Absolute Pop Latino Radio	http://strm112.1.fm/latino_mobile_mp3	CH	latin,pop	english	256	11
+station	Power Salsa	https://live.powerapp.com.tr/powersalsa/abr/playlist.m3u8	TR	latin,salsa	turkish	278	1
+station	BBC Radio 3	http://as-hls-ww-live.akamaized.net/pool_23461179/live/ww/bbc_radio_three/bbc_radio_three.isml/bbc_radio_three-audio=320000.norewind.m3u8	GB	arts,classical,culture,drama,jazz,opera,world music	english	0	69
+station	Music Radio Opera	https://radio.musicradio.ai/listen/music_radio_opera/radio.mp3	FR	classical,opera,vocal	english,french,spanish	192	25
+station	CFMZ 96.3 "The New Classical FM"	https://live.amperwave.net/direct/mzmedia-cfmzfmmp3-ibc2	CA	baroque,classical,easy listening,opera,orchestral,romantic	english	128	21
+station	HearMe - Mozart	https://radio.hearme.fm:8320/stream	GB	classical,concerto,mozart,opera,piano	english	0	15
+station	1.FM - Otto's Opera House Music Radio	http://strm112.1.fm/opera_mobile_mp3	CH	opera	english	256	12
+station	HearMe - Easy Classical	https://radio.hearme.fm:8330/stream	GB	classical,concerto,mozart,opera,piano	english	0	11
+station	Malvern Radio International - Pumpkin FM	https://cast2.asurahosting.com/proxy/radiomalvernint/stream	GB	classical baroque,classical music,opera,symphony	british english	128	10
+station	WQED-FM 89.3	https://ice-1.streamhoster.com/lv_wqed--893	US	classical music,opera,public radio,symphony	english	192	9
+station	WQXR New York Public Radio "Operavore" Stream	http://opera-stream.wqxr.org/operavore-tunein	US	classical,new york public radio,opera	english	128	9
+station	WYML 99.9	https://seahorse.juststreamwith.us:8000/stream	US	90s dance,adult alternative,alternative,alternative / indie,alternative classics,alternative indie rock,alternative pop,alternative rock,classic rock,classic rock oldies,classic rock; alternative rock indie,club dance,club dance electronic house trance,community events,community radio,community radio station,dance,dance music,dance pop,edm,electronic dance music,eurodance,garage punk,golden oldies,grunge,heavy metal,heavy rock,heavy-metal,local radio,metal,music variety,oldies,pop,pop dance,pop punk,pop rock,popular,post grunge,post punk,post-grunge,post-punk,punk,punk rock,ska,variety,variety hits	english	128	23
+station	BOB	https://bob177.out.airtime.pro/bob177_a	ID	alternative,alternative rock,grunge	english	64	21
+station	Pirate Radio	https://edge21.streamonkey.net/fhn-pirateradio/stream/mp3	DE	alternative rock,grunge,indie rock,rock	english,german	128	18
+station	LITT Live - Grunge	https://das-sa39.cdnstream1.com/5570_128	US	1990s,grunge,rock	english	128	15
+station	Grunge FM - Big R Radio	https://ais-edge82-bigr-dal03.cdnstream.com/5200_128	US	80s 90s grunge,grunge,rock	english	128	13
+station	MaximusRockFM	https://stream.laut.fm/maximusrockfm	CO	alternative,classic rock,deathcore,djent,grunge,hard rock,hardcore,heavy metal,metal,metalcore,post grunge,punk,rock,thrash metal	english,spanish	128	11
+station	Exclusively Nirvana	https://streaming.exclusive.radio/er/nirvana/icecast.audio	AE	1990s,alternative rock,grunge	english	128	11
+station	Radio Armisa	https://onair.armisa.it/listen/armisa/radio.mp3	IT	1980s,1990s,balera,dance,folk,italiana,liscio,oldies,pop,popolare,tradizione	english,italian	0	2907
+station	Mellow Bangla	https://radio.mellowbangla.com/stream	BD	bangla,bangla fm,bangla music,bangla radio,bengali,bengali music,folk,romantic	bengali,english,hindi	192	118
+station	Irish Country Music Radio	http://streaming.galaxywebsolutions.com:7502/stream	IE	country,folk,irish	english	128	37
+station	rock.irk.ru :: main-mix	https://live.rock.irk.ru/hls/main-mix/live.m3u8	RU	acoustic,bard,black metal,death metal,folk,garage rock,jazz,metalcore,punk rock,rock,world music	english,russian	35	29
+station	Mystery Train Radio	https://streamer.radio.co/sf662f27c0/listen	GB	americana,blues,eclectic,folk,indie,rock	english	256	28
+station	CBC Music Pacific (Vancouver) MP3 Stream	https://26183.live.streamtheworld.com/CBUFM_CBC_SC	CA	blues,classical,eclectic,folk,jazz	english	128	27
+station	Radio Phungi - Folk	https://radio.phungi.ir:8070/folk.mp3	IR	african music,arabic music,folk,german folk,irish,medieval,persian,traditional	arabic,english,german,persian	0	27
+station	Celtcast	https://caster04.streampakket.com/proxy/8982/CeltCast	NL	celtic,folk,only music,viking	english	192	24
+station	Ankara Havalari	http://37.247.98.8/stream/30/;	TR	folk		128	534
+station	Karadenizim FM 101.9	https://karadenizimfm.kesintisizyayin.com/9990/stream	TR	black sea,folk,karadeniz,news,turkish folk	turkish	192	242
+station	Radyo Şiran	https://live.radyositesihazir.com/8078/stream	TR	folk		128	240
+station	Radyo 7 Türkü	https://moondigitaledge2.radyotvonline.net/radyo7turku/playlist.m3u8	TR	folk,turkish,türk halk müziği,türkü	turkish	64	79
+station	Park Fm	http://yayin.netradyom.com:8050/PARKFM/	TR	folk		32	79
+station	101.4 HATAY TEMPO FM	https://sslyayin.netyayin.net:1215/stream	TR	anadolu rock,folk,halk müziği,protest,thm,türkü,özgün	arabic,arapça,turkish	96	68
+station	Turku Radyo	http://radyo.turkuradyo.net:4591/turkuradyo	TR	folk		64	60
+station	Radyo Voyage	http://voyagewmp.radyotvonline.com/;stream.mp3	TR	folk,mood,relaxing,world		63	41
+station	Radyo Banko	http://yayin.netradyom.com:9910/RADYOBANKO	TR	folk		32	22
+station	Pal Doğa	https://moondigitaledge.radyotvonline.net/paldoga/playlist.m3u8	TR	folk,türkü	turkish	96	17
+station	Radyo Yaren	https://sslyayin.radyoyayini.com:7097/stream	TR	folk,oyun havası,türk halk müziği,türkü	turkish	96	17
+station	WerrOzan FM	https://werrad.io/stream	TR	53-koma,ai music,electronic,experimental,folk,makam,turkish,world	english,turkish	192	16
+station	СИБИРСКАЯ СТАНЦИЯ 2.0	https://sibstation2.ru/listen/%D1%81%D0%B8%D0%B1%D0%B8%D1%80%D1%81%D0%BA%D0%B0%D1%8F_%D1%81%D1%82%D0%B0%D0%BD%D1%86%D0%B8%D1%8F_2.0/radio.mp3	RU	ambient,black metal,death metal,electronic,emo,experimental,jazz,metal,punk,rock,synthwave	english,russian	192	97
+station	Exclusively Ramones	https://streaming.exclusive.radio/er/ramones/icecast.audio	AE	pop punk,punk	english	128	17
+station	105FM	https://105fm.espiv.net/listen/105fm/stream.mp3	GR	antifa news,electronic,hip hop,political,politics,post-punk,punk,rap,talk	english,greek	320	16
+station	CAMP Radio	https://listen.camp/campradio.ogg	FR	ambient,avantgarde,classical music,cosmic,dream pop,drone,dub,electroacoustic,electronic,experimental,field recording,folk,hip hop,idm,improvisation,jazz,modern classical,multi genre,noise,poetry,post-punk,psychedelic,punk,shoegaze,soundart,soundscape,soundtrack,world	english,french	0	15
+station	AI Slop Radio	https://radio.node-io.dev/live.mp3	DE	ai,ambient,downtempo,electro,electropop,funk,indie pop,indie rock,pop,punk,rock,soft rock,synthwave,talk	english,german	320	14
+station	Rock.Scot	http://uksoutha.streaming.broadcast.radio:16641/caledonia-tx-ltd	GB	blues,classic rock,metal,progressive rock,punk,rock	english	0	14
+station	1000 HITS 80s	http://c2.auracast.net:8048/stream	ES	1970s,1980s,1990s,italo,italo dance,italo disco,oldies	english	128	709
+station	Gold	https://media-ssl.musicradio.com/GoldMP3	GB	classic hits,national,oldies,public radio,variety	english	128	440
+station	Radio Line	https://online.radioline.fm:8443/stream	TR	eclectic,oldies,pop,pop rock,smoothjazz	english	64	8
+station	Radyo Nostaljinin Sesi	http://167.114.131.90:2962/;	TR	folk,oldies,pop	turkish	64	6
+station	Müzeyyen	https://stream.radyotvonline.net/hls/play/radyoland_muzeyyen.m3u8	TR	1950s,1960s,folk,oldies	turkish	160	3
+station	Chillwave Radio	https://radio.rklab.co.in/stream.mp3	IN	calm,chillout,country,energy	english,hindi	320	566
+station	.977 Country	http://26343.live.streamtheworld.com/977_COUNTRY_SC	US	country	english	128	441
+station	Outlaw – Country Music Radio	https://r.bgp.rodeo/listen/outlaw/radio.mp3	US	alt-country,americana,country,country rock,honky tonk,outlaw country,red dirt,southern rock,texas country	english	320	194
+station	181.FM - 90's Country	https://listen.181fm.com/181-90scountry_128k.mp3	US	1990s,country,waynesboro	english	128	89
+station	HPR1: Traditional Classic Country	https://us2.maindigitalstream.com/ssl/7713	US	country	american english	128	85
+station	Radio Country Live New York	https://streaming.radiostreamlive.com/radiocountrylive_devices	US	country,new york city,rsl	english	128	57
+station	2000 FM - Country	http://bigrradio.cdnstream1.com/5103_128	US	country	english	128	38
+station	KTU	https://sslyayin.netyayin.net/radyoktu/stream/;type=mp3	TR	country,pop,pop rock,rock,slow,slow rock	english,turkish	96	10
+station	Love Radio - Turkish Love songs	https://drive.uber.radio/uber/lrturkish/icecast.audio	AE	pop,turkish music,turkish pop	english	128	3
+station	90lar turkey	http://37.247.98.8/stream/166/	TR	1990s,turkish pop	turkish	128	861
+station	SlowTürk	https://stream.radyotvonline.net/hls/play/slowturk.m3u8	TR	ballads,turkish pop	turkish	160	329
+station	90'lar Türkçe Pop	https://moondigitalmaster.radyotvonline.net/90lar/playlist.m3u8	TR	1990s,turkish pop	turkish	128	136
+station	Pal Nostalji	https://moondigitalmaster.radyotvonline.net/palnostalji/playlist.m3u8	TR	turkish pop		128	70
+station	Gurbetçi FM	https://live.radyositesihazir.com/8062/stream	TR	turkish arabesque,turkish folk,turkish pop	turkish	64	58
+station	POP 90	http://23613.live.streamtheworld.com/POP90AAC_SC	TR	90s pop,turkish pop	turkish	64	36
+station	Hemdem Radyo	http://yayin.hemdemradyo.com/	TR	arabesk fantazi,turkish pop,türk halk müziği,türk pop,türk sanat,türkçe,türkü	turkish	64	24
+station	Tüm Zamanların En İyileri	https://playerservices.streamtheworld.com/api/livestream-redirect/GHOAT_TR128AAC.aac	TR	1990s,2000s,nostalgia,pop,turkish pop	turkish	128	20
+station	BalkanikaFM	https://cast6.asurahosting.com/proxy/kazanlak/stream	TR	balkan,dance,pop,turkish pop	turkish	128	15
+station	HKÜ Radyo 106.8	https://radio.hku.edu.tr/listen/hku_radyo/radio.mp3	TR	college radio,pop,turkish pop,university	turkish	128	13
+station	LP Arabesk Fm	https://stream.zeno.fm/n76ixlonticvv	TR	arabesk	turkish	128	230
+station	Harbi Damar FM	https://stream.zeno.fm/0mhfv2bgkf9uv	TR	arabesk,pop,radyo,s	tür	80	179
+station	Radyo 7 Arabesk	https://moondigitaledge2.radyotvonline.net/radyo7arabesk/playlist.m3u8	TR	arabesk	türkisch	63	72
+station	Arabesk FM	https://yayin.radyodurak.com/8016/stream	TR	arabesk	türkisch	128	58
+station	91.8 İstanbul'un Sesi	https://yayin.radyomadyo.com:9180/stream	TR	arabesk,turkish music	turkish	128	26
+station	Radyo Meyhane	https://stream.radiojar.com/14wbvawntg0uv	TR	arabesk,nostalji,türk sanat müziği	turkish	0	25
+station	Radyo 7 Ferdi Müslüm Orhan	https://moondigitaledge2.radyotvonline.net/radyo7fmo/playlist.m3u8	TR	arabesk	türkisch	64	17
+station	S1lhoutte Arabesk FM	https://yayin.radyoarabesk.com.tr:8000/stream	TR	arabesk	turkish	128	14
+station	Radyo Güneş 94.8 FM	https://stream.turkiyeradyolari.com:9390/stream	TR	arabesk,pop,türkçe	turkish,türkce	128	11
+station	canliradyo.tr - Canlı Radyo & Maç Dinle	https://dygedge.radyotvonline.net/kralpop/playlist.m3u8	TR	arabesk,canli radyo,haber,mac,pop,spor,turkce	turkish	128	11
+station	Efsane Radyo	https://host10.onlineradyotv.net:7007/stream	TR	arabesk	turkish	32	6
+station	Arabeskland	https://stream.radyotvonline.net/hls/play/radyoland_arabeskland.m3u8	TR	arabesk	turkish	160	5
+# owners: name, address, who is behind it
+owners	SomaFM: Groove Salad	http://ice1.somafm.com/a	somafm,somafm.com
+owners	Radyo Eksen	https://radyo.duhnet.tv/x	eksen,duhnet.tv
+owners	Radio Art - Salsa	https://live.radioart.com:8000/s	art,radioart.com
+owners	Joy FM (HD)	http://1.2.3.4:80/j	joy
+owners	Deep | Mix	https://stream.zeno.fm/q	deep
+owners	Dumlupınar	https://a.b.radyo.com.tr/	dumlupınar,radyo.com.tr
+owners	Mix	http://localhost/	mix,localhost
+# case: name, home, day, shares, chosen by hand, just discovered, shown before (day@address); then what is asked for and what is suggested
+case	rock	TR	20800	rock=0.5,classic rock=0.25,alternative=0.1,turkish rock=0.08,new wave=0.07			
+plan	rock,classic rock,alternative,turkish rock	blues	ambient
+pick		http://23613.live.streamtheworld.com/JOYTURK_ROCK128AAC.aac
+pick		http://stream.radyoodtu.com.tr/rock
+pick	near	https://blues-radio-uk-3f77be5c.radiocult.fm/stream
+pick		https://kathy.torontocast.com:2800/;
+pick	abroad	http://n03-eu1.rcs.revma.com/1nnezw8qz7zuv
+pick		https://stream.radiotedu.com/rock
+pick	surprise	https://ice6.somafm.com/groovesalad-128-mp3
+pick		https://media-ice.musicradio.com/RadioXClassicRockMP3
+pick		https://yayin5.radyohizmeti.com/8090/stream;
+pick	near	https://wxpnhi.xpn.org/xpnhi
+pick		http://stream.radioparadise.com/beyond-flacm
+pick	abroad	https://edge21.streamonkey.net/fhn-pirateradio/stream/mp3
+pick		https://anadolu.liderhost.com.tr:10973/
+pick	surprise	https://fm.knobbear.com/listen/knobbear.fm/radio.mp3
+pick		http://78.129.202.200:8040/;
+pick		http://rd-trtradyo3.medya.trt.com.tr/master_128.m3u8
+pick	near	http://music.daveking.com:8000/
+pick		https://das-sa39.cdnstream1.com/5570_128
+pick	abroad	https://radio.castpol.pl:8460/radio.mp3
+pick		http://eksenwmp.radyotvonline.com/;stream.mp3
+pick	surprise	https://a2.asurahosting.com:6130/radio.mp3
+case	rock the next day	TR	20801	rock=0.5,classic rock=0.25,alternative=0.1,turkish rock=0.08,new wave=0.07		http://23613.live.streamtheworld.com/JOYTURK_ROCK128AAC.aac http://stream.radyoodtu.com.tr/rock	20800@http://23613.live.streamtheworld.com/JOYTURK_ROCK128AAC.aac 20800@http://stream.radyoodtu.com.tr/rock 20800@https://blues-radio-uk-3f77be5c.radiocult.fm/stream 20800@https://kathy.torontocast.com:2800/; 20800@http://n03-eu1.rcs.revma.com/1nnezw8qz7zuv 20797@https://stream.radiotedu.com/rock 20797@https://ice6.somafm.com/groovesalad-128-mp3
+plan	rock,classic rock,alternative,new wave	indie rock	reggae
+pick		https://media-ice.musicradio.com/RadioXClassicRockMP3
+pick		https://stream.radiotedu.com/rock
+pick	near	https://edge21.streamonkey.net/fhn-pirateradio/stream/mp3
+pick		http://stream.radioparadise.com/beyond-flacm
+pick	abroad	https://radio.castpol.pl:8460/radio.mp3
+pick		https://yayin5.radyohizmeti.com/8090/stream;
+pick	surprise	https://ice6.somafm.com/reggae-256-mp3
+pick		https://kathy.torontocast.com:2800/;
+pick		https://anadolu.liderhost.com.tr:10973/
+pick	near	http://n03-eu1.rcs.revma.com/1nnezw8qz7zuv
+pick		https://wxpnhi.xpn.org/xpnhi
+pick	abroad	http://78.129.202.200:8040/;
+pick		http://rd-trtradyo3.medya.trt.com.tr/master_128.m3u8
+pick	surprise	http://london-dedicated.myautodj.com:8862/stream
+pick		https://listen.181fm.com/181-kickincountry_128k.mp3
+pick		http://eksenwmp.radyotvonline.com/;stream.mp3
+pick	near	https://az10.yesstreaming.net:8060/radio.mp3
+pick		https://das-sa39.cdnstream1.com/5570_128
+pick	abroad	https://blues-radio-uk-3f77be5c.radiocult.fm/stream
+pick		http://173.249.25.121:8000/
+pick	surprise	https://backupradiostreaming.zbc.co.zw:8000/radio.mp3
+case	jazz	TR	20803	jazz=0.6,classical=0.25,blues=0.1,soul=0.05			
+plan	jazz,classical,blues,soul	ambient	folk
+pick		https://26183.live.streamtheworld.com/CBUFM_CBC_SC
+pick		http://rd-trtradyo3.medya.trt.com.tr/master_128.m3u8
+pick	near	https://ice2.somafm.com/secretagent-128-mp3
+pick		http://as-hls-ww-live.akamaized.net/pool_23461179/live/ww/bbc_radio_three/bbc_radio_three.isml/bbc_radio_three-audio=320000.norewind.m3u8
+pick	abroad	https://stream.newageradio.gr/listen/jazz/radio.aac
+pick		https://stream.radyotvonline.net/hls/play/radyoland_jazzland.m3u8
+pick	surprise	http://37.247.98.8/stream/30/;
+pick		http://rd-trtradyo3.medya.trt.com.tr/master.m3u8
+pick		https://stream.radiotedu.com/cazz-flac
+pick	near	https://ice6.somafm.com/groovesalad-128-mp3
+pick		https://s2.radio.co/s22ae5a8a6/listen
+pick	abroad	https://stream.newageradio.gr/listen/jazz/radio.flac
+pick		http://21633.live.streamtheworld.com/JOY_FM128AAC.aac
+pick	surprise	https://live.radyositesihazir.com/8078/stream
+pick		http://jking.cdnstream1.com/b22139_128mp3
+pick		https://stream.radiotedu.com/cazz
+pick	near	http://radio.stereoscenic.com/asp-h
+pick		https://jenny.torontocast.com:2000/stream/suitejazzradio
+pick	abroad	https://icecast.anon.fm/radio
+pick		https://radio.guventechnology.com:7003//stream/radyomarin
+pick	surprise	https://moondigitaledge2.radyotvonline.net/radyo7turku/playlist.m3u8
+case	abroad	US	20801	pop=0.5,turkish pop=0.3,dance=0.2			
+plan	pop,turkish pop,dance	synthpop	reggae
+pick		https://cast6.asurahosting.com/proxy/kazanlak/stream
+pick		https://listen.181fm.com/181-kickincountry_128k.mp3
+pick		https://radio.hku.edu.tr/listen/hku_radyo/radio.mp3
+pick		https://drive.uber.radio/uber/lrturkish/icecast.audio
+pick	abroad	https://radio.castpol.pl:8460/radio.mp3
+pick		https://orf-live.ors-shoutcast.at/fm4-q2a
+pick	surprise	https://ice6.somafm.com/reggae-256-mp3
+pick		https://playerservices.streamtheworld.com/api/livestream-redirect/GHOAT_TR128AAC.aac
+pick		http://78.129.202.200:8040/;
+pick		https://backupradiostreaming.zbc.co.zw:8000/radio.mp3
+pick		https://stream.1000hit.ru:8000/stream128
+pick	abroad	http://strm112.1.fm/caferadio_mobile_mp3
+pick		https://stream.turkiyeradyolari.com:9390/stream
+pick	surprise	http://51.255.235.165:5528/stream
+pick		https://listen.powerapp.com.tr/powerpop/128/chunks.m3u8
+pick		https://anadolu.liderhost.com.tr:10973/
+pick		http://strm112.1.fm/latino_mobile_mp3
+pick		https://onlineradiobox.com/json/fr/teenagekicks/play
+pick	abroad	http://54-funk-soul-dance.stream.laut.fm/54-funk-soul-dance
+pick		https://secure.live-streams.nl/main
+pick	surprise	http://london-dedicated.myautodj.com:8862/stream
+case	nowhere		20802	rock=0.5,classic rock=0.25,alternative=0.1,turkish rock=0.08,new wave=0.07			
+plan	rock,classic rock,alternative,turkish rock	progressive rock	latin
+pick		http://23613.live.streamtheworld.com/JOYTURK_ROCK128AAC.aac
+pick		https://kathy.torontocast.com:2800/;
+pick	near	http://uksoutha.streaming.broadcast.radio:16641/caledonia-tx-ltd
+pick		http://stream.radyoodtu.com.tr/rock
+pick		https://media-ice.musicradio.com/RadioXClassicRockMP3
+pick		http://n03-eu1.rcs.revma.com/1nnezw8qz7zuv
+pick	surprise	http://strm112.1.fm/bossanova_mobile_mp3
+pick		https://stream.radiotedu.com/rock
+pick		http://stream.radioparadise.com/beyond-flacm
+pick	near	https://streaming.exclusive.radio/er-app/pinkfloydhits/icecast.audio
+pick		http://78.129.202.200:8040/;
+pick		https://yayin5.radyohizmeti.com/8090/stream;
+pick		https://das-sa39.cdnstream1.com/5570_128
+pick	surprise	https://soul-fm.com/live/soul.fm
+pick		https://blues-radio-uk-3f77be5c.radiocult.fm/stream
+pick		https://anadolu.liderhost.com.tr:10973/
+pick	near	https://ice6.somafm.com/metal-128-aac
+pick		https://ais-edge82-bigr-dal03.cdnstream.com/5200_128
+pick		http://eksenwmp.radyotvonline.com/;stream.mp3
+pick		https://radio.castpol.pl:8460/radio.mp3
+pick	surprise	https://stream.zeno.fm/c68hx27g22quv
+case	by hand	TR	20800	classic rock=0.33,jazz=0.3,ambient=0.2,folk=0.17	classic rock,jazz,ambient,folk		
+plan	classic rock,jazz,ambient,folk		
+pick		https://kathy.torontocast.com:2800/;
+pick		https://ice2.somafm.com/secretagent-128-mp3
+pick		http://radio.stereoscenic.com/asp-h
+pick		https://26183.live.streamtheworld.com/CBUFM_CBC_SC
+pick		http://jking.cdnstream1.com/b22139_128mp3
+pick		http://64.71.133.122:8000/;
+pick		https://s2.radio.co/s22ae5a8a6/listen
+pick		https://radio4.vip-radios.fm:18060/stream-128kmp3-SmoothJazzLounge
+pick		https://media-ice.musicradio.com/RadioXClassicRockMP3
+pick		https://icecast.anon.fm/radio
+pick		https://stream3.megarockradio.net:80/
+pick		https://ice6.somafm.com/spacestation-128-aac
+pick		https://stream.radiotedu.com/cazz-flac
+pick		http://alphaboys-live.streamguys1.com/alphaboys.mp3
+pick		http://jking.cdnstream1.com/b75154_128mp3
+pick		http://music.daveking.com:8000/
+pick		https://stream.1000hit.ru:8000/stream128
+pick		https://mdstrm.com/audio/6598b728d982060896866b8a/icecast.audio
+pick		http://37.247.98.8/stream/30/;
+pick		http://stream.radyoodtu.com.tr/rock
+pick		https://stream.yojosuknam.com/live.mp3

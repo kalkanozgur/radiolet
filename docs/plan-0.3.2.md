@@ -78,7 +78,7 @@ DeepSeek'in liste ve TV, Nemotron'un TV cevabı kullanıcının kararlarından s
 - Platform farkları kapanır: web sanatçı türünü ve "Rap/Hip Hop" çevirisini kullanmıyor, ülkeyi tarayıcı dilinden tahmin ediyor.
 - Saate göre öneri yok: dinleme kaydında saat tutulmuyor.
 
-**Bitti sayılır** (sabit aday havuzunda, üç dilde aynı test dosyası; eşikler ilk ölçümle ayarlanır): 7 öneride en az 6 yayın grubu ve 3 ülke; dünkü listeyle örtüşme ≤ %40; 20 Keşfet basışında en az 15 farklı istasyon; ortalama puan kaybı ≤ %15.
+**Bitti sayılır** (sabit aday havuzunda, üç dilde aynı test dosyası; eşikler ilk ölçümle ayarlanır; **ölçüldü 2027-01-01:** sayılar değişti, pop zevkinde bazı günler 2 ülke, kalanı tuttu): 7 öneride en az 6 yayın grubu ve 3 ülke; dünkü listeyle örtüşme ≤ %40; 20 Keşfet basışında en az 15 farklı istasyon; ortalama puan kaybı ≤ %15.
 
 ### 5. TV arayüzü
 - **Oy birliği:** Tek tuş düzeni kalır (`←` `→` istasyon, OK dur/çal, `↑` menü, `↓` istasyonlar). Leanback ve Compose eklenmez.
@@ -129,7 +129,7 @@ DeepSeek'in liste ve TV, Nemotron'un TV cevabı kullanıcının kararlarından s
 | TV | **TV 0.3.1:** iki TV'de kısa deneme, etiket için ayrı onay, yayın | TV | S | TV'lere bağlantı |
 | 0 | **Denemeler** (ürün kodu yok): ✓ Windows'ta ses ölçümü; ✓ istasyon düzeyleri; ✓ TV'nin iki bölmeli ekranı 1 GB'lık emülatörde ([ölçüm](../research/measurements/2027-01-01_tv-two-panes.md)); kalan: Drive klasörü iki istemciyle | hepsi | S | Google projesi, `ffmpeg` |
 | 1 | ✓ **Temel:** Android yorum düzeltmesi, liste ve eşitleme veri biçimi, ortak test dosyaları, ADR'ler | hepsi | M | 0 |
-| 2 | **Öneri çeşitliliği** | hepsi | M | 1 |
+| 2 | ✓ **Öneri çeşitliliği** ([ölçüm](../research/measurements/2027-01-01_suggestion-variety.md), [kurallar](discovery.md#çeşitlilik)) | hepsi | M | 1 |
 | 3 | **Ses dengesi** | hepsi | L | 0 |
 | 4 | **Gruplar ve şarkı listeleri** | hepsi | L | 1 |
 | 5 | **TV arayüzü** ve web'in TV görünümü | TV, web | L | 2, 4 |

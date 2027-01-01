@@ -71,7 +71,7 @@ class TasteTest {
         val all = Taste(Taste.PREFERENCES, six, true)
         val shares = all.shares(base, emptyList(), listOf(track("A - B")), day, "", emptyList())
         assertEquals("jazz", shares[0].first)
-        assertEquals(six, all.seeds(shares))
+        assertEquals(Plan(six), Variety.plan(shares, all, "TR", day))
     }
 
     /** The settings keep one bit for each style, and the names are matched by their place. */
@@ -126,7 +126,7 @@ class TasteTest {
     fun aStationJustHeardMovesBackAndAListedOneGoes() {
         val rows = listOf(found("A", clicks = 30), found("B"))
         fun best(from: List<Found>, listed: List<Station> = emptyList(), heard: List<String> = emptyList()) =
-            Suggest.best(from, base, listed, "TR", heard).map { it.station.url }
+            Variety.best(from, base, listed, "TR", recent = heard).map { it.station.url }
         assertEquals(listOf("A", "B"), best(rows))
         assertEquals(listOf("B", "A"), best(rows, heard = listOf("A")))
         assertEquals(listOf("A"), best(rows.take(1), heard = listOf("A")))
@@ -142,11 +142,13 @@ class TasteTest {
         val shares = listOf("classic rock" to 0.33) + (chosen - "classic rock").map { it to 0.134 }
         val rock = List(9) { found("Rock $it", "classic rock, indie rock, alternative rock", 50 + it) }
         val rest = listOf("electronic", "dream pop", "jazz").map { found(it, it) }
-        val shown = Suggest.best(rock + rest, shares, emptyList(), "TR", emptyList(), chosen).map { it.station.url }
+        val plan = Plan(chosen)
+        val all = Variety.best(rock + rest, shares, emptyList(), "TR", plan, chosen = chosen).map { it.station.url }
+        val shown = all.take(Variety.PAGE)
         assertEquals(7, shown.size)
         assertTrue("$shown", shown.containsAll(rest.map { it.station.url }))
         assertEquals("Rock 8", shown[0])
-        val again = Suggest.best(rest, shares, emptyList(), "TR", listOf("jazz"), chosen).map { it.station.url }
+        val again = Variety.best(rest, shares, emptyList(), "TR", plan, listOf("jazz"), chosen = chosen).map { it.station.url }
         assertEquals(setOf("electronic", "dream pop", "jazz"), again.toSet())
     }
 

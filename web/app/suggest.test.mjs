@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { MOST_STYLES, balanced, best, favoriteVotes, info, liked, nextPick, personalProfile, priorityProfile, profile, record, sameAs, seeds, STYLES, today } from './suggest.js';
+import { MOST_STYLES, PAGE, artistProfile, best, blend, favoriteVotes, genre, info, liked, nextPick, owners, personalProfile, plan, priorityProfile, profile, record, sameAs, shownBefore, STYLES, today } from './suggest.js';
 
 test('info keeps only what has the right shape', () => {
   assert.deepEqual(info('tr', ' Pop ,, a\tb ,x,y,z,w'), { country: 'TR', tags: ['pop', 'a b', 'x', 'y', 'z'] });
@@ -21,11 +22,68 @@ test('recent listening weighs more; shares add up to one', () => {
   assert.equal(shares.reduce((sum, [, s]) => sum + s, 0), 1);
 });
 
-test('suggestions mix home and abroad', () => {
-  const of = (country, n) => Array.from({ length: n }, () => ({ info: info(country) }));
-  const countries = (all) => balanced(all, 'TR').map((f) => f.info.country).join(' ');
-  assert.equal(countries([...of('TR', 6), ...of('US', 6)]), 'TR TR TR TR US US US');
-  assert.equal(countries(of('TR', 6)), 'TR TR TR TR');
+const text = readFileSync(new URL('../../testdata/suggest.txt', import.meta.url), 'utf8');
+const lines = text.split('\n').filter((l) => l && !l.startsWith('#')).map((l) => l.split('\t'));
+const stations = lines.filter(([kind]) => kind === 'station').map(([, name, url, country, tags, language, rate, clicks]) =>
+  ({ station: { name, url }, info: info(country, tags), tags, language, rate: Number(rate), clicks: Number(clicks) }));
+const cases = [];
+for (const [kind, ...rest] of lines) {
+  if (kind === 'case') cases.push({ of: rest, picks: [] });
+  if (kind === 'plan') cases.at(-1).plan = rest;
+  if (kind === 'pick') cases.at(-1).picks.push(rest);
+}
+const split = (words, by = ',') => words.split(by).filter(Boolean);
+
+test('every app suggests the same from the same stations', () => {
+  assert.equal(cases.length, 6);
+  for (const { of: [name, home, on, mix, hand, recent, before], plan: asked, picks } of cases) {
+    const shares = split(mix).map((s) => s.split('=')).map(([tag, share]) => [tag, Number(share)]);
+    const chosen = split(hand);
+    const wanted = plan(shares, { priority: chosen.length ? 'preferences' : 'smart', styles: chosen }, home, Number(on));
+    assert.deepEqual([wanted.seeds.join(','), wanted.near, wanted.surprise], asked, name);
+    const log = split(before, ' ').map((s) => ({ day: Number(s.slice(0, 5)), url: s.slice(6), minutes: 1 }));
+    const found = best(stations, shares, [], home, { ...wanted, recent: split(recent, ' '), shown: shownBefore(log, Number(on)), chosen });
+    assert.deepEqual(found.map((f) => [f.why, f.station.url]), picks, name);
+  }
+  for (const [kind, name, url, who] of lines) if (kind === 'owners') assert.equal(owners({ name, url }).join(','), who);
+});
+
+test('a page is varied, other days differ and discovery keeps finding new ones', () => {
+  const settings = { priority: 'smart', styles: [] };
+  const shares = [['rock', 0.5], ['classic rock', 0.25], ['alternative', 0.1], ['turkish rock', 0.08], ['new wave', 0.07]];
+  const ask = (day, more) => {
+    const wanted = plan(shares, settings, 'TR', day);
+    return best(stations, shares, [], 'TR', { ...wanted, ...more });
+  };
+  let log = [];
+  let yesterday = [];
+  for (let day = 20800; day < 20807; day++) {
+    const page = ask(day, { shown: shownBefore(log, day) }).slice(0, PAGE);
+    const urls = page.map((f) => f.station.url);
+    assert.equal(new Set(page.flatMap((f) => owners(f.station)[0])).size, PAGE);
+    assert.ok(new Set(page.map((f) => f.info.country)).size >= 3);
+    assert.deepEqual(page.map((f) => f.why).filter(Boolean).sort(), ['abroad', 'near', 'surprise']);
+    assert.ok(urls.filter((url) => yesterday.includes(url)).length <= 0.4 * PAGE);
+    yesterday = urls;
+    for (const url of urls) log = record(log, url, day);
+  }
+  const recent = [];
+  let url;
+  for (let i = 1; i <= 20; i++) {
+    const next = nextPick(ask(20800, { recent: recent.slice(0, 3).map((r) => r.url) }), url, recent, i % 5 === 0);
+    url = next.station.url;
+    recent.unshift({ url, tags: next.info.tags });
+  }
+  assert.ok(new Set(recent.map((r) => r.url)).size >= 15);
+});
+
+test('artists of the history count once that is switched on, in the words of the directory', () => {
+  assert.deepEqual(['Rap/Hip Hop', 'Alternative/Indie', 'Jazz'].map(genre), ['hip hop', 'alternative', 'jazz']);
+  const history = [{ song: 'A - One', facts: 'Hard rock · 1980', when: '2026-12-26 12:00' }, { song: 'B - Two', facts: '', when: '2026-12-26 12:00' }];
+  const artists = artistProfile(history, [], today(Date.parse('2026-12-26T12:00')));
+  assert.deepEqual(artists, [['rock', 1]]);
+  assert.deepEqual(blend(artists, [['pop', 1]]), [['rock', 0.6], ['pop', 0.4]]);
+  assert.deepEqual(blend([], [['pop', 1]]), [['pop', 1]]);
 });
 
 test('picks drop talk, weak streams, listed and second copies', () => {
@@ -142,7 +200,7 @@ test('a favorite opens a new eligible genre without changing the saved list', ()
   const found = [{ station: { name: 'Blue', url: 'b' }, tags: 'jazz', info: info('TR', 'jazz'), clicks: 2, rate: 128 }];
   assert.deepEqual(best(found, base, [], 'TR'), []);
   const shares = personalProfile(base, [], [track('A - One')], day);
-  assert.deepEqual(best(found, shares, [], 'TR'), found);
+  assert.deepEqual(best(found, shares, [], 'TR'), [{ ...found[0], why: '' }]);
   assert.deepEqual(best(found, shares, [found[0].station], 'TR'), []);
 });
 
@@ -163,9 +221,10 @@ test('Next priorities select current artist, station style or manual preferences
 test('a recent station loses priority but is retained if it is the only candidate', () => {
   const rows = ['A', 'B'].map((name) => ({ station: { name, url: name }, info: info('TR', 'rock'),
     tags: 'rock', clicks: name === 'A' ? 30 : 1, rate: 128 }));
-  assert.equal(best(rows, base, [], 'TR')[0], rows[0]);
-  assert.equal(best(rows, base, [], 'TR', ['A'])[0], rows[1]);
-  assert.deepEqual(best(rows.slice(0, 1), base, [], 'TR', ['A']), [rows[0]]);
+  const names = (all, recent) => best(all, base, [], 'TR', { recent }).map((f) => f.station.name).join(' ');
+  assert.equal(names(rows), 'A B');
+  assert.equal(names(rows, ['A']), 'B A');
+  assert.equal(names(rows.slice(0, 1), ['A']), 'A');
 });
 
 test('artist priority matches capitals in Turkish and leaves favorites out when they are switched off', () => {
@@ -179,8 +238,8 @@ test('a genre from favorites never pushes a chosen one out of the questions', ()
   const styles = STYLES.slice(0, MOST_STYLES);
   const shares = priorityProfile(base, [], [track('A - B', 'Jazz')], day, { priority: 'preferences', styles, boostFavorites: true }, '', []);
   assert.equal(shares[0][0], 'jazz');
-  assert.deepEqual(seeds(shares, { priority: 'preferences', styles }), styles);
-  assert.deepEqual(seeds([['a', 1], ['b', 1], ['c', 1], ['d', 1]], { priority: 'smart', styles: STYLES }), ['a', 'b', 'c']);
+  assert.deepEqual(plan(shares, { priority: 'preferences', styles }, 'TR', day).seeds, styles);
+  assert.deepEqual(plan([['a', 1], ['b', 1], ['c', 1], ['d', 1]], { priority: 'style', styles: STYLES }, 'TR', day).seeds, ['a', 'b', 'c']);
 });
 
 test('each style picked by hand shows its best station before any shows a second', () => {
@@ -188,13 +247,28 @@ test('each style picked by hand shows its best station before any shows a second
   const found = [row('R1', 'rock', 90), row('R2', 'rock', 80), row('R3', 'rock', 70), row('J', 'jazz', 1)];
   const shares = [['rock', 0.9], ['jazz', 0.1]];
   assert.deepEqual(best(found, shares, [], 'TR').map((f) => f.station.name), ['R1', 'R2', 'R3']);
-  assert.deepEqual(best(found, shares, [], 'TR', [], ['rock', 'jazz']).map((f) => f.station.name), ['R1', 'J', 'R2', 'R3']);
+  assert.deepEqual(best(found, shares, [], 'TR', { seeds: ['rock', 'jazz'], chosen: ['rock', 'jazz'] }).map((f) => f.station.name), ['R1', 'J', 'R2', 'R3']);
 });
 
-test('the styles are those of the other apps, in their order', async () => {
-  const { readFileSync } = await import('node:fs');
+test('the styles are those of the other apps, in their order', () => {
   const read = (name) => readFileSync(new URL(name, import.meta.url), 'utf8');
   const kotlin = read('../../android/app/src/main/java/io/github/kalkanozgur/radiolet/Taste.kt').match(/val STYLES = listOf\(([^)]*)\)/)[1];
   const rust = read('../../software/src/taste.rs').match(/pub const STYLES: \[&str; \d+\] = \[([^\]]*)\]/)[1];
   for (const other of [kotlin, rust]) assert.deepEqual([...other.matchAll(/"([^"]+)"/g)].map((m) => m[1]), STYLES);
+});
+
+test('the lists the suggestions go by are the same in every app', () => {
+  const quoted = (name, start) => {
+    const source = readFileSync(new URL(name, import.meta.url), 'utf8');
+    const at = source.indexOf(start);
+    assert.ok(at >= 0, `${name}: ${start}`);
+    return [...source.slice(at, source.indexOf('\n\n', at)).split(';')[0].matchAll(/["']([^"'\n]+)["']/g)].map((m) => m[1]);
+  };
+  const kotlin = '../../android/app/src/main/java/io/github/kalkanozgur/radiolet/';
+  for (const list of ['NEAR', 'HOSTS']) {
+    const web = quoted('suggest.js', `const ${list} =`);
+    assert.ok(web.length > 30);
+    assert.deepEqual(quoted(`${kotlin}Variety.kt`, `val ${list} =`), web);
+    assert.deepEqual(quoted('../../software/src/variety.rs', `const ${list}:`), web);
+  }
 });

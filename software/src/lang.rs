@@ -127,6 +127,10 @@ pub const NOT_WRITTEN: Text = ["Listeye yazılamadı: {}", "Cannot write the lis
 pub const BY_LIST: Text = ["Listendeki istasyonlara göre: {}", "From your stations: {}"];
 pub const BY_HISTORY: Text = ["Sana göre: {}", "For you: {}"];
 pub const BY_STYLES: Text = ["Sevdiğin tarzlara göre", "From the styles you love"];
+// Before a suggestion's line, when it is not an ordinary one.
+pub const SIMILAR: Text = ["Benzeri: {}", "Similar: {}"];
+pub const FROM_ABROAD: Text = ["Başka ülkeden: {}", "From abroad: {}"];
+pub const SURPRISE: Text = ["Günün sürprizi: {}", "Surprise of the day: {}"];
 
 // The list editor.
 pub const MOVE_UP: Text = ["Yukarı taşı", "Move up"];

@@ -1,6 +1,12 @@
 # Changelog — Web
 Adres: https://kalkanozgur.github.io/radiolet/. `main`e giren kendiliğinden yayımlanır, etiketi yoktur (ADR-0008). 0.3.0 ve öncesi: kökteki `CHANGELOG.md`.
 
+## [0.3.2] - {{yayın tarihi}}
+- Öneriler çeşitlendi: her yedi öneride sana göre dört istasyon, sevdiğine yakın bir türden, başka bir ülkeden ve günün sürprizi olarak birer istasyon. Nedeni satırda yazar. Aynı yayın grubundan iki istasyon gelmez, liste her gün değişir.
+- Keşfet artık 7 yerine 21 istasyonu dolaşır.
+- Ayarlar > Keşif: "Dinlediğin sanatçıların türü" açılınca öneriler geçmişindeki sanatçılara da bakar.
+- Tarayıcısı İngilizce olan, Türkiye'deki kişiye artık Türkiye'nin istasyonları da önerilir.
+
 ## [0.3.1] - 2026-12-28
 - "Sevdiğin tarzlar": aramada Önerilen sekmesinde veya Ayarlar > Keşif'te 24 tarzdan en çok altısı seçilir; öneriler onlardan gelir, dinleme kaydı gerekmez.
 - "Beğendim, ekle" ve "Beğenmedim, geç": listede olmayan bir istasyon çalarken çıkar. Beğenilmeyen bir daha önerilmez; Ayarlar > Keşif > Önerilmeyenler geri alır.

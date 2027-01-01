@@ -45,10 +45,6 @@ class Taste(val priority: Int, val styles: List<String>, val boostFavorites: Boo
         return personal
     }
 
-    /** The genres to ask the directory for; what favorites add never pushes out a chosen one. */
-    fun seeds(shares: Shares) =
-        (chosen + shares.map { it.first }).distinct().take(if (byHand) MOST_STYLES else 3)
-
     companion object {
         const val SMART = 0
         const val ARTIST = 1

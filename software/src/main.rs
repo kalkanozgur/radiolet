@@ -23,6 +23,7 @@ mod taste;
 mod titles;
 mod tray;
 mod update;
+mod variety;
 
 use net::Found;
 use settings::Settings;

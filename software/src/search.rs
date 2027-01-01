@@ -2,7 +2,7 @@
 //! a click listens to one, the plus at its right puts it in the list.
 use crate::{
     SEARCH_ID, app, control, edit, explore, lang, last_message, last_mouse_x, lock, net,
-    net::Found, panel, play, post, settings, stations, suggest, titles,
+    net::Found, panel, play, post, settings, stations, suggest, titles, variety,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -275,7 +275,7 @@ fn start_search(hwnd: HWND) {
             if let Some(question) = question {
                 let picks = suggest::picks(question)?;
                 return Ok(Answer {
-                    found: picks.found,
+                    found: picks.found.into_iter().take(variety::PAGE).collect(),
                     reason: picks.reason,
                     learned: picks.learned,
                 });
@@ -313,6 +313,10 @@ fn show_found(hwnd: HWND) {
     let (items, status) = match found {
         Ok(answer) => {
             let status = status_of(hwnd, &answer);
+            // Only suggestions come with a reason.
+            if !answer.reason.is_empty() {
+                suggest::record_shown(&answer.found);
+            }
             app(|a| {
                 if !answer.learned.is_empty() {
                     a.info.extend(answer.learned);

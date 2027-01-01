@@ -24,7 +24,7 @@ const GIVE_UP_MS: u32 = 15_000;
 const TOLD_MS: u32 = 4_000;
 /// Every fifth discovery looks for another genre.
 const DETOUR: u32 = 5;
-const REMEMBERED: usize = 8;
+const REMEMBERED: usize = 20;
 
 struct Asked {
     id: u32,
@@ -168,6 +168,7 @@ fn finish(picks: Option<Picks>) {
             Some(next)
         });
         if let Some(next) = next {
+            suggest::record_shown(std::slice::from_ref(&next));
             // Its country and genres, for the badge and for the next choice.
             app(|a| a.info.insert(next.station.url.clone(), next.info));
             return play(next.station);
