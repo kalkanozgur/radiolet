@@ -43,7 +43,7 @@ export const searchWords = (song) =>
   song.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replaceAll(' - ', ' ').replace(/\s+/g, ' ').trim() || song;
 
 /** What makes two titles the same song: stations differ in capitals and spaces. */
-export const normalize = (text) => text.normalize('NFC').replaceAll('İ', 'i').trim().toLowerCase().replace(/\s+/g, ' ');
+export const normalize = (text) => text.normalize('NFC').replaceAll('İ', 'i').toLowerCase().replace(/\p{White_Space}+/gu, ' ').replace(/^ | $/g, '');
 
 /** The history with a song added: oldest first, a song heard again only once, the last 200. */
 export function heard(all, entry) {

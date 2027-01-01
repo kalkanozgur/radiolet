@@ -56,21 +56,69 @@ CGTN Türk Radyo | https://criturk.radyotvonline.net/
 
     fun toText(stations: List<Station>) = stations.joinToString("", transform = ::toLine)
 
+    private val AFTER_LINE_END = Regex("(?<=\\n)|(?<=\\r)(?!\\n)")
+
+    /** [text] with its station lines changed into [stations]; comments and other lines stay as they are. */
+    fun merged(text: String, stations: List<Station>): String {
+        val body = text.removePrefix("\uFEFF")
+        // Split where lines() does, so that the slots are what parse() reads.
+        val lines = body.split(AFTER_LINE_END).toMutableList()
+        val slots = lines.indices.filter { parseLine(lines[it].trimEnd('\r', '\n')) != null }
+        val old = parse(body)
+        if (stations.size < old.size) {
+            // Taken out first, so that the ones that stay do not slide into another group.
+            var next = 0
+            val gone = old.indices.filter { i -> (old[i].url != stations.getOrNull(next)?.url).also { if (!it) next++ } }
+            if (next == stations.size) {
+                for (i in gone) lines[slots[i]] = ""
+                return text.substring(0, text.length - body.length) + merged(lines.joinToString(""), stations)
+            }
+        }
+        val most = minOf(old.size, stations.size)
+        var head = 0
+        while (head < most && old[head] == stations[head]) head++
+        var tail = 0
+        while (tail < most - head && old[old.lastIndex - tail] == stations[stations.lastIndex - tail]) tail++
+        val gone = old.size - head - tail
+        val come = stations.size - head - tail
+        val paired = minOf(gone, come)
+        for (i in head until head + paired) {
+            if (old[i] == stations[i]) continue
+            val line = lines[slots[i]]
+            lines[slots[i]] = toLine(stations[i]).removeSuffix("\n") + line.substring(line.trimEnd('\r', '\n').length)
+        }
+        for (i in head + paired until head + gone) lines[slots[i]] = ""
+        val more = toText(stations.subList(head + paired, head + come))
+        var end = ""
+        when {
+            more.isEmpty() -> {}
+            tail == 0 -> end = more
+            paired > 0 -> lines[slots[head + paired - 1]] += more
+            else -> lines[slots[old.size - tail]] = more + lines[slots[old.size - tail]]
+        }
+        var result = lines.joinToString("")
+        if (end.isNotEmpty() && result.isNotEmpty() && result.last() != '\n' && result.last() != '\r') result += "\n"
+        return text.substring(0, text.length - body.length) + result + end
+    }
+
     private fun file(context: Context) = AtomicFile(File(context.filesDir, "stations.txt"))
 
-    fun load(context: Context): List<Station> = parse(
-        try {
-            file(context).readFully().decodeToString()
-        } catch (_: FileNotFoundException) {
-            DEFAULTS
-        },
-    )
+    /** The list as it is stored, comments included. */
+    fun text(context: Context): String = try {
+        file(context).readFully().decodeToString()
+    } catch (_: FileNotFoundException) {
+        DEFAULTS.removePrefix("\n")
+    }
 
-    fun save(context: Context, stations: List<Station>) {
+    fun load(context: Context): List<Station> = parse(text(context))
+
+    fun save(context: Context, stations: List<Station>) = write(context, merged(text(context), stations))
+
+    fun write(context: Context, text: String) {
         val file = file(context)
         val out = file.startWrite()
         try {
-            out.write(toText(stations).toByteArray())
+            out.write(text.toByteArray())
             file.finishWrite(out)
         } catch (e: IOException) {
             file.failWrite(out)

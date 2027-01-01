@@ -50,7 +50,7 @@ jobs:
             push) files=$(gh release view dev > /dev/null && git fetch -q --depth=1 origin tag dev && git diff --name-only dev HEAD) || files=all ;;
             *) files=all ;;
           esac
-          for rule in 'windows ^software/' 'android ^android/' 'web ^(web/|software/src/stations\.rs$)'; do
+          for rule in 'windows ^(software|testdata)/' 'android ^(android|testdata)/' 'web ^(web/|testdata/|software/src/stations\.rs$)'; do
             if echo "$files" | grep -qE "${rule#* }|^all$|^\.github/workflows/ci\.yml$"; then hit=true; else hit=false; fi
             echo "${rule%% *}=$hit" | tee -a "$GITHUB_OUTPUT"
           done

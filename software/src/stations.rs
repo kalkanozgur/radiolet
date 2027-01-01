@@ -328,6 +328,38 @@ mod tests {
         assert_eq!(Station::from_input(" # ", "http://a"), None);
     }
 
+    /// The same file tests the Android app.
+    #[test]
+    fn edits_as_the_shared_cases_say() {
+        let cases = include_str!("../../testdata/stations-edit.txt").replace("\r\n", "\n");
+        let cases: Vec<_> = cases.split("= ").skip(1).collect();
+        for case in &cases {
+            let part = |mark| -> String {
+                let lines = case.split_inclusive('\n').skip(1);
+                lines.filter_map(|l| l.strip_prefix(mark)).collect()
+            };
+            let (text, wanted, order) = (part("< "), part("> "), part("! "));
+            let mut words = order.trim_end().splitn(3, ' ');
+            let (verb, url) = (words.next().unwrap(), words.next().unwrap());
+            let new = Station {
+                name: words.next().unwrap_or_default().into(),
+                url: url.into(),
+            };
+            let old = parse(&text).into_iter().find(|s| s.url == url);
+            let edit = |change| edit_text(&text, old.as_ref().unwrap(), change).unwrap();
+            let got = match verb {
+                "add" => text.clone() + &appended(&text, &new).unwrap(),
+                "remove" => edit(Change::Remove),
+                "rename" => edit(Change::Replace(&new)),
+                "up" => edit(Change::Up),
+                "down" => edit(Change::Down),
+                other => panic!("{other}"),
+            };
+            assert_eq!(got, wanted, "{case}");
+        }
+        assert_eq!(cases.len(), 7);
+    }
+
     #[test]
     fn info_keeps_only_what_has_the_right_shape() {
         let got = Info::new("tr", " Pop ,, a\tb ,x,y,z,w");

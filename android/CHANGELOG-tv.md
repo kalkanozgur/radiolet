@@ -1,6 +1,9 @@
 # Changelog — Android TV
 Etiket `tv-vX.Y.Z` (ADR-0008). 0.3.0 ve öncesi: kökteki `CHANGELOG.md`.
 
+## [0.3.2] - {{yayın tarihi}}
+- İstasyon düzenlenince, taşınınca veya silinince liste dosyasındaki yorumlar artık silinmiyor.
+
 ## [0.3.1] - {{yayın tarihi}}
 - Yeni ana ekran: çalan radyo ekranı doldurur ve kumanda onu doğrudan yönetir. `←` önceki, `→` sonraki istasyon, OK durdurur veya çalar.
 - `↓` istasyonları dört sütunda açar, çalan istasyondan başlar; OK dinletir, Geri hiçbir şeyi değiştirmeden çalana döner.

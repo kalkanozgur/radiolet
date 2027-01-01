@@ -1,0 +1,11 @@
+# A title as a station sends it, a tab, and what it is compared by. Some hold combining marks or no-break spaces.
+  Guns N’ Roses -  Don’t Cry 	guns n’ roses - don’t cry
+İbrahim - ŞARKI	ibrahim - şarki
+Ibrahim	ibrahim
+İbrahim	ibrahim
+şarkı	şarkı
+A - B	a - b
+CAFÉ	café
+ΟΔΟΣ	οδος
+A﻿B	a﻿b
+J̌ - X	ǰ - x

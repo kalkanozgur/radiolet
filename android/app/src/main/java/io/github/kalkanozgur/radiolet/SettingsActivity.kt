@@ -122,12 +122,13 @@ class SettingsActivity : Page() {
         thread {
             try {
                 if (code == EXPORT) {
-                    val text = Stations.toText(Stations.load(this))
+                    val text = Stations.text(this)
                     (contentResolver.openOutputStream(file, "wt") ?: throw IOException()).use { it.write(text.toByteArray()) }
                     runOnUiThread { tell(getString(R.string.list_exported)) }
                 } else {
-                    val found = Stations.fromFile(read(file))
-                    runOnUiThread { if (!isDestroyed) askImport(found) }
+                    val bytes = read(file)
+                    val found = Stations.fromFile(bytes)
+                    runOnUiThread { if (!isDestroyed) askImport(bytes.decodeToString(), found) }
                 }
             } catch (e: IOException) {
                 TestLog.add("list file failed: $e")
@@ -149,11 +150,11 @@ class SettingsActivity : Page() {
         all.toByteArray()
     }
 
-    private fun askImport(found: List<Station>) {
+    private fun askImport(imported: String, found: List<Station>) {
         if (found.isEmpty()) return tell(getString(R.string.no_result))
         val old = Stations.load(this)
-        fun save(stations: List<Station>) = try {
-            Stations.save(this, stations)
+        fun change(write: () -> Unit) = try {
+            write()
             tell(getString(R.string.list_changed))
         } catch (e: IOException) {
             tell(getString(R.string.write_failed, e.message))
@@ -161,8 +162,8 @@ class SettingsActivity : Page() {
         AlertDialog.Builder(this)
             .setMessage(getString(R.string.stations_in_file, found.size))
             .setNeutralButton(R.string.cancel, null)
-            .setNegativeButton(R.string.replace_list) { _, _ -> save(found) }
-            .setPositiveButton(R.string.append_list) { _, _ -> save((old + found).distinctBy { it.url }) }
+            .setNegativeButton(R.string.replace_list) { _, _ -> change { Stations.write(this, Stations.merged(imported, found)) } }
+            .setPositiveButton(R.string.append_list) { _, _ -> change { Stations.save(this, (old + found).distinctBy { it.url }) } }
             .show()
     }
 

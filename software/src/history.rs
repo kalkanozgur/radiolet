@@ -9,6 +9,7 @@ use std::{
 use windows::{
     Win32::{
         Foundation::*,
+        Globalization::{NormalizationC, NormalizeString},
         Graphics::Gdi::ScreenToClient,
         System::SystemInformation::GetLocalTime,
         UI::{Controls::*, Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
@@ -53,10 +54,27 @@ fn parse(text: &str) -> Vec<Heard> {
     text.lines().filter_map(line).collect()
 }
 
+/// Letters that came as a base and a mark become one character (NFC).
+fn composed(text: &str) -> String {
+    if text.is_ascii() {
+        return text.into();
+    }
+    let wide: Vec<u16> = text.encode_utf16().collect();
+    // Composing never makes it more than three times as long.
+    let mut to = vec![0; wide.len() * 3];
+    // SAFETY: both slices outlive the call, which knows their lengths.
+    let len = unsafe { NormalizeString(NormalizationC, &wide, Some(&mut to)) };
+    if len > 0 {
+        String::from_utf16_lossy(&to[..len as usize])
+    } else {
+        text.into()
+    }
+}
+
 /// What makes two titles the same song: stations differ in capitals and spaces.
 pub fn same_as(song: &str) -> String {
     // In lower case the Turkish capital would become two characters.
-    let song = song.replace('İ', "i");
+    let song = composed(song).replace('İ', "i");
     let words: Vec<_> = song.split_whitespace().collect();
     words.join(" ").to_lowercase()
 }
@@ -517,6 +535,17 @@ mod tests {
         let one = toggled(Vec::new(), song("One"));
         let two = toggled(one, song("Two"));
         assert_eq!(toggled(two, song("One")), vec![song("Two")]);
+    }
+
+    /// The same file tests the Android and the web app.
+    #[test]
+    fn same_song_as_the_shared_cases_say() {
+        let cases = include_str!("../../testdata/same-song.txt").lines();
+        let cases: Vec<_> = cases.filter_map(|l| l.split_once('\t')).collect();
+        for (song, same) in &cases {
+            assert_eq!(same_as(song), *same);
+        }
+        assert_eq!(cases.len(), 10);
     }
 
     #[test]

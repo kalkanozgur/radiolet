@@ -1,6 +1,10 @@
 # Changelog — Android telefon
 Etiket `phone-vX.Y.Z` (ADR-0008, ADR-0009). 0.3.0 ve öncesi: kökteki `CHANGELOG.md`.
 
+## [0.3.2] - {{yayın tarihi}}
+- İstasyon ekleyince, düzenleyince, taşıyınca veya silince `stations.txt`'teki yorumlar ve elle yazılan diğer satırlar artık silinmiyor; liste kaydedilirken ve açılırken de korunuyor.
+- Adı bölünmez boşlukla gelen şarkı geçmişte ikinci kez görünmüyor.
+
 ## [0.3.1] - 2026-12-27
 - "Sevdiğin tarzlar". Arama sayfasının Önerilen sekmesinde 24 tarzdan en çok altısı seçilir (caz, türkü, arabesk, metal…); seçilen her tarzdan en az bir istasyon önerilir (uygun istasyon varsa), Keşfet de onlara göre çalar; dinleme kaydını açmak gerekmez. Önce 6 tarz vardı ve yalnız ayarlardaydı.
 - "Beğendim, ekle" ve "Beğenmedim, geç": listende olmayan bir istasyon çalarken kartın üstünde çıkar. İlki istasyonu listeye ekler ve benzerlerini öne çıkarır; ikincisi başka öneriye geçer, o istasyon bir daha önerilmez. Geri almak: Ayarlar > Keşif > Önerilmeyenler. Aramada ve listende bir şey silinmez.

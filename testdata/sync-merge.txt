@@ -1,0 +1,110 @@
+= both devices keep what they liked
+< radiolet-sync	1	aaaaaaaaaaaaaaaa	Cihaz
+< 10	aaaaaaaaaaaaaaaa	+	fav	a - b	50	Eksen	A - B	rock
+< radiolet-sync	1	bbbbbbbbbbbbbbbb	Cihaz
+< 20	bbbbbbbbbbbbbbbb	+	fav	c - d	50	Eksen	C - D	rock
+! 1000
+> 10	aaaaaaaaaaaaaaaa	+	fav	a - b	50	Eksen	A - B	rock
+> 20	bbbbbbbbbbbbbbbb	+	fav	c - d	50	Eksen	C - D	rock
+= the last change wins, taking out too
+< radiolet-sync	1	aaaaaaaaaaaaaaaa	Cihaz
+< 10	aaaaaaaaaaaaaaaa	+	fav	a - b	50	Eksen	A - B	rock
+< radiolet-sync	1	bbbbbbbbbbbbbbbb	Cihaz
+< 20	bbbbbbbbbbbbbbbb	-	fav	a - b
+! 1000
+> 20	bbbbbbbbbbbbbbbb	-	fav	a - b
+= liked again after it was taken out
+< radiolet-sync	1	aaaaaaaaaaaaaaaa	Cihaz
+< 30	aaaaaaaaaaaaaaaa	+	fav	a - b	50	Eksen	A - B	rock
+< radiolet-sync	1	bbbbbbbbbbbbbbbb	Cihaz
+< 20	bbbbbbbbbbbbbbbb	-	fav	a - b
+! 1000
+> 30	aaaaaaaaaaaaaaaa	+	fav	a - b	50	Eksen	A - B	rock
+= at the same time the greater device wins
+< radiolet-sync	1	aaaaaaaaaaaaaaaa	Cihaz
+< 10	aaaaaaaaaaaaaaaa	+	fav	a - b	50	Eksen	A - B	rock
+< radiolet-sync	1	bbbbbbbbbbbbbbbb	Cihaz
+< 10	bbbbbbbbbbbbbbbb	+	fav	a - b	50	Paradise	A - B	rock
+! 1000
+> 10	bbbbbbbbbbbbbbbb	+	fav	a - b	50	Paradise	A - B	rock
+= a song in a list waits for its list
+< radiolet-sync	1	aaaaaaaaaaaaaaaa	Cihaz
+< 10	aaaaaaaaaaaaaaaa	+	in	3f9a0c51d2e87b46 a - b	50	Eksen	A - B	
+! 1000
+> 10	aaaaaaaaaaaaaaaa	+	in	3f9a0c51d2e87b46 a - b	50	Eksen	A - B	
+= a list and its new name
+< radiolet-sync	1	aaaaaaaaaaaaaaaa	Cihaz
+< 10	aaaaaaaaaaaaaaaa	+	list	3f9a0c51d2e87b46	Gece
+< radiolet-sync	1	bbbbbbbbbbbbbbbb	Cihaz
+< 20	bbbbbbbbbbbbbbbb	+	list	3f9a0c51d2e87b46	Yolculuk
+! 1000
+> 20	bbbbbbbbbbbbbbbb	+	list	3f9a0c51d2e87b46	Yolculuk
+= clearing the history takes the older songs of every device
+< radiolet-sync	1	aaaaaaaaaaaaaaaa	Cihaz
+< 20	aaaaaaaaaaaaaaaa	+	forget	heard
+< 5	aaaaaaaaaaaaaaaa	+	heard	x - y	Eksen	X - Y	
+< radiolet-sync	1	bbbbbbbbbbbbbbbb	Cihaz
+< 20	bbbbbbbbbbbbbbbb	+	heard	a - b	Eksen	A - B	
+< 21	bbbbbbbbbbbbbbbb	+	heard	c - d	Eksen	C - D	
+! 1000
+> 20	aaaaaaaaaaaaaaaa	+	forget	heard
+> 21	bbbbbbbbbbbbbbbb	+	heard	c - d	Eksen	C - D	
+= a clock far ahead is not believed
+< radiolet-sync	1	aaaaaaaaaaaaaaaa	Cihaz
+< 10	aaaaaaaaaaaaaaaa	+	fav	a - b	50	Eksen	A - B	rock
+< radiolet-sync	1	bbbbbbbbbbbbbbbb	Cihaz
+< 86401001	bbbbbbbbbbbbbbbb	-	fav	a - b
+! 1000
+> 10	aaaaaaaaaaaaaaaa	+	fav	a - b	50	Eksen	A - B	rock
+= broken lines do nothing
+< radiolet-sync	1	aaaaaaaaaaaaaaaa	Cihaz
+< 10	aaaaaaaaaaaaaaaa	+	fav	a - b	50	Eksen	A - B	rock
+< radiolet-sync	1	bbbbbbbbbbbbbbbb	Cihaz
+< 
+< no line
+< x	bbbbbbbbbbbbbbbb	+	fav	a - b	50	E	A - B	
+< 20	b	-	fav	a - b
+< 20	bbbbbbbbbbbbbbbb	*	fav	a - b
+< 20	bbbbbbbbbbbbbbbb	-	fav	a - b	extra
+< 20	bbbbbbbbbbbbbbbb	+	fav	a - b	50	E	Other	
+< 20	bbbbbbbbbbbbbbbb	+	fav	A - B	50	E	A - B	
+< 20	bbbbbbbbbbbbbbbb	+	fav	a - b	50	E	A - B
+< 20	bbbbbbbbbbbbbbbb	+	later	a - b
+< 20	bbbbbbbbbbbbbbbb	+	loud	file:///x	-9.5	45
+< 20	bbbbbbbbbbbbbbbb	+	loud	http://x	9.5	45
+< 20	bbbbbbbbbbbbbbbb	+	in	zz a - b	50	E	A - B	
+< 20	bbbbbbbbbbbbbbbb	-	constructor	x
+! 1000
+> 10	aaaaaaaaaaaaaaaa	+	fav	a - b	50	Eksen	A - B	rock
+= a file of another version is not read
+< radiolet-sync	1	aaaaaaaaaaaaaaaa	Cihaz
+< 10	aaaaaaaaaaaaaaaa	+	fav	a - b	50	Eksen	A - B	rock
+< radiolet-sync	2	bbbbbbbbbbbbbbbb	Cihaz
+< 20	bbbbbbbbbbbbbbbb	-	fav	a - b
+! 1000
+> 10	aaaaaaaaaaaaaaaa	+	fav	a - b	50	Eksen	A - B	rock
+= how loud a station is
+< radiolet-sync	1	aaaaaaaaaaaaaaaa	Cihaz
+< 10	aaaaaaaaaaaaaaaa	+	loud	https://x/y	-7.2	45
+< radiolet-sync	1	bbbbbbbbbbbbbbbb	Cihaz
+< 12	bbbbbbbbbbbbbbbb	+	loud	https://x/y	-8	45
+! 1000
+> 12	bbbbbbbbbbbbbbbb	+	loud	https://x/y	-8	45
+= a clearing cannot be taken back, so such a line does nothing
+< radiolet-sync	1	aaaaaaaaaaaaaaaa	Cihaz
+< 100	aaaaaaaaaaaaaaaa	+	heard	a - b	Eksen	A - B	
+< radiolet-sync	1	bbbbbbbbbbbbbbbb	Cihaz
+< 200	bbbbbbbbbbbbbbbb	-	forget	heard
+! 1000
+> 100	aaaaaaaaaaaaaaaa	+	heard	a - b	Eksen	A - B	
+= an address needs a server and the heading has four parts
+< radiolet-sync	1	aaaaaaaaaaaaaaaa	Cihaz
+< 10	aaaaaaaaaaaaaaaa	+	loud	https://?	-14	45
+< radiolet-sync	1	bbbbbbbbbbbbbbbb	Cihaz	more
+< 100	aaaaaaaaaaaaaaaa	+	heard	a - b	Eksen	A - B	
+! 1000
+= a letter that lower case leaves in two parts
+< radiolet-sync	1	aaaaaaaaaaaaaaaa	Cihaz
+< 10	aaaaaaaaaaaaaaaa	+	fav	ǰ - x	50	E	J̌ - X	
+! 1000
+> 10	aaaaaaaaaaaaaaaa	+	fav	ǰ - x	50	E	J̌ - X	

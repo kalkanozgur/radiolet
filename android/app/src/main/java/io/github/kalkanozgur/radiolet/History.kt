@@ -33,7 +33,7 @@ object History {
 
     /** What makes two titles the same song: stations differ in capitals and spaces. */
     fun normalize(text: String) = Normalizer.normalize(text, Normalizer.Form.NFC).replace('İ', 'i')
-        .trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
+        .trim().lowercase(Locale.ROOT).replace(Regex("[\\s\\p{Z}]+"), " ")
 
     /**
      * The oldest first; a song heard again moves to the end and keeps its facts. Null when the same

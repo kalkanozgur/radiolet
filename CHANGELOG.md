@@ -1,6 +1,9 @@
 # Changelog — Windows (0.3.0 ve öncesi: bütün platformlar)
 Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 
+## [0.3.2] - {{yayın tarihi}}
+- Harfleri ayrık işaretlerle gelen şarkı ("s" + çengel gibi) geçmişte ikinci kez görünmüyor.
+
 ## [0.3.1] - 2026-12-28
 - Her platformun artık kendi notları var; bu dosya Windows'undur. Android: `android/CHANGELOG-phone.md`, `android/CHANGELOG-tv.md`. Web: `web/CHANGELOG.md`.
 - "Yenilikler ve kullanım" sayfası. Metni yenilenince paneli ilk açışında bir kez panelin yerine gelir, sonra Hakkında'da durur. Türkçe ve İngilizce.

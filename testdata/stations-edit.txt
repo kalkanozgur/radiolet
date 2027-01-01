@@ -1,0 +1,58 @@
+= comments stay when a station goes
+< # baş
+< A | http://a
+< # orta
+< B | http://b
+! remove http://a
+> # baş
+> # orta
+> B | http://b
+= renaming keeps the place
+< # baş
+< A | http://a
+< B | http://b
+! rename http://a Yeni ad
+> # baş
+> Yeni ad | http://a
+> B | http://b
+= moving up passes over a comment
+< A | http://a
+< # orta
+< B | http://b
+! up http://b
+> B | http://b
+> # orta
+> A | http://a
+= moving down from the main list enters the group
+< A | http://a
+< B | http://b
+< # @group: Gece
+< C | http://c
+! down http://b
+> A | http://a
+> C | http://c
+> # @group: Gece
+> B | http://b
+= a new station goes to the end
+< A | http://a
+< # son
+! add http://b B
+> A | http://a
+> # son
+> B | http://b
+= the last station leaves its group line behind
+< # @group: Gece
+< A | http://a
+! remove http://a
+> # @group: Gece
+= lines that are no stations stay as they are
+< boş satır:
+< 
+< A |http://a
+<  B  |  http://b  
+< C | file:///c:/x
+! remove http://a
+> boş satır:
+> 
+>  B  |  http://b  
+> C | file:///c:/x

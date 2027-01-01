@@ -4,9 +4,18 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class HistoryTest {
     private fun heard(song: String, station: String = "S") = Heard("d", station, song)
+
+    /** The same file tests the Windows and the web app. */
+    @Test
+    fun sameSongAsTheSharedCasesSay() {
+        val cases = File("../../testdata/same-song.txt").readText().lines().filter { '\t' in it }.map { it.split('\t') }
+        for ((song, same) in cases) assertEquals(same, History.normalize(song))
+        assertEquals(10, cases.size)
+    }
 
     @Test
     fun songsAreKeptOnceInOrderAndNotForever() {
