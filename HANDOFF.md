@@ -1,16 +1,18 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2026-12-28 22:00 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2027-01-01 17:30 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
 Her platformun sürümü ayrı (ADR-0008). **Telefon 0.3.1 yayında** (`phone-v0.3.1`). **Web 0.3.1** `main`den yayımlanır: https://kalkanozgur.github.io/radiolet/. **Windows 0.3.1 yayında** (`v0.3.1`, "latest"; yanında telefon 0.3.1'in APK'sı, ADR-0013). **TV** 0.3.0 yayında, TV'lerde imzalı deneme sürümü var (salon f10798a, mutfak b003d77; ikisi de MiTV-AYFR0). Üç platform aynı görünümde (`docs/parity.md`).
 
 ## Son yapılanlar
+- **0.3.2** (`docs/plan-0.3.2.md`; dal `feat/0.3.2-plan`, yerel, push edilmedi): ses ve TV denemeleri, Aşama 1 bitti (Android yorumları korur, `docs/data-format.md`, `testdata/`, ADR-0014…0017)
 - Keşfet, Akıllı Next, dört öncelik ve Enter ile tür/sanatçı araması Android (`Taste.kt`, `Explore.kt`) ve Windows'ta (`taste.rs`, `explore.rs`, `discover.rs`). TV'de denenmedi. Spotify listesi: Android telefon ve Windows favorileri web uygulamasına aktarır (`docs/spotify.md`)
 - Paylaşım üç platformda (ADR-0007): Android "Paylaş" ve bağlantıyı uygulamada açma, Windows'ta sağ tıkla kopyalama. Kapaklı resim de üçünde (ADR-0010; `ShareCard.kt`, `card.js`, `card.rs`), sohbet uygulamasında denenmedi. Bağlantı önce uygulamayı açar (ADR-0012: Windows'ta `radiolet:`, `link.rs`); tarayıcıdan exe'ye geçiş gerçek kurulumla denenmedi. `assetlinks.json` `kalkanozgur.github.io` deposunda; gerçek telefonda ve TV'de denenmedi (0.3.0 ile denenebilir). Yeni tasarım fikri "Frekans bırak" uygulanmadı: `research/notes/2026-12-27_share-design.md`
-- `codex/plan` dalı `main`e alındı (devlog 2026-12-27). Dal ve `.claude/worktrees/codex-plan` duruyor, silinmesi kullanıcıya sorulacak
 - TV ana ekranında RadioLet satırı, sessize alma (TV: OK'e uzun bas, Windows: paneldeki hoparlör), Hakkında'da "Hata bildir veya öner" (Google formu kullanıcının hesabında; adres ve soru numaraları `web/app/feedback.js`)
 
 ## Açık sorun / blokaj
+- **APK imza anahtarının yerel klasörü (`~\radiolet-signing`) yok** (2027-01-01); GitHub gizlileri duruyor. `android/make-signing-key.ps1` çalıştırılmamalı: yeni anahtar üretip gizliyi ezer. Kullanıcı yedek arayacak
+- 0.3.2'nin girişi ve eşitlemesi Google Cloud projesini ve iki istemcili Drive denemesini bekliyor (ADR-0015)
 - TV'de kablosuz hata ayıklama kendiliğinden kapanıyor (sebep bilinmiyor); bağlanınca kullanıcının onayıyla `adb tcpip 5555`, TV yeniden başlayana kadar açık kalır
 - Windows `e2e.ps1` son koşu: arka arkaya iki kez 87/87 (2026-12-28 00:45; bellek düzeltmesinden önceki derleme, sonrakiyle koşulmadı). Gece veya yanında biri varken test kopyasının sesi kısılmalı: sınama sesi %100'e çıkar. Bellek her kapakta ~0,5 MB artıyordu, düzeltildi (`research/measurements/2026-12-28_windows-cover-memory.md`). Düzeltilmiş sürümün uzun ölçümü (`long.local.csv`, xenodochial-edison çalışma kopyasında): en çok 12,8 MB özel bellek, çökme yok, ama radyo 12:26–14:37 (2 sa 11 dk) çaldıktan sonra durmuş; 17:26–21:28 kayıt yok. Etiket kullanıcının kararıyla bu ölçüm ve e2e'siz kondu. Duruş bir "durdur" komutuydu, en olası kaynak medya tuşu (aynı ölçüm notu)
 - iOS gerçek iPhone'da hiç denenmedi; simülatör turu (`ios/RadioletUITests`) kilit ekranı düğmelerini, telefon görüşmesini ve kulaklığı deneyemez. `ios` iş akışı yalnız `ios/` değişince, Intel Mac'te çalışır; bir koşu ~35 dk. GitHub 15 dk boş Mac bulamazsa işi düşürür: `gh run rerun <no> --failed`
@@ -20,16 +22,12 @@ Her platformun sürümü ayrı (ADR-0008). **Telefon 0.3.1 yayında** (`phone-v0
 - iOS kurulumu: karar Sideloadly (ücretsiz, arkadaşın kendi Apple kimliği, 7 günde bir yenileme); ilk eşleştirme kabloyla, sonrası aynı Wi-Fi. TestFlight (99 USD/yıl) seçilmedi. Arkadaş aynı Wi-Fi'da değilse uygulama 7 gün sonra açılmaz; Sideloadly Apple parolası ister (ayrı Apple kimliği önerildi)
 
 ## Yapılacaklar
-- **Mobil veri uyarısı (kullanıcı, 2026-12-28; iOS, Android telefon, web; başlanmadı):** Wi-Fi kapalıyken yarım saat dinlenince, dinleme başına bir kez bildirim; ayardan kapatılabilsin (öneri). Bakılacak: web'de ağ türünü hangi tarayıcı söylüyor. Sürümü 0.3.2 yol haritasında
-- **Hesapsız geri bildirim (kullanıcı onayladı, 2026-12-28; başlanmadı, önce ADR):** Cloudflare Worker gizli depoda issue açar (örnek: lowmonitor `infra/diag-worker`, ADR-0076); önce `web/app/feedback.html`, sonra uygulamaların içi. Kullanıcıdan: Cloudflare girişi, GitHub anahtarı, rapora ne gireceği
-- **Play Store:** bütün 0.3.1'ler çıkınca (`docs/plan-clients.md` §8)
+- Onaylı, başlanmadı: mobil veri uyarısı (Wi-Fi kapalıyken yarım saat dinleyince bir kez), hesapsız geri bildirim (önce ADR; Cloudflare Worker), Play Store (`docs/plan-clients.md` §8; 0.3.1'ler çıkınca). Yeni diller ayrıca. Telefonda denenmedi: Bluetooth kulaklık, şarkı kopyalama, TalkBack, 30 dk sonra durma
 - Web: gerçek TV, telefon ve Chrome'da dene: kumanda tuşları, arka plan kartı, medya tuşu, bildirim düğmeleri, kurulum, paylaşım paneli. Spotify eşleştirmesinde birden çok sanatçı ve remaster desteğini değerlendir
 - iOS: web bağlantısı iPhone'da uygulamayı kendiliğinden açamaz (ücretli Apple üyeliği ister); web sayfasına `radiolet:` ile açan bir düğme konabilir. IPA yalnız artifact; yayın onayla ve "latest" yapılmadan
 - Android: M21'de imzalı sürüm; kullanıcının 3 istasyonu yeniden eklenecek (yedek: `~\radiolet-signing\phone-backup-2026-12-25`); gözle: geçmiş yenilenmesi, kartta logo, Spotify araması; bellek (telefon, TV)
 - Gözle bakılacaklar: koyu açılır menüler, tepside bağlanma animasyonu, Windows medya kartı, toast tıklaması ve düğmesi, simgenin ilk çalıştırmada görünmesi, animasyon kapalıyken ad ipucu, gri simgenin açık görev çubuğunda görünüşü; başka DPI ölçekleri ve açık temada arama/düzenleme sayfaları
-- Telefonda kalanlar (gerçek cihaz): Bluetooth kulaklık, şarkı kopyalama, TalkBack ile gezinme, 30 dk sonra durma. Emülatör turu arama, kulaklık, zamanlayıcı ve büyük yazıyı kapsıyor (`phone.sh`)
 - `net.rs` `live_title` testi Virgin'in `29103...` adresini kullanır (ara sıra 503); varsayılan liste artık rock (CHANGELOG), Radyo Eksen HLS olduğundan şarkı adı ayrı bağlantıyla gelmeyebilir
-- Yeni diller ayrıca yürütülecek (`software/src/lang.rs`). Uzun süre ölçümünü yinele (`soak.ps1`; önceki koşuda radyo yalnız 1 sa 46 dk çalmıştı)
 
 ## Sıradaki adımlar (sırayla)
 1. **0.3.1, yalnız Android TV:** kod `main`de. Kalan: son imzalı `dev` sürümünü iki TV'ye kur; satır, kart, OK'e uzun basma, QR ve belleği dene; `android/CHANGELOG-tv.md`'ye tarih, onayla `tv-v0.3.1` etiketi, TV'lere bir kez elle kurulum (ADR-0008); indirme sayfası `/tv` o ana kadar 0.3.0 verir
@@ -52,11 +50,10 @@ Her platformun sürümü ayrı (ADR-0008). **Telefon 0.3.1 yayında** (`phone-v0
 
 ## Kısıtlar / kararlar
 - Yeni sürüm: Windows `Cargo.toml` + `Cargo.lock` + `CHANGELOG.md` → `v*`; telefon/TV `build.gradle.kts` + `android/CHANGELOG-phone.md` / `-tv.md` → `phone-v*` / `tv-v*`. Web: `index.html` Hakkında + `web/CHANGELOG.md`, etiketsiz. Hep PR ve onayla. Yalnız Windows "latest" olur (ADR-0013).
-- APK imza anahtarı: `~\radiolet-signing` (yedeklenmeli) ve depo gizlileri; kaybolursa güncelleme biter
+- APK imza anahtarı: `~\radiolet-signing` (şu an yok) ve depo gizlileri; ikisi de kaybolursa güncelleme biter
 - MP3 ve AAC (ADTS) yayını `stream.rs` okur, şarkı adı aynı bağlantıdan gelir; HLS ve diğerlerini Windows açar (tampon ayarı onlarda geçmez, ad için ikinci bağlantı)
 - `MediaPlayer` yalnız kendi iş parçacığında çağrılır (`App::player`): arayüzde çağrılırsa araya mesaj girer ve uygulama çöker
-- Android'de `selector` içinde `?android:attr/...` çizimi kullanma: açılışta çöker
-- `.pls` / `.m3u` liste adresleri değil, doğrudan yayın adresi gerekir (`.m3u8` çalışır)
+- Android'de `selector` içinde `?android:attr/...` çizimi kullanma: açılışta çöker. Yayın adresi `.pls`/`.m3u` listesi olamaz (`.m3u8` çalışır)
 
 ---
 ## Geri dönüş (Claude Code'a döndüğünde)

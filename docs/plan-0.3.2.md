@@ -1,6 +1,6 @@
 # Radiolet 0.3.2 yol haritası
 
-**Durum:** 2027-01-01, dört ana karar kullanıcıdan alındı (aşağıda). Kodlama, kullanıcı başlat deyince.
+**Durum:** 2027-01-01, dört ana karar kullanıcıdan alındı (aşağıda). Aşama 1 bitti; Aşama 0'dan yalnız Drive denemesi kaldı.
 **Kural:** Windows, Android telefon, Android TV ve web ayrı geliştirilir, özellikler aynı olur. Yapılamayan yer burada ve `docs/parity.md`'de açıkça yazar. iOS bu sürümde yok.
 
 ## Kullanıcının istediği
@@ -40,14 +40,14 @@ DeepSeek'in liste ve TV, Nemotron'un TV cevabı kullanıcının kararlarından s
 | Android TV | Ekranda QR ve kısa kod, telefonda onay. Google'sız TV'lerde de çalışması beklenir (denenmedi) |
 | Web | Google sayfasıyla; yenileme anahtarı verilmez, yaklaşık saatte bir yeniden izin gerekebilir |
 
-- **Biçim:** Her cihaz yalnız kendi dosyasını yazar, hepsini okuyup birleştirir; aynı dosyaya iki cihaz yazmadığından çakışma olmaz. Kayıt başına en yeni değişiklik kazanır, silinenler işaretle taşınır. İleri giden saate karşı sayaçlı zaman damgası.
+- **Biçim:** Her cihaz yalnız kendi dosyasını yazar, hepsini okuyup birleştirir; aynı dosyaya iki cihaz yazmadığından çakışma olmaz. Kayıt başına en yeni değişiklik kazanır, silinenler işaretle ve süresiz taşınır, zaman sunucudan alınır ([veri biçimi](data-format.md)). İstasyon listesi ilk sürümde eşitlenmez (ADR-0015).
 - **İlk giriş:** İki dolu cihazda hepsi birleşir, hiçbir şey silinmez; önce yerel yedek alınır.
 - **Gizlilik:** Giriş isteğe bağlı. Geçmiş için **ayrı** izin sorulur: "geçmiş yalnız cihazda" sözü (F15, F16) değişiyor. Çıkışta "Drive'daki kopyayı sil" seçeneği olur. Girişsiz kullanımda Google'a istek gitmez, dinleyen port açılmaz.
 - **Anahtarlar:** Windows'ta DPAPI, Android'de Keystore. İstemci sırrı depoya girmez; derlemede eklenir. Programdan yine çıkarılabilir, gerçek gizlilik sayılmaz.
 - **Google tarafı:** "Testing" durumunda oturum [7 günde biter](https://developers.google.com/identity/protocols/oauth2); yayından önce "In production" yapılır. Gizlilik politikası sayfası gerekir (Play Store planında da vardı).
 
 ### 2. Diğer cihazları yönetme: aynı ağda doğrudan
-- Cihazlar birbirini mDNS ile bulur, küçük imzalı HTTP komutlarıyla konuşur: çal, durdur, istasyon, ses. İmza anahtarı Drive'daki gizli klasördedir, yani yalnız aynı hesabın cihazları komut verebilir.
+- Cihazlar birbirini mDNS ile bulur, küçük imzalı HTTP komutlarıyla konuşur: çal, durdur, istasyon, ses. Yalnız aynı hesabın cihazları komut verebilir; imza anahtarının dağıtımı Aşama 7'de kesinleşir (ADR-0016).
 - **Sınırlar:**
   - Kimliksiz keşif (Nemotron) reddedildi: ağdaki herkes radyoyu yönetebilirdi.
   - Android yalnız radyo servisi açıkken görünür; kapalı TV uzaktan uyandırılamaz.
@@ -60,7 +60,7 @@ DeepSeek'in liste ve TV, Nemotron'un TV cevabı kullanıcının kararlarından s
 - **Şarkılar:** "Favoriler" varsayılan kalır, yanına en çok 12 liste. Bir şarkı birden çok listede olabilir. Kalbe tek dokunuş bugünkü gibi; başka liste "Listeye ekle" ile. Telefonda kalbe basılı tutmak paylaşıma ayrılmış, ona dokunulmaz.
 - **İstasyonlar:** Gruplar `stations.txt` içinde yorum satırıyla: `# @group: Gece`. Eski sürüm bu satırı atlar ve bütün istasyonları tek listede gösterir. `←` `→` çalan grupta gezer.
 - **Dosya:** `favorites.txt` değişmez; üyelik ayrı dosyada. Beşinci sütun eklenmez, eski sürüm onu tür bilgisine karıştırır.
-- **Önce düzeltilecek hata:** Android listeyi her kaydedişte bütün yorumları siliyor (`Stations.kt` `save` → `toText`). Düzelmeden gruplar Android'de kaybolur.
+- ✓ **Düzeltildi:** Android listeyi her kaydedişte bütün yorumları siliyordu. iOS hâlâ siliyor.
 - **Silme:** Grup silinince istasyonları varsayılana döner, hiçbiri kaybolmaz.
 
 ### 4. Öneri çeşitliliği
@@ -128,7 +128,7 @@ DeepSeek'in liste ve TV, Nemotron'un TV cevabı kullanıcının kararlarından s
 |---|---|---|---|---|
 | TV | **TV 0.3.1:** iki TV'de kısa deneme, etiket için ayrı onay, yayın | TV | S | TV'lere bağlantı |
 | 0 | **Denemeler** (ürün kodu yok): ✓ Windows'ta ses ölçümü; ✓ istasyon düzeyleri; ✓ TV'nin iki bölmeli ekranı 1 GB'lık emülatörde ([ölçüm](../research/measurements/2027-01-01_tv-two-panes.md)); kalan: Drive klasörü iki istemciyle | hepsi | S | Google projesi, `ffmpeg` |
-| 1 | **Temel:** Android yorum düzeltmesi, liste ve eşitleme veri biçimi, ortak test dosyaları, ADR'ler | hepsi | M | 0 |
+| 1 | ✓ **Temel:** Android yorum düzeltmesi, liste ve eşitleme veri biçimi, ortak test dosyaları, ADR'ler | hepsi | M | 0 |
 | 2 | **Öneri çeşitliliği** | hepsi | M | 1 |
 | 3 | **Ses dengesi** | hepsi | L | 0 |
 | 4 | **Gruplar ve şarkı listeleri** | hepsi | L | 1 |
@@ -161,7 +161,7 @@ Her aşama: kısa konsey → alt ajan kodu → başka modelden inceleme → test
 | Hesapsız geri bildirim, Cloudflare (onaylı, önce ADR) | 0.3.2'den ayrı |
 | Play Store sürümü (onaylı) | Bütün 0.3.1'lerden sonra; gizlilik politikası ortak |
 | Radyonun yaklaşık 2 saat sonra durması (Windows) | Yerel nota göre en olası neden medya tuşu; Aşama 8'deki uzun ölçümde izlenir |
-| `xenodochial-edison` kopyasında commit edilmemiş 4 doküman | Aşama 1'de `main`e taşınır |
+| `xenodochial-edison` kopyasında commit edilmemiş 4 doküman | ✓ Güncel kalan kısmı bu dala alındı |
 
 `tinyurl.com/radiolet` telefonun APK'sını indirir. TV ekranları aynıdır, yalnız güncellemeler telefon kanalından gelir. İlk ayrı TV sürümü çıkınca TV'ler için ayrı link gerekir.
 
