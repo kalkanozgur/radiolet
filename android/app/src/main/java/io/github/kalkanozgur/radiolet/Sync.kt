@@ -27,7 +27,7 @@ object Sync {
     private val LUFS = Regex("-\\d{1,2}(\\.\\d)?")
     private val SECONDS = Regex("\\d{1,5}")
     private val ADDRESS = Regex("https?://[^\\s/?#]\\S*")
-    private val HEAD = Regex("radiolet-sync\t1\t[0-9a-f]{16}\t[^\t]*")
+    private val HEAD = Regex("radiolet-sync\t1\t[0-9a-f]{16}\t.*")
 
     /** Who writes, when, and how its lists write a time. */
     class Writer(val device: String, val now: Long, val ms: (String) -> Long?)
@@ -111,7 +111,7 @@ object Sync {
     )
 
     /** A whole file of this device. */
-    fun fileOf(device: String, lines: List<String>) = "radiolet-sync\t1\t$device\tAndroid\n" + lines.joinToString("") { "$it\n" }
+    fun fileOf(device: String, lines: List<String>, head: String = "") = "radiolet-sync\t1\t$device\tAndroid$head\n" + lines.joinToString("") { "$it\n" }
 
     private fun bySong(songs: List<Heard>) = songs.associateBy { History.normalize(History.clean(it.song)) } - ""
 

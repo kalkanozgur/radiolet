@@ -44,7 +44,7 @@ export function merge(files, now) {
   const all = new Map();
   for (const file of files) {
     const [head, ...lines] = file.split(/\r?\n/);
-    if (!/^radiolet-sync\t1\t[0-9a-f]{16}\t[^\t]*$/.test(head)) continue;
+    if (!/^radiolet-sync\t1\t[0-9a-f]{16}\t/.test(head)) continue;
     for (const entry of lines.map((line) => parseLine(line, now))) {
       if (!entry) continue;
       const id = `${entry.kind}\t${entry.key}`;

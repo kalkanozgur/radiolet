@@ -270,4 +270,13 @@
     <string name="code_on_phone">Google will ask for this code. Paste it on the page that opens, pick your account and allow it.</string>
     <string name="copy_and_open">Copy and open</string>
     <string name="add">Add</string>
+    <string name="remote">Let my other devices control this one</string>
+    <string name="remote_note">Your devices signed in to the same account on the same network can play, stop, and change the volume and the station here. Works while the radio is open.</string>
+    <string name="devices">My devices on this network</string>
+    <string name="find">Find</string>
+    <string name="none_found">None found</string>
+    <string name="device_silent">%1$s did not answer.</string>
+    <string name="sign_in_first">Sign in with Google first.</string>
+    <string name="network_not_allowed">This needs the permission for the local network.</string>
+    <string name="volume">Volume</string>
 </resources>

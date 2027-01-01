@@ -3,6 +3,7 @@ package io.github.kalkanozgur.radiolet
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -166,6 +167,7 @@ class RadioService : MediaSessionService() {
             }
             .build()
         handler.postDelayed(minute, MINUTE_MS)
+        Control.serve(this, ::act)
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider(this).apply { setSmallIcon(R.drawable.ic_antenna_3) },
         )
@@ -197,6 +199,7 @@ class RadioService : MediaSessionService() {
     override fun onTaskRemoved(rootIntent: Intent?) = pauseAllPlayersAndStopSelf()
 
     override fun onDestroy() {
+        Control.serve(this, null)
         handler.removeCallbacksAndMessages(null)
         session.release()
         player.release()
@@ -322,6 +325,40 @@ class RadioService : MediaSessionService() {
         player.setMediaItem(mediaItem(station))
         player.prepare()
         player.play()
+    }
+
+    /** What another device of the user asks for, and what is played then. Only the list can be played. */
+    private fun act(what: String, value: String): Playing {
+        // As for the presses in the row of the home screen.
+        addSession(session)
+        val audio = getSystemService(AudioManager::class.java)
+        val most = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        val stations = Stations.load(this)
+        when (what) {
+            "play" -> if (!player.playWhenReady) {
+                if (player.currentMediaItem == null) Stations.last(this)?.let(::tune) else Util.handlePlayButtonAction(session.player)
+            }
+            "stop" -> player.pause()
+            "station" -> stations.find { Messages.hashOf(it.url) == value }?.let {
+                if (it.url != player.currentMediaItem?.mediaId || !player.playWhenReady) tune(it)
+            }
+            "volume" -> value.toIntOrNull()?.takeIf { it in 0..100 }?.let {
+                try {
+                    audio.setStreamVolume(AudioManager.STREAM_MUSIC, (it * most + 50) / 100, AudioManager.FLAG_SHOW_UI)
+                } catch (_: SecurityException) {
+                    // Do not disturb keeps it silent.
+                }
+            }
+        }
+        val item = player.currentMediaItem
+        return Playing(
+            player.playWhenReady,
+            if (audio.isVolumeFixed) null else audio.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / most,
+            item?.let { Messages.hashOf(it.mediaId) }.orEmpty(),
+            item?.mediaMetadata?.station?.toString().orEmpty(),
+            song,
+            stations.map { Messages.hashOf(it.url) to it.name },
+        )
     }
 
     /** To the station before or after in the list; false when that is empty. */

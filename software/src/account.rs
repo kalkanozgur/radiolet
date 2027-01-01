@@ -4,7 +4,9 @@
 use crate::{
     app, even_out, history,
     lang::{self, Text, t},
-    lists, lock, net, settings, stations,
+    lists, lock, net,
+    remote::{self, Peer},
+    settings, stations,
     sync::{self, LIMIT, Local, Writer, is_id},
 };
 use std::{
@@ -74,6 +76,8 @@ struct State {
     /// Google's key for this device; empty when signed out or refused.
     refresh: String,
     signed_in: bool,
+    /// Signs what this device tells the others on the network (ADR-0018).
+    sign: Vec<u8>,
     history: bool,
     /// How far the server's clock is ahead, in ms.
     offset: i64,
@@ -81,6 +85,8 @@ struct State {
     pending: bool,
     /// The others' files as they were read last: id and MD5.
     files: FileSums,
+    /// The first lines of those files, which say whose they are; by the id of the file.
+    heads: FileSums,
     /// MD5 of the own file and hash of the lines in it.
     own: String,
     sent: String,
@@ -113,6 +119,9 @@ struct Taken {
     history: bool,
     read: Vec<String>,
     sums: FileSums,
+    /// Of the files just read, and the files that only the user can write to.
+    heads: FileSums,
+    own: Vec<String>,
 }
 
 // --- time ---
@@ -186,17 +195,17 @@ fn clock() -> i64 {
 
 // --- keys ---
 
-fn hex(bytes: &[u8]) -> String {
+pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn unhex(text: &str) -> Option<Vec<u8>> {
+pub fn unhex(text: &str) -> Option<Vec<u8>> {
     let pairs = text.as_bytes().chunks(2);
     let byte = |pair| u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok();
     pairs.map(byte).collect()
 }
 
-fn random<const N: usize>() -> io::Result<String> {
+pub fn random<const N: usize>() -> io::Result<String> {
     let mut bytes = [0; N];
     // SAFETY: fills the given buffer.
     unsafe { BCryptGenRandom(None, &mut bytes, BCRYPT_USE_SYSTEM_PREFERRED_RNG) }.ok()?;
@@ -270,14 +279,18 @@ impl State {
                 "file" => s
                     .files
                     .extend(value.split_once('\t').map(|(a, b)| (a.into(), b.into()))),
+                "head" => s
+                    .heads
+                    .extend(value.split_once('\t').map(|(a, b)| (a.into(), b.into()))),
                 // The device is locked in with its key: a copied folder is another device, and two
                 // of them must not write the same file.
                 "key" => {
                     let open = unhex(value).and_then(|v| guard(&v, false));
                     let open = open.and_then(|v| String::from_utf8(v).ok());
-                    if let Some((device, refresh)) = open.as_deref().and_then(|v| v.split_once(' '))
-                    {
-                        (s.device, s.refresh) = (device.into(), refresh.into());
+                    let open: Vec<_> = open.iter().flat_map(|v| v.split(' ')).collect();
+                    if let [device, refresh, sign @ ..] = &open[..] {
+                        (s.device, s.refresh) = ((*device).into(), (*refresh).into());
+                        s.sign = sign.first().and_then(|v| unhex(v)).unwrap_or_default();
                     }
                 }
                 "line" => s.lines.push(value.into()),
@@ -302,7 +315,8 @@ impl State {
     }
 
     fn text(&self) -> Option<String> {
-        let key = guard(format!("{} {}", self.device, self.refresh).as_bytes(), true)?;
+        let key = format!("{} {} {}", self.device, self.refresh, hex(&self.sign));
+        let key = guard(key.as_bytes(), true)?;
         let on = |on: bool| (on as u8).to_string();
         let mut text = String::new();
         let mut put = |name: &str, value: &str| {
@@ -321,6 +335,9 @@ impl State {
         put("sent", &self.sent);
         for (id, md5) in &self.files {
             put("file", &format!("{id}\t{md5}"));
+        }
+        for (id, head) in &self.heads {
+            put("head", &format!("{id}\t{head}"));
         }
         put("line", &self.lines.join("\n"));
         put("fav", &history::written(&self.seen.favorites));
@@ -411,6 +428,9 @@ fn with<T>(what: impl FnOnce(&mut State) -> T) -> T {
         if s.device.is_empty() {
             s.device = random::<8>().unwrap_or_default();
         }
+        if s.sign.is_empty() {
+            s.sign = remote::new_key().unwrap_or_default();
+        }
         s
     }))
 }
@@ -480,6 +500,8 @@ struct File {
     folder: bool,
     size: usize,
     md5: String,
+    /// Others may be able to write to it.
+    shared: bool,
 }
 
 impl File {
@@ -497,6 +519,7 @@ impl File {
             folder: text(h!("mimeType")) == FOLDER,
             size: text(h!("size")).parse().unwrap_or_default(),
             md5: text(h!("md5Checksum")),
+            shared: object.GetNamedBoolean(h!("shared")).unwrap_or(true),
         })
     }
 
@@ -507,7 +530,7 @@ impl File {
     }
 }
 
-const FIELDS: &str = "id,name,mimeType,size,md5Checksum";
+const FIELDS: &str = "id,name,mimeType,size,md5Checksum,shared";
 
 /// One request to Drive, with the short key of an account.
 fn drive(key: &str, method: &str, url: &str, kind: &str, body: &str) -> Answered<net::Answer> {
@@ -544,9 +567,16 @@ fn files(key: &str) -> Answered<Vec<File>> {
     all.map(|object| File::from(&object)).collect()
 }
 
-fn upload(key: &str, files: &[File], lines: &[String]) -> Answered<String> {
-    let (device, name) = with(|s| (s.device.clone(), s.file_name()));
-    let body = sync::file_of(&device, lines);
+/// The whole own file: the lines after who this is and how its signature is known.
+fn body_of(s: &State) -> String {
+    let name = std::env::var("COMPUTERNAME").unwrap_or_default();
+    let name = name.replace(char::is_control, " ");
+    let head = format!("\tWindows\t{name}\t{}\n", hex(remote::public(&s.sign)));
+    sync::file_of(&s.device, &s.lines).replacen("\tWindows\n", &head, 1)
+}
+
+fn upload(key: &str, files: &[File], body: &str) -> Answered<String> {
+    let name = with(|s| s.file_name());
     if body.len() > LIMIT {
         return Err(Status::Full);
     }
@@ -568,12 +598,12 @@ fn upload(key: &str, files: &[File], lines: &[String]) -> Answered<String> {
         }
     };
     let url = format!("{UPLOAD}{id}?uploadType=media&fields={FIELDS}");
-    Ok(change(key, "PATCH", &url, "text/plain", &body)?.md5)
+    Ok(change(key, "PATCH", &url, "text/plain", body)?.md5)
 }
 
-fn hash(lines: &[String]) -> String {
+fn hash(body: &str) -> String {
     let mut hasher = DefaultHasher::new();
-    lines.hash(&mut hasher);
+    body.hash(&mut hasher);
     format!("{:016x}", hasher.finish())
 }
 
@@ -599,12 +629,19 @@ fn exchange() -> Answered<()> {
         .iter()
         .filter(|f| f.name != name && f.is_ours() && f.size <= LIMIT);
     let (mut read, mut sums) = (Vec::new(), Vec::new());
+    let (mut heads, mut own) = (Vec::new(), Vec::new());
     for file in others {
         let now = (file.id.clone(), file.md5.clone());
         if !known.contains(&now) {
             let url = format!("{DRIVE}files/{}?alt=media", file.id);
             let text = drive(key, "GET", &url, "", "")?;
-            read.push(String::from_utf8_lossy(&text.body).into_owned());
+            let text = String::from_utf8_lossy(&text.body).into_owned();
+            let head = text.lines().next().unwrap_or_default();
+            heads.push((file.id.clone(), head.into()));
+            read.push(text);
+        }
+        if !file.shared {
+            own.push(file.id.clone());
         }
         sums.push(now);
     }
@@ -613,17 +650,19 @@ fn exchange() -> Answered<()> {
         history,
         read,
         sums,
+        heads,
+        own,
     });
     if !step(STEP_TAKE) {
         return Err(Status::Offline);
     }
     let ours = |s: &State| s.signed_in && s.account == account;
-    let now = with(|s| ours(s).then(|| (s.lines.clone(), s.sent.clone(), s.own.clone())));
-    let (lines, sent, own) = now.ok_or(Status::Offline)?;
-    let hash = hash(&lines);
+    let now = with(|s| ours(s).then(|| (body_of(s), s.sent.clone(), s.own.clone())));
+    let (body, sent, own) = now.ok_or(Status::Offline)?;
+    let hash = hash(&body);
     let there = files.iter().find(|f| f.name == name);
     if hash != sent || there.is_none_or(|f| f.md5 != own) {
-        let md5 = upload(key, &files, &lines)?;
+        let md5 = upload(key, &files, &body)?;
         with(|s| {
             // Signed out meanwhile: that is not taken back.
             if ours(s) {
@@ -655,6 +694,10 @@ fn take() -> io::Result<()> {
         if !s.history {
             sync::without_history(&mut s.lines);
         }
+        let new = |id: &String| taken.heads.iter().any(|h| h.0 == *id);
+        s.heads.retain(|h| !new(&h.0));
+        s.heads.append(&mut taken.heads);
+        s.heads.retain(|h| taken.own.contains(&h.0));
         // Allowed meanwhile: the files that were passed over have to be read for their history.
         s.files = if s.history == taken.history {
             taken.sums
@@ -693,7 +736,7 @@ fn do_work(what: impl FnOnce() -> Answered<Status>) {
     report(status);
 }
 
-fn sync() {
+pub fn sync() {
     set_timer(OFTEN);
     if with(|s| s.signed_in) {
         work(|| exchange().map(|()| Status::Done));
@@ -837,6 +880,7 @@ fn signed_in() {
             *s = State {
                 device: s.device.clone(),
                 offset: s.offset,
+                sign: std::mem::take(&mut s.sign),
                 ..new
             };
         }
@@ -846,6 +890,18 @@ fn signed_in() {
         Ok(()) => sync(),
         Err(e) => crate::error_box(&lang::with(lang::FAILED, &e.to_string())),
     }
+}
+
+/// Takes the key for signing out of the own file, so that the other devices stop trusting it.
+fn retire() -> Answered<()> {
+    let key = &access()?;
+    let all = files(key)?;
+    with(|s| s.sign.clear());
+    let (name, body) = with(|s| (s.file_name(), body_of(s)));
+    if all.iter().any(|f| f.name == name) {
+        upload(key, &all, &body)?;
+    }
+    Ok(())
 }
 
 /// The lists and what is known of them stay, so the same account goes on where it was.
@@ -859,11 +915,16 @@ fn leave(trash: bool) {
                 // To the trash, where the user can still get it back. Those in the folder went along.
                 change(key, "PATCH", &url, "application/json", trashed)?;
             }
+        } else {
+            // Without network the old key stays there, but nobody has its other half any more.
+            let _ = retire();
         }
         with(|s| {
             s.signed_in = false;
             (s.refresh, s.own, s.sent) = Default::default();
             s.files.clear();
+            s.heads.clear();
+            s.sign = remote::new_key().unwrap_or_default();
             let _ = s.save();
         });
         *lock(&ACCESS) = None;
@@ -927,6 +988,30 @@ pub fn clear_history() {
     changed();
 }
 
+/// This device and its key for signing. None once Google refuses, as then nobody tells which devices
+/// are still trusted.
+pub fn me() -> Option<(String, Vec<u8>)> {
+    with(|s| {
+        (!s.refresh.is_empty() && !s.sign.is_empty()).then(|| (s.device.clone(), s.sign.clone()))
+    })
+}
+
+/// The other devices of the account that can be told something or tell this one.
+pub fn peers() -> Vec<Peer> {
+    with(|s| s.heads.iter().filter_map(|h| peer(&h.1)).collect())
+}
+
+fn peer(head: &str) -> Option<Peer> {
+    let ["radiolet-sync", "1", id, kind, name, key, ..] = head.split('\t').collect::<Vec<_>>()[..]
+    else {
+        return None;
+    };
+    let key = unhex(key).filter(|k| k.len() == 64 && is_id(id))?;
+    let name = if name.is_empty() { kind } else { name };
+    let (id, name) = (id.into(), name.replace(char::is_control, " "));
+    Some(Peer { id, name, key })
+}
+
 /// Whether clearing the history reaches the other devices.
 pub fn shares_history() -> bool {
     with(|s| s.signed_in && s.history)
@@ -954,7 +1039,10 @@ pub fn on_message(step: usize) -> bool {
         STEP_TAKE => return take().is_ok(),
         STEP_SIGNED_IN => signed_in(),
         STEP_NOTE => note(),
-        STEP_STATUS => settings::account_changed(),
+        STEP_STATUS => {
+            remote::refresh();
+            settings::account_changed();
+        }
         _ => {}
     }
     true
@@ -1046,6 +1134,8 @@ mod tests {
             offset: -5,
             pending: true,
             files: vec![("a".into(), "b".into())],
+            heads: vec![("a".into(), "radiolet-sync\t1\tx".into())],
+            sign: vec![1, 2, 255],
             own: "c".into(),
             sent: "d".into(),
             lines: vec!["5\tx".into(), "6\ty".into()],

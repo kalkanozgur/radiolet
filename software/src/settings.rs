@@ -4,7 +4,7 @@ use crate::{
     lang::{Text, t},
     lock, net, panel,
     panel::{Setting, Value},
-    popup, post, share, stations, stream, suggest,
+    popup, post, remote, share, stations, stream, suggest,
     taste::{self, MOST_STYLES, STYLES, Taste},
     update,
 };
@@ -133,6 +133,8 @@ pub struct Settings {
     styles: usize,
     boost_favorites: bool,
     pub reduce_repeats: bool,
+    /// Let the user's other devices on the network control this one.
+    pub remote: bool,
     /// A position in `THEMES`.
     theme: usize,
     /// System, English or Turkish.
@@ -173,6 +175,7 @@ impl Default for Settings {
             styles: 0,
             boost_favorites: true,
             reduce_repeats: true,
+            remote: false,
             theme: 0,
             language: 0,
             guide: 0,
@@ -209,6 +212,7 @@ impl Settings {
                 "styles" if value < 1 << STYLES.len() => s.styles = value,
                 "boost_favorites" => s.boost_favorites = value == 1,
                 "reduce_repeats" => s.reduce_repeats = value == 1,
+                "remote" => s.remote = value == 1,
                 "theme" if value < THEMES.len() => s.theme = value,
                 "language" if value < 3 => s.language = value,
                 "guide" => s.guide = value,
@@ -221,7 +225,7 @@ impl Settings {
 
     fn text(&self) -> String {
         format!(
-            "left_click={}\nright_click={}\nbuffer={}\neven_loudness={}\nsong_search={}\nplay_on_open={}\nsong_popup={}\nupdate_check={}\nsuggestions={}\nsong_button={}\nartist_genres={}\nsong_history={}\ntheme={}\nlanguage={}\nsong_details={}\nsmart_next={}\nnext_priority={}\nstyles={}\nboost_favorites={}\nreduce_repeats={}\nguide={}\n",
+            "left_click={}\nright_click={}\nbuffer={}\neven_loudness={}\nsong_search={}\nplay_on_open={}\nsong_popup={}\nupdate_check={}\nsuggestions={}\nsong_button={}\nartist_genres={}\nsong_history={}\ntheme={}\nlanguage={}\nsong_details={}\nsmart_next={}\nnext_priority={}\nstyles={}\nboost_favorites={}\nreduce_repeats={}\nremote={}\nguide={}\n",
             self.left,
             self.right,
             self.buffer,
@@ -242,6 +246,7 @@ impl Settings {
             self.styles,
             self.boost_favorites as u8,
             self.reduce_repeats as u8,
+            self.remote as u8,
             self.guide
         )
     }
@@ -617,7 +622,13 @@ fn rows() -> Vec<Setting> {
     }
     if let Some(status) = account::status() {
         let (value, heading) = (pick(status), t(lang::ACCOUNT));
-        rows.push(row(lang::SYNC_SONGS, value, HEADING, heading, true, true));
+        let alone = account::me().is_none();
+        rows.push(row(lang::SYNC_SONGS, value, HEADING, heading, true, alone));
+        if !alone {
+            rows.push(row(lang::REMOTE, Switch(s.remote), 0, "", false, false));
+            let value = pick(remote::status());
+            rows.push(row(lang::DEVICES, value, 0, "", false, true));
+        }
     }
     rows
 }
@@ -649,6 +660,18 @@ pub fn account_changed() {
         let row = panel::send(control(hwnd, ID_LIST), LB_GETCURSEL, 0, 0);
         fill(hwnd, row as usize);
     }
+}
+
+fn account_row() -> usize {
+    21 + app(|a| !a.unwanted.is_empty()) as usize
+}
+
+/// Where the menu of the devices opens; none while the row is not on the screen.
+pub fn devices_row() -> Option<(HWND, POINT)> {
+    let hwnd = app(|a| a.options);
+    // SAFETY: plain query.
+    let shown = PAGE.get() == Page::Settings && unsafe { IsWindowVisible(hwnd) }.as_bool();
+    (shown && account::me().is_some()).then(|| (hwnd, below(hwnd, account_row() + 2)))
 }
 
 fn show_page(hwnd: HWND, page: Page, row: usize) {
@@ -952,11 +975,16 @@ fn activate(hwnd: HWND) {
         19 => s.boost_favorites = !s.boost_favorites,
         20 => s.reduce_repeats = !s.reduce_repeats,
         21 if app(|a| !a.unwanted.is_empty()) => choose_unwanted(hwnd, below(hwnd, row)),
-        21 | 22 => return account::open(hwnd, below(hwnd, row)),
-        _ => return,
+        _ if row == account_row() => return account::open(hwnd, below(hwnd, row)),
+        _ if row == account_row() + 1 => s.remote = !s.remote,
+        _ => {
+            remote::find();
+            return account_changed();
+        }
     }
     s.apply();
     store(s);
+    remote::refresh();
     if row == 9 {
         crate::even_out(app(|a| a.hwnd));
     }
@@ -1164,6 +1192,7 @@ mod tests {
             styles: 5,
             boost_favorites: false,
             reduce_repeats: false,
+            remote: true,
             theme: 3,
             language: 1,
             guide: 7,

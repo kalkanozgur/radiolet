@@ -1,7 +1,7 @@
 = both devices keep what they liked
 < radiolet-sync	1	aaaaaaaaaaaaaaaa	Cihaz
 < 10	aaaaaaaaaaaaaaaa	+	fav	a - b	50	Eksen	A - B	rock
-< radiolet-sync	1	bbbbbbbbbbbbbbbb	Cihaz
+< radiolet-sync	1	bbbbbbbbbbbbbbbb	Cihaz	Salon	anahtar
 < 20	bbbbbbbbbbbbbbbb	+	fav	c - d	50	Eksen	C - D	rock
 ! 1000
 > 10	aaaaaaaaaaaaaaaa	+	fav	a - b	50	Eksen	A - B	rock
@@ -97,10 +97,10 @@
 < 200	bbbbbbbbbbbbbbbb	-	forget	heard
 ! 1000
 > 100	aaaaaaaaaaaaaaaa	+	heard	a - b	Eksen	A - B	
-= an address needs a server and the heading has four parts
+= an address needs a server and the heading has at least four parts
 < radiolet-sync	1	aaaaaaaaaaaaaaaa	Cihaz
 < 10	aaaaaaaaaaaaaaaa	+	loud	https://?	-14	45
-< radiolet-sync	1	bbbbbbbbbbbbbbbb	Cihaz	more
+< radiolet-sync	1	bbbbbbbbbbbbbbbb
 < 100	aaaaaaaaaaaaaaaa	+	heard	a - b	Eksen	A - B	
 ! 1000
 = a letter that lower case leaves in two parts

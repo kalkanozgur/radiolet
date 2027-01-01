@@ -81,6 +81,7 @@ class SyncTest {
             device, "7", "someone@example.com", "iv key", signedIn = true, history = true, offset = -5, pending = true,
             files = mapOf("a" to "b"), own = "c", sent = -7, lines = listOf("5\tx\t", "6\ty"),
             seen = Local(listOf(song), listOf(SongList("3f9a0c51d2e87b46", "Gece", listOf(song))), listOf(song.copy(facts = ""))),
+            heads = mapOf("a" to "radiolet-sync\t1\tx"),
         )
         assertEquals(state, SyncState.of(state.text()))
         assertEquals(SyncState(device), SyncState.of(SyncState(device).text()))

@@ -6,10 +6,12 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
+import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import java.io.IOException
+import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 
 /** The settings; what the app is stands behind the "i" at the top. */
@@ -102,6 +104,14 @@ class SettingsActivity : Page() {
             heading(R.string.account)
             account = row(getString(R.string.sync_songs), "") { openAccount() }
             note(R.string.account_note)
+            remote = switch(R.string.remote, Settings.REMOTE) { on ->
+                if (on) withNetwork { Control.refresh(this) } else Control.refresh(this)
+            }
+            note(R.string.remote_note)
+            // A television is the one that is told.
+            if (!resources.getBoolean(R.bool.remote)) {
+                devices = row(getString(R.string.devices), getString(R.string.find)) { withNetwork(::findDevices) }
+            }
         }
     }
 
@@ -120,6 +130,102 @@ class SettingsActivity : Page() {
     }
 
     private var account: TextView? = null
+    private var remote: Switch? = null
+    private var devices: TextView? = null
+
+    /** Waits for the answer to the question of Android 17. */
+    private var allowed: (() -> Unit)? = null
+
+    private fun withNetwork(then: () -> Unit) {
+        if (Control.isAllowed(this)) return then()
+        allowed = then
+        requestPermissions(arrayOf(Control.PERMISSION), NETWORK)
+    }
+
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(code, permissions, results)
+        val then = allowed.also { allowed = null }
+        if (Control.isAllowed(this)) return then?.invoke() ?: Unit
+        remote?.isChecked = false
+        tell(getString(R.string.network_not_allowed))
+    }
+
+    private fun findDevices() {
+        val row = devices ?: return
+        if (!Account.state(this).canTell) return tell(getString(R.string.sign_in_first))
+        // One search at a time.
+        if (row.text == getString(R.string.searching)) return
+        row.setText(R.string.searching)
+        // A device that came since the last exchange brings its key with the next one.
+        Account.sync(this)
+        thread {
+            val found = Control.find(this)
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                row.setText(if (found.isEmpty()) R.string.none_found else R.string.find)
+                if (found.size == 1) return@runOnUiThread control(found[0])
+                if (found.isEmpty()) return@runOnUiThread
+                val names = found.map { if (it.now.on) "${it.peer.name} · ${it.now.name}" else it.peer.name }
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.devices)
+                    .setItems(names.toTypedArray()) { _, i -> control(found[i]) }
+                    .show()
+            }
+        }
+    }
+
+    /** Plays, stops, and changes volume and station of another device. */
+    private fun control(device: Control.Found) {
+        var now = device.now
+        val line = Executors.newSingleThreadExecutor()
+        val volume = SeekBar(this).apply {
+            max = 100
+            contentDescription = getString(R.string.volume)
+            setPadding(paddingLeft * 2, paddingTop * 2, paddingRight * 2, paddingBottom * 2)
+        }
+        val items = now.items
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(device.peer.name)
+            .setSingleChoiceItems(items.map { it.second }.toTypedArray(), -1, null)
+            .setNeutralButton(R.string.play, null)
+            .setPositiveButton(R.string.close, null)
+            .setOnDismissListener { line.shutdown() }
+            .apply { if (now.volume != null) setView(volume) }
+            .show()
+        fun show() {
+            dialog.setTitle(listOf(device.peer.name, now.name, now.song).filter { it.isNotEmpty() }.joinToString(" · "))
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setText(if (now.on) R.string.stop else R.string.play)
+            now.volume?.let { volume.progress = it }
+            val at = items.indexOfFirst { it.first == now.station }
+            if (at >= 0) dialog.listView.setItemChecked(at, true) else dialog.listView.clearChoices()
+        }
+        fun say(what: String, value: String = "") = line.execute {
+            val answer = Control.tell(this, device.at, device.peer, what, value)
+            runOnUiThread {
+                if (isDestroyed || !dialog.isShowing) return@runOnUiThread
+                if (answer != null) now = answer.now else tell(getString(R.string.device_silent, device.peer.name))
+                show()
+            }
+        }
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { say(if (now.on) "stop" else "play") }
+        dialog.listView.setOnItemClickListener { _, _, i, _ -> say("station", items[i].first) }
+        volume.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            private var held = false
+            override fun onStartTrackingTouch(bar: SeekBar) {
+                held = true
+            }
+            override fun onStopTrackingTouch(bar: SeekBar) {
+                held = false
+                say("volume", "${bar.progress}")
+            }
+            // With keys there is no touch to end.
+            override fun onProgressChanged(bar: SeekBar, progress: Int, byUser: Boolean) {
+                if (byUser && !held) say("volume", "$progress")
+            }
+        })
+        show()
+    }
+
     private var code: Pair<Account.Code, AlertDialog>? = null
 
     override fun onResume() {
@@ -314,5 +420,6 @@ class SettingsActivity : Page() {
         const val LIST_FILE = "stations.txt"
         const val EXPORT = 1
         const val IMPORT = 2
+        const val NETWORK = 3
     }
 }

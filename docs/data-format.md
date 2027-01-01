@@ -31,9 +31,11 @@ SomaFM Left Coast 70s | https://…
 Kullanıcının Drive'ında, `RadioLet` klasöründe cihaz başına bir dosya: `radiolet-<kimlik>.txt`. Uygulama yalnız kendi açtığı dosyaları görür (`drive.file`); dosya adıyla aranır, klasör yalnız düzen içindir. Her cihaz yalnız kendi dosyasını yazar, hepsini okur, birleştirir ve **birleşmiş hâli** kendi dosyasına yazar. Uygulaması `web/app/sync.js`, örnekleri `testdata/sync-merge.txt`.
 
 ```text
-radiolet-sync	1	<cihaz kimliği>	<cihaz adı>
+radiolet-sync	1	<cihaz kimliği>	<platform>[	<cihazın adı>	<açık anahtar>]
 <zaman>	<yazan cihaz>	<+ ya da ->	<tür>	<anahtar>	<alanlar…>
 ```
+
+Köşeli ayraçtaki iki alan Windows ve Android'de yazılır: cihaz yönetiminde imza denetimi için (ADR-0018; 128 onaltılık harf, çıkışta boşalır). Okuyan, başlıkta fazla alanı hata saymaz.
 
 | Tür | Anahtar | Alanlar (`+` satırında) |
 |---|---|---|

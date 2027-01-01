@@ -37,6 +37,15 @@ pub const SIGN_IN_HISTORY: Text = [
     "Giriş yap: dinleme geçmişi de",
     "Sign in: listening history too",
 ];
+pub const REMOTE: Text = [
+    "Bu bilgisayar ağdan yönetilebilsin",
+    "Let my other devices control this one",
+];
+pub const DEVICES: Text = ["Ağdaki cihazlarım", "My devices on this network"];
+pub const FIND: Text = ["Ara", "Find"];
+pub const FINDING: Text = ["Aranıyor…", "Looking…"];
+pub const NOBODY_FOUND: Text = ["Bulunamadı", "None found"];
+pub const DEVICE_SILENT: Text = ["{} yanıt vermedi.", "{} did not answer."];
 pub const SYNC_NOW: Text = ["Şimdi eşitle", "Sync now"];
 pub const SYNC_HISTORY: Text = [
     "Dinleme geçmişini de eşitle",

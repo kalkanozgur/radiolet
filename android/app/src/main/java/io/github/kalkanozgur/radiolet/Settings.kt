@@ -55,6 +55,9 @@ object Settings {
     /** Ask MusicBrainz what the artists heard play, for the suggestions; starts off as on Windows. */
     const val ARTISTS = "artist_genres"
 
+    /** Let the user's other devices on the network control this one; starts off. */
+    const val REMOTE = "remote"
+
     /** Next goes on to a suggestion instead of the next station of the list. */
     const val SMART_NEXT = "smart_next"
 

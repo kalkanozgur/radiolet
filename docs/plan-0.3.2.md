@@ -47,7 +47,7 @@ DeepSeek'in liste ve TV, Nemotron'un TV cevabı kullanıcının kararlarından s
 - **Google tarafı:** "Testing" durumunda oturum [7 günde biter](https://developers.google.com/identity/protocols/oauth2); yayından önce "In production" yapılır. Gizlilik politikası sayfası gerekir (Play Store planında da vardı).
 
 ### 2. Diğer cihazları yönetme: aynı ağda doğrudan
-- Cihazlar birbirini mDNS ile bulur, küçük imzalı HTTP komutlarıyla konuşur: çal, durdur, istasyon, ses. Yalnız aynı hesabın cihazları komut verebilir; imza anahtarının dağıtımı Aşama 7'de kesinleşir (ADR-0016).
+- Cihazlar birbirini mDNS ile bulur, küçük imzalı HTTP komutlarıyla konuşur: çal, durdur, istasyon, ses. Yalnız aynı hesabın cihazları komut verebilir; anahtarlar ve mesajlar ADR-0018'de (ADR-0016).
 - **Sınırlar:**
   - Kimliksiz keşif (Nemotron) reddedildi: ağdaki herkes radyoyu yönetebilirdi.
   - Android yalnız radyo servisi açıkken görünür; kapalı TV uzaktan uyandırılamaz.

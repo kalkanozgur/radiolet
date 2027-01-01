@@ -152,7 +152,7 @@ pub fn merge(files: &[String], now: u64) -> Vec<String> {
     let lines = files.iter().flat_map(|file| {
         let mut lines = file.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l));
         let head: Vec<_> = lines.next().unwrap_or_default().split('\t').collect();
-        let ours = matches!(head[..], ["radiolet-sync", "1", device, _] if is_id(device));
+        let ours = matches!(head[..], ["radiolet-sync", "1", device, _, ..] if is_id(device));
         lines.filter(move |_| ours)
     });
     join(lines.filter_map(|line| parse_line(line, now)))

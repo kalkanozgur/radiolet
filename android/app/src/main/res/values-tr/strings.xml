@@ -267,4 +267,13 @@
     <string name="code_on_phone">Google bu kodu soracak. Açılan sayfaya yapıştır, hesabını seç ve izin ver.</string>
     <string name="copy_and_open">Kopyala ve aç</string>
     <string name="add">Ekle</string>
+    <string name="remote">Bu cihaz ağdan yönetilebilsin</string>
+    <string name="remote_note">Aynı ağda, aynı hesapla giriş yapmış cihazların burada çalıp durdurabilir, sesi ve istasyonu değiştirebilir. Radyo açıkken çalışır.</string>
+    <string name="devices">Ağdaki cihazlarım</string>
+    <string name="find">Ara</string>
+    <string name="none_found">Bulunamadı</string>
+    <string name="device_silent">%1$s yanıt vermedi.</string>
+    <string name="sign_in_first">Önce Google ile giriş yap.</string>
+    <string name="network_not_allowed">Bunun için yerel ağ izni gerekiyor.</string>
+    <string name="volume">Ses</string>
 </resources>

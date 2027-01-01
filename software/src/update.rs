@@ -4,7 +4,6 @@ use crate::{lang, lang::t, lock, net, post};
 use std::{
     env, fs,
     path::PathBuf,
-    process::Command,
     sync::{Mutex, OnceLock},
     thread,
     time::Duration,
@@ -14,8 +13,14 @@ use windows::{
     Foundation::Uri,
     Security::Cryptography::Core::{HashAlgorithmNames, HashAlgorithmProvider},
     Storage::Streams::{DataReader, IBuffer},
-    Win32::{Foundation::HWND, UI::WindowsAndMessaging::WM_APP},
-    core::{HSTRING, Result, h},
+    Win32::{
+        Foundation::HWND,
+        UI::{
+            Shell::ShellExecuteW,
+            WindowsAndMessaging::{SW_SHOWNORMAL, WM_APP},
+        },
+    },
+    core::{HSTRING, Result, h, w},
 };
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -237,7 +242,12 @@ pub fn restart(playing: bool) {
     if *lock(&STATUS) == Status::Installed
         && let Some(exe) = EXE.get()
     {
-        let _ = Command::new(exe).args(playing.then_some("--play")).spawn();
+        let (exe, with) = (
+            HSTRING::from(exe.as_os_str()),
+            if playing { w!("--play") } else { w!("") },
+        );
+        // SAFETY: the texts outlive the call. The way of the standard library takes 30 KB more.
+        unsafe { ShellExecuteW(None, w!("open"), &exe, with, None, SW_SHOWNORMAL) };
     }
 }
 

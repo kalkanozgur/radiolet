@@ -47,15 +47,20 @@ data class SyncState(
     val pending: Boolean = false,
     /** The others' files as they were read last: id and MD5. */
     val files: Map<String, String> = emptyMap(),
-    /** MD5 of the own file and hash of the lines in it. */
+    /** MD5 of the own file and hash of what is in it. */
     val own: String = "",
     val sent: Int = 0,
     val lines: List<String> = emptyList(),
     /** The lists as the lines know them. */
     val seen: Local = Local(),
+    /** The first lines of the [files] that only the user can write to, which say whose they are. */
+    val heads: Map<String, String> = emptyMap(),
 ) {
     /** Nothing of this account has been written down yet, so what was taken out elsewhere is not known. */
     val isNew get() = !pending && seen.favorites.isEmpty() && seen.lists.isEmpty() && seen.history.isNullOrEmpty()
+
+    /** Once Google refuses, nobody tells which devices are still trusted. */
+    val canTell get() = signedIn && key.isNotEmpty()
 
     fun text(): String {
         val rows = mutableListOf(
@@ -64,6 +69,7 @@ data class SyncState(
         )
         fun add(name: String, text: String) = text.lines().filter(String::isNotEmpty).mapTo(rows) { "$name\t$it" }
         files.mapTo(rows) { (id, md5) -> "file\t$id\t$md5" }
+        heads.mapTo(rows) { (id, head) -> "head\t$id\t$head" }
         lines.mapTo(rows) { "line\t$it" }
         add("fav", History.text(seen.favorites))
         add("lists", SongLists.text(seen.lists))
@@ -84,6 +90,7 @@ data class SyncState(
                 rows["file"].orEmpty().associate { it.substringBefore('\t') to it.substringAfter('\t') },
                 one("own"), one("sent").toIntOrNull() ?: 0, rows["line"].orEmpty(),
                 Local(History.parse(all("fav")), SongLists.read(all("lists")), rows["heard"]?.let { History.parse(all("heard")) }),
+                rows["head"].orEmpty().associate { it.substringBefore('\t') to it.substringAfter('\t') },
             )
         }
     }
@@ -100,7 +107,7 @@ object Account {
     private const val DRIVE = "https://www.googleapis.com/drive/v3/"
     private const val UPLOAD = "https://www.googleapis.com/upload/drive/v3/files/"
     private const val FOLDER = "application/vnd.google-apps.folder"
-    private const val FIELDS = "id,name,mimeType,size,md5Checksum"
+    private const val FIELDS = "id,name,mimeType,size,md5Checksum,shared"
     private const val JSON = "application/json"
     private val OURS = Regex("radiolet-[0-9a-f]{16}\\.txt")
     private val FILE_ID = Regex("[A-Za-z0-9_-]+")
@@ -310,7 +317,7 @@ object Account {
     private fun isFolder(file: JSONObject) = file.optString("mimeType") == FOLDER
 
     /** Does it on the main thread, so that no list changes meanwhile, and waits for it. */
-    private fun <T> onMain(what: () -> T): T {
+    fun <T> onMain(what: () -> T): T {
         val task = FutureTask(what)
         handler.post(task)
         try {
@@ -318,6 +325,18 @@ object Account {
         } catch (e: ExecutionException) {
             throw e.cause as? IOException ?: e
         }
+    }
+
+    /** The whole own file: the lines after who this is and how its signature is known (ADR-0018). */
+    private fun body(context: Context, state: SyncState, publicKey: String) =
+        Sync.fileOf(state.device, state.lines, "\t${History.clean(Control.nameOf(context))}\t$publicKey")
+
+    /** Takes the key for signing out of the own file, so that the other devices stop trusting it. */
+    private fun retire(context: Context, key: String) {
+        val state = onMain { state(context) }
+        val drive = Drive(accessKey(key))
+        val own = filesIn(drive.files()).find { it.optString("name") == "radiolet-${state.device}.txt" } ?: return
+        drive.write(own.getString("id"), body(context, state, ""))
     }
 
     private fun exchange(context: Context) {
@@ -329,7 +348,9 @@ object Account {
         val others = files.filter {
             it.optString("name").let { n -> n != name && OURS.matches(n) } && it.optLong("size") <= Sync.LIMIT
         }.associate { it.getString("id") to it.optString("md5Checksum") }
-        val read = others.filter { (id, md5) -> before.files[id] != md5 }.keys.map { drive.ask("GET", "${DRIVE}files/$it?alt=media").text }
+        val texts = others.filter { (id, md5) -> before.files[id] != md5 }.mapValues { drive.ask("GET", "${DRIVE}files/${it.key}?alt=media").text }
+        val read = texts.values.toList()
+        val unshared = files.filter { !it.optBoolean("shared", true) }.map { it.getString("id") }.toSet()
         val state = onMain {
             val now = state(context)
             if (!now.signedIn || now.account != before.account) throw IOException("signed out")
@@ -341,12 +362,13 @@ object Account {
             val lines = if (noted.history) all else Sync.withoutHistory(all)
             // Allowed meanwhile: the files that were passed over have to be read for their history.
             val seen = if (noted.history == before.history) others else emptyMap()
-            put(context, noted.copy(lines = lines, files = seen)).also { History.changed?.invoke() }
+            val heads = (now.heads + texts.mapValues { it.value.substringBefore('\n') }).filterKeys { it in others && it in unshared }
+            put(context, noted.copy(lines = lines, files = seen, heads = heads)).also { History.changed?.invoke() }
         }
-        val sent = state.lines.hashCode()
+        val text = body(context, state, Control.publicKey())
+        val sent = text.hashCode()
         val own = files.find { it.optString("name") == name }
         if (sent == state.sent && own?.optString("md5Checksum") == state.own) return
-        val text = Sync.fileOf(state.device, state.lines)
         if (text.toByteArray().size > Sync.LIMIT) throw TooLarge()
         val id = (own ?: run {
             val folder = files.find(::isFolder) ?: drive.create(JSONObject().put("name", "RadioLet").put("mimeType", FOLDER))
@@ -389,6 +411,7 @@ object Account {
             handler.post {
                 busy = false
                 if (text == R.string.connect_again) trySave(context) { it.copy(key = "") }
+                Control.refresh(context)
                 show(text)
                 next?.also { next = null }?.invoke()
             }
@@ -559,8 +582,18 @@ object Account {
                     // To the trash, where the user can still get it back. Those in the folder went along.
                     drive.ask("PATCH", "${DRIVE}files/${file.getString("id")}?fields=$FIELDS", JSON, "{\"trashed\":true}")
                 }
+            } else {
+                // Without network the old key stays there, but nobody has its other half any more.
+                try {
+                    retire(app, key)
+                } catch (e: IOException) {
+                    TestLog.add("key not taken back: $e")
+                } catch (e: JSONException) {
+                    TestLog.add("key not taken back: $e")
+                }
             }
-            onMain { save(app, state(app).copy(signedIn = false, key = "", files = emptyMap(), own = "", sent = 0)) }
+            Control.forgetKey()
+            onMain { save(app, state(app).copy(signedIn = false, key = "", files = emptyMap(), heads = emptyMap(), own = "", sent = 0)) }
             access = null
         }
     }
