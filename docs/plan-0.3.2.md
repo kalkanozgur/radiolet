@@ -36,7 +36,7 @@ DeepSeek'in liste ve TV, Nemotron'un TV cevabı kullanıcının kararlarından s
 | Platform | Giriş |
 |---|---|
 | Windows | Tarayıcı açılır, `127.0.0.1`'e döner (PKCE) |
-| Android telefon | Tarayıcıyla; Google Play hizmetleri eklenmez. Yöntem Aşama 0'da seçilir |
+| Android telefon | TV gibi kodla: uygulama kodu kopyalar, Google'ın sayfasını açar. Google Play hizmetleri eklenmez; Google Android'de uygulamaya geri dönen adresi artık önermiyor |
 | Android TV | Ekranda QR ve kısa kod, telefonda onay. Google'sız TV'lerde de çalışması beklenir (denenmedi) |
 | Web | Google sayfasıyla; yenileme anahtarı verilmez, yaklaşık saatte bir yeniden izin gerekebilir |
 

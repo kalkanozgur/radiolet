@@ -260,7 +260,7 @@ $seen = foreach ($i in 1..10) {
   $got = Copied-Link $history 60; Check 'a song gives its link' ($got -match '^https://kalkanozgur\.github\.io/radiolet/#song=\S+%20%26%20\d+$') $got
   $got = Copied-Card $history 60 card-song; Check 'and its card names the station too' ($got -match '^800x420 🎵 .+ & \d+\r\n📻 .+\r\nhttps://\S+#song=\S+$') $got
   Command $history 66; Start-Sleep -Milliseconds 300; Check 'the tab of the station opens' (-not [U]::IsWindowVisible([U]::GetDlgItem($history, 61))); Screenshot $history history-on-air; Command $history 63; Start-Sleep -Milliseconds 300
-  $spotify = [U]::GetDlgItem($history, 65); Command $history 64; Start-Sleep -Milliseconds 300; $empty = [U]::IsWindowVisible($spotify); Command $main 22; Start-Sleep -Milliseconds 300; Command $history 64; Start-Sleep -Milliseconds 300
+  $spotify = [U]::GetDlgItem($history, 65); Command $history 64; Start-Sleep -Milliseconds 300; $empty = [U]::IsWindowVisible($spotify); Command $main 22; Command $history 63; Start-Sleep -Milliseconds 300; Command $history 64; Start-Sleep -Milliseconds 300
   Check 'favorites can go to Spotify once there are any' (-not $empty -and [U]::IsWindowVisible($spotify)); Screenshot $history history-favorites; Command $main 22; Command $history 63; Start-Sleep -Milliseconds 300
   [void][U]::PostMessage($history, 0x111, [IntPtr]2, [IntPtr]0); Start-Sleep -Milliseconds 600
 
