@@ -1,5 +1,6 @@
 // The screens of the Android app: main (MainActivity), search and history, with its texts.
 import { exportFavorites } from './spotify-ui.js';
+import { createAccount } from './account.js';
 import { load as loadCore } from './core.js';
 import { setLanguage, t } from './i18n.js';
 import { drawCard } from './card.js';
@@ -43,7 +44,10 @@ const write = (key, value) => {
   } catch (error) {
     console.warn(error);
   }
+  if (!taking && ['favorites', 'lists', 'history'].includes(key)) account.changed();
 };
+/** Set while the lists are written as the other devices have them. */
+let taking = false;
 const forget = (key) => {
   try {
     localStorage.removeItem(`radiolet.${key}`);
@@ -354,7 +358,8 @@ function slide(heading) {
 
 // --- songs: history, cover, notification ---
 
-const now = () => new Date().toLocaleString('sv').slice(0, 16); // "2026-12-25 15:04"
+const localTime = (ms) => new Date(ms).toLocaleString('sv').slice(0, 16); // "2026-12-25 15:04"
+const now = () => localTime(Date.now());
 
 async function newSong({ station, song, cover }) {
   // A dash marks a song; a slogan alone proves nothing.
@@ -417,6 +422,69 @@ function like(station, song) {
   write('favorites', toggled(read('favorites', []), { ...known, when: now(), station, song }));
   renderSongs();
   showPlayer();
+}
+
+// --- the lists on the user's other devices ---
+
+const bare = ({ when, station, song, facts = '' }) => ({ when, station, song, facts });
+const account = createAccount({
+  store: {
+    load: () => read('sync', null),
+    save: (state) => write('sync', state),
+    // Gone with the tab: a page cannot keep a key out of reach of others.
+    key: () => JSON.parse(sessionStorage.getItem('radiolet.key')),
+    setKey: (key) => sessionStorage.setItem('radiolet.key', JSON.stringify(key)),
+    local: (history) => ({
+      favorites: read('favorites', []).map(bare),
+      lists: lists().map((l) => ({ ...l, songs: l.songs.map(bare) })),
+      history: history ? read('history', []).map(bare) : null,
+      loudness: levels(),
+    }),
+    setLocal(next) {
+      const covers = new Map([...read('favorites', []), ...read('history', [])].map((s) => [normalize(s.song), s.cover]).filter(([, cover]) => cover));
+      const covered = (songs) => songs.map((s) => ({ ...s, cover: covers.get(normalize(s.song)) }));
+      taking = true;
+      write('favorites', covered(next.favorites));
+      write('lists', format(next.lists));
+      if (next.history) write('history', covered(next.history));
+      write('loudness', next.loudness);
+      taking = false;
+      renderSongs();
+      showPlayer();
+    },
+  },
+  ms: (when) => {
+    const time = new Date(when.replace(' ', 'T')).getTime();
+    return Number.isNaN(time) ? null : time;
+  },
+  text: localTime,
+  tell: () => renderSettings(),
+});
+const SYNC_STATUS = { busy: 'Eşitleniyor…', done: 'Güncel', again: 'Yeniden bağlan', offline: 'Bağlantı yok', full: 'Dosya çok büyük' };
+
+/** Runs what may open Google's page, and says when it did not work. */
+async function withGoogle(run) {
+  try {
+    await run();
+    return true;
+  } catch (error) {
+    toast(error.message === 'popup' ? t('Açılır pencereye izin ver.') : t('Google ile bağlanılamadı.'));
+    return false;
+  } finally {
+    renderSettings();
+  }
+}
+
+const mayAdd = async (email) => (await ask(t('Bu cihazdaki favoriler ve listeler {} hesabına da eklensin mi?', email), [t('Vazgeç'), t('Ekle')])) === t('Ekle');
+
+async function signIn() {
+  if (!(await withGoogle(() => account.enter(mayAdd))) || !account.email || !settings.keep || account.history) return;
+  if ((await ask(t('Dinleme geçmişin de eşitlensin mi? Duyduğun şarkılar ve istasyonları Drive’ına yazılır.'), [t('Hayır'), t('Evet')])) === t('Evet')) account.setHistory(true);
+}
+
+async function signOut() {
+  const answer = await ask(t('Şarkıların bu cihazda kalır. Drive’daki RadioLet dosyaları da çöpe atılsın mı?'), [t('Vazgeç'), t('Dosyalar kalsın'), t('Çöpe at')]);
+  if (answer && answer !== t('Vazgeç')) await withGoogle(() => account.leave(answer === t('Çöpe at')));
 }
 
 // --- station list ---
@@ -820,7 +888,7 @@ function saveLists(all) {
   renderSongs();
 }
 let played = { songs: [] }; // null songs: those heard of the station here
-const radioTime = (at) => new Date(at * 1000).toLocaleString('sv').slice(0, 16);
+const radioTime = (at) => localTime(at * 1000);
 
 // Radyo Eksen lets no other page read its list.
 const PAGES = { eksen: 'https://radioeksen.com/' };
@@ -1328,7 +1396,10 @@ function renderSettings() {
       // Switching a history off also deletes it.
       switchRow(t('Şarkı geçmişi tut'), settings.keep, (on) => {
         settings.keep = on;
-        if (!on) forget('history');
+        if (on) return;
+        // Only here: the other devices keep theirs.
+        if (account.history) account.setHistory(false);
+        forget('history');
       }),
       switchRow(t('Öneri için geçmiş tut'), settings.listening, setListening),
     ]],
@@ -1347,6 +1418,15 @@ function renderSettings() {
       note(t('Öneriler geçmişindeki sanatçıların türüne de bakar; bunun için bir yere bir şey gönderilmez.')),
       ...(unwanted ? [listRow(t('Önerilmeyenler'), String(unwanted), pickUnwanted)] : []),
     ]],
+    // A television has no way to type a password in a second window.
+    ...(tv ? [] : [[t('Hesap ve eşitleme'), account.email ? [
+      optionRow(account.email, element('b', {}, t(SYNC_STATUS[account.status] ?? 'Şimdi eşitle')), () => withGoogle(() => (account.asleep ? account.enter(mayAdd) : account.sync()))),
+      ...(settings.keep ? [switchRow(t('Dinleme geçmişini de eşitle'), account.history, (on) => void account.setHistory(on))] : []),
+      optionRow(t('Çıkış yap'), '', signOut),
+    ] : [
+      optionRow(t('Google ile giriş yap'), element('b', {}, t('Kapalı')), signIn),
+      note(t('Favorilerin ve şarkı listelerin bütün cihazlarında aynı olur. Kendi Drive’ında, RadioLet klasöründe dururlar; uygulama başka dosyanı göremez.')),
+    ]]]),
     [t('İstasyon listesi'), [
       optionRow(t('Listeyi içe aktar'), element('b', {}, 'stations.txt'), () => $('file').click()),
       optionRow(t('Listeyi dışa aktar'), element('b', {}, 'stations.txt'), exportList),
@@ -1472,6 +1552,7 @@ $('song-more').onclick = () => songMenu($('song-more'), player.state.station.nam
 $('on-air').onclick = () => openTab('on-air');
 $('clear').onclick = () => {
   forget('history');
+  account.cleared();
   renderSongs();
 };
 $('file').onchange = async () => {
@@ -1553,5 +1634,6 @@ if (!cameTo && read('guide', 0) < GUIDE) {
 }
 if (current()) logo(current());
 learnCountries();
+account.start();
 // With a remote one press then plays the last station.
 if (tv && !$('main').hidden) focusStation(current()?.url);

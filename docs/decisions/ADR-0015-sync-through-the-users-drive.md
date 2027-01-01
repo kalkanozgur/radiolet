@@ -1,6 +1,6 @@
 # ADR-0015 — Eşitleme kullanıcının kendi Google Drive'ıyla
 
-- **Durum** Öneri. Deneme olumlu ([sonuç](../../research/experiments/2027-01-01_drive-two-clients/README.md)); kullanıcının kabulünü bekliyor.
+- **Durum** Kabul (kullanıcı, 2027-01-01). Deneme olumlu ([sonuç](../../research/experiments/2027-01-01_drive-two-clients/README.md)).
 - **Karar** Google ile giriş isteğe bağlı, kapsam yalnız `drive.file`: uygulama yalnız kendi açtığı dosyaları görür. Cihaz başına bir dosya, birleştirme cihazda ([veri biçimi](../data-format.md) §3). Eşitlenenler: favoriler, şarkı listeleri, ayrı izinle geçmiş, istasyonların ölçülen ses düzeyi.
 - **Neden** Sunucu işletilmez, dinleme verisi bizde durmaz. Konsey: Drive 4, kendi sunucumuz 2.
 - **Sonuçları** F15 ve F16'daki "yalnız bilgisayarda" sözü, geçmiş eşitlemesini açan için değişir; metinler Aşama 6'da güncellenir. Gizlilik politikası sayfası gerekir. Web'de oturum yaklaşık saatte bir yenilenir.

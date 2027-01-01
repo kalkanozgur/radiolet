@@ -86,10 +86,24 @@ const DIRECTORY = [
   ['Electronic Three', 'electronic', 'DE', 'english'],
 ].map(([name, tags, countrycode, language], i) => ({ name, tags, countrycode, language, url_resolved: stream(`d${i}`), bitrate: 128, clickcount: 100 - i, favicon: '' }));
 
+// The user's Drive, with what a television of the same account wrote.
+const DRIVE = [{ id: 'tv', name: `radiolet-${'b'.repeat(16)}.txt`, mimeType: 'text/plain', text: `radiolet-sync\t1\t${'b'.repeat(16)}\tTV\n5\t${'b'.repeat(16)}\t+\tfav\ttv - song\t1798747200000\tEksen\tTV - Song\trock\n` }];
+function google(url, { method, postData }) {
+  const shown = ({ text, ...file }) => ({ ...file, ...(text !== undefined && { size: String(text.length), md5Checksum: `${text.length}${text.slice(-40)}` }), modifiedTime: new Date().toISOString() });
+  if (url.pathname.endsWith('/about')) return { user: { permissionId: '7', emailAddress: 'someone@example.com' } };
+  const file = DRIVE.find((f) => url.pathname.endsWith(`/${f.id}`));
+  if (method === 'POST') return shown(DRIVE[DRIVE.push({ id: `f${DRIVE.length}`, text: '', ...JSON.parse(postData) }) - 1]);
+  if (method === 'PATCH' && url.pathname.startsWith('/upload/')) file.text = postData;
+  else if (method === 'PATCH') DRIVE.splice(DRIVE.indexOf(file), 1);
+  else if (url.searchParams.get('alt') === 'media') return file.text;
+  return file ? shown(file) : { files: DRIVE.map(shown) };
+}
+
 /** What the outside world answers; null for an address the app has no business with. */
-function outside(address) {
-  const url = new URL(address);
+function outside(request) {
+  const url = new URL(request.url);
   const of = (name) => url.searchParams.get(name);
+  if (url.hostname === 'www.googleapis.com') return request.method === 'OPTIONS' ? {} : google(url, request);
   if (url.hostname === 'all.api.radio-browser.info') {
     if (url.pathname.endsWith('/byurl')) return DIRECTORY.filter((s) => s.url_resolved === of('url'));
     return DIRECTORY.filter((s) =>
@@ -157,14 +171,14 @@ listeners['Fetch.requestPaused'] = ({ requestId, request }) => {
     const url = request.url.replace(RADIO, `http://127.0.0.1:${radio.address().port}/`);
     return send('Fetch.continueRequest', { requestId, url }).catch(() => {});
   }
-  const answer = outside(request.url);
+  const answer = outside(request);
   if (!answer) {
     strangers.push(request.url);
     return send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' }).catch(() => {});
   }
   send('Fetch.fulfillRequest', {
-    requestId, responseCode: 200, body: Buffer.from(JSON.stringify(answer)).toString('base64'),
-    responseHeaders: [{ name: 'Access-Control-Allow-Origin', value: '*' }, { name: 'Content-Type', value: 'application/json' }],
+    requestId, responseCode: 200, body: Buffer.from(typeof answer === 'string' ? answer : JSON.stringify(answer)).toString('base64'),
+    responseHeaders: [{ name: 'Access-Control-Allow-Origin', value: '*' }, { name: 'Access-Control-Allow-Headers', value: 'authorization, content-type' }, { name: 'Access-Control-Allow-Methods', value: 'PATCH' }, { name: 'Content-Type', value: 'application/json' }],
   }).catch(() => {}); // The page gave up on it meanwhile.
 };
 for (const domain of ['Page', 'Runtime', 'Log', 'DOM']) await send(`${domain}.enable`);
@@ -179,7 +193,14 @@ const launched = [];
 listeners['Page.frameRequestedNavigation'] = ({ url }) => /^(radiolet|intent):/.test(url) && launched.push(url);
 await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
 // Song searches would open real sites; they are written down instead.
-await send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.went = []; window.open = (url) => { went.push(url); return null; };' });
+// Google's page answers yes at once, as its way back does.
+await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.went = []; window.open = (url) => {
+  went.push(url);
+  if (!url.startsWith('https://accounts.google.com/')) return null;
+  const asked = new URL(url).searchParams;
+  setTimeout(() => new BroadcastChannel('radiolet-' + asked.get('state')).postMessage({ state: asked.get('state'), access_token: 'key', expires_in: '3600', scope: asked.get('scope') }), 50);
+  return {};
+};` });
 
 const size = (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
 async function run(code) {
@@ -703,6 +724,25 @@ try {
     check('the song on air goes into a list', (await kept('lists')).includes('\tTitled\tSanatçı - Şarkı'), await kept('lists'));
     await shot('song-more');
     await click('#toggle');
+
+    // The same songs on another device.
+    await click('#menu');
+    await click('.option', 'Google ile giriş yap');
+    await until(`document.querySelector('#ask').open`);
+    const first = [await text('#question'), DRIVE.some((f) => f.text?.includes('Çalan')), DRIVE.some((f) => f.text?.includes('\theard\t'))];
+    check('signing in writes the lists, and asks before the history', first[0].includes('geçmişin') && first[1] && !first[2], first.join());
+    check('only its own files of Drive are asked for', (await run('went.at(-1)')).includes('scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fdrive.file&'));
+    await click('#answers button', 'Evet');
+    await until(`document.querySelector('#options').textContent.includes('Güncel')`);
+    check('the history follows after a yes', DRIVE.some((f) => f.name?.includes('radiolet-') && f.text.includes('\theard\t')) && (await setting('Dinleme geçmişini de eşitle')) === 'true');
+    check('the favorite of the other device is here', (await kept('favorites')).some((f) => f.song === 'TV - Song' && f.facts === 'rock'));
+    check('the key stays out of what is kept', !(await run('JSON.stringify(localStorage)')).includes('access') && !(await run('JSON.stringify(localStorage)')).includes('"key"'));
+    await run(`[...document.querySelectorAll('.option')].find((o) => o.textContent.includes('someone@')).scrollIntoView({ block: 'center' })`);
+    check('the account fits the page', await fits());
+    await shot('account');
+    await click('.option', 'Çıkış yap');
+    await click('#answers button', 'Çöpe at');
+    check('signing out clears Drive when asked, and keeps the songs', (await until(`document.querySelector('#options').textContent.includes('Google ile giriş yap')`)) && !DRIVE.length && (await kept('favorites')).some((f) => f.song === 'TV - Song'), DRIVE.map((f) => f.name).join());
   }
   check('no error in the page', !errors.length, errors.join('; '));
   check('nothing else was asked for', !strangers.length, strangers.join(' '));

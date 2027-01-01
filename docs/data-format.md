@@ -28,7 +28,7 @@ SomaFM Left Coast 70s | https://…
 - Şarkı bir listede bir kez bulunur, yeni şarkı sona yazılır. Aynısı eklenirse eski kayıt kalır. Aynı şarkı: NFC, `İ` → `i`, küçük harf, boşluklar teke iner (`same_as` / `normalize`; örnekler `testdata/same-song.txt`).
 
 ## 3. Eşitleme dosyası
-Hesabın gizli klasöründe cihaz başına bir dosya: `device-<kimlik>.txt`. Her cihaz yalnız kendi dosyasını yazar, hepsini okur, birleştirir ve **birleşmiş hâli** kendi dosyasına yazar. Uygulaması `web/app/sync.js`, örnekleri `testdata/sync-merge.txt`.
+Kullanıcının Drive'ında, `RadioLet` klasöründe cihaz başına bir dosya: `radiolet-<kimlik>.txt`. Uygulama yalnız kendi açtığı dosyaları görür (`drive.file`); dosya adıyla aranır, klasör yalnız düzen içindir. Her cihaz yalnız kendi dosyasını yazar, hepsini okur, birleştirir ve **birleşmiş hâli** kendi dosyasına yazar. Uygulaması `web/app/sync.js`, örnekleri `testdata/sync-merge.txt`.
 
 ```text
 radiolet-sync	1	<cihaz kimliği>	<cihaz adı>
@@ -54,15 +54,38 @@ radiolet-sync	1	<cihaz kimliği>	<cihaz adı>
 - 1970'ten beri milisaniye (UTC). Cihazın saati değil, eşitlemede sunucunun bildirdiği saat esas alınır; aradaki fark saklanır ve yeni kayda eklenir.
 - Yeni kayıt `max(şimdi, aynı anahtarın eski zamanı + 1)` alır.
 - Sunucu saatinden 24 saatten fazla ilerideki satır okunmaz: saati bozuk bir cihaz ötekileri bozamaz.
-- Yerel dosyalardaki tarih yerel saattir ve yalnız gösterilir; geri çevrilip eşitlemeye yazılmaz.
+- Yerel dosyalardaki tarih yerel saattir. Yalnız *ekleme zamanı* alanına ve ilk kez gönderilen `heard` satırının zamanına çevrilir (şimdiden ileri olamaz); öteki satırların zamanı hep şimdidir.
 
 **Güvenilmez girdi:** başlığı veya sürümü tanınmayan dosya okunmaz. Biçimi, alan sayısı, adresi (`http`/`https`), sayısı veya anahtarı tutmayan ya da kontrol karakteri taşıyan satır atlanır.
 
-**İlk giriş:** önce klasör okunur. Cihazda olup klasörde olmayan **veya silinmiş** kayıt şimdiki zamanla eklenir: ilk girişte kimsenin kaydı kaybolmaz. Çıkışta son birleşmiş hâl cihazda kalır; aynı hesapla yeniden giriş ilk giriş sayılmaz, yoksa silinenler geri gelirdi.
+**İlk giriş:** önce Drive'daki dosyalar okunur. Cihazda olup Drive'da olmayan **veya silinmiş** kayıt şimdiki zamanla eklenir: ilk girişte kimsenin kaydı kaybolmaz. Çıkışta son birleşmiş hâl cihazda kalır; aynı hesapla yeniden giriş ilk giriş sayılmaz, yoksa silinenler geri gelirdi.
 
 **Sınırlar:** dosya 1 MB'ı aşarsa kesilmez, yazma durur ve kullanıcıya söylenir. Cihaz kimliği kurulumda rastgele üretilir ve yedeğe girmez; kopyalanan iki cihaz aynı dosyaya yazardı.
 
 **Eşitlenmeyen:** istasyon listesi ve grupları, ayarlar, ses düzeyi, dinleme süreleri, kapaklar. Cihazlar arası imza anahtarı bu dosyada değildir (ADR-0016).
+
+## 4. Cihazda eşitleme
+Cihaz iki şeyi **tek yazmada** saklar: **satırlar** (son birleşmiş hâl) ve **görülen** (yerel listelerin son hesaplandığı andaki kopyası). Listeleri değiştiren kodun eşitlemeden haberi olmaz; fark, kopyayla karşılaştırılarak bulunur. Ortak örnekler `testdata/sync-device.txt`.
+
+1. **Fark** (`changes`): yerel liste değişince ve eşitlemeden hemen önce, ağsız. Görülende olmayan kayıt `+`, görülende olup yerelde olmayan `-`, adı değişen liste ve yeniden duyulan ya da bilgisi gelen şarkı yeni `+` satırı olur. Görülen her farkta satırlarla birlikte yenilenir. Satırlarda zaten `+` varsa yazılmaz. Silinen listenin şarkılarına ayrıca `-` yazılmaz.
+2. **Al:** Drive'daki dosyalar listelenir; özeti (`md5Checksum`) değişmeyen yeniden indirilmez. Geçmiş izni verilince özetler unutulur.
+3. **Birleştir** (`merge`): satırlar + inenler.
+4. **Uygula** (`apply`): favoriler ve liste şarkıları ekleme zamanı sırasında, listeler yerel sırada (yeniler sona), geçmiş dinleme zamanı sırasında yeniden kurulur. Yerelde kapak gibi fazladan bilgi varsa korunur. Görülen = uygulanan hâl.
+5. **Yaz:** satırlar son yüklenenden farklıysa veya kendi dosyamız silinmiş ya da değiştirilmişse yüklenir.
+
+- 4'ten hemen önce 1 yeniden yapılır, ikisi aynı kilit altındadır: arada eklenen kaybolmaz.
+- **Çökme:** önce satırlar ve görülen "uygulanmadı" işaretiyle yazılır, sonra yerel listeler, sonra işaret kalkar. Açılışta işaret duruyorsa fark alınmadan 4 yinelenir; yoksa inen şarkılar silinmiş sayılırdı.
+- **Geçmiş:** eksilen şarkı silme sayılmaz (200 sınırı). "Sil" düğmesi `forget` yazar; zamanı şimdiden ve bilinen bütün `heard` zamanlarından büyüktür, sonraki dinleme ondan da büyük yazılır. Geçmişi kapatmak yalnız bu cihazı siler.
+- **Geçmiş izni** ayrıdır. İzin yoksa veya geçmiş kapalıysa cihaz `heard` ne yazar, ne taşır, ne gösterir.
+- **Hesap** `about.user.permissionId` ile tanınır. Başka hesapla girişte satırlar, görülen ve geçmiş izni sıfırlanır; cihazdaki şarkılar yeni hesaba ancak sorularak eklenir.
+- **Saat:** Windows ve Android yanıtın `Date` başlığını kullanır. Web onu okuyamaz: o anda yaptığı yazmanın `modifiedTime` değerinden farkı bulur, eski bir dosyanın tarihini saat saymaz; ilk eşitlemede önce kendi dosyasını yazar.
+- **Ne zaman:** açılışta, liste değişince 30 saniye sonra, açıkken 15 dakikada bir, "Şimdi eşitle" ile.
+- **`loud`:** satır yoksa veya cihazın ölçümü ondan uzun sürdüyse yazılır; eşit sürede yazılsaydı iki cihaz birbirininkini sonsuza dek değiştirirdi. Gelen değer, cihaz o istasyonu kendisi daha uzun ölçmediyse kullanılır.
+- **Hata:** listeler ve satırlar olduğu gibi kalır, sonraki zamanda yeniden denenir. 401/`invalid_grant` girişi düşürür, veriyi silmez.
+
+**Bilinen sınırlar**
+- Bir cihazda silinen listeye öteki cihaz çevrimdışıyken şarkı eklediyse şarkı satırlarda kalır ama görünmez.
+- Silme kaydının bulunduğu son dosya da Drive'dan elle silinirse, aylarca kapalı kalmış bir cihaz silineni geri getirebilir.
 
 ## Konsey (2027-01-01)
 Codex, Gemini Helium, Gemini Hydrogen ve DeepSeek ilk taslağı birbirini görmeden inceledi.
@@ -74,3 +97,14 @@ Codex, Gemini Helium, Gemini Hydrogen ve DeepSeek ilk taslağı birbirini görme
 | İstasyon sırası için ondalık sayı sağlam değil | dördü | İstasyonlar ilk sürümde eşitlenmez (3 oy; Helium liste ve grup girsin dedi) |
 | 12 liste ve 1 MB aşımı tanımsız | dördü | Yukarıdaki kurallar |
 | "Aynı şarkı" kuralı üç dilde ayrışabilir | Helium, Hydrogen, Codex | Gerçekten ayrışıyordu; düzeltildi, ortak örnekle sınanıyor |
+
+§4'ün ilk taslağını Codex ve DeepSeek inceledi (Hydrogen izin hatasıyla cevap veremedi).
+| Bulgu | Kim | Karar |
+|---|---|---|
+| Hesap değişince eski hesabın şarkıları yenisine gider | ikisi | Sorulur; geçmiş izni sıfırlanır |
+| Uygulama sırasında çökme toplu silme veya diriltme üretir | ikisi | "Uygulanmadı" işareti |
+| Kendi dosyamızın eski tarihi saat sayılırsa yeni kayıtlar reddedilir | ikisi | Yalnız o anki yazmanın tarihi |
+| Saati ileri cihazın şarkısı "Sil"den sonra geri gelir | ikisi | `forget` bilinen bütün dinlemelerden büyük |
+| Geçmiş izni sonradan verilince eski geçmiş gelmez | DeepSeek | Özetler unutulur |
+| İlk giriş silineni diriltir | ikisi | Bilerek: ilk girişte kimsenin kaydı kaybolmaz |
+| Silinen listeye çevrimdışı ekleme görünmez | ikisi | Bilinen sınır |

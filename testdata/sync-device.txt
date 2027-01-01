@@ -1,0 +1,124 @@
+# What one device makes of its own changes (docs/data-format.md §4). Times are UTC; the device is aaaaaaaaaaaaaaaa.
+# l: lines known, s: lists seen last, m: lists now, !: the time, >: lines after, a: lists after applying them.
+= a first favorite keeps when it was added
+m fav	2026-12-31 20:00	Eksen	A - B	rock
+! 1798761600000
+> 1798761600000	aaaaaaaaaaaaaaaa	+	fav	a - b	1798747200000	Eksen	A - B	rock
+a fav	2026-12-31 20:00	Eksen	A - B	rock
+= taken out here
+l 5	bbbbbbbbbbbbbbbb	+	fav	a - b	1798747200000	Eksen	A - B	
+s fav	2026-12-31 20:00	Eksen	A - B	
+! 1798761600000
+> 1798761600000	aaaaaaaaaaaaaaaa	-	fav	a - b
+= nothing new says nothing
+l 5	bbbbbbbbbbbbbbbb	+	fav	a - b	1798747200000	Eksen	A - B	
+s fav	2026-12-31 20:00	Eksen	A - B	
+m fav	2026-12-31 20:00	Eksen	A - B	
+! 1798761600000
+> 5	bbbbbbbbbbbbbbbb	+	fav	a - b	1798747200000	Eksen	A - B	
+a fav	2026-12-31 20:00	Eksen	A - B	
+= first sign-in: what both have stays one, what was taken out elsewhere comes back
+l 5	bbbbbbbbbbbbbbbb	+	fav	a - b	1798747200000	Eksen	A - B	
+l 6	bbbbbbbbbbbbbbbb	-	fav	c - d
+m fav	2026-12-31 20:00	Eksen	a - b	
+m fav	2026-12-31 21:00	Eksen	C - D	
+! 1798761600000
+> 5	bbbbbbbbbbbbbbbb	+	fav	a - b	1798747200000	Eksen	A - B	
+> 1798761600000	aaaaaaaaaaaaaaaa	+	fav	c - d	1798750800000	Eksen	C - D	
+a fav	2026-12-31 20:00	Eksen	A - B	
+a fav	2026-12-31 21:00	Eksen	C - D	
+= a clock that was ahead does not stop a change
+l 1798761600050	bbbbbbbbbbbbbbbb	+	fav	a - b	1798747200000	Eksen	A - B	
+s fav	2026-12-31 20:00	Eksen	A - B	
+! 1798761600000
+> 1798761600051	aaaaaaaaaaaaaaaa	-	fav	a - b
+= a new list with a song
+m list	3f9a0c51d2e87b46	Gece
+m in	2026-12-31 20:00	Eksen	A - B	rock
+! 1798761600000
+> 1798761600000	aaaaaaaaaaaaaaaa	+	in	3f9a0c51d2e87b46 a - b	1798747200000	Eksen	A - B	rock
+> 1798761600000	aaaaaaaaaaaaaaaa	+	list	3f9a0c51d2e87b46	Gece
+a list	3f9a0c51d2e87b46	Gece
+a in	2026-12-31 20:00	Eksen	A - B	rock
+= a renamed list, one song out and one in
+l 5	bbbbbbbbbbbbbbbb	+	list	3f9a0c51d2e87b46	Gece
+l 5	bbbbbbbbbbbbbbbb	+	in	3f9a0c51d2e87b46 a - b	1798747200000	Eksen	A - B	
+s list	3f9a0c51d2e87b46	Gece
+s in	2026-12-31 20:00	Eksen	A - B	
+m list	3f9a0c51d2e87b46	Yolculuk
+m in	2026-12-31 21:00	Eksen	C - D	
+! 1798761600000
+> 1798761600000	aaaaaaaaaaaaaaaa	-	in	3f9a0c51d2e87b46 a - b
+> 1798761600000	aaaaaaaaaaaaaaaa	+	in	3f9a0c51d2e87b46 c - d	1798750800000	Eksen	C - D	
+> 1798761600000	aaaaaaaaaaaaaaaa	+	list	3f9a0c51d2e87b46	Yolculuk
+a list	3f9a0c51d2e87b46	Yolculuk
+a in	2026-12-31 21:00	Eksen	C - D	
+= a deleted list; its songs stay unseen
+l 5	bbbbbbbbbbbbbbbb	+	list	3f9a0c51d2e87b46	Gece
+l 5	bbbbbbbbbbbbbbbb	+	in	3f9a0c51d2e87b46 a - b	1798747200000	Eksen	A - B	
+s list	3f9a0c51d2e87b46	Gece
+s in	2026-12-31 20:00	Eksen	A - B	
+! 1798761600000
+> 5	bbbbbbbbbbbbbbbb	+	in	3f9a0c51d2e87b46 a - b	1798747200000	Eksen	A - B	
+> 1798761600000	aaaaaaaaaaaaaaaa	-	list	3f9a0c51d2e87b46
+= heard long ago, and just now
+m heard	2026-12-31 20:00	Eksen	A - B	
+m heard	2026-12-31 23:59	Eksen	C - D	
+! 1798761600000
+> 1798747200000	aaaaaaaaaaaaaaaa	+	heard	a - b	Eksen	A - B	
+> 1798761600000	aaaaaaaaaaaaaaaa	+	heard	c - d	Eksen	C - D	
+a heard	2026-12-31 20:00	Eksen	A - B	
+a heard	2027-01-01 00:00	Eksen	C - D	
+= heard again, and its genre found later
+l 5	bbbbbbbbbbbbbbbb	+	heard	a - b	Eksen	A - B	
+l 1798747200000	bbbbbbbbbbbbbbbb	+	heard	c - d	Eksen	C - D	
+s heard	2026-12-31 10:00	Eksen	A - B	
+s heard	2026-12-31 20:00	Eksen	C - D	
+m heard	2026-12-31 20:00	Eksen	C - D	rock, 1994
+m heard	2026-12-31 23:59	Paradise	A - B	
+! 1798761600000
+> 1798761600000	aaaaaaaaaaaaaaaa	+	heard	a - b	Paradise	A - B	
+> 1798747200001	aaaaaaaaaaaaaaaa	+	heard	c - d	Eksen	C - D	rock, 1994
+a heard	2026-12-31 20:00	Eksen	C - D	rock, 1994
+a heard	2027-01-01 00:00	Paradise	A - B	
+= songs gone from the history are not taken out
+l 1798747200000	bbbbbbbbbbbbbbbb	+	heard	a - b	Eksen	A - B	
+s heard	2026-12-31 20:00	Eksen	A - B	
+! 1798761600000
+> 1798747200000	bbbbbbbbbbbbbbbb	+	heard	a - b	Eksen	A - B	
+a heard	2026-12-31 20:00	Eksen	A - B	
+= a history that is not synced stays as it is
+s nohistory
+m nohistory
+! 1798761600000
+a nohistory
+= cleared here, with a song of a fast clock
+l 1798761600900	bbbbbbbbbbbbbbbb	+	heard	a - b	Eksen	A - B	
+m clear
+m heard	2026-12-31 23:59	Eksen	C - D	
+! 1798761600000
+> 1798761600901	aaaaaaaaaaaaaaaa	+	forget	heard
+> 1798761600902	aaaaaaaaaaaaaaaa	+	heard	c - d	Eksen	C - D	
+a heard	2027-01-01 00:00	Eksen	C - D	
+= the longer measurement of a station is used
+l 5	bbbbbbbbbbbbbbbb	+	loud	https://a.b/1	-10.0	45
+l 5	bbbbbbbbbbbbbbbb	+	loud	https://a.b/2	-10.0	10
+l 5	bbbbbbbbbbbbbbbb	+	loud	https://a.b/3	-10.0	45
+m loud	https://a.b/1	-12.5	10
+m loud	https://a.b/2	-12.5	45
+m loud	https://a.b/3	-12.5	45
+m loud	https://a.b/4	-9.0	45
+! 1798761600000
+> 5	bbbbbbbbbbbbbbbb	+	loud	https://a.b/1	-10.0	45
+> 1798761600000	aaaaaaaaaaaaaaaa	+	loud	https://a.b/2	-12.5	45
+> 5	bbbbbbbbbbbbbbbb	+	loud	https://a.b/3	-10.0	45
+> 1798761600000	aaaaaaaaaaaaaaaa	+	loud	https://a.b/4	-9.0	45
+a loud	https://a.b/1	-10.0	45
+a loud	https://a.b/2	-12.5	45
+a loud	https://a.b/3	-12.5	45
+a loud	https://a.b/4	-9.0	45
+= a control character cannot break a line
+m fav	2026-12-31 20:00	Eksen	A - B	
+! 1798761600000
+> 1798761600000	aaaaaaaaaaaaaaaa	+	fav	a - b	1798747200000	Eksen	A  - B	
+a fav	2026-12-31 20:00	Eksen	A  - B	
