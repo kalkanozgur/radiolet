@@ -26,7 +26,7 @@ Hipotez: aynı Google Cloud projesindeki masaüstü ve TV istemcileri tek uygula
 
 Google'ın belgesi `drive.appdata`'yı kodla girişte izinli sayıyor; sunucusu saymıyor. `drive.file` giriş ekranında tanımlı olmadığı hâlde kabul edildi, yani neden büyük olasılıkla eksik ayar değil.
 
-**2. Uygulamanın görünür dosyası (`drive.file`):** {{koşulmadı}}
+**2. Uygulamanın görünür dosyası (`drive.file`): ortak** (2027-01-01). Masaüstü istemcisinin yazdığı dosyayı TV istemcisi aynı hesapla listeledi ve içeriğini (`merhaba`) okudu. İkisi de yenileme anahtarı aldı, deneme dosyası silindi. Ters yön (TV yazar, masaüstü okur), başka istemcinin dosyasını değiştirme ve web istemcisi denenmedi.
 
 ## Belgeden öğrenilenler (2027-01-01)
 - `drive.appdata` ve `drive.file` kodla girişte (TV) izinli ve hassas olmayan kapsam yazıyor; ilki gerçekte reddediliyor (yukarıda).

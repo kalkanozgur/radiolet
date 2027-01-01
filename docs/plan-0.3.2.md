@@ -1,6 +1,6 @@
 # Radiolet 0.3.2 yol haritası
 
-**Durum:** 2027-01-01, dört ana karar kullanıcıdan alındı (aşağıda). Aşama 1 bitti; Aşama 0'dan yalnız Drive denemesi kaldı.
+**Durum:** 2027-01-01, dört ana karar kullanıcıdan alındı (aşağıda). Aşama 0–4 bitti.
 **Kural:** Windows, Android telefon, Android TV ve web ayrı geliştirilir, özellikler aynı olur. Yapılamayan yer burada ve `docs/parity.md`'de açıkça yazar. iOS bu sürümde yok.
 
 ## Kullanıcının istediği
@@ -27,11 +27,11 @@ DeepSeek'in liste ve TV, Nemotron'un TV cevabı kullanıcının kararlarından s
 
 ## Kararlar (öneri)
 
-### 1. Giriş ve eşitleme: kullanıcının kendi Google Drive'ındaki gizli uygulama klasörü
+### 1. Giriş ve eşitleme: kullanıcının kendi Google Drive'ındaki uygulama dosyaları
 - **Oy:** Drive 4 (Sonnet, Helium, DeepSeek, Nemotron), Cloudflare sunucusu 2 (Codex, Hydrogen).
-- **Neden Drive:** Sunucu işletilmez, dinleme verisi bizde durmaz, uygulama yalnız kendi klasörünü görür.
-- **Hydrogen'in itirazı doğru çıktı** ([deneme](../research/experiments/2027-01-01_drive-two-clients/README.md)): "TV'de kodla giriş bu klasöre izin vermez" demişti. Google'ın sunucusu TV'de bu izni reddediyor, `drive.file`'ı kabul ediyor; sıradaki deneme o. Oysa Google'ın listesinde `drive.appdata` [açıkça var](https://developers.google.com/identity/protocols/oauth2/limited-input-device) ve [hassas olmayan](https://developers.google.com/workspace/drive/api/guides/api-specific-auth) kapsam sayılıyor.
-- **Açık risk:** Google "klasöre yalnız [oluşturan uygulama](https://developers.google.com/workspace/drive/api/guides/appdata) erişir" diyor; aynı projedeki Windows, TV ve web istemcilerinin tek uygulama sayılıp sayılmadığı yazmıyor. **Aşama 0'da denenir. Olmazsa karar sunucuya döner.**
+- **Neden Drive:** Sunucu işletilmez, dinleme verisi bizde durmaz, uygulama yalnız kendi dosyalarını görür.
+- **Hydrogen'in itirazı doğru çıktı** ([deneme](../research/experiments/2027-01-01_drive-two-clients/README.md)): "TV'de kodla giriş bu klasöre izin vermez" demişti. Google'ın sunucusu TV'de bu izni reddediyor, `drive.file`'ı kabul ediyor; yöntem `drive.file` oldu (dosyalar Drive'da görünür). Oysa Google'ın listesinde `drive.appdata` [açıkça var](https://developers.google.com/identity/protocols/oauth2/limited-input-device) ve [hassas olmayan](https://developers.google.com/workspace/drive/api/guides/api-specific-auth) kapsam sayılıyor.
+- **Denendi:** Aynı projedeki Windows ve TV istemcileri `drive.file` ile aynı dosyaları görüyor. Web istemcisi Aşama 6'nın başında denenir.
 
 | Platform | Giriş |
 |---|---|
@@ -129,7 +129,7 @@ DeepSeek'in liste ve TV, Nemotron'un TV cevabı kullanıcının kararlarından s
 | # | İş | Platform | Boy | Bağlı olduğu |
 |---|---|---|---|---|
 | TV | **TV 0.3.1:** iki TV'de kısa deneme, etiket için ayrı onay, yayın | TV | S | TV'lere bağlantı |
-| 0 | **Denemeler** (ürün kodu yok): ✓ Windows'ta ses ölçümü; ✓ istasyon düzeyleri; ✓ TV'nin iki bölmeli ekranı 1 GB'lık emülatörde ([ölçüm](../research/measurements/2027-01-01_tv-two-panes.md)); kalan: Drive klasörü iki istemciyle | hepsi | S | Google projesi, `ffmpeg` |
+| 0 | **Denemeler** (ürün kodu yok): ✓ Windows'ta ses ölçümü; ✓ istasyon düzeyleri; ✓ TV'nin iki bölmeli ekranı 1 GB'lık emülatörde ([ölçüm](../research/measurements/2027-01-01_tv-two-panes.md)); ✓ Drive dosyaları iki istemciyle | hepsi | S | Google projesi, `ffmpeg` |
 | 1 | ✓ **Temel:** Android yorum düzeltmesi, liste ve eşitleme veri biçimi, ortak test dosyaları, ADR'ler | hepsi | M | 0 |
 | 2 | ✓ **Öneri çeşitliliği** ([ölçüm](../research/measurements/2027-01-01_suggestion-variety.md), [kurallar](discovery.md#çeşitlilik)) | hepsi | M | 1 |
 | 3 | ✓ **Ses dengesi** ([ölçüm](../research/measurements/2027-01-01_loudness-evened.md); uygulama içi işlemci ve bellek ölçümü kaldı) | hepsi | L | 0 |
@@ -181,6 +181,6 @@ Her aşama: kısa konsey → alt ajan kodu → başka modelden inceleme → test
 4. Önce TV 0.3.1 yayımlanır.
 
 ## Doğrulanmayanlar
-- Drive klasörünün istemciler arasında ortak olması.
+- Web istemcisinin de aynı Drive dosyalarını görmesi (Windows ve TV arasında denendi, ortak).
 - Axen TV'nin Android sürümü ve hızı.
 - Benzerlik ağırlıkları, kotalar ve −18 LUFS hedefi başlangıç değeridir, ölçümle ayarlanır.
