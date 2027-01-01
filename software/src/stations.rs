@@ -1,5 +1,5 @@
 //! Station list and settings, kept as plain text in %APPDATA%\radiolet.
-use std::{collections::HashMap, fs, io, io::Write, path::PathBuf};
+use std::{collections::HashMap, fs, io, io::Write, path::Path, path::PathBuf};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Station {
@@ -22,6 +22,13 @@ CGTN Türk Radyo | https://criturk.radyotvonline.net/
 
 pub fn dir() -> PathBuf {
     PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()).join("radiolet")
+}
+
+/// Written beside it first, so a crash cannot leave half a file.
+pub fn replace(path: &Path, text: &str) -> io::Result<()> {
+    let temp = path.with_extension("tmp");
+    fs::write(&temp, text)?;
+    fs::rename(temp, path)
 }
 
 pub fn list_path() -> PathBuf {

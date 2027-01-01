@@ -1,0 +1,1038 @@
+//! Signs in with Google and keeps the favorites, the lists and, if wanted, the history the same as
+//! on the user's other devices, through the app's own files in the user's Drive (ADR-0015;
+//! docs/data-format.md, §4).
+use crate::{
+    app, even_out, history,
+    lang::{self, Text, t},
+    lists, lock, net, settings, stations,
+    sync::{self, LIMIT, Local, Writer, is_id},
+};
+use std::{
+    fs,
+    hash::{DefaultHasher, Hash, Hasher},
+    io::{self, Read, Write},
+    net::TcpListener,
+    path::PathBuf,
+    sync::{
+        Mutex,
+        atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering::SeqCst},
+    },
+    thread,
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
+use windows::{
+    Data::Json::JsonObject,
+    Win32::{
+        Foundation::{FILETIME, HLOCAL, HWND, LPARAM, LocalFree, POINT, SYSTEMTIME, WPARAM},
+        Security::Cryptography::*,
+        System::Time::*,
+        UI::WindowsAndMessaging::*,
+    },
+    core::{HSTRING, h},
+};
+
+/// Given to the build, as they are not for the repository; without them nothing is offered.
+const CLIENT: Option<&str> = option_env!("RADIOLET_GOOGLE_ID");
+const SECRET: Option<&str> = option_env!("RADIOLET_GOOGLE_SECRET");
+const SCOPE: &str = "https://www.googleapis.com/auth/drive.file";
+const TOKEN: &str = "https://oauth2.googleapis.com/token";
+const DRIVE: &str = "https://www.googleapis.com/drive/v3/";
+const UPLOAD: &str = "https://www.googleapis.com/upload/drive/v3/files/";
+const FOLDER: &str = "application/vnd.google-apps.folder";
+
+/// To the main window from the thread that talks to Google; `wParam` is a `STEP_*`.
+pub const WM_SYNC: u32 = WM_APP + 13;
+const STEP_TAKE: usize = 1;
+const STEP_SIGNED_IN: usize = 2;
+const STEP_STATUS: usize = 3;
+/// For the main window: when it runs out, the lists are synced.
+pub const TIMER_SYNC: usize = 6;
+const AT_START: u32 = 3_000;
+const SOON: u32 = 30_000;
+const OFTEN: u32 = 15 * 60_000;
+
+#[derive(Clone, Copy, PartialEq)]
+enum Status {
+    Idle,
+    Waiting,
+    Busy,
+    Done,
+    Again,
+    Offline,
+    Full,
+    Denied,
+}
+
+/// What is kept in `sync.txt`, always written as a whole.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct State {
+    device: String,
+    /// The account the lines belong to; stays after signing out.
+    account: String,
+    email: String,
+    /// Google's key for this device; empty when signed out or refused.
+    refresh: String,
+    signed_in: bool,
+    history: bool,
+    /// How far the server's clock is ahead, in ms.
+    offset: i64,
+    /// The lines are newer than the lists: writing those was cut off.
+    pending: bool,
+    /// The others' files as they were read last: id and MD5.
+    files: FileSums,
+    /// MD5 of the own file and hash of the lines in it.
+    own: String,
+    sent: String,
+    lines: Vec<String>,
+    /// The lists as the lines know them.
+    seen: Local,
+}
+
+/// Files of Drive by id, with the MD5 they had.
+type FileSums = Vec<(String, String)>;
+
+static STATE: Mutex<Option<State>> = Mutex::new(None);
+static STATUS: Mutex<Status> = Mutex::new(Status::Idle);
+static BUSY: AtomicBool = AtomicBool::new(false);
+static OWNER: AtomicIsize = AtomicIsize::new(0);
+/// Bumped by every sign-in, so an older one that still waits gives up.
+static SIGN_IN: AtomicU32 = AtomicU32::new(0);
+/// Google's short key and until when it is good.
+static ACCESS: Mutex<Option<(String, Instant)>> = Mutex::new(None);
+/// On the way to the UI thread: files read and the list of all, or who signed in.
+static TAKEN: Mutex<Option<(Vec<String>, FileSums)>> = Mutex::new(None);
+static SIGNED_IN: Mutex<Option<State>> = Mutex::new(None);
+
+// --- time ---
+
+pub fn parse_when(when: &str) -> Option<SYSTEMTIME> {
+    let numbers: Option<Vec<u16>> = when
+        .split(['-', ' ', ':'])
+        .map(|n| n.parse().ok())
+        .collect();
+    let [year, month, day, hour, minute] = numbers?[..] else {
+        return None;
+    };
+    Some(SYSTEMTIME {
+        wYear: year,
+        wMonth: month,
+        wDay: day,
+        wHour: hour,
+        wMinute: minute,
+        ..Default::default()
+    })
+}
+
+/// Windows counts tenths of a microsecond from 1601.
+const SINCE_1601: u64 = 11_644_473_600_000;
+
+pub fn to_ms(time: &SYSTEMTIME) -> Option<u64> {
+    let mut file = FILETIME::default();
+    // SAFETY: both point to locals.
+    unsafe { SystemTimeToFileTime(time, &mut file) }.ok()?;
+    let ticks = (file.dwHighDateTime as u64) << 32 | file.dwLowDateTime as u64;
+    (ticks / 10_000).checked_sub(SINCE_1601)
+}
+
+pub fn from_ms(ms: u64) -> SYSTEMTIME {
+    let ticks = (ms + SINCE_1601) * 10_000;
+    let file = FILETIME {
+        dwLowDateTime: ticks as u32,
+        dwHighDateTime: (ticks >> 32) as u32,
+    };
+    let mut time = SYSTEMTIME::default();
+    // SAFETY: both point to locals.
+    let _ = unsafe { FileTimeToSystemTime(&file, &mut time) };
+    time
+}
+
+pub fn shown(t: &SYSTEMTIME) -> String {
+    format!(
+        "{}-{:02}-{:02} {:02}:{:02}",
+        t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute
+    )
+}
+
+fn ms_of(when: &str) -> Option<u64> {
+    let (local, mut utc) = (parse_when(when)?, SYSTEMTIME::default());
+    // SAFETY: both point to locals; no zone means the one of this computer.
+    unsafe { TzSpecificLocalTimeToSystemTime(None, &local, &mut utc) }.ok()?;
+    to_ms(&utc)
+}
+
+fn text_of(ms: u64) -> String {
+    let (utc, mut local) = (from_ms(ms), SYSTEMTIME::default());
+    // SAFETY: as above.
+    let _ = unsafe { SystemTimeToTzSpecificLocalTime(None, &utc, &mut local) };
+    shown(&local)
+}
+
+fn clock() -> i64 {
+    let since = SystemTime::now().duration_since(UNIX_EPOCH);
+    since.map_or(0, |d| d.as_millis() as i64)
+}
+
+// --- keys ---
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn unhex(text: &str) -> Option<Vec<u8>> {
+    let pairs = text.as_bytes().chunks(2);
+    let byte = |pair| u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok();
+    pairs.map(byte).collect()
+}
+
+fn random<const N: usize>() -> io::Result<String> {
+    let mut bytes = [0; N];
+    // SAFETY: fills the given buffer.
+    unsafe { BCryptGenRandom(None, &mut bytes, BCRYPT_USE_SYSTEM_PREFERRED_RNG) }.ok()?;
+    Ok(hex(&bytes))
+}
+
+/// SHA-256 in the letters an address may have (base64url).
+fn challenge(text: &str) -> io::Result<String> {
+    let mut hash = [0; 32];
+    let data = text.as_bytes();
+    // SAFETY: the handle is a constant of Windows; the buffers know their lengths.
+    unsafe { BCryptHash(BCRYPT_SHA256_ALG_HANDLE, None, data, &mut hash) }.ok()?;
+    const LETTERS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let mut to = String::new();
+    for three in hash.chunks(3) {
+        let bits = three
+            .iter()
+            .enumerate()
+            .fold(0, |n, (i, b)| n | (*b as u32) << (16 - 8 * i));
+        for i in 0..=three.len() {
+            to.push(LETTERS[(bits >> (18 - 6 * i) & 63) as usize] as char);
+        }
+    }
+    Ok(to)
+}
+
+/// Locks the data to this user of this computer, or opens it again.
+fn guard(data: &[u8], lock: bool) -> Option<Vec<u8>> {
+    let from = CRYPT_INTEGER_BLOB {
+        cbData: data.len() as u32,
+        pbData: data.as_ptr().cast_mut(),
+    };
+    let mut to = CRYPT_INTEGER_BLOB::default();
+    let quiet = CRYPTPROTECT_UI_FORBIDDEN;
+    // SAFETY: `from` points to `data`, which is only read; Windows allocates `to`, which is copied
+    // and then freed.
+    unsafe {
+        let done = if lock {
+            CryptProtectData(&from, None, None, None, None, quiet, &mut to)
+        } else {
+            CryptUnprotectData(&from, None, None, None, None, quiet, &mut to)
+        };
+        done.ok()?;
+        let bytes = std::slice::from_raw_parts(to.pbData, to.cbData as usize).to_vec();
+        LocalFree(Some(HLOCAL(to.pbData.cast())));
+        Some(bytes)
+    }
+}
+
+// --- what is kept ---
+
+fn path() -> PathBuf {
+    stations::dir().join("sync.txt")
+}
+
+impl State {
+    fn parse(text: &str) -> Self {
+        let mut s = Self::default();
+        let mut lists = String::new();
+        for line in text.lines() {
+            let (name, value) = line.split_once('\t').unwrap_or((line, ""));
+            match name {
+                "account" => s.account = value.into(),
+                "email" => s.email = value.into(),
+                "signed_in" => s.signed_in = value == "1",
+                "history" => s.history = value == "1",
+                "pending" => s.pending = value == "1",
+                "offset" => s.offset = value.parse().unwrap_or_default(),
+                "own" => s.own = value.into(),
+                "sent" => s.sent = value.into(),
+                "file" => s
+                    .files
+                    .extend(value.split_once('\t').map(|(a, b)| (a.into(), b.into()))),
+                // The device is locked in with its key: a copied folder is another device, and two
+                // of them must not write the same file.
+                "key" => {
+                    let open = unhex(value).and_then(|v| guard(&v, false));
+                    let open = open.and_then(|v| String::from_utf8(v).ok());
+                    if let Some((device, refresh)) = open.as_deref().and_then(|v| v.split_once(' '))
+                    {
+                        (s.device, s.refresh) = (device.into(), refresh.into());
+                    }
+                }
+                "line" => s.lines.push(value.into()),
+                "fav" => s.seen.favorites.extend(history::parse(value)),
+                "heard" => {
+                    let all = s.seen.history.get_or_insert_default();
+                    all.extend(history::parse(value));
+                }
+                "lists" => {
+                    lists += value;
+                    lists += "\n";
+                }
+                _ => {}
+            }
+        }
+        s.seen.lists = lists::parse(&lists);
+        if !is_id(&s.device) {
+            (s.device, s.own, s.sent) = Default::default();
+            s.files.clear();
+        }
+        s
+    }
+
+    fn text(&self) -> Option<String> {
+        let key = guard(format!("{} {}", self.device, self.refresh).as_bytes(), true)?;
+        let on = |on: bool| (on as u8).to_string();
+        let mut text = String::new();
+        let mut put = |name: &str, value: &str| {
+            for line in value.lines() {
+                text += &format!("{name}\t{line}\n");
+            }
+        };
+        put("key", &hex(&key));
+        put("account", &self.account);
+        put("email", &self.email);
+        put("signed_in", &on(self.signed_in));
+        put("history", &on(self.history));
+        put("pending", &on(self.pending));
+        put("offset", &self.offset.to_string());
+        put("own", &self.own);
+        put("sent", &self.sent);
+        for (id, md5) in &self.files {
+            put("file", &format!("{id}\t{md5}"));
+        }
+        put("line", &self.lines.join("\n"));
+        put("fav", &history::written(&self.seen.favorites));
+        put("lists", &lists::written(&self.seen.lists));
+        if let Some(heard) = &self.seen.history {
+            put("heard", &history::written(heard));
+        }
+        Some(text)
+    }
+
+    fn save(&self) -> io::Result<()> {
+        let text = self.text().ok_or(io::ErrorKind::Other)?;
+        stations::replace(&path(), &text)
+    }
+
+    fn now(&self) -> u64 {
+        (clock() + self.offset).max(0) as u64
+    }
+
+    fn file_name(&self) -> String {
+        format!("radiolet-{}.txt", self.device)
+    }
+
+    /// Writes the lists as the lines have them.
+    fn put(&mut self) -> io::Result<()> {
+        let local = local(self.history)?;
+        let next = sync::apply(&self.lines, &local, text_of);
+        if next != local {
+            self.pending = true;
+            self.save()?;
+            stations::replace(&history::liked_path(), &history::written(&next.favorites))?;
+            stations::replace(&lists::path(), &lists::written(&next.lists))?;
+            if let Some(heard) = &next.history {
+                stations::replace(&history::path(), &history::written(heard))?;
+            }
+            app(|a| a.levels.replace(next.loudness));
+        }
+        self.seen = crate::account::local(self.history)?;
+        self.pending = false;
+        self.save()
+    }
+
+    /// Writes down what changed here; needs no network.
+    fn note(&mut self) -> io::Result<()> {
+        if self.pending {
+            return self.put();
+        }
+        let local = local(self.history)?;
+        let by = Writer {
+            device: &self.device,
+            now: self.now(),
+            ms: ms_of,
+        };
+        self.lines = sync::changes(&self.lines, &local, &self.seen, &by);
+        self.seen = local;
+        Ok(())
+    }
+}
+
+/// The lists as they are on this computer. One that cannot be read must not look empty: its songs
+/// would be taken out everywhere.
+fn local(with_history: bool) -> io::Result<Local> {
+    let read = |path: PathBuf| match fs::read_to_string(path) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+        text => Ok(text.unwrap_or_default()),
+    };
+    let heard = with_history.then(|| read(history::path())).transpose()?;
+    Ok(Local {
+        favorites: history::parse(&read(history::liked_path())?),
+        lists: lists::parse(&read(lists::path())?),
+        history: heard.map(|text| history::parse(&text)),
+        loudness: app(|a| a.levels.all().to_vec()),
+    })
+}
+
+fn with<T>(what: impl FnOnce(&mut State) -> T) -> T {
+    let mut state = lock(&STATE);
+    what(state.get_or_insert_with(|| {
+        let mut s = State::parse(&fs::read_to_string(path()).unwrap_or_default());
+        if s.device.is_empty() {
+            s.device = random::<8>().unwrap_or_default();
+        }
+        s
+    }))
+}
+
+// --- Google ---
+
+/// What an answer of Google is, or what the page says instead.
+type Answered<T> = Result<T, Status>;
+
+fn parsed(answer: net::Answer) -> Answered<JsonObject> {
+    let text = String::from_utf8_lossy(&answer.body);
+    JsonObject::Parse(&HSTRING::from(&*text)).map_err(|_| Status::Offline)
+}
+
+fn text_in(object: &JsonObject, name: &HSTRING) -> Answered<String> {
+    let text = object.GetNamedString(name).map_err(|_| Status::Offline)?;
+    Ok(text.to_string_lossy())
+}
+
+/// Asks for keys; `form` says what for.
+fn keys(form: &str) -> Answered<JsonObject> {
+    let (client, secret) = (CLIENT.unwrap_or_default(), SECRET.unwrap_or_default());
+    let form = format!("client_id={client}&client_secret={secret}&{form}");
+    let kind = "Content-Type: application/x-www-form-urlencoded";
+    let answer =
+        net::ask("POST", TOKEN, kind, form.as_bytes(), LIMIT).map_err(|_| Status::Offline)?;
+    match answer.status {
+        200 => parsed(answer),
+        // The key was taken back, or has run out.
+        400 | 401 => Err(Status::Again),
+        _ => Err(Status::Offline),
+    }
+}
+
+fn keep_access(keys: &JsonObject) -> Answered<String> {
+    let access = text_in(keys, h!("access_token"))?;
+    let seconds = keys.GetNamedNumber(h!("expires_in")).unwrap_or(0.0);
+    let until = Instant::now() + Duration::from_secs(seconds.clamp(60.0, 86_400.0) as u64 - 60);
+    *lock(&ACCESS) = Some((access.clone(), until));
+    Ok(access)
+}
+
+fn access() -> Answered<String> {
+    if let Some((access, _)) = lock(&ACCESS)
+        .as_ref()
+        .filter(|(_, until)| Instant::now() < *until)
+    {
+        return Ok(access.clone());
+    }
+    let refresh = with(|s| s.refresh.clone());
+    if refresh.is_empty() {
+        return Err(Status::Again);
+    }
+    let form = format!("grant_type=refresh_token&refresh_token={refresh}");
+    keep_access(&keys(&form)?)
+}
+
+struct File {
+    id: String,
+    name: String,
+    folder: bool,
+    size: usize,
+    md5: String,
+}
+
+impl File {
+    fn from(object: &JsonObject) -> Answered<Self> {
+        let text = |name| text_in(object, name).unwrap_or_default();
+        let id = text(h!("id"));
+        // It becomes part of an address.
+        let plain = |c: u8| c.is_ascii_alphanumeric() || c == b'-' || c == b'_';
+        if id.is_empty() || !id.bytes().all(plain) {
+            return Err(Status::Offline);
+        }
+        Ok(Self {
+            id,
+            name: text(h!("name")),
+            folder: text(h!("mimeType")) == FOLDER,
+            size: text(h!("size")).parse().unwrap_or_default(),
+            md5: text(h!("md5Checksum")),
+        })
+    }
+
+    /// One that a device wrote.
+    fn is_ours(&self) -> bool {
+        let id = self.name.strip_prefix("radiolet-");
+        id.and_then(|n| n.strip_suffix(".txt")).is_some_and(is_id)
+    }
+}
+
+const FIELDS: &str = "id,name,mimeType,size,md5Checksum";
+
+/// One request to Drive, with the key of the account.
+fn drive(method: &str, url: &str, kind: &str, body: &str) -> Answered<net::Answer> {
+    let headers = format!(
+        "Authorization: Bearer {}\r\nContent-Type: {kind}",
+        access()?
+    );
+    let answer =
+        net::ask(method, url, &headers, body.as_bytes(), LIMIT * 2).map_err(|_| Status::Offline)?;
+    match answer.status {
+        200 => Ok(answer),
+        401 => {
+            // The next try gets a new one.
+            *lock(&ACCESS) = None;
+            Err(Status::Offline)
+        }
+        _ => Err(Status::Offline),
+    }
+}
+
+fn change(method: &str, url: &str, kind: &str, body: &str) -> Answered<File> {
+    File::from(&parsed(drive(method, url, kind, body)?)?)
+}
+
+/// The app's files and folder; the server's clock comes with them.
+/// shortcut: the first 100, go on with nextPageToken if anyone has more devices.
+fn files() -> Answered<Vec<File>> {
+    let url = format!("{DRIVE}files?q=trashed%3Dfalse&pageSize=100&fields=files({FIELDS})");
+    let answer = drive("GET", &url, "", "")?;
+    if let Some(server) = answer.date.as_ref().and_then(to_ms) {
+        with(|s| s.offset = server as i64 - clock());
+    }
+    let list = parsed(answer)?
+        .GetNamedArray(h!("files"))
+        .map_err(|_| Status::Offline)?;
+    let all = (0..list.Size().unwrap_or_default()).filter_map(|i| list.GetObjectAt(i).ok());
+    all.map(|object| File::from(&object)).collect()
+}
+
+fn upload(files: &[File], lines: &[String]) -> Answered<String> {
+    let (device, name) = with(|s| (s.device.clone(), s.file_name()));
+    let body = sync::file_of(&device, lines);
+    if body.len() > LIMIT {
+        return Err(Status::Full);
+    }
+    let make = format!("{DRIVE}files?fields={FIELDS}");
+    let json = "application/json";
+    let id = match files.iter().find(|f| f.name == name) {
+        Some(own) => own.id.clone(),
+        None => {
+            let folder = match files.iter().find(|f| f.folder) {
+                Some(folder) => folder.id.clone(),
+                None => {
+                    let new = format!(r#"{{"name":"RadioLet","mimeType":"{FOLDER}"}}"#);
+                    change("POST", &make, json, &new)?.id
+                }
+            };
+            let new =
+                format!(r#"{{"name":"{name}","mimeType":"text/plain","parents":["{folder}"]}}"#);
+            change("POST", &make, json, &new)?.id
+        }
+    };
+    let url = format!("{UPLOAD}{id}?uploadType=media&fields={FIELDS}");
+    Ok(change("PATCH", &url, "text/plain", &body)?.md5)
+}
+
+fn hash(lines: &[String]) -> String {
+    let mut hasher = DefaultHasher::new();
+    lines.hash(&mut hasher);
+    format!("{:016x}", hasher.finish())
+}
+
+fn owner() -> HWND {
+    HWND(OWNER.load(SeqCst) as _)
+}
+
+/// Lets the UI thread do a step, so that no list changes meanwhile, and waits for it.
+fn step(step: usize) -> bool {
+    // SAFETY: the window belongs to this process; without it the answer is 0.
+    unsafe { SendMessageW(owner(), WM_SYNC, Some(WPARAM(step)), Some(LPARAM(0))) }.0 == 1
+}
+
+fn exchange() -> Answered<()> {
+    let files = files()?;
+    let (name, known) = with(|s| (s.file_name(), s.files.clone()));
+    let others = files
+        .iter()
+        .filter(|f| f.name != name && f.is_ours() && f.size <= LIMIT);
+    let (mut read, mut seen) = (Vec::new(), Vec::new());
+    for file in others {
+        let now = (file.id.clone(), file.md5.clone());
+        if !known.contains(&now) {
+            let text = drive(
+                "GET",
+                &format!("{DRIVE}files/{}?alt=media", file.id),
+                "",
+                "",
+            )?;
+            read.push(String::from_utf8_lossy(&text.body).into_owned());
+        }
+        seen.push(now);
+    }
+    *lock(&TAKEN) = Some((read, seen));
+    if !step(STEP_TAKE) {
+        return Err(Status::Offline);
+    }
+    let (account, lines, sent, own) = with(|s| {
+        (
+            s.account.clone(),
+            s.lines.clone(),
+            s.sent.clone(),
+            s.own.clone(),
+        )
+    });
+    let hash = hash(&lines);
+    let there = files.iter().find(|f| f.name == name);
+    if hash != sent || there.is_none_or(|f| f.md5 != own) {
+        let md5 = upload(&files, &lines)?;
+        with(|s| {
+            // Signed out meanwhile: that is not taken back.
+            if s.signed_in && s.account == account {
+                (s.own, s.sent) = (md5, hash);
+                let _ = s.save();
+            }
+        });
+    }
+    Ok(())
+}
+
+/// On the UI thread: joins what was read with what is here.
+fn take() -> io::Result<()> {
+    let Some((mut read, seen)) = lock(&TAKEN).take() else {
+        return Ok(());
+    };
+    with(|s| {
+        if !s.signed_in {
+            return Err(io::ErrorKind::Other.into());
+        }
+        s.note()?;
+        read.push(sync::file_of(&s.device, &s.lines));
+        s.lines = sync::merge(&read, s.now());
+        if !s.history {
+            sync::without_history(&mut s.lines);
+        }
+        s.files = seen;
+        s.put()
+    })?;
+    history::changed_elsewhere();
+    even_out(owner());
+    crate::refresh();
+    Ok(())
+}
+
+fn report(status: Status) {
+    *lock(&STATUS) = status;
+    crate::post(OWNER.load(SeqCst), WM_SYNC, STEP_STATUS as u32);
+}
+
+/// Runs one at a time beside the UI thread and reports how it went.
+fn work(what: impl FnOnce() -> Answered<Status> + Send + 'static) {
+    if BUSY.swap(true, SeqCst) {
+        return;
+    }
+    report(Status::Busy);
+    thread::spawn(move || {
+        let status = what().unwrap_or_else(|e| e);
+        if status == Status::Again {
+            with(|s| s.refresh.clear());
+        }
+        BUSY.store(false, SeqCst);
+        report(status);
+    });
+}
+
+fn sync() {
+    set_timer(OFTEN);
+    if with(|s| s.signed_in) {
+        work(|| exchange().map(|()| Status::Done));
+    }
+}
+
+fn set_timer(after: u32) {
+    // SAFETY: a timer of our own window.
+    unsafe { SetTimer(Some(owner()), TIMER_SYNC, after, None) };
+}
+
+// --- signing in ---
+
+/// Waits for the browser to come back with Google's answer; the code in it.
+fn answer(listener: &TcpListener, state: &str, turn: u32) -> Option<String> {
+    listener.set_nonblocking(true).ok()?;
+    let end = Instant::now() + Duration::from_secs(300);
+    while Instant::now() < end && SIGN_IN.load(SeqCst) == turn {
+        let Ok((mut stream, _)) = listener.accept() else {
+            thread::sleep(Duration::from_millis(200));
+            continue;
+        };
+        // A browser also opens connections it then does not use.
+        let _ = stream.set_nonblocking(false);
+        let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+        let mut head = [0; 4096];
+        let size = stream.read(&mut head).unwrap_or_default();
+        let head = String::from_utf8_lossy(&head[..size]);
+        let query = head
+            .strip_prefix("GET /?")
+            .and_then(|r| r.split(' ').next());
+        let of = |name: &str| {
+            let mut all = query?.split('&').filter_map(|p| p.split_once('='));
+            all.find(|p| p.0 == name).map(|p| p.1.to_owned())
+        };
+        if of("state").as_deref() != Some(state) {
+            continue;
+        }
+        let words = t(lang::BACK_TO_APP);
+        let _ = write!(
+            stream,
+            "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{words}",
+            words.len()
+        );
+        // It stays as the address had it, which is how it goes back to Google.
+        let plain = |c: u8| c.is_ascii_alphanumeric() || b"%-._~".contains(&c);
+        return of("code").filter(|code| code.bytes().all(plain));
+    }
+    None
+}
+
+fn enter(history: bool, turn: u32) -> Answered<State> {
+    let failed = |_| Status::Denied;
+    let listener = TcpListener::bind("127.0.0.1:0").map_err(failed)?;
+    let back = listener.local_addr().map_err(failed)?;
+    let (state, secret) = (
+        random::<16>().map_err(failed)?,
+        random::<32>().map_err(failed)?,
+    );
+    let (client, hash) = (
+        CLIENT.unwrap_or_default(),
+        challenge(&secret).map_err(failed)?,
+    );
+    settings::open_web(&format!(
+        "https://accounts.google.com/o/oauth2/v2/auth?client_id={client}&redirect_uri=http://{back}&response_type=code&scope={SCOPE}&state={state}&code_challenge={hash}&code_challenge_method=S256&prompt=select_account"
+    ));
+    let code = answer(&listener, &state, turn).ok_or(Status::Denied)?;
+    let keys = keys(&format!(
+        "grant_type=authorization_code&code={code}&code_verifier={secret}&redirect_uri=http://{back}"
+    ))
+    .map_err(|_| Status::Denied)?;
+    // The user may leave the one permission unticked.
+    if !text_in(&keys, h!("scope"))?.split(' ').any(|s| s == SCOPE) {
+        return Err(Status::Denied);
+    }
+    let refresh = text_in(&keys, h!("refresh_token"))?;
+    keep_access(&keys)?;
+    let about = format!("{DRIVE}about?fields=user(permissionId,emailAddress)");
+    let about = parsed(drive("GET", &about, "", "")?)?;
+    let user = about
+        .GetNamedObject(h!("user"))
+        .map_err(|_| Status::Offline)?;
+    Ok(State {
+        account: text_in(&user, h!("permissionId"))?,
+        email: text_in(&user, h!("emailAddress")).unwrap_or_default(),
+        refresh,
+        signed_in: true,
+        history,
+        ..Default::default()
+    })
+}
+
+fn sign_in(history: bool) {
+    let turn = SIGN_IN.fetch_add(1, SeqCst) + 1;
+    report(Status::Waiting);
+    thread::spawn(move || {
+        let entered = enter(history, turn);
+        if SIGN_IN.load(SeqCst) != turn {
+            return;
+        }
+        match entered {
+            Ok(new) => {
+                *lock(&SIGNED_IN) = Some(new);
+                step(STEP_SIGNED_IN);
+            }
+            Err(status) => report(status),
+        }
+    });
+}
+
+/// On the UI thread. The songs here go to an account they were not in only after a yes.
+fn signed_in() {
+    let Some(new) = lock(&SIGNED_IN).take() else {
+        return;
+    };
+    let before = with(|s| s.account.clone());
+    if !before.is_empty() && before != new.account {
+        let question = HSTRING::from(lang::with(lang::ADD_TO_ACCOUNT, &new.email));
+        // SAFETY: the texts outlive the call. No lock is held: timers go on meanwhile.
+        let answer = unsafe {
+            MessageBoxW(
+                None,
+                &question,
+                crate::APP,
+                MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND,
+            )
+        };
+        if answer != IDYES {
+            *lock(&ACCESS) = None;
+            return report(Status::Idle);
+        }
+    }
+    let saved = with(|s| {
+        if s.account == new.account {
+            // Files already read are read again, as they may be wanted with their history now.
+            s.files.clear();
+            (s.email, s.refresh, s.signed_in) = (new.email, new.refresh, true);
+            s.history = new.history;
+        } else {
+            *s = State {
+                device: s.device.clone(),
+                offset: s.offset,
+                ..new
+            };
+        }
+        s.save()
+    });
+    match saved {
+        Ok(()) => sync(),
+        Err(e) => crate::error_box(&lang::with(lang::FAILED, &e.to_string())),
+    }
+}
+
+/// The lists and what is known of them stay, so the same account goes on where it was.
+fn leave(trash: bool) {
+    work(move || {
+        if trash {
+            for file in files()?.iter().filter(|f| f.folder || f.is_ours()) {
+                let url = format!("{DRIVE}files/{}?fields={FIELDS}", file.id);
+                // To the trash, where the user can still get it back. Those in the folder went along.
+                change("PATCH", &url, "application/json", r#"{"trashed":true}"#)?;
+            }
+        }
+        with(|s| {
+            s.signed_in = false;
+            (s.refresh, s.own, s.sent) = Default::default();
+            s.files.clear();
+            let _ = s.save();
+        });
+        *lock(&ACCESS) = None;
+        Ok(Status::Idle)
+    });
+}
+
+// --- for the rest of the program, on the UI thread ---
+
+pub fn start(hwnd: HWND) {
+    OWNER.store(hwnd.0 as isize, SeqCst);
+    if CLIENT.is_some_and(|c| !c.is_empty()) && path().exists() {
+        set_timer(AT_START);
+    }
+}
+
+/// A list changed here; the other devices get it a little later.
+pub fn changed() {
+    if OWNER.load(SeqCst) != 0 && with(|s| s.signed_in) {
+        set_timer(SOON);
+    }
+}
+
+/// The user cleared the history, which goes for the other devices too. Called before it is gone.
+pub fn clear_history() {
+    with(|s| {
+        if !s.account.is_empty() && s.history && s.note().is_ok() {
+            s.lines = sync::cleared(&s.lines, &s.device, s.now());
+            s.seen.history = Some(Vec::new());
+            let _ = s.save();
+        }
+    });
+    changed();
+}
+
+/// Whether the history goes along; without it this device neither writes nor carries any.
+pub fn set_history(on: bool) {
+    with(|s| {
+        if s.account.is_empty() || s.history == on || s.note().is_err() {
+            return;
+        }
+        s.history = on;
+        s.seen.history = None;
+        s.files.clear();
+        if !on {
+            sync::without_history(&mut s.lines);
+        }
+        let _ = s.save();
+    });
+    sync();
+}
+
+pub fn on_message(step: usize) -> bool {
+    match step {
+        STEP_TAKE => return take().is_ok(),
+        STEP_SIGNED_IN => signed_in(),
+        STEP_STATUS => settings::account_changed(),
+        _ => {}
+    }
+    true
+}
+
+pub fn on_timer() {
+    sync();
+}
+
+/// The state for the row of the settings; none when this build cannot sign in.
+pub fn status() -> Option<&'static str> {
+    if CLIENT.is_none_or(str::is_empty) {
+        return None;
+    }
+    let (signed_in, refused) = with(|s| (s.signed_in, s.refresh.is_empty()));
+    let text: Text = match *lock(&STATUS) {
+        Status::Waiting => lang::IN_BROWSER,
+        Status::Denied => lang::NOT_SIGNED_IN,
+        _ if !signed_in => lang::OFF,
+        Status::Busy => lang::SYNCING,
+        _ if refused => lang::CONNECT_AGAIN,
+        Status::Offline => lang::NO_CONNECTION,
+        Status::Full => lang::FILE_TOO_LARGE,
+        _ => lang::UP_TO_DATE_LISTS,
+    };
+    Some(t(text))
+}
+
+/// What can be done with the account, as a menu at the row.
+pub fn open(hwnd: HWND, at: POINT) {
+    let (signed_in, refused, email, history) = with(|s| {
+        (
+            s.signed_in,
+            s.refresh.is_empty(),
+            s.email.clone(),
+            s.history,
+        )
+    });
+    let keeps = app(|a| a.settings.history);
+    if !signed_in || refused {
+        let mut names = vec![t(lang::SIGN_IN)];
+        if keeps {
+            names.push(t(lang::SIGN_IN_HISTORY));
+        }
+        if signed_in {
+            names.push(t(lang::SIGN_OUT));
+        }
+        match settings::menu(hwnd, at, &names, settings::Marks::Any(0, usize::MAX)) {
+            Some(i) if signed_in && i + 1 == names.len() => leave(false),
+            Some(i) => sign_in(i == 1),
+            None => {}
+        }
+        return;
+    }
+    let now = format!("{} ({email})", t(lang::SYNC_NOW));
+    let mut names = vec![&*now, t(lang::SIGN_OUT), t(lang::SIGN_OUT_TRASH)];
+    if keeps {
+        names.push(t(lang::SYNC_HISTORY));
+    }
+    let marks = settings::Marks::Any((history as usize) << 3, usize::MAX);
+    match settings::menu(hwnd, at, &names, marks) {
+        Some(0) => sync(),
+        Some(3) => set_history(!history),
+        Some(i) => leave(i == 2),
+        None => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{history::Heard, lists::List};
+
+    #[test]
+    fn the_state_survives_a_round_trip_and_a_copy_is_another_device() {
+        let song = |song: &str| Heard {
+            when: "2026-12-31 20:00".into(),
+            station: "Eksen".into(),
+            song: song.into(),
+            facts: "rock, 1994".into(),
+        };
+        let s = State {
+            device: "0123456789abcdef".into(),
+            account: "7".into(),
+            email: "someone@example.com".into(),
+            refresh: "1//key".into(),
+            signed_in: true,
+            history: true,
+            offset: -5,
+            pending: true,
+            files: vec![("a".into(), "b".into())],
+            own: "c".into(),
+            sent: "d".into(),
+            lines: vec!["5\tx".into(), "6\ty".into()],
+            seen: Local {
+                favorites: vec![song("A - B")],
+                lists: vec![List {
+                    id: "3f9a0c51d2e87b46".into(),
+                    name: "Gece".into(),
+                    songs: vec![song("C - D")],
+                }],
+                history: Some(vec![song("E - F"), song("G - H")]),
+                loudness: Vec::new(),
+            },
+        };
+        let text = s.text().unwrap();
+        assert!(!text.contains("1//key") && !text.contains("0123456789abcdef"));
+        assert_eq!(State::parse(&text), s);
+        // Windows opens the key for nobody else.
+        let copied = State::parse(&text.replacen("key\t", "key\t00", 1));
+        assert_eq!(
+            (&*copied.device, &*copied.refresh, &*copied.own),
+            ("", "", "")
+        );
+        assert_eq!((copied.lines, copied.files.len()), (s.lines, 0));
+    }
+
+    #[test]
+    fn google_gets_the_hash_it_expects() {
+        // The example of RFC 7636.
+        assert_eq!(
+            challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk").unwrap(),
+            "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+        );
+    }
+
+    #[test]
+    fn a_local_time_comes_back() {
+        let when = "2027-01-01 15:04";
+        assert_eq!(text_of(ms_of(when).unwrap()), when);
+        assert_eq!(ms_of("yesterday"), None);
+        assert_eq!(shown(&from_ms(1_798_761_600_000)), "2027-01-01 00:00");
+    }
+
+    #[test]
+    fn only_the_answer_to_our_question_counts() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = listener.local_addr().unwrap();
+        let turn = SIGN_IN.load(SeqCst);
+        let browser = thread::spawn(move || {
+            let ask = |path: &str| {
+                let mut s = std::net::TcpStream::connect(at).unwrap();
+                write!(s, "GET {path} HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
+                let mut text = String::new();
+                let _ = s.read_to_string(&mut text);
+                text
+            };
+            let others = ask("/favicon.ico") + &ask("/?code=bad&state=other");
+            (others, ask("/?state=mine&code=4%2Fgood&scope=x"))
+        });
+        assert_eq!(answer(&listener, "mine", turn).as_deref(), Some("4%2Fgood"));
+        let (others, ours) = browser.join().unwrap();
+        assert!(others.is_empty() && ours.starts_with("HTTP/1.1 200"));
+    }
+}

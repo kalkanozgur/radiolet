@@ -158,7 +158,7 @@ try {
   $kept = Current; Command $main 24; Start-Sleep -Milliseconds 500; $got = Answers; Check 'keeping writes it into the list' ($got -eq 'False False' -and (Select-String -Path $list -SimpleMatch $kept -Quiet)) "$kept, buttons $got"
   Command $main 26; Start-Sleep -Milliseconds 500; $off = (Get-Content $settings) -match '^smart_next='; Command $main 26; Start-Sleep -Milliseconds 500; $on = (Get-Content $settings) -match '^smart_next='; Check 'the panel switches Smart Next off and on' ("$off $on" -eq 'smart_next=0 smart_next=1') "$off $on"
   Command $main 15; Start-Sleep -Milliseconds 500; Row 12; $got = (Get-Content $settings) -match '^(smart_next|suggestions)='; Check 'without the history Smart Next is off' ("$got" -eq 'suggestions=0 smart_next=0') "$got"
-  $got = [int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value); Check 'the settings show the refused ones' ($got -eq 21) "$got rows"
+  $got = [int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value); Check 'the settings show the refused ones' ($got -in 21, 22) "$got rows"
   [void][U]::SendMessage($rows, 0x186, [IntPtr]20, [NullString]::Value); Start-Sleep -Milliseconds 300; Screenshot $options settings-refused
   # The menu stays open for the next pick; with six marked the seventh is out of reach.
   Command $options 2; Start-Sleep -Milliseconds 400; Command $main 11; Start-Sleep -Milliseconds 300; [void][U]::SendMessage($text, 0xC, [IntPtr]0, ''); Start-Sleep -Milliseconds 700

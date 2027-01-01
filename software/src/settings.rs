@@ -1,6 +1,6 @@
 //! Settings and about page, drawn like the panel: every row is a setting, a click changes it.
 use crate::{
-    APP, CMD_PANEL, CMD_TOGGLE, app, command, control, history, lang,
+    APP, CMD_PANEL, CMD_TOGGLE, account, app, command, control, history, lang,
     lang::{Text, t},
     lock, net, panel,
     panel::{Setting, Value},
@@ -614,6 +614,10 @@ fn rows() -> Vec<Setting> {
         let count = pick(&unwanted.to_string());
         rows.push(row(lang::UNWANTED, count, 0, "", false, true));
     }
+    if let Some(status) = account::status() {
+        let (value, heading) = (pick(status), t(lang::ACCOUNT));
+        rows.push(row(lang::SYNC_SONGS, value, HEADING, heading, true, true));
+    }
     rows
 }
 
@@ -634,6 +638,16 @@ fn fill(hwnd: HWND, row: usize) {
         .collect();
     panel::set_rows(list, &names);
     panel::send(list, LB_SETCURSEL, row, 0);
+}
+
+/// The state of the account changed, which its row shows.
+pub fn account_changed() {
+    let hwnd = app(|a| a.options);
+    // SAFETY: plain query.
+    if PAGE.get() == Page::Settings && unsafe { IsWindowVisible(hwnd) }.as_bool() {
+        let row = panel::send(control(hwnd, ID_LIST), LB_GETCURSEL, 0, 0);
+        fill(hwnd, row as usize);
+    }
 }
 
 fn show_page(hwnd: HWND, page: Page, row: usize) {
@@ -887,6 +901,8 @@ fn activate(hwnd: HWND) {
         11 => {
             s.history = !s.history;
             if !s.history {
+                // Only here: the other devices keep theirs.
+                account::set_history(false);
                 history::forget();
             }
         }
@@ -924,7 +940,8 @@ fn activate(hwnd: HWND) {
         }
         18 => s.boost_favorites = !s.boost_favorites,
         19 => s.reduce_repeats = !s.reduce_repeats,
-        20 => choose_unwanted(hwnd, below(hwnd, row)),
+        20 if app(|a| !a.unwanted.is_empty()) => choose_unwanted(hwnd, below(hwnd, row)),
+        20 | 21 => return account::open(hwnd, below(hwnd, row)),
         _ => return,
     }
     s.apply();

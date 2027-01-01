@@ -22,7 +22,7 @@ use windows::{
         HttpClient, HttpCompletionOption, HttpMethod, HttpRequestMessage, HttpResponseMessage,
         HttpStatusCode,
     },
-    Win32::Foundation::E_FAIL,
+    Win32::Foundation::{E_FAIL, SYSTEMTIME},
     Win32::Globalization::{
         FoldStringW, GEO_FRIENDLYNAME, GetGeoInfoEx, GetLocaleInfoEx, LOCALE_SISO3166CTRYNAME,
         MAP_COMPOSITE, MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar,
@@ -396,6 +396,20 @@ pub fn joined(base: &Uri, address: &str) -> Result<String> {
 /// Not with `client`: it keeps some 0.3 MB for every server it ever met, and covers come from
 /// hundreds of them.
 pub fn bytes(url: &str, most: usize) -> Result<Vec<u8>> {
+    let answer = ask("GET", url, "", &[], most)?;
+    let good = answer.status == 200 && !answer.body.is_empty();
+    good.then_some(answer.body).ok_or(E_FAIL.into())
+}
+
+pub struct Answer {
+    pub status: u32,
+    /// The clock of the server.
+    pub date: Option<SYSTEMTIME>,
+    pub body: Vec<u8>,
+}
+
+/// One request; `headers` are lines of their own, and with any it follows no other address.
+pub fn ask(method: &str, url: &str, headers: &str, body: &[u8], most: usize) -> Result<Answer> {
     let uri = Uri::CreateUri(&url.into())?;
     // Windows has escaped it already; WinHTTP leaves the letters after the "?" as they are.
     let whole = uri.AbsoluteCanonicalUri()?.to_string_lossy();
@@ -420,14 +434,24 @@ pub fn bytes(url: &str, most: usize) -> Result<Vec<u8>> {
         let server = Opened::new(server)?;
         let request = Opened::new(WinHttpOpenRequest(
             server.0,
-            w!("GET"),
+            &HSTRING::from(method),
             &HSTRING::from(path),
             PCWSTR::null(),
             PCWSTR::null(),
             std::ptr::null(),
             flags,
         ))?;
-        WinHttpSendRequest(request.0, None, None, 0, 0, 0)?;
+        let lines: Vec<u16> = headers.encode_utf16().collect();
+        if !headers.is_empty() {
+            // They may hold a key that is for this server only.
+            let never = WINHTTP_OPTION_REDIRECT_POLICY_NEVER.to_ne_bytes();
+            let policy = WINHTTP_OPTION_REDIRECT_POLICY;
+            WinHttpSetOption(Some(request.0), policy, Some(&never))?;
+        }
+        let lines = (!headers.is_empty()).then_some(&lines[..]);
+        let data = (!body.is_empty()).then_some(body.as_ptr().cast());
+        let size = body.len() as u32;
+        WinHttpSendRequest(request.0, lines, data, size, size, 0)?;
         WinHttpReceiveResponse(request.0, null_mut())?;
         let (mut status, mut size) = (0u32, size_of::<u32>() as u32);
         WinHttpQueryHeaders(
@@ -438,13 +462,26 @@ pub fn bytes(url: &str, most: usize) -> Result<Vec<u8>> {
             &mut size,
             null_mut(),
         )?;
+        let (mut date, mut size) = (SYSTEMTIME::default(), size_of::<SYSTEMTIME>() as u32);
+        let dated = WinHttpQueryHeaders(
+            request.0,
+            WINHTTP_QUERY_DATE | WINHTTP_QUERY_FLAG_SYSTEMTIME,
+            PCWSTR::null(),
+            Some((&raw mut date).cast()),
+            &mut size,
+            null_mut(),
+        );
         loop {
             let mut got = 0;
             WinHttpReadData(request.0, part.as_mut_ptr().cast(), 16384, &mut got)?;
-            if got == 0 && status == 200 && !all.is_empty() {
-                return Ok(all);
+            if got == 0 {
+                return Ok(Answer {
+                    status,
+                    date: dated.is_ok().then_some(date),
+                    body: all,
+                });
             }
-            if got == 0 || status != 200 || all.len() + got as usize > most {
+            if all.len() + got as usize > most {
                 return Err(E_FAIL.into());
             }
             all.extend_from_slice(&part[..got as usize]);

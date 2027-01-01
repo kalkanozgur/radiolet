@@ -1,5 +1,7 @@
 //! What was heard: songs and their stations, kept on this computer, and the page that lists them.
-use crate::{app, control, lang, lists, lock, panel, played, post, settings, share, stations};
+use crate::{
+    account, app, control, lang, lists, lock, panel, played, post, settings, share, stations,
+};
 use std::{
     cell::{Cell, RefCell},
     collections::HashSet,
@@ -43,7 +45,7 @@ pub struct Heard {
     pub facts: String,
 }
 
-fn path() -> std::path::PathBuf {
+pub fn path() -> std::path::PathBuf {
     stations::dir().join("history.txt")
 }
 
@@ -142,7 +144,8 @@ pub fn describe(song: &str, facts: &str) {
     // The history keeps the song with its control characters turned into spaces.
     let song = song.replace(char::is_control, " ");
     if let Some(text) = described(&old, &song, facts) {
-        let _ = fs::write(path(), text);
+        let _ = stations::replace(&path(), &text);
+        account::changed();
     }
 }
 
@@ -160,7 +163,8 @@ pub fn add(station: &str, song: &str) {
     let old = fs::read_to_string(path()).unwrap_or_default();
     if let Some(text) = added(&old, &when, station, song) {
         // A lost line does no harm, so a failed write is ignored.
-        let _ = fs::write(path(), text);
+        let _ = stations::replace(&path(), &text);
+        account::changed();
     }
 }
 
@@ -218,7 +222,7 @@ fn read(file: std::path::PathBuf) -> Vec<Heard> {
 }
 
 /// Favorites are kept apart, so they outlive the history's limit and its switch.
-fn liked_path() -> std::path::PathBuf {
+pub fn liked_path() -> std::path::PathBuf {
     stations::dir().join("favorites.txt")
 }
 
@@ -233,7 +237,8 @@ pub fn favorites() -> Vec<Heard> {
 /// The favorites with the song added, or taken out; a song is in them once.
 fn toggled(mut all: Vec<Heard>, entry: Heard) -> Vec<Heard> {
     let before = all.len();
-    all.retain(|h| h.song != entry.song);
+    let key = same_as(&entry.song);
+    all.retain(|h| same_as(&h.song) != key);
     if all.len() == before {
         all.push(entry);
     }
@@ -243,7 +248,8 @@ fn toggled(mut all: Vec<Heard>, entry: Heard) -> Vec<Heard> {
 fn toggle(entry: Heard) {
     let all = toggled(read(liked_path()), entry);
     // A lost favorite can be added again, so a failed write is ignored.
-    let _ = fs::write(liked_path(), written(&all));
+    let _ = stations::replace(&liked_path(), &written(&all));
+    account::changed();
 }
 
 pub fn entry(station: &str, song: &str) -> Heard {
@@ -259,8 +265,8 @@ pub fn entry(station: &str, song: &str) -> Heard {
 }
 
 pub fn is_liked(song: &str) -> bool {
-    let song = song.replace(char::is_control, " ");
-    read(liked_path()).iter().any(|h| h.song == song)
+    let key = same_as(&song.replace(char::is_control, " "));
+    read(liked_path()).iter().any(|h| same_as(&h.song) == key)
 }
 
 /// The heart on the card: adds, or takes out again.
@@ -348,7 +354,7 @@ fn answered(hwnd: HWND, id: u32) {
 fn fill(hwnd: HWND) {
     let (favorites, on_air) = (TAB.get() == ID_LIKED, TAB.get() == ID_ON_AIR);
     let liked = read(liked_path());
-    LIKED.set(liked.iter().map(|h| h.song.clone()).collect());
+    LIKED.set(liked.iter().map(|h| same_as(&h.song)).collect());
     let list = LIST.with_borrow(|id| lists::load().into_iter().find(|l| l.id == *id));
     let name = list.as_ref().map_or(lang::t(lang::FAVORITES), |l| &l.name);
     let short: String = name.chars().take(9).collect();
@@ -393,6 +399,15 @@ fn fill(hwnd: HWND) {
     }
     for tab in TABS {
         panel::repaint(control(hwnd, tab), None);
+    }
+}
+
+/// The lists came anew from the user's other devices.
+pub fn changed_elsewhere() {
+    let hwnd = app(|a| a.history);
+    // SAFETY: plain query.
+    if unsafe { IsWindowVisible(hwnd) }.as_bool() {
+        fill(hwnd);
     }
 }
 
@@ -495,7 +510,7 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
                             .filter(|part| !part.is_empty())
                             .collect::<Vec<_>>()
                             .join(" \u{b7} "),
-                        panel::Mark::Song(LIKED.with_borrow(|l| l.contains(&h.song))),
+                        panel::Mark::Song(LIKED.with_borrow(|l| l.contains(&same_as(&h.song)))),
                     )),
                     faded: false,
                     sings: false,
@@ -546,6 +561,7 @@ extern "system" fn history_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
                     clicked(hwnd)
                 }
                 ID_CLEAR if code == BN_CLICKED => {
+                    account::clear_history();
                     forget();
                     fill(hwnd);
                 }

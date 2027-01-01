@@ -1,4 +1,5 @@
 #![windows_subsystem = "windows"]
+mod account;
 mod art;
 mod ask;
 mod card;
@@ -23,6 +24,7 @@ mod share;
 mod stations;
 mod stream;
 mod suggest;
+mod sync;
 mod taste;
 mod titles;
 mod tray;
@@ -79,6 +81,7 @@ const WM_NO_SONG: u32 = WM_APP + 9;
 const WM_DISCOVERED: u32 = WM_APP + 10;
 const WM_LINK: u32 = WM_APP + 11;
 const WM_LEVEL: u32 = WM_APP + 12;
+// WM_APP + 13 is account::WM_SYNC; the timer 6 is account::TIMER_SYNC.
 
 const TIMER_WATCHDOG: usize = 1;
 const TIMER_BLINK: usize = 2;
@@ -795,6 +798,8 @@ extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
         }
         WM_TIMER if wp.0 == TIMER_DISCOVER => discover::timed_out(),
         WM_TIMER if wp.0 == TIMER_LEVEL => even_out(hwnd),
+        WM_TIMER if wp.0 == account::TIMER_SYNC => account::on_timer(),
+        account::WM_SYNC => return LRESULT(account::on_message(wp.0) as isize),
         WM_LEVEL => {
             app(|a| a.levels.take_measured());
             even_out(hwnd);
@@ -1046,6 +1051,7 @@ fn run() -> Result<()> {
         update_tray(NIM_ADD);
         tray::show_beside_clock();
         app(|a| a.tell_windows());
+        account::start(hwnd);
         if app(|a| a.settings.autoplay) || std::env::args().any(|a| a == "--play") {
             command(CMD_TOGGLE);
         }

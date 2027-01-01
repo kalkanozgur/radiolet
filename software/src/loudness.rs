@@ -36,8 +36,8 @@ pub static MEASURED: Mutex<Vec<(String, f64, u32)>> = Mutex::new(Vec::new());
 /// What is known about a station; not measured yet while `seconds` is 0.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Level {
-    lufs: f64,
-    seconds: u32,
+    pub lufs: f64,
+    pub seconds: u32,
     pub trim: i32,
 }
 
@@ -94,9 +94,19 @@ impl Levels {
         found.map_or(Level::default(), |(_, level)| *level)
     }
 
+    pub fn all(&self) -> &[(String, Level)] {
+        &self.0
+    }
+
     fn set(&mut self, url: &str, level: Level) {
         self.0.retain(|(u, _)| u != url);
         self.0.push((url.into(), level));
+        let all = take(&mut self.0);
+        self.replace(all);
+    }
+
+    pub fn replace(&mut self, all: Vec<(String, Level)>) {
+        self.0 = all;
         let over = self.0.len().saturating_sub(MOST);
         self.0.drain(..over);
         // A lost level is measured again, so a failed write is ignored.

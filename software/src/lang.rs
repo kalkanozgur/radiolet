@@ -26,6 +26,39 @@ pub fn with(text: Text, value: &str) -> String {
     t(text).replace("{}", value)
 }
 
+// The account.
+pub const ACCOUNT: Text = ["Hesap ve eşitleme", "Account and sync"];
+pub const SYNC_SONGS: Text = ["Google ile eşitle", "Sync with Google"];
+pub const SIGN_IN: Text = [
+    "Giriş yap: favoriler ve listeler",
+    "Sign in: favorites and lists",
+];
+pub const SIGN_IN_HISTORY: Text = [
+    "Giriş yap: dinleme geçmişi de",
+    "Sign in: listening history too",
+];
+pub const SYNC_NOW: Text = ["Şimdi eşitle", "Sync now"];
+pub const SYNC_HISTORY: Text = [
+    "Dinleme geçmişini de eşitle",
+    "Sync the listening history too",
+];
+pub const SIGN_OUT: Text = ["Çıkış yap", "Sign out"];
+pub const SIGN_OUT_TRASH: Text = [
+    "Çıkış yap, Drive’daki dosyaları çöpe at",
+    "Sign out, move the files in Drive to the trash",
+];
+pub const IN_BROWSER: Text = ["Tarayıcıda onayla", "Allow it in the browser"];
+pub const BACK_TO_APP: Text = ["Radiolet’e dönebilirsin.", "You can return to Radiolet."];
+pub const NOT_SIGNED_IN: Text = ["Giriş olmadı", "Not signed in"];
+pub const SYNCING: Text = ["Eşitleniyor…", "Syncing…"];
+pub const UP_TO_DATE_LISTS: Text = ["Güncel", "Up to date"];
+pub const CONNECT_AGAIN: Text = ["Yeniden bağlan", "Connect again"];
+pub const FILE_TOO_LARGE: Text = ["Dosya çok büyük", "The file is too large"];
+pub const ADD_TO_ACCOUNT: Text = [
+    "Bu bilgisayardaki favoriler ve listeler {} hesabına da eklensin mi?",
+    "Add the favorites and lists of this computer to {} too?",
+];
+
 // The panel.
 pub const FIND_STATION: Text = ["Radyo istasyonu ara", "Search radio stations"];
 pub const BY_ADDRESS: Text = ["Adresle ekle", "Add by address"];

@@ -1,6 +1,6 @@
 //! Lists of songs beside the favorites, in `lists.txt`; docs/data-format.md, §2.
 use crate::{
-    ask, error_box,
+    account, ask, error_box,
     history::{self, Heard, same_as},
     lang, settings, stations,
 };
@@ -24,7 +24,7 @@ pub struct List {
 }
 
 /// Lists without a proper id or name are left out with their songs.
-fn parse(text: &str) -> Vec<List> {
+pub fn parse(text: &str) -> Vec<List> {
     let mut all: Vec<List> = Vec::new();
     let mut now = None;
     for line in text.trim_start_matches('\u{feff}').lines() {
@@ -54,7 +54,7 @@ fn parse(text: &str) -> Vec<List> {
     all
 }
 
-fn written(all: &[List]) -> String {
+pub fn written(all: &[List]) -> String {
     let list = |l: &List| {
         let songs = history::written(&l.songs);
         format!("@list\t{}\t{}\n{songs}", l.id, l.name)
@@ -92,7 +92,7 @@ fn rename(list: &mut List, name: &str) {
     list.name = stations::group_name(name).unwrap_or(std::mem::take(&mut list.name));
 }
 
-fn path() -> PathBuf {
+pub fn path() -> PathBuf {
     stations::dir().join("lists.txt")
 }
 
@@ -113,15 +113,13 @@ fn change(what: impl FnOnce(&mut Vec<List>)) -> bool {
     let write = || -> io::Result<()> {
         let mut all = read()?;
         what(&mut all);
-        // Written beside it first, so a crash cannot leave half a file.
-        let temp = stations::dir().join("lists.tmp");
-        fs::write(&temp, written(&all))?;
-        fs::rename(temp, path())
+        stations::replace(&path(), &written(&all))
     };
     let done = write();
     if let Err(e) = &done {
         error_box(&lang::with(lang::FAILED, &e.to_string()));
     }
+    account::changed();
     done.is_ok()
 }
 
