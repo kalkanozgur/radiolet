@@ -4,6 +4,8 @@ Adres: https://kalkanozgur.github.io/radiolet/. `main`e giren kendiliğinden yay
 ## [0.3.2] - {{yayın tarihi}}
 - Öneriler çeşitlendi: her yedi öneride sana göre dört istasyon, sevdiğine yakın bir türden, başka bir ülkeden ve günün sürprizi olarak birer istasyon. Nedeni satırda yazar. Aynı yayın grubundan iki istasyon gelmez, liste her gün değişir.
 - Keşfet artık 7 yerine 21 istasyonu dolaşır.
+- Geçmiş > **Radyoda**: çalan istasyonun son çaldığı şarkılar, saatiyle; SomaFM (15–20), Metro FM, Joy, Süper FM ve StreamTheWorld'deki diğer istasyonlar (30). Radyo Eksen web uygulamasına izin vermez, sayfasına bağlantı çıkar. Listesi olmayan istasyonda burada duyduğun şarkılar görünür. Liste yalnız sekme açılınca istenir.
+- Düzeltme: adresi `…128AAC` ile biten StreamTheWorld istasyonlarında şarkı adı gelmiyordu.
 - Akıllı Next ana ekrandaki şimşek düğmesiyle açılıp kapanır; açıkken düğme renklidir. Açınca dinleme kaydı da açılır.
 - Ayarlar > Keşif: "Dinlediğin sanatçıların türü" açılınca öneriler geçmişindeki sanatçılara da bakar.
 - Tarayıcısı İngilizce olan, Türkiye'deki kişiye artık Türkiye'nin istasyonları da önerilir.

@@ -20,12 +20,14 @@
 | Artı | Anlık, bakım az, veri bizde durmaz | Web'de Eksen de çalışır, ayrıştırma tek yerde |
 | Eksi | Web'de Eksen olmaz; kaynak değişirse sürüm gerekir | 5–15 dk gecikme, başkasının verisini yayımlama riski |
 
-Gemini Hydrogen ve DeepSeek toplayıcıyı önerdi. Denetmen doğrudan sormayı öneriyor: toplayıcı başkasının listesini kendi adımıza yeniden yayımlar; Radyo Eksen'in kullanım şartı bulunamadı.
+## Karar (konsey, 2027-01-01; kullanıcı kararı konseye bıraktı)
+Codex, Gemini Hydrogen ve DeepSeek oybirliğiyle **doğrudan sorma**; web'de Radyo Eksen için istasyonun sayfasına bağlantı ve burada duyulan şarkılar. İlk turda Hydrogen ve DeepSeek toplayıcı demişti.
 
-## Önerilen ilk sürüm
-- Çalan istasyonun kartından "Çalan şarkılar": son 10–20 şarkı, saati, dokununca ara / beğen / kopyala.
-- Yalnız sayfa açılınca sorulur; arka planda istek yok.
-- Kaynaklar: Triton, SomaFM, Radyo Eksen (Windows ve Android). Kaynağı olmayan istasyonda bu cihazda duyulan şarkılar gösterilir.
-- TV'de düz liste; TV arayüzü 0.3.2'den sonra.
+- Geçmiş sayfasında üçüncü sekme: "Radyoda". Hangi listenin göründüğü üstünde yazar.
+- Yalnız sekme açılınca sorulur; arka planda istek yok, kendiliğinden yenilenmez.
+- Kaynaklar: Triton, SomaFM, Radyo Eksen. Ortak örnekler: `testdata/station-songs.txt`.
+- **Radio Paradise çıkarıldı** (konsey istemişti): listesi yayının sırası değil. 3–5 dakikalık şarkılar 20–40 sn arayla görünüyor; yayında çalan şarkı listede beşinci sıradaydı.
+- **Türk Rock FM ertelendi:** HTML sayfa ayrıştırmak kırılgan.
+- Bilinen karşı görüş: kaynak biçimi değişirse eski sürümlerde liste gelmez; o zaman burada duyulanlar görünür.
 
 **Doğrulanmadı:** Radyo Eksen'in kullanım şartları, laut.fm, onlineradiobox.

@@ -12,6 +12,7 @@ mod logos;
 mod marquee;
 mod net;
 mod panel;
+mod played;
 mod popup;
 mod search;
 mod settings;

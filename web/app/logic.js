@@ -7,8 +7,45 @@ export const playable = (url) => url.replace(/^http:\/\/([^/]+?)(:80)?(?=\/|$)/,
 export function tritonMount(url) {
   const u = new URL(url);
   if (!u.hostname.endsWith('.streamtheworld.com')) return null;
-  const last = u.pathname.split('/').pop().replace(/\.(mp3|aac)$/i, '');
-  return last.replace(/_SC$/, '').replace(/AAC$/, '') || null;
+  const mount = u.pathname.split('/').pop().replace(/\.(mp3|aac)$/i, '').replace(/_SC$/, '');
+  return /^[\w-]+$/.test(mount) ? mount : null;
+}
+
+/** Where a station publishes what it played: its kind and the address to ask; null for most. */
+export function songSource(url) {
+  const { hostname, pathname } = new URL(url);
+  const mount = tritonMount(url);
+  if (mount) return { kind: 'triton', ask: `https://np.tritondigital.com/public/nowplaying?mountName=${mount}&numberToFetch=30&eventType=track` };
+  const channel = hostname.endsWith('.somafm.com') && pathname.match(/^\/([a-z0-9]+)-\d/)?.[1];
+  if (channel) return { kind: 'soma', ask: `https://somafm.com/songs/${channel}.json` };
+  if (hostname === 'eksenwmp.radyotvonline.com' || (hostname.endsWith('.radyotvonline.net') && pathname.startsWith('/radyoeksen/'))) {
+    return { kind: 'eksen', ask: 'https://radioeksen.com/umbraco/api/EksenApi/GetLast10Songs' };
+  }
+  return null;
+}
+
+/** The songs of such an answer, the newest first, with the second each began. `now` is in seconds too. */
+export function playedSongs(kind, text, now) {
+  let all;
+  if (kind === 'triton') {
+    const of = (item, name) => item.match(new RegExp(`name="${name}"><!\\[CDATA\\[(.*?)\\]\\]>`, 's'))?.[1];
+    all = text.split('<nowplaying-info ').slice(1)
+      .map((item) => [item.match(/timestamp="(\d+)"/)?.[1], of(item, 'track_artist_name'), of(item, 'cue_title')]);
+  } else if (kind === 'soma') {
+    all = JSON.parse(text).songs.map((s) => [s.date, s.artist, s.title]);
+  } else {
+    // Only the hour, in Turkey, which is three hours ahead all year.
+    const midnight = Math.floor((now + 10_800) / 86_400) * 86_400 - 10_800;
+    all = JSON.parse(text).map((s) => {
+      const [, h, m] = /^(\d\d):(\d\d)$/.exec(s.SongTime) ?? [];
+      const at = midnight + h * 3600 + m * 60;
+      return [at > now + 600 ? at - 86_400 : at, '', s.SongName];
+    });
+  }
+  const tidy = (words) => String(words ?? '').replace(/\p{Cc}/gu, ' ').trim();
+  return all.map(([at, artist, title]) => ({ at: Number(at), artist: tidy(artist), title: tidy(title) }))
+    .filter((s) => s.at > 0 && s.title)
+    .map((s) => ({ at: s.at, song: s.artist ? `${s.artist} - ${s.title}` : s.title }));
 }
 
 /** The title inside an ICY metadata block; empty when there is none. */

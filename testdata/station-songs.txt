@@ -1,0 +1,23 @@
+# Where a station publishes what it played, and how the answers read. Tests the Windows, Android and web apps.
+# source	address of the stream	kind, or "-" for none	what is asked
+source	http://21633.live.streamtheworld.com/JOY_FM128AAC.aac	triton	https://np.tritondigital.com/public/nowplaying?mountName=JOY_FM128AAC&numberToFetch=30&eventType=track
+source	https://playerservices.streamtheworld.com/api/livestream-redirect/METRO_FM_SC.mp3	triton	https://np.tritondigital.com/public/nowplaying?mountName=METRO_FM&numberToFetch=30&eventType=track
+source	https://26183.live.streamtheworld.com/A%26b=c	-	
+source	https://ice6.somafm.com/u80s-128-mp3	soma	https://somafm.com/songs/u80s.json
+source	https://ice2.somafm.com/a	-	
+source	https://dygedge.radyotvonline.net/radyoeksen/playlist.m3u8	eksen	https://radioeksen.com/umbraco/api/EksenApi/GetLast10Songs
+source	http://eksenwmp.radyotvonline.com/;stream.mp3	eksen	https://radioeksen.com/umbraco/api/EksenApi/GetLast10Songs
+source	https://criturk.radyotvonline.net/	-	
+source	https://stream.radioparadise.com/rock-192	-	
+source	https://ice6.somafm.com.example.org/u80s-128-mp3	-	
+# answer	kind	the time now	what came; its songs follow, the newest first
+answer	triton	1798815500	<?xml version="1.0"?><nowplaying-info-list><nowplaying-info mountName="M" timestamp="1798815422" type="track"><property name="cue_title"><![CDATA[Bir & İki]]></property><property name="track_artist_name"><![CDATA[Sanatçı]]></property></nowplaying-info><nowplaying-info mountName="M" timestamp="1798815300" type="track"><property name="cue_title"><![CDATA[Adsız]]></property></nowplaying-info><nowplaying-info mountName="M" timestamp="1798815200" type="track"><property name="track_artist_name"><![CDATA[Yalnız]]></property></nowplaying-info></nowplaying-info-list>
+song	1798815422	Sanatçı - Bir & İki
+song	1798815300	Adsız
+answer	soma	1798815600	{"id":"u80s","songs":[{"title":"One\tMore","artist":"The \"A\"","album":"","date":"1798815537"},{"title":"","artist":"Nobody","date":"1798815100"},{"title":"Two","artist":"B","date":"1798815000"}]}
+song	1798815537	The "A" - One More
+song	1798815000	B - Two
+# 2027-01-01 00:10 in Turkey: the second one played before midnight.
+answer	eksen	1798751400	[{"SongName":" A - B","SongTime":"00:07","YoutubeLink":"x"},{"SongName":" C - D","SongTime":"23:58","YoutubeLink":"x"},{"SongName":" E - F","SongTime":"?","YoutubeLink":"x"}]
+song	1798751220	A - B
+song	1798750680	C - D

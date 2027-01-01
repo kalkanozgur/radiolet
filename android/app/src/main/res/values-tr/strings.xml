@@ -55,6 +55,10 @@
     <string name="history">Geçmiş</string>
     <string name="all_songs">Tümü</string>
     <string name="favorites">Favoriler</string>
+    <string name="on_air">Radyoda</string>
+    <string name="played_by">%s: radyonun son çaldıkları</string>
+    <string name="heard_here">%s: burada duyduğun şarkılar</string>
+    <string name="no_station_list">Radyonun listesi alınamadı; burada duyduğun şarkılar</string>
     <string name="clear_history">Sil</string>
     <string name="to_spotify">Spotify’a aktar</string>
     <string name="no_songs">Henüz şarkı yok.</string>

@@ -56,6 +56,10 @@
     <string name="history">History</string>
     <string name="all_songs">All</string>
     <string name="favorites">Favorites</string>
+    <string name="on_air">On the radio</string>
+    <string name="played_by">%s: last played by the station</string>
+    <string name="heard_here">%s: songs you heard here</string>
+    <string name="no_station_list">The station did not answer; songs you heard here</string>
     <string name="clear_history">Delete</string>
     <string name="spotify" translatable="false">Spotify</string>
     <string name="to_spotify">Copy to Spotify</string>

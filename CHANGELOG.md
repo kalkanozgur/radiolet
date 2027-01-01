@@ -5,6 +5,7 @@ Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 - Harfleri ayrık işaretlerle gelen şarkı ("s" + çengel gibi) geçmişte ikinci kez görünmüyor.
 - Öneriler çeşitlendi: her yedi öneride sana göre dört istasyon, sevdiğine yakın bir türden, başka bir ülkeden ve günün sürprizi olarak birer istasyon. Nedeni satırda yazar. Aynı yayın grubundan iki istasyon gelmez, liste her gün değişir.
 - Keşfet artık 7 yerine 21 istasyonu dolaşır.
+- Geçmiş > **Radyoda**: çalan istasyonun son çaldığı şarkılar, saatiyle; Radyo Eksen (10), SomaFM (15–20), Metro FM, Joy, Süper FM ve StreamTheWorld'deki diğer istasyonlar (30). Listesi olmayan istasyonda burada duyduğun şarkılar görünür. Liste yalnız sekme açılınca istenir.
 - Akıllı Next panelin üstündeki şimşek düğmesiyle açılıp kapanır; açıkken düğme renklidir. Açınca dinleme kaydı da açılır.
 
 ## [0.3.1] - 2026-12-28

@@ -107,6 +107,12 @@ function outside(address) {
     const [, title, name] = /recording:"([^"]*)" AND artist:\(([^)]*)\)/.exec(of('query'));
     return { recordings: [{ title, 'artist-credit': [{ name, artist: { id: 'a' } }], 'first-release-date': '1997-05-21', releases: [] }] };
   }
+  // Streams that stay silent, and the list of one of them.
+  if (['ice6.somafm.com', 'dygedge.radyotvonline.net'].includes(url.hostname)) return {};
+  if (url.hostname === 'somafm.com') {
+    const now = Math.floor(Date.now() / 1000);
+    return { songs: [{ title: 'Newest', artist: 'A', date: `${now - 60}` }, { title: 'Older', artist: 'B', date: `${now - 300}` }] };
+  }
   return null;
 }
 
@@ -319,6 +325,8 @@ try {
     await click('#playlist button', 'Kapat');
     await click('#songs .icon', 'favorilerden çıkar');
     check('without favorites Spotify is not offered', !(await run(`document.querySelector('#spotify-export').checkVisibility()`)));
+    await click('#on-air');
+    check('a station without a list has what was heard of it', (await run(`document.querySelectorAll('#songs .row').length`)) === 2 && (await text('#songs-note')) === 'Titled: burada duyduğun şarkılar', await text('#songs-note'));
     await click('#all');
     await click('#clear');
     check('the history can be deleted', (await text('#no-songs')) === 'Henüz şarkı yok.');
@@ -326,8 +334,20 @@ try {
     check('Escape goes back to the list', await run(`document.querySelector('#main').checkVisibility()`));
 
     // Trouble on the air.
-    await run(`localStorage.setItem('radiolet.list', JSON.stringify(${JSON.stringify(`${list}\nDrop | ${stream('drop')}\nDead | ${stream('dead')}`)}))`);
+    await run(`localStorage.setItem('radiolet.list', JSON.stringify(${JSON.stringify(`${list}\nDrop | ${stream('drop')}\nDead | ${stream('dead')}\nSoma | https://ice6.somafm.com/u80s-128-mp3\nEksen | https://dygedge.radyotvonline.net/radyoeksen/playlist.m3u8`)}))`);
     await go(site);
+    await click('#list .row', 'Soma');
+    await click('#open-history');
+    await click('#on-air');
+    check('the songs a station played', await until(`[...document.querySelectorAll('#songs .row')].map((r) => r.querySelector('span:nth-child(2)').firstChild.data).join() === 'A - Newest,B - Older'`) && (await text('#songs-note')) === 'Soma: radyonun son çaldıkları', await text('#songs-note'));
+    check('the three tabs fit', await fits());
+    await shot('on-air');
+    await key('Escape');
+    await click('#list .row', 'Eksen');
+    await click('#open-history');
+    await click('#on-air');
+    check('Radyo Eksen has its page instead', (await run(`document.querySelector('#songs-note a').href`)) === 'https://radioeksen.com/');
+    await key('Escape');
     await click('#list .row', 'Drop');
     for (const end = Date.now() + 15_000; (opened['/drop'] ?? 0) < 2 && Date.now() < end; ) await wait(200);
     check('reconnects after a drop', opened['/drop'] >= 2, opened['/drop']);

@@ -6,6 +6,7 @@ Etiket `phone-vX.Y.Z` (ADR-0008, ADR-0009). 0.3.0 ve öncesi: kökteki `CHANGELO
 - Adı bölünmez boşlukla gelen şarkı geçmişte ikinci kez görünmüyor.
 - Öneriler çeşitlendi: her yedi öneride sana göre dört istasyon, sevdiğine yakın bir türden, başka bir ülkeden ve günün sürprizi olarak birer istasyon. Nedeni satırda yazar. Aynı yayın grubundan iki istasyon gelmez, liste her gün değişir.
 - Keşfet artık 7 yerine 21 istasyonu dolaşır.
+- Geçmiş > **Radyoda**: çalan istasyonun son çaldığı şarkılar, saatiyle; Radyo Eksen (10), SomaFM (15–20), Metro FM, Joy, Süper FM ve StreamTheWorld'deki diğer istasyonlar (30). Listesi olmayan istasyonda burada duyduğun şarkılar görünür. Liste yalnız sekme açılınca istenir.
 - Akıllı Next ana ekrandaki şimşek düğmesiyle açılıp kapanır; açıkken düğme renklidir. Açınca dinleme kaydı da açılır.
 - Ayarlar > Genel > Tampon: 0,5, 1, 3, 5 veya 8 sn. Ses bu kadar birikince başlar; eskiden hep 1 saniyeydi, artık Windows'taki gibi 3 saniye. Yayın takılıyorsa artır.
 

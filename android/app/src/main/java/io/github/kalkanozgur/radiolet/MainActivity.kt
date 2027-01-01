@@ -139,7 +139,11 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
             Toast.makeText(this, if (on) R.string.smart_is_on else R.string.smart_is_off, Toast.LENGTH_LONG).show()
         }
         findViewById<View>(R.id.history).setOnClickListener {
-            startActivity(Intent(this, HistoryActivity::class.java))
+            val station = onAir() ?: Stations.last(this)
+            startActivity(
+                Intent(this, HistoryActivity::class.java)
+                    .putExtra(HistoryActivity.STATION, station?.name).putExtra(HistoryActivity.URL, station?.url),
+            )
         }
         findViewById<View>(R.id.like).setOnClickListener {
             if (song() == null) tell(R.string.tv_no_song) else controller?.sendCustomCommand(LIKE, Bundle.EMPTY)

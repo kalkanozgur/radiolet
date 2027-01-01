@@ -1,10 +1,12 @@
 //! What was heard: songs and their stations, kept on this computer, and the page that lists them.
-use crate::{app, control, lang, panel, settings, share, stations};
+use crate::{app, control, lang, lock, panel, played, post, settings, share, stations};
 use std::{
     cell::{Cell, RefCell},
     collections::HashSet,
     fs,
     hash::{DefaultHasher, Hash, Hasher},
+    sync::Mutex,
+    thread,
 };
 use windows::{
     Win32::{
@@ -23,6 +25,10 @@ const ID_CLEAR: usize = 61;
 const ID_ALL: usize = 63;
 const ID_LIKED: usize = 64;
 const ID_SPOTIFY: usize = 65;
+const ID_ON_AIR: usize = 66;
+const TABS: [usize; 3] = [ID_ALL, ID_LIKED, ID_ON_AIR];
+/// A station answered what it played.
+const WM_PLAYED: u32 = WM_APP + 7;
 pub const ID_LIST: usize = 60;
 pub const ID_STATUS: usize = 62;
 const KEPT: usize = 200;
@@ -263,21 +269,85 @@ pub fn like(station: &str, song: &str) {
     }
 }
 
+/// The answer of a station and the question it is for.
+static ANSWER: Mutex<Option<(u32, Option<Vec<Heard>>)>> = Mutex::new(None);
+
 thread_local! {
+    /// What the station played, and the line above it.
+    static ON_AIR: RefCell<(Vec<Heard>, String)> = const { RefCell::new((Vec::new(), String::new())) };
+    /// The last question to a station.
+    static ASKED: Cell<u32> = const { Cell::new(0) };
     /// The rows of the page as it was filled: a song that starts meanwhile must not shift them.
     static SHOWN: RefCell<Vec<Heard>> = const { RefCell::new(Vec::new()) };
     /// The songs of the favorites, for the mark on each row.
     static LIKED: RefCell<HashSet<String>> = RefCell::default();
-    /// Whether the page lists the favorites instead of everything heard.
-    static FAVORITES: Cell<bool> = const { Cell::new(false) };
+    /// The chosen tab: everything heard, the favorites or what the station played.
+    static TAB: Cell<usize> = const { Cell::new(ID_ALL) };
+}
+
+fn station() -> Option<stations::Station> {
+    app(|a| a.current.as_ref().or(a.stations.first()).cloned())
+}
+
+/// What was heard of the station on this computer, the newest first.
+fn heard_here(line: String) {
+    let name = station().map_or_else(String::new, |s| s.name.replace(char::is_control, " "));
+    let mut all = songs();
+    all.retain(|h| h.station == name);
+    all.reverse();
+    ON_AIR.set((all, line));
+}
+
+/// Asks the station for its list, only when that tab is opened.
+fn ask_station(hwnd: HWND) {
+    let id = ASKED.get() + 1;
+    ASKED.set(id);
+    let name = station().map_or_else(String::new, |s| s.name);
+    let Some(source) = station().and_then(|s| played::source(&s.url)) else {
+        return heard_here(lang::with(lang::HEARD_HERE, &name));
+    };
+    ON_AIR.set((Vec::new(), lang::t(lang::SEARCHING).into()));
+    let hwnd = hwnd.0 as isize;
+    thread::spawn(move || {
+        let found = played::ask(&source, &name).ok();
+        // A late answer must not replace that of a newer question.
+        let mut answer = lock(&ANSWER);
+        if answer.as_ref().is_none_or(|(of, _)| *of < id) {
+            *answer = Some((id, found));
+            post(hwnd, WM_PLAYED, id);
+        }
+    });
+}
+
+fn answered(hwnd: HWND, id: u32) {
+    let answer = lock(&ANSWER).take_if(|(of, _)| *of == id);
+    let Some((_, found)) = answer.filter(|_| id == ASKED.get()) else {
+        return;
+    };
+    match found {
+        Some(all) => {
+            let name = all.first().map_or("", |h| &h.station);
+            let line = lang::with(lang::PLAYED_BY, name);
+            ON_AIR.set((all, line));
+        }
+        None => heard_here(lang::t(lang::NO_STATION_LIST).into()),
+    }
+    if TAB.get() == ID_ON_AIR {
+        fill(hwnd);
+    }
 }
 
 fn fill(hwnd: HWND) {
-    let favorites = FAVORITES.get();
+    let (favorites, on_air) = (TAB.get() == ID_LIKED, TAB.get() == ID_ON_AIR);
     let liked = read(liked_path());
     LIKED.set(liked.iter().map(|h| h.song.clone()).collect());
     let mut all = if favorites { liked } else { read(path()) };
     all.reverse();
+    let line = on_air.then(|| {
+        let (played, line) = ON_AIR.with_borrow(Clone::clone);
+        all = played;
+        line
+    });
     let exportable = favorites && !all.is_empty();
     let status = if !favorites && !app(|a| a.settings.history) {
         lang::HISTORY_OFF
@@ -288,7 +358,8 @@ fn fill(hwnd: HWND) {
     } else {
         lang::CLICK_TO_SEARCH
     };
-    panel::set_text(control(hwnd, ID_STATUS), lang::t(status));
+    let status = line.unwrap_or_else(|| lang::t(status).into());
+    panel::set_text(control(hwnd, ID_STATUS), &status);
     let labels: Vec<_> = all
         .iter()
         .map(|h| HSTRING::from(format!("{}, {}, {}", h.song, h.station, h.when)))
@@ -296,17 +367,20 @@ fn fill(hwnd: HWND) {
     SHOWN.set(all);
     panel::set_rows(control(hwnd, ID_LIST), &labels);
     // Clearing the history leaves the favorites alone.
-    for (id, on) in [(ID_CLEAR, !favorites), (ID_SPOTIFY, exportable)] {
+    for (id, on) in [(ID_CLEAR, !favorites && !on_air), (ID_SPOTIFY, exportable)] {
         // SAFETY: shows or hides our own button.
         let _ = unsafe { ShowWindow(control(hwnd, id), if on { SW_SHOWNA } else { SW_HIDE }) };
     }
-    for tab in [ID_ALL, ID_LIKED] {
+    for tab in TABS {
         panel::repaint(control(hwnd, tab), None);
     }
 }
 
 pub fn open() {
     let (owner, panel, hwnd) = app(|a| (a.hwnd, a.panel, a.history));
+    if TAB.get() == ID_ON_AIR {
+        ask_station(hwnd);
+    }
     fill(hwnd);
     let list = control(hwnd, ID_LIST);
     panel::show(owner, hwnd, list, list);
@@ -320,6 +394,7 @@ pub fn relabel(hwnd: HWND) {
         (ID_LIST, lang::HISTORY),
         (ID_ALL, lang::ALL_SONGS),
         (ID_LIKED, lang::FAVORITES),
+        (ID_ON_AIR, lang::ON_AIR),
         (ID_SPOTIFY, lang::TO_SPOTIFY),
     ] {
         panel::set_text(control(hwnd, id), lang::t(text));
@@ -390,8 +465,8 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
             panel::draw_row(item, row, item.itemState.0 & ODS_SELECTED.0 != 0);
         }
         ID_CLEAR => panel::draw_button(item, "\u{E74D}", false, panel::Look::Plain),
-        ID_ALL | ID_LIKED => {
-            let on = FAVORITES.get() == (item.CtlID as usize == ID_LIKED);
+        ID_ALL | ID_LIKED | ID_ON_AIR => {
+            let on = TAB.get() == item.CtlID as usize;
             panel::draw_button(item, "", true, panel::Look::Choice(on));
         }
         ID_SPOTIFY => panel::draw_button(item, "\u{E8A7}", true, panel::Look::Pill),
@@ -415,8 +490,11 @@ extern "system" fn history_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
                     favorite(hwnd)
                 }
                 ID_OPEN if focus == control(hwnd, ID_LIST) => look_up(hwnd),
-                ID_ALL | ID_LIKED if code == BN_CLICKED => {
-                    FAVORITES.set(id == ID_LIKED);
+                ID_ALL | ID_LIKED | ID_ON_AIR if code == BN_CLICKED => {
+                    TAB.set(id);
+                    if id == ID_ON_AIR {
+                        ask_station(hwnd);
+                    }
                     fill(hwnd);
                 }
                 ID_OPEN => {
@@ -440,6 +518,7 @@ extern "system" fn history_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
                 _ => {}
             }
         }
+        WM_PLAYED => answered(hwnd, wp.0 as u32),
         WM_CONTEXTMENU if HWND(wp.0 as _) == control(hwnd, ID_LIST) => {
             if let Some((row, at)) = panel::menu_row(control(hwnd, ID_LIST), lp)
                 && let Some((song, station)) = SHOWN
@@ -498,14 +577,21 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 w!(""),
                 ID_ALL,
                 panel::BUTTON,
-                [12, 50, 158, 78],
+                [12, 50, 106, 78],
             ),
             (
                 w!("BUTTON"),
                 w!(""),
                 ID_LIKED,
                 panel::BUTTON,
-                [162, 50, 308, 78],
+                [110, 50, 206, 78],
+            ),
+            (
+                w!("BUTTON"),
+                w!(""),
+                ID_ON_AIR,
+                panel::BUTTON,
+                [210, 50, 308, 78],
             ),
             (
                 w!("BUTTON"),

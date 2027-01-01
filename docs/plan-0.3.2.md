@@ -137,7 +137,7 @@ DeepSeek'in liste ve TV, Nemotron'un TV cevabı kullanıcının kararlarından s
 | 6 | **Google girişi ve eşitleme** | hepsi | L | 0, 1, 4 |
 | 7 | **Cihazları yönetme** | hepsi, web sınırlı | L | 6 |
 | ek | ✓ **Küçük istekler:** Android'de tampon ayarı ([ölçüm](../research/measurements/2027-01-01_android-buffer.md)), Akıllı Next düğmesi | hepsi | S | — |
-| ek | **Radyonun çaldığı şarkıların listesi** ([araştırma](../research/notes/2027-01-01_station-song-lists.md)); yöntem kararı bekliyor | hepsi | M | — |
+| ek | ✓ **Radyonun çaldığı şarkıların listesi** ([araştırma ve karar](../research/notes/2027-01-01_station-song-lists.md)) | hepsi | M | — |
 | 8 | **Yayın:** tam test, gerçek cihazlar, notlar, sürümler | hepsi | M | hepsi |
 | Sonra | **TV arayüzü** ve web'in TV görünümü (0.3.2'den sonra) | TV, web | L | 2, 4 |
 

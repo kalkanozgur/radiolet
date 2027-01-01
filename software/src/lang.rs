@@ -341,6 +341,13 @@ pub const ADD_FAVORITE: Text = ["Favorilere ekle", "Add to favorites"];
 pub const DROP_FAVORITE: Text = ["Favorilerden çıkar", "Remove from favorites"];
 pub const ALL_SONGS: Text = ["Tümü", "All"];
 pub const FAVORITES: Text = ["Favoriler", "Favorites"];
+pub const ON_AIR: Text = ["Radyoda", "On the radio"];
+pub const PLAYED_BY: Text = ["{}: son çaldıkları", "{}: last played"];
+pub const HEARD_HERE: Text = ["{}: burada duydukların", "{}: heard here"];
+pub const NO_STATION_LIST: Text = [
+    "Liste alınamadı; burada duydukların",
+    "No answer; heard here",
+];
 pub const NO_FAVORITES: Text = ["Henüz favori yok.", "No favorites yet."];
 pub const TO_SPOTIFY: Text = ["Spotify’a aktar", "Copy to Spotify"];
 pub const CLEAR: Text = ["Geçmişi sil", "Clear the history"];

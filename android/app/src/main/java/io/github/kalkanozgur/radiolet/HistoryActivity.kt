@@ -13,10 +13,18 @@ import android.widget.TextView
 import org.json.JSONException
 import java.io.File
 import java.io.IOException
+import kotlin.concurrent.thread
 
-/** The songs heard, and the favorite ones. */
+/** The songs heard, the favorite ones, and what the station says it played. */
 class HistoryActivity : Screen() {
-    private var favorites = false
+    /** The id of the chosen tab. */
+    private var tab = R.id.all
+    private val favorites get() = tab == R.id.favorites
+
+    /** What the station played, and the line above it; without an answer, null: what was heard of it here. */
+    private var played: List<Heard>? = null
+    private var note = ""
+    private var question = 0
     private var shown = emptyList<Heard>()
     private var liked = emptySet<String>()
 
@@ -26,9 +34,7 @@ class HistoryActivity : Screen() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         setContentView(R.layout.history)
-        favorites = state?.getBoolean(TAB) == true
-        findViewById<View>(R.id.all).setOnClickListener { open(false) }
-        findViewById<View>(R.id.favorites).setOnClickListener { open(true) }
+        for (id in TABS) findViewById<View>(id).setOnClickListener { open(id) }
         findViewById<View>(R.id.clear).setOnClickListener {
             History.clear(this)
             fill()
@@ -39,6 +45,8 @@ class HistoryActivity : Screen() {
         val list = findViewById<ListView>(R.id.list)
         list.emptyView = findViewById(R.id.empty)
         list.adapter = rows
+        // The ids of a new build may differ, so the place is kept.
+        open(TABS[state?.getInt(TAB) ?: 0])
         val remote = resources.getBoolean(R.bool.remote)
         // A remote has nothing to search with, and cannot reach the button inside a row.
         list.setOnItemClickListener { _, _, position, _ ->
@@ -67,12 +75,40 @@ class HistoryActivity : Screen() {
 
     override fun onSaveInstanceState(state: Bundle) {
         super.onSaveInstanceState(state)
-        state.putBoolean(TAB, favorites)
+        state.putInt(TAB, TABS.indexOf(tab))
     }
 
-    private fun open(tab: Boolean) {
-        favorites = tab
+    private fun open(id: Int) {
+        tab = id
+        if (id == R.id.on_air) askStation()
         fill()
+    }
+
+    private val station get() = intent.getStringExtra(STATION).orEmpty()
+
+    private fun askStation() {
+        val mine = ++question
+        val source = intent.getStringExtra(URL)?.let(::songSource)
+        played = null
+        note = getString(R.string.heard_here, station)
+        if (source == null) return
+        played = emptyList()
+        note = getString(R.string.searching)
+        thread {
+            val found = try {
+                askPlayed(source, station)
+            } catch (_: IOException) {
+                null
+            } catch (_: JSONException) {
+                null
+            }
+            runOnUiThread {
+                if (isDestroyed || mine != question) return@runOnUiThread
+                played = found
+                note = if (found == null) getString(R.string.no_station_list) else getString(R.string.played_by, station)
+                fill()
+            }
+        }
     }
 
     /** When only a small one is kept, a larger one is asked for, for a moment, if songs may be sent; blocks. */
@@ -95,19 +131,27 @@ class HistoryActivity : Screen() {
     private fun fill() {
         val kept = History.favorites(this)
         liked = kept.map { it.song }.toSet()
-        shown = (if (favorites) kept else History.songs(this)).asReversed()
-        findViewById<View>(R.id.all).isActivated = !favorites
-        findViewById<View>(R.id.favorites).isActivated = favorites
+        val onAir = tab == R.id.on_air
+        shown = when {
+            favorites -> kept.asReversed()
+            onAir -> played ?: History.songs(this).filter { it.station == History.clean(station) }.asReversed()
+            else -> History.songs(this).asReversed()
+        }
+        for (id in TABS) findViewById<View>(id).isActivated = id == tab
+        findViewById<TextView>(R.id.note).run {
+            text = note
+            visibility = if (onAir) View.VISIBLE else View.GONE
+        }
         // Clearing the history leaves the favorites alone.
         // The playlist needs typing, which a remote cannot do.
         val spotify = favorites && kept.isNotEmpty() && !resources.getBoolean(R.bool.remote)
         findViewById<View>(R.id.spotify).visibility = if (spotify) View.VISIBLE else View.GONE
         findViewById<View>(R.id.clear).visibility =
-            if (spotify) View.GONE else if (favorites) View.INVISIBLE else View.VISIBLE
+            if (spotify) View.GONE else if (tab != R.id.all) View.INVISIBLE else View.VISIBLE
         findViewById<TextView>(R.id.empty).setText(
             when {
                 favorites -> R.string.no_favorites
-                !Settings.on(this, Settings.SONG_HISTORY) -> R.string.history_off
+                !onAir && !Settings.on(this, Settings.SONG_HISTORY) -> R.string.history_off
                 else -> R.string.no_songs
             },
         )
@@ -147,7 +191,10 @@ class HistoryActivity : Screen() {
         }
     }
 
-    private companion object {
-        const val TAB = "favorites"
+    companion object {
+        const val STATION = "station"
+        const val URL = "url"
+        private const val TAB = "tab"
+        private val TABS = intArrayOf(R.id.all, R.id.favorites, R.id.on_air)
     }
 }

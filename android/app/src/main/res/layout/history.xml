@@ -27,6 +27,11 @@
             android:text="@string/favorites" />
 
         <Button
+            android:id="@+id/on_air"
+            style="@style/Tab"
+            android:text="@string/on_air" />
+
+        <Button
             android:id="@+id/clear"
             style="@style/Tab"
             android:text="@string/clear_history" />
@@ -38,6 +43,18 @@
             android:text="@string/spotify"
             android:visibility="gone" />
     </LinearLayout>
+
+    <TextView
+        android:id="@+id/note"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:accessibilityLiveRegion="polite"
+        android:paddingStart="16dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="8dp"
+        android:textColor="?android:attr/textColorSecondary"
+        android:visibility="gone" />
 
     <FrameLayout
         android:layout_width="match_parent"

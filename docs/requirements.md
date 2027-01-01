@@ -13,6 +13,7 @@ Windows tepsisinden, Android telefondan ve televizyondan radyo dinlemek; çok az
 | F5 | radio-browser.info üzerinden yazarken arama, eklemeden dinleme, ekleme | Var |
 | F15 | İsteğe bağlı istasyon önerisi; dinleme geçmişi yalnız bilgisayarda, kapatınca silinir | Var |
 | F16 | Dinleme geçmişi (istasyon, şarkı): son 200 kayıt, yalnız bilgisayarda, kapatınca silinir | Var |
+| F20 | İstasyonun son çaldığı şarkılar (Triton, SomaFM, Radyo Eksen), yalnız sekme açılınca sorulur | Var |
 | F18 | Şarkı kapağı, tarzı ve yılı (Android'de MusicBrainz ve Cover Art Archive, Windows'ta Deezer, web'de iTunes; kapatılabilir); kartta kapak, yoksa istasyon logosu | Var |
 | F19 | Favori şarkılar: karttan, bildirimden ve geçmişten ekleme, liste, önerilerde kullanım | Var |
 | F17 | Koyu/açık/sistem teması (Windows ve web'de ayrıca AMOLED); Türkçe, İngilizce ve sistem dili | Var |

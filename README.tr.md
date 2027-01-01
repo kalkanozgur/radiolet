@@ -45,7 +45,7 @@ Kaldırmak için "Windows ile başlat" ayarını kapat, çık, exe'yi ve `%APPDA
 - Yeni şarkı Windows bildirimiyle duyurulur: fare üstündeyken kapanmaz, "Şarkıyı ara" düğmesi vardır, tıklayınca panel açılır. "Rahatsız etmeyin" açıkken görünmez.
 - Bildirimde şarkının kapağı ve iki düğme bulunur: ara ve favorilere ekle; geçmişte her satırda aynı artı (Ctrl+Enter) ve bir Favoriler sekmesi vardır, `%APPDATA%\radiolet\favorites.txt` dosyasında saklanır ve önerilerde sayılır; geçmişe tarz ve yıl eklenir; çalan istasyonun logosu biliniyorsa üstteki kartta görünür.
 - Windows 11'de simge ilk çalıştırmada saatin yanına konur; gizli listeye alırsan orada kalır.
-- Sonraki düğmesinin yanındaki saat düğmesi geçmişi açar: istasyon ve şarkı, son 200 kayıt, yalnız bu bilgisayarda `%APPDATA%\radiolet\history.txt` dosyasında. Bir şarkı bir kez, en son duyulduğu yerde durur. Şarkıya tıklayınca aranır; çöp kutusu siler, ayarlarda geçmişi kapatmak da siler.
+- Sonraki düğmesinin yanındaki saat düğmesi geçmişi açar: istasyon ve şarkı, son 200 kayıt, yalnız bu bilgisayarda `%APPDATA%\radiolet\history.txt` dosyasında. Bir şarkı bir kez, en son duyulduğu yerde durur. Şarkıya tıklayınca aranır; çöp kutusu siler, ayarlarda geçmişi kapatmak da siler. Üçüncü sekme olan Radyoda, istasyonun kendi son çaldıklarını listeler (Radyo Eksen, SomaFM ve Metro FM, Joy gibi StreamTheWorld istasyonları); diğerlerinde burada duyduklarını.
 
 ## Web uygulaması
 `web/` aynı radyonun kurulabilir sayfa hâli; sunucusu ve paketi yok: istasyon listesi kodu Windows uygulamasınınki, WebAssembly'ye derlenir. Adresi: **<https://kalkanozgur.github.io/radiolet/>**. Kendi kopyan için: `sh web/build.sh` (`rustup target add wasm32-unknown-unknown` gerekir) ve `python -m http.server --directory web/app`.
@@ -55,13 +55,15 @@ Diğer uygulamalar gibi zevkine uyan istasyonu keşfeder ([nasıl](docs/discover
 - Aramada tıklama dinler, artı ekler (Windows gibi). Öneriler orada açılana kadar kapalıdır; dinleme süresi tarayıcıda kalır.
 - Aynı `stations.txt` içe ve dışa aktarılır; ikisi kendiliğinden eşitlenmez.
 - Şarkı adı yalnız sunucusu sayfanın okumasına izin veren yayınlarda görünür (StreamTheWorld istasyonları ve bazı diğerleri).
-- Tepsi, Windows ile başlatma ve tampon ayarı yok. Arayüz tarayıcıya veya ayar menüsüne göre Türkçe ya da İngilizce. İstasyona, radio-browser.info'ya, Triton'a (StreamTheWorld şarkı adları) ve açıksa MusicBrainz ile Cover Art Archive'a (kapak, tarz ve yıl) bağlanır.
+- Tepsi, Windows ile başlatma ve tampon ayarı yok. Arayüz tarayıcıya veya ayar menüsüne göre Türkçe ya da İngilizce. İstasyona, radio-browser.info'ya, Triton'a (StreamTheWorld şarkı adları), SomaFM'e (son şarkıları, istenince) ve açıksa MusicBrainz ile Cover Art Archive'a (kapak, tarz ve yıl) bağlanır.
 
 ## iPhone uygulaması
 `ios/` Android telefon uygulamasında olanları içerir; tema ve dil ayarı yok, sistemi izler: arama, öneriler ve Keşfet, kapaklı geçmiş ve favoriler, paylaşma, liste dosyası, uyku zamanlayıcısı, arka planda çalma ve kilit ekranı düğmeleri. iOS 16 ister. CI onu simülatörde baştan sona dener ve imzasız IPA üretir (`ios` iş akışı artifact'ı), Sideloadly ile kurulur; gerçek iPhone'da henüz denenmedi, sürümlere eklenmiyor.
 
 ## Ağ bağlantıları
 Yalnız şunlara bağlanır: çaldığın istasyon, radio-browser.info (arama sayfası açıkken veya istasyon keşfederken: yazdığın metin, ülken, önerilerin seçildiği türler ve türü bilinmeyen istasyonların adresi), istasyon logoları (listendeki her istasyon için radio-browser.info'ya bir kez adresiyle, bulunamazsa adıyla sorulur, resim onun verdiği adresten alınır), MusicBrainz ve Cover Art Archive (her şarkı değişiminde kapak, tarz ve yıl için şarkı adı; "Kapak, şarkı, sanatçı bilgisi" ile kapanır; sanatçı adları yalnız kendi anahtarı açıkken), Deezer (şarkıya tıklayınca, dükkânlarda var mı diye şarkı adı), iTunes ve MusicBrainz (Enter ile aradığın metin; "Kapak, şarkı, sanatçı bilgisi" kapalıysa gitmez), GitHub (günde bir sürüm denetimi; "Yeni sürümü haber ver" ile kapanır).
+
+Windows ve Android uygulamaları istasyonun son şarkılarını Triton, SomaFM veya radioeksen.com'a yalnız geçmişin o sekmesi açılınca sorar.
 
 Android uygulaması çaldığın istasyona, radio-browser.info'ya (arama, popüler ve önerilen istasyonlar, logolar), MusicBrainz ve Cover Art Archive'a (kapak, tarz ve yıl için her şarkı değişiminde şarkı adı, ayarlardan kapanır; öneriler için sanatçı adları, yalnız "Sanatçı türleri" açıkken), Deezer'a (şarkıya dokununca, dükkânlarda var mı diye şarkı adı), iTunes ve MusicBrainz'e (Enter ile aradığın metin; "Kapak, şarkı ve sanatçı bilgisi" kapalıysa gitmez), logo adreslerine ve GitHub'a (sürüm denetimi; "Yeni sürümü haber ver" ile kapanır) bağlanır. Öneriler aramada açılana kadar kapalıdır. Geçmiş, favoriler ve dinleme süresi cihazda kalır. iPhone uygulaması da GitHub dışında aynı yerlere bağlanır.
 

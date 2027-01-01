@@ -1,7 +1,8 @@
 // node --test web/app/ (core.test.mjs needs web/build first)
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { heard, playable, playlist, searchWords, streamTitle, toggled, tritonMount } from './logic.js';
+import { readFileSync } from 'node:fs';
+import { heard, playable, playlist, searchWords, playedSongs, songSource, streamTitle, toggled, tritonMount } from './logic.js';
 
 test('http becomes https, port 80 dropped, other ports kept', () => {
   assert.equal(playable('http://a.example/x'), 'https://a.example/x');
@@ -13,9 +14,25 @@ test('http becomes https, port 80 dropped, other ports kept', () => {
 
 test('triton mount', () => {
   const host = 'https://22193.live.streamtheworld.com/';
-  assert.equal(tritonMount(host + 'METRO_FMAAC_SC'), 'METRO_FM');
+  assert.equal(tritonMount(host + 'METRO_FMAAC_SC'), 'METRO_FMAAC');
   assert.equal(tritonMount(host + 'VIRGIN_RADIO_SC'), 'VIRGIN_RADIO');
   assert.equal(tritonMount('https://example.com/METRO_FM'), null);
+});
+
+test('what a station played, as the shared cases say', () => {
+  const lines = readFileSync(new URL('../../testdata/station-songs.txt', import.meta.url), 'utf8').split(/\r?\n/).map((l) => l.split('\t'));
+  const answers = [];
+  let sources = 0;
+  for (const [what, a, b, ...rest] of lines) {
+    if (what === 'source') {
+      assert.deepEqual(songSource(a), b === '-' ? null : { kind: b, ask: rest[0] }, a);
+      sources += 1;
+    }
+    if (what === 'answer') answers.push({ found: playedSongs(a, rest.join('\t'), Number(b)), wanted: [] });
+    if (what === 'song') answers.at(-1).wanted.push({ at: Number(a), song: b });
+  }
+  for (const { found, wanted } of answers) assert.deepEqual(found, wanted);
+  assert.deepEqual([sources, answers.length], [10, 3]);
 });
 
 test('icy title', () => {

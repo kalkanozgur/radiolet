@@ -3,7 +3,7 @@ import { exportFavorites } from './spotify-ui.js';
 import { load as loadCore } from './core.js';
 import { setLanguage, t } from './i18n.js';
 import { drawCard } from './card.js';
-import { appLink, caption, heard as addHeard, searchWords, shareLink, sharedFavorites, sharedItem, toggled } from './logic.js';
+import { appLink, caption, heard as addHeard, playedSongs, searchWords, shareLink, sharedFavorites, sharedItem, songSource, toggled } from './logic.js';
 import { COVERS, directory, discoverStations, findFacts } from './net.js';
 import { createPlayer } from './player.js';
 import { artistProfile, best, blend, chosenStyles, DEFAULT_INFO, KEPT_DAYS, ENOUGH_MINUTES, favoriteVotes, info, liked, MOST_STYLES, nextPick, PAGE, plan, priorityProfile, profile, record, shownBefore, STYLES, today } from './suggest.js';
@@ -694,23 +694,70 @@ async function picks(signal) {
 
 // --- history and favorites ---
 
-let favorites = false;
+// 'all' (heard here), 'favorites' or 'on-air' (what the station says it played).
+let tab = 'all';
+let played = { songs: [] }; // null songs: those heard of the station here
+const radioTime = (at) => new Date(at * 1000).toLocaleString('sv').slice(0, 16);
+
+// Radyo Eksen lets no other page read its list.
+const PAGES = { eksen: 'https://radioeksen.com/' };
+
+/** Asks the station for its list, only when that tab is opened. Without one: what was heard of it here. */
+async function askStation() {
+  const station = current();
+  const mine = { station, songs: [], note: t('Aranıyor…') };
+  played = mine;
+  const source = station && songSource(station.url);
+  if (!source || PAGES[source.kind]) {
+    mine.songs = null;
+    mine.note = t('{}: burada duyduğun şarkılar', station?.name ?? '');
+    mine.page = PAGES[source?.kind];
+    return;
+  }
+  renderSongs();
+  try {
+    const answer = await fetch(source.ask, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
+    if (!answer.ok) throw new Error(answer.status);
+    const found = playedSongs(source.kind, await answer.text(), Date.now() / 1000);
+    // An empty answer says no more than none.
+    if (!found.length) throw new Error('no songs');
+    mine.songs = found.map(({ at, song }) => ({ when: radioTime(at), station: station.name, song }));
+    mine.note = t('{}: radyonun son çaldıkları', station.name);
+  } catch {
+    mine.songs = null;
+    mine.note = t('Radyonun listesi alınamadı; burada duyduğun şarkılar');
+  }
+  if (played === mine) renderSongs();
+}
+
+async function openTab(name) {
+  tab = name;
+  if (name === 'on-air') askStation();
+  renderSongs();
+}
 
 function renderSongs() {
   if ($('history').hidden) return;
   const kept = read('favorites', []);
   const likedSongs = new Set(kept.map((f) => f.song));
-  const shown = (favorites ? kept : read('history', [])).toReversed();
+  const favorites = tab === 'favorites';
+  const onAir = tab === 'on-air';
+  const heardHere = () => read('history', []).filter((h) => h.station === played.station?.name).toReversed();
+  const shown = onAir ? played.songs ?? heardHere() : (favorites ? kept : read('history', [])).toReversed();
   const at = [...$('songs').children].findIndex((li) => li.contains(document.activeElement));
   const column = at < 0 ? 0 : [...$('songs').children[at].children].indexOf(document.activeElement);
-  $('all').setAttribute('aria-pressed', !favorites);
-  $('favorites').setAttribute('aria-pressed', favorites);
+  for (const id of ['all', 'favorites', 'on-air']) $(id).setAttribute('aria-pressed', id === tab);
+  $('songs-note').hidden = !onAir;
+  if (onAir) {
+    const page = played.page && !tv ? [' · ', element('a', { href: played.page, target: '_blank', rel: 'noopener' }, t('Radyonun sayfası'))] : [];
+    $('songs-note').replaceChildren(played.note, ...page);
+  }
   // Clearing the history leaves the favorites alone.
-  $('clear').hidden = favorites;
+  $('clear').hidden = tab !== 'all';
   // It needs typing and a second window.
   $('spotify-export').hidden = !favorites || !kept.length || tv;
   $('no-songs').hidden = shown.length > 0;
-  $('no-songs').textContent = favorites ? t('Henüz favori yok.') : settings.keep ? t('Henüz şarkı yok.') : t('Şarkı geçmişi kapalı.');
+  $('no-songs').textContent = favorites ? t('Henüz favori yok.') : settings.keep || onAir ? t('Henüz şarkı yok.') : t('Şarkı geçmişi kapalı.');
   $('songs').replaceChildren(
     ...shown.map((h) => {
       const detail = [h.station, h.facts, h.when.slice(5)].filter(Boolean).join(' · ');
@@ -1114,7 +1161,7 @@ $('next').onclick = () => step(1);
 $('volume').oninput = () => setVolume(Number($('volume').value));
 $('open-search').onclick = () => open('search');
 $('open-history').onclick = () => {
-  favorites = false;
+  tab = 'all';
   open('history');
 };
 for (const back of document.querySelectorAll('.back')) back.onclick = close;
@@ -1181,14 +1228,13 @@ $('query').oninput = () => {
   typed = setTimeout(search, $('query').value ? 400 : 0);
 };
 $('all').onclick = () => {
-  favorites = false;
-  renderSongs();
+  openTab('all');
 };
 $('spotify-export').onclick = () => toSpotify(read('favorites', []).toReversed());
 $('favorites').onclick = () => {
-  favorites = true;
-  renderSongs();
+  openTab('favorites');
 };
+$('on-air').onclick = () => openTab('on-air');
 $('clear').onclick = () => {
   forget('history');
   renderSongs();
