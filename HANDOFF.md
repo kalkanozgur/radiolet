@@ -1,5 +1,5 @@
 # HANDOFF — Radiolet
-**Güncelleme:** 2027-01-02 00:05 · **Güncelleyen:** Claude Code
+**Güncelleme:** 2027-01-02 00:20 · **Güncelleyen:** Claude Code
 
 ## Durum (1-2 cümle)
 Her platformun sürümü ayrı (ADR-0008). **Telefon 0.3.1 yayında** (`phone-v0.3.1`). **Web 0.3.1** `main`den yayımlanır: https://kalkanozgur.github.io/radiolet/. **Windows 0.3.1 yayında** (`v0.3.1`, "latest"; yanında telefon 0.3.1'in APK'sı, ADR-0013). **TV** 0.3.0 yayında, TV'lerde imzalı deneme sürümü var (salon f10798a, mutfak b003d77; ikisi de MiTV-AYFR0). Üç platform aynı görünümde (`docs/parity.md`).
@@ -30,7 +30,7 @@ Her platformun sürümü ayrı (ADR-0008). **Telefon 0.3.1 yayında** (`phone-v0
 - `net.rs` `live_title` testi Virgin'in `29103...` adresini kullanır (ara sıra 503); varsayılan liste artık rock (CHANGELOG), Radyo Eksen HLS olduğundan şarkı adı ayrı bağlantıyla gelmeyebilir
 
 ## Sıradaki adımlar (sırayla)
-0. **0.3.2, Aşama 6 ve 7'yi kapat:** Windows ↔ TV öykünücüsü eşitlemesi gerçek hesapla geçti (2027-01-01, devlog; Windows girişindeki `/` hatası düzeldi). Kalan: `e2e.ps1` ("hazırım" deyince, CPU ölçümüyle); aynı ağda cihaz yönetimi gerçek telefon veya TV ile (Windows güvenlik duvarı penceresi çıkar, önceden söyle; öykünücü ev ağında görünmez); web girişi yayından sonra (Google yalnız yayındaki adresi kabul eder). Test kopyası `E:\t\rl-account`. Ardından Aşama 8 (yayın)
+0. **0.3.2, Aşama 6 ve 7'yi kapat:** Windows ↔ TV öykünücüsü eşitlemesi gerçek hesapla geçti (2027-01-01, devlog; Windows girişindeki `/` hatası düzeldi). `e2e.ps1` 95/96; kalan biri ekranda asılı kalan bildirimden, uygulama hatası değil; CPU %2,15 (2027-01-02, devlog). Kalan: aynı ağda cihaz yönetimi gerçek telefon veya TV ile (Windows güvenlik duvarı penceresi çıkar, önceden söyle; öykünücü ev ağında görünmez); web girişi yayından sonra (Google yalnız yayındaki adresi kabul eder). Test kopyası `E:\t\rl-account`. Ardından Aşama 8 (yayın)
 1. **0.3.1, yalnız Android TV:** kod `main`de. Kalan: son imzalı `dev` sürümünü iki TV'ye kur; satır, kart, OK'e uzun basma, QR ve belleği dene; `android/CHANGELOG-tv.md`'ye tarih, onayla `tv-v0.3.1` etiketi, TV'lere bir kez elle kurulum (ADR-0008); indirme sayfası `/tv` o ana kadar 0.3.0 verir
 2. **Windows 0.3.1 yayında:** kullanıcının bilgisayarındaki düzeltmesiz 0.3.1 derlemesini yayındakiyle yenile (yanında 0.3.0 `.bak`). Gerçek exe ile: tarayıcıdaki bağlantı RadioLet'i açıyor mu, 0.3.0 Hakkında'da sürüme tıklayınca 0.3.1'e geçiyor mu. Eski davetlerdeki `latest/download/radiolet.apk` artık telefon 0.3.1 verir; 0.3.0 kuranlar Hakkında'da sürüme dokununca görür
 3. **Telefon 0.3.1'i gerçek telefonda dene:** WhatsApp'a kart, bağlantının uygulamada açılması, kapaklar, tarzlar, "Beğenmedim, geç", bellek, Bluetooth kulaklık. Hata çıkarsa 0.3.2. Web'i Android telefonda ve iPhone'da dene
