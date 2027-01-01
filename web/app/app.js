@@ -482,6 +482,16 @@ async function signIn() {
   if ((await ask(t('Dinleme geçmişin de eşitlensin mi? Duyduğun şarkılar ve istasyonları Drive’ına yazılır.'), [t('Hayır'), t('Evet')])) === t('Evet')) account.setHistory(true);
 }
 
+async function clearHistory() {
+  const question = account.email && account.history
+    ? t('Şarkı geçmişin eşitlenen bütün cihazlardan silinsin mi? Geri alınamaz. Favoriler ve listeler kalır.')
+    : t('Şarkı geçmişin bu cihazdan silinsin mi? Geri alınamaz. Favoriler ve listeler kalır.');
+  if ((await ask(question, [t('Vazgeç'), t('Sil')])) !== t('Sil')) return;
+  forget('history');
+  account.cleared();
+  renderSongs();
+}
+
 async function signOut() {
   const answer = await ask(t('Şarkıların bu cihazda kalır. Drive’daki RadioLet dosyaları da çöpe atılsın mı?'), [t('Vazgeç'), t('Dosyalar kalsın'), t('Çöpe at')]);
   if (answer && answer !== t('Vazgeç')) await withGoogle(() => account.leave(answer === t('Çöpe at')));
@@ -952,7 +962,6 @@ function renderSongs() {
     $('songs-note').replaceChildren(played.note, ...page);
   }
   // Clearing the history leaves the favorites alone.
-  $('clear').hidden = tab !== 'all';
   // It needs typing and a second window.
   $('spotify-export').hidden = !favorites || !shown.length || tv;
   $('no-songs').hidden = shown.length > 0;
@@ -1393,14 +1402,11 @@ function renderSettings() {
       ...(tv ? [] : [choiceRow(t('Şarkı arama servisi'), SERVICES.map(([name], i) => [i, name]), settings.service, (value) => (settings.service = value))]),
       flip('cover', t('Kapak, şarkı ve sanatçı bilgisi')),
       note(t('Şarkı adını MusicBrainz’e, Enter ile aradığını iTunes ve MusicBrainz’e gönderir. Kapaklar Cover Art Archive’dan gelir.')),
-      // Switching a history off also deletes it.
       switchRow(t('Şarkı geçmişi tut'), settings.keep, (on) => {
         settings.keep = on;
-        if (on) return;
-        // Only here: the other devices keep theirs.
-        if (account.history) account.setHistory(false);
-        forget('history');
+        if (!on && account.history) account.setHistory(false);
       }),
+      optionRow(t('Şarkı geçmişini sil'), '', clearHistory),
       switchRow(t('Öneri için geçmiş tut'), settings.listening, setListening),
     ]],
     [t('Keşif'), [
@@ -1550,11 +1556,6 @@ $('spotify-export').onclick = () => toSpotify((shownList()?.songs ?? read('favor
 $('favorites').onclick = () => (tab === 'favorites' ? listMenu() : openTab('favorites'));
 $('song-more').onclick = () => songMenu($('song-more'), player.state.station.name, player.state.song);
 $('on-air').onclick = () => openTab('on-air');
-$('clear').onclick = () => {
-  forget('history');
-  account.cleared();
-  renderSongs();
-};
 $('file').onchange = async () => {
   await importList($('file').files[0]);
   $('file').value = '';

@@ -23,7 +23,6 @@ use windows::{
 
 const ID_OPEN: usize = 1; // IDOK, so Enter triggers it
 const ID_BACK: usize = 2; // IDCANCEL, so Esc triggers it
-const ID_CLEAR: usize = 61;
 const ID_ALL: usize = 63;
 const ID_LIKED: usize = 64;
 const ID_SPOTIFY: usize = 65;
@@ -392,11 +391,9 @@ fn fill(hwnd: HWND) {
         .collect();
     SHOWN.set(all);
     panel::set_rows(control(hwnd, ID_LIST), &labels);
-    // Clearing the history leaves the favorites alone.
-    for (id, on) in [(ID_CLEAR, !favorites && !on_air), (ID_SPOTIFY, exportable)] {
-        // SAFETY: shows or hides our own button.
-        let _ = unsafe { ShowWindow(control(hwnd, id), if on { SW_SHOWNA } else { SW_HIDE }) };
-    }
+    let on = if exportable { SW_SHOWNA } else { SW_HIDE };
+    // SAFETY: shows or hides our own button.
+    let _ = unsafe { ShowWindow(control(hwnd, ID_SPOTIFY), on) };
     for tab in TABS {
         panel::repaint(control(hwnd, tab), None);
     }
@@ -425,7 +422,6 @@ pub fn open() {
 pub fn relabel(hwnd: HWND) {
     for (id, text) in [
         (ID_BACK, lang::BACK),
-        (ID_CLEAR, lang::CLEAR),
         (ID_LIST, lang::HISTORY),
         (ID_ALL, lang::ALL_SONGS),
         (ID_ON_AIR, lang::ON_AIR),
@@ -519,7 +515,6 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
             });
             panel::draw_row(item, row, item.itemState.0 & ODS_SELECTED.0 != 0);
         }
-        ID_CLEAR => panel::draw_button(item, "\u{E74D}", false, panel::Look::Plain),
         ID_ALL | ID_LIKED | ID_ON_AIR => {
             let on = TAB.get() == item.CtlID as usize;
             panel::draw_button(item, "", true, panel::Look::Choice(on));
@@ -559,11 +554,6 @@ extern "system" fn history_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
                 // Arrow keys also change the selection; only a mouse click should act.
                 ID_LIST if code == LBN_SELCHANGE && crate::last_message() == WM_LBUTTONUP => {
                     clicked(hwnd)
-                }
-                ID_CLEAR if code == BN_CLICKED => {
-                    account::clear_history();
-                    forget();
-                    fill(hwnd);
                 }
                 ID_SPOTIFY if code == BN_CLICKED => {
                     let link = SHOWN.with_borrow(|all| {
@@ -628,13 +618,6 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
                 ID_BACK,
                 panel::BUTTON,
                 [12, 8, 44, 44],
-            ),
-            (
-                w!("BUTTON"),
-                w!(""),
-                ID_CLEAR,
-                panel::BUTTON,
-                [276, 8, 308, 40],
             ),
             (
                 w!("BUTTON"),

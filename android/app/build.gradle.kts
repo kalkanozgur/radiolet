@@ -21,6 +21,11 @@ android {
         // `-PtestBuild=<commit>` makes a build for testers, which keeps a log.
         val testBuild = providers.gradleProperty("testBuild").getOrElse("")
         buildConfigField("String", "TEST_BUILD", "\"$testBuild\"")
+        // The app's name at Google, which is not for the repository; without it signing in is not offered.
+        for (name in listOf("GOOGLE_ID", "GOOGLE_SECRET")) {
+            val value = providers.environmentVariable("RADIOLET_TV_$name").getOrElse("")
+            buildConfigField("String", name, "\"$value\"")
+        }
     }
 
     // The same key every time, or an installed app cannot be updated. It lives outside the repository;

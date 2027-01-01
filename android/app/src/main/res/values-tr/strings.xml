@@ -59,7 +59,9 @@
     <string name="played_by">%s: radyonun son çaldıkları</string>
     <string name="heard_here">%s: burada duyduğun şarkılar</string>
     <string name="no_station_list">Radyonun listesi alınamadı; burada duyduğun şarkılar</string>
-    <string name="clear_history">Sil</string>
+    <string name="clear_history">Şarkı geçmişini sil</string>
+    <string name="clear_here">Şarkı geçmişin bu cihazdan silinsin mi? Geri alınamaz. Favoriler ve listeler kalır.</string>
+    <string name="clear_everywhere">Şarkı geçmişin eşitlenen bütün cihazlardan silinsin mi? Geri alınamaz. Favoriler ve listeler kalır.</string>
     <string name="to_spotify">Spotify’a aktar</string>
     <string name="no_songs">Henüz şarkı yok.</string>
     <string name="no_favorites">Henüz favori yok.</string>
@@ -243,4 +245,26 @@
     <string name="delete_list">Listeyi sil</string>
     <string name="most_lists">En çok 12 liste olabilir.</string>
     <string name="no_list_songs">Bu listede henüz şarkı yok.</string>
+    <string name="account">Hesap ve eşitleme</string>
+    <string name="sync_songs">Google ile eşitle</string>
+    <string name="account_note">Favorilerin ve şarkı listelerin bütün cihazlarında aynı olur. Kendi Drive’ında, RadioLet klasöründe dururlar; uygulama başka dosyanı göremez.</string>
+    <string name="off">Kapalı</string>
+    <string name="sign_in">Giriş yap: favoriler ve listeler</string>
+    <string name="sign_in_history">Giriş yap: dinleme geçmişi de</string>
+    <string name="sync_now">Şimdi eşitle</string>
+    <string name="sync_history">Dinleme geçmişini de eşitle</string>
+    <string name="keep_history_here">Dinleme geçmişini artık eşitleme</string>
+    <string name="sign_out">Çıkış yap</string>
+    <string name="sign_out_trash">Çıkış yap, Drive’daki dosyaları çöpe at</string>
+    <string name="syncing">Eşitleniyor…</string>
+    <string name="up_to_date_lists">Güncel</string>
+    <string name="connect_again">Yeniden bağlan</string>
+    <string name="no_connection">Bağlantı yok</string>
+    <string name="file_too_large">Dosya çok büyük</string>
+    <string name="not_signed_in">Google ile giriş yapılamadı.</string>
+    <string name="add_to_account">Bu cihazdaki favoriler ve listeler %1$s hesabına da eklensin mi?</string>
+    <string name="code_on_tv">Telefonunla okut ya da %1$s adresini aç, sonra yukarıdaki kodu yaz.</string>
+    <string name="code_on_phone">Google bu kodu soracak. Açılan sayfaya yapıştır, hesabını seç ve izin ver.</string>
+    <string name="copy_and_open">Kopyala ve aç</string>
+    <string name="add">Ekle</string>
 </resources>

@@ -27,7 +27,7 @@ object Levels {
 
     private fun file(context: Context) = File(context.filesDir, "loudness.txt")
 
-    private fun all(context: Context): Map<String, Level> = try {
+    fun all(context: Context): Map<String, Level> = try {
         parseLevels(file(context).readText())
     } catch (_: IOException) {
         emptyMap()
@@ -40,9 +40,13 @@ object Levels {
     @Synchronized
     fun change(context: Context, url: String, new: (Level) -> Level) {
         val all = all(context)
-        val kept = (all - url + (url to new(all[url] ?: Level()))).entries.toList().takeLast(MOST)
+        put(context, all - url + (url to new(all[url] ?: Level())))
+    }
+
+    @Synchronized
+    fun put(context: Context, all: Map<String, Level>) {
         try {
-            file(context).writeText(levelText(kept))
+            file(context).writeText(levelText(all.entries.toList().takeLast(MOST)))
         } catch (_: IOException) {
             // Listening measures it again.
         }

@@ -44,10 +44,6 @@ class HistoryActivity : Screen() {
             findViewById<View>(id).setOnClickListener { if (id == R.id.favorites && favorites) openLists(it) else open(id) }
         }
         list = state?.getString(LIST)
-        findViewById<View>(R.id.clear).setOnClickListener {
-            History.clear(this)
-            fill()
-        }
         findViewById<View>(R.id.spotify).setOnClickListener {
             Settings.openBrowser(this, Share.favoritesLink(shown.map { it.song }))
         }
@@ -183,7 +179,7 @@ class HistoryActivity : Screen() {
     @SuppressLint("SetTextI18n") // A name and a mark.
     private fun fill() {
         val kept = History.favorites(this)
-        liked = kept.map { it.song }.toSet()
+        liked = kept.map { History.normalize(it.song) }.toSet()
         val onAir = tab == R.id.on_air
         val own = History.lists(this).find { it.id == list }
         findViewById<TextView>(R.id.favorites).text = "${own?.name ?: getString(R.string.favorites)} ▾"
@@ -197,12 +193,9 @@ class HistoryActivity : Screen() {
             text = note
             visibility = if (onAir) View.VISIBLE else View.GONE
         }
-        // Clearing the history leaves the favorites alone.
         // The playlist needs typing, which a remote cannot do.
         val spotify = favorites && shown.isNotEmpty() && !resources.getBoolean(R.bool.remote)
         findViewById<View>(R.id.spotify).visibility = if (spotify) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.clear).visibility =
-            if (spotify) View.GONE else if (tab != R.id.all) View.INVISIBLE else View.VISIBLE
         // An empty list of the station is one still asked for.
         findViewById<TextView>(R.id.empty).text = if (onAir && played != null) "" else getString(
             when {
@@ -231,7 +224,7 @@ class HistoryActivity : Screen() {
             row.findViewById<TextView>(R.id.detail).text =
                 listOf(heard.station, heard.facts, heard.time.drop(5)).filter(String::isNotEmpty).joinToString(" · ")
             row.findViewById<ImageButton>(R.id.like).apply {
-                val on = heard.song in liked
+                val on = History.normalize(heard.song) in liked
                 setImageResource(if (on) R.drawable.ic_heart_filled else R.drawable.ic_heart)
                 contentDescription = getString(if (on) R.string.unlike else R.string.like, heard.song)
                 setOnClickListener { toggle(heard) }

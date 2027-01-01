@@ -1,11 +1,8 @@
 package io.github.kalkanozgur.radiolet
 
 import android.app.AlertDialog
-import android.graphics.Bitmap
-import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
-import android.widget.ImageView
 
 /** What the app is, and where it comes from. */
 class AboutActivity : Page() {
@@ -34,17 +31,8 @@ class AboutActivity : Page() {
         if (!resources.getBoolean(R.bool.remote)) {
             return Settings.openWeb(this, Share.feedbackLink("phone", version, Build.MODEL))
         }
-        val dark = Qr.of(Share.feedbackLink("tv", version, Build.MODEL))
-        // With the white edge that a camera needs.
-        val side = Qr.SIDE + 8
-        val picture = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
-        for (y in 0 until side) for (x in 0 until side) {
-            picture.setPixel(x, y, if (dark.getOrNull(y - 4)?.getOrNull(x - 4) == true) Color.BLACK else Color.WHITE)
-        }
-        val size = (side * 5 * resources.displayMetrics.density).toInt()
-        val view = ImageView(this)
+        val view = qrView(Share.feedbackLink("tv", version, Build.MODEL))
         view.contentDescription = getString(R.string.feedback)
-        view.setImageBitmap(Bitmap.createScaledBitmap(picture, size, size, false))
         AlertDialog.Builder(this).setTitle(R.string.feedback).setMessage(R.string.feedback_scan).setView(view)
             .setPositiveButton(R.string.close, null).show()
     }

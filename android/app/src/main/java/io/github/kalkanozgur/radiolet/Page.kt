@@ -1,8 +1,11 @@
 package io.github.kalkanozgur.radiolet
 
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.Switch
 import android.widget.TextView
 
@@ -44,6 +47,19 @@ abstract class Page : Screen() {
                 changed(on)
             }
         }
+
+    /** A code for the camera of a phone. */
+    protected fun qrView(text: String): ImageView {
+        val dark = Qr.of(text)
+        // With the white edge that a camera needs.
+        val side = Qr.SIDE + 8
+        val picture = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+        for (y in 0 until side) for (x in 0 until side) {
+            picture.setPixel(x, y, if (dark.getOrNull(y - 4)?.getOrNull(x - 4) == true) Color.BLACK else Color.WHITE)
+        }
+        val size = (side * 5 * resources.displayMetrics.density).toInt()
+        return ImageView(this).apply { setImageBitmap(Bitmap.createScaledBitmap(picture, size, size, false)) }
+    }
 
     /** The view of the value, for changing it from elsewhere. */
     protected fun row(name: String, value: String, click: (TextView) -> Unit): TextView {

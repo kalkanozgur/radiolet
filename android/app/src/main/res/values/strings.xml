@@ -60,7 +60,9 @@
     <string name="played_by">%s: last played by the station</string>
     <string name="heard_here">%s: songs you heard here</string>
     <string name="no_station_list">The station did not answer; songs you heard here</string>
-    <string name="clear_history">Delete</string>
+    <string name="clear_history">Delete the song history</string>
+    <string name="clear_here">Delete your song history from this device? This cannot be undone. Favorites and lists stay.</string>
+    <string name="clear_everywhere">Delete your song history from all synced devices? This cannot be undone. Favorites and lists stay.</string>
     <string name="spotify" translatable="false">Spotify</string>
     <string name="to_spotify">Copy to Spotify</string>
     <string name="no_songs">No songs yet.</string>
@@ -246,4 +248,26 @@
     <string name="delete_list">Delete list</string>
     <string name="most_lists">You can have up to 12 lists.</string>
     <string name="no_list_songs">No songs in this list yet.</string>
+    <string name="account">Account and sync</string>
+    <string name="sync_songs">Sync with Google</string>
+    <string name="account_note">Your favorites and song lists are the same on all your devices. They stay in your own Drive, in the RadioLet folder; the app cannot see your other files.</string>
+    <string name="off">Off</string>
+    <string name="sign_in">Sign in: favorites and lists</string>
+    <string name="sign_in_history">Sign in: listening history too</string>
+    <string name="sync_now">Sync now</string>
+    <string name="sync_history">Sync the listening history too</string>
+    <string name="keep_history_here">Stop syncing the listening history</string>
+    <string name="sign_out">Sign out</string>
+    <string name="sign_out_trash">Sign out, move the files in Drive to the trash</string>
+    <string name="syncing">Syncing…</string>
+    <string name="up_to_date_lists">Up to date</string>
+    <string name="connect_again">Connect again</string>
+    <string name="no_connection">No connection</string>
+    <string name="file_too_large">The file is too large</string>
+    <string name="not_signed_in">Could not sign in with Google.</string>
+    <string name="add_to_account">Add the favorites and lists of this device to %1$s too?</string>
+    <string name="code_on_tv">Scan this with your phone or open %1$s, then type the code above.</string>
+    <string name="code_on_phone">Google will ask for this code. Paste it on the page that opens, pick your account and allow it.</string>
+    <string name="copy_and_open">Copy and open</string>
+    <string name="add">Add</string>
 </resources>

@@ -356,8 +356,17 @@ try {
     await click('#on-air');
     check('a station without a list has what was heard of it', (await run(`document.querySelectorAll('#songs .row').length`)) === 2 && (await text('#songs-note')) === 'Titled: burada duyduğun şarkılar', await text('#songs-note'));
     await click('#all');
-    await click('#clear');
-    check('the history can be deleted', (await text('#no-songs')) === 'Henüz şarkı yok.');
+    await key('Escape');
+    await click('#menu');
+    await click('.option', 'Şarkı geçmişi tut');
+    await click('.option', 'Şarkı geçmişini sil');
+    await shot('clear');
+    await click('#answers button', 'Vazgeç');
+    check('the history stays when it is switched off, and after a no', (await kept('history')).length > 0);
+    await click('.option', 'Şarkı geçmişini sil');
+    await click('#answers button', 'Sil');
+    check('the history is deleted after a yes', !(await kept('history'))?.length);
+    await click('.option', 'Şarkı geçmişi tut');
     await key('Escape');
     check('Escape goes back to the list', await run(`document.querySelector('#main').checkVisibility()`));
 
@@ -692,7 +701,7 @@ try {
     await type('Gece');
     await key('Enter');
     check('a new list can start with the song', /\tGece\n.*\tA - B\n$/.test(await kept('lists')), await kept('lists'));
-    await click('#clear');
+    await run(`localStorage.removeItem('radiolet.history')`);
     await click('#favorites');
     await click('#favorites');
     await click('#popup button', 'Gece');

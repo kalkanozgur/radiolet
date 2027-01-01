@@ -149,7 +149,7 @@ try {
   function Current { @(Get-Content "$Out\appdata\radiolet\state.txt")[1] }
   function Discovered($id) { $before = Current; Command $main $id; foreach ($i in 1..32) { Start-Sleep -Milliseconds 500; if ((Current) -ne $before) { break } }; $now = Current; if ($now -ne $before -and -not (Select-String -Path $list -SimpleMatch $now -Quiet)) { $now } }
   Command $main 23; Start-Sleep -Milliseconds 600; Check 'without suggestions the compass opens the page that offers them' ([U]::IsWindowVisible([U]::GetDlgItem($search, 26))); $got = [U]::Text([U]::GetDlgItem($search, 28)); Check 'and the styles to choose from' ([U]::IsWindowVisible([U]::GetDlgItem($search, 28)) -and $got -eq 'Sevdiğin tarzları seç') $got; Screenshot $search search-styles; Command $search 2; Start-Sleep -Milliseconds 500
-  Command $main 15; Start-Sleep -Milliseconds 500; Row 15; $got = (Get-Content $settings) -match '^(smart_next|suggestions)='; Check 'Smart Next turns the listening history on' ("$got" -eq 'suggestions=1 smart_next=1') "$got"; Screenshot $options settings-discovery
+  Command $main 15; Start-Sleep -Milliseconds 500; Row 16; $got = (Get-Content $settings) -match '^(smart_next|suggestions)='; Check 'Smart Next turns the listening history on' ("$got" -eq 'suggestions=1 smart_next=1') "$got"; Screenshot $options settings-discovery
   Command $options 2; Start-Sleep -Milliseconds 500; $got = Discovered 23; Check 'the compass plays a station that is not in the list' $got "$got, $(Status)"; Screenshot $panel panel-discovered
   $got = Discovered 17; Check 'next goes on to another suggestion' $got "$got, $(Status)"; Screenshot $panel panel-smart
   function Answers { "$([U]::IsWindowVisible([U]::GetDlgItem($panel, 24))) $([U]::IsWindowVisible([U]::GetDlgItem($panel, 25)))" }
@@ -157,9 +157,9 @@ try {
   $refused = Current; $got = Discovered 25; Check 'refusing goes on and is remembered' ($got -and (Select-String -Path "$Out\appdata\radiolet\unwanted.txt" -SimpleMatch $refused -Quiet)) "$refused, then $got"
   $kept = Current; Command $main 24; Start-Sleep -Milliseconds 500; $got = Answers; Check 'keeping writes it into the list' ($got -eq 'False False' -and (Select-String -Path $list -SimpleMatch $kept -Quiet)) "$kept, buttons $got"
   Command $main 26; Start-Sleep -Milliseconds 500; $off = (Get-Content $settings) -match '^smart_next='; Command $main 26; Start-Sleep -Milliseconds 500; $on = (Get-Content $settings) -match '^smart_next='; Check 'the panel switches Smart Next off and on' ("$off $on" -eq 'smart_next=0 smart_next=1') "$off $on"
-  Command $main 15; Start-Sleep -Milliseconds 500; Row 12; $got = (Get-Content $settings) -match '^(smart_next|suggestions)='; Check 'without the history Smart Next is off' ("$got" -eq 'suggestions=0 smart_next=0') "$got"
-  $got = [int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value); Check 'the settings show the refused ones' ($got -in 21, 22) "$got rows"
-  [void][U]::SendMessage($rows, 0x186, [IntPtr]20, [NullString]::Value); Start-Sleep -Milliseconds 300; Screenshot $options settings-refused
+  Command $main 15; Start-Sleep -Milliseconds 500; Row 13; $got = (Get-Content $settings) -match '^(smart_next|suggestions)='; Check 'without the history Smart Next is off' ("$got" -eq 'suggestions=0 smart_next=0') "$got"
+  $got = [int][U]::SendMessage($rows, 0x18B, [IntPtr]0, [NullString]::Value); Check 'the settings show the refused ones' ($got -in 22, 23) "$got rows"
+  [void][U]::SendMessage($rows, 0x186, [IntPtr]21, [NullString]::Value); Start-Sleep -Milliseconds 300; Screenshot $options settings-refused
   # The menu stays open for the next pick; with six marked the seventh is out of reach.
   Command $options 2; Start-Sleep -Milliseconds 400; Command $main 11; Start-Sleep -Milliseconds 300; [void][U]::SendMessage($text, 0xC, [IntPtr]0, ''); Start-Sleep -Milliseconds 700
   [void][U]::PostMessage($search, 0x111, [IntPtr]28, [IntPtr]0); foreach ($i in 1..6) { Pick-Item $search $i }; Start-Sleep -Milliseconds 500
@@ -280,6 +280,8 @@ $seen = foreach ($i in 1..10) {
   Set-Clipboard '-'; Choose 1; Start-Sleep -Milliseconds 500; $got = "$(Get-Clipboard -Raw)".Trim(); Check 'about page copies the link of the version' ($got -match '/releases/tag/(v\d|dev$)') $got
   Command $options 2; Start-Sleep -Milliseconds 300
   $got = @(Get-Content "$Out\appdata\radiolet\loudness.txt" -ErrorAction SilentlyContinue) -match '^-\d+(\.\d)?\t\d+\t0\thttp'; Check 'the stations heard are measured' ($got.Count -gt 0) "$got"
+  $songs = "$Out\appdata\radiolet\history.txt"; Choose 11; $got = Setting song_history; $still = Test-Path $songs; Choose 11; Check 'the history stays when it is switched off' ($got -eq 0 -and $still) "$got $still"
+  Choose 12; Pick-Item $options 1; Start-Sleep -Milliseconds 300; Check 'and is deleted after a yes' (-not (Test-Path $songs))
   Choose 9; $got = Setting even_loudness; Check 'the loudness is left alone when asked' ($got -eq 0) $got
   Command $options 2; Start-Sleep -Milliseconds 300
 

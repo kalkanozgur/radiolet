@@ -570,8 +570,9 @@ fn rows() -> Vec<Setting> {
             false,
             false,
         ),
-        // Turning either history off also deletes it, and the labels say what is kept.
         row(lang::KEEP_SONGS, Switch(s.history), 0, "", false, false),
+        row(lang::CLEAR, Value::Text(String::new()), 0, "", false, false),
+        // Turning this one off also deletes it.
         row(lang::KEEP_LISTENING, Switch(s.suggest), 0, "", false, false),
         // Names where the artists go, because they leave the computer.
         row(lang::ASK_ARTISTS, Switch(s.artists), 0, "", false, false),
@@ -901,12 +902,22 @@ fn activate(hwnd: HWND) {
         11 => {
             s.history = !s.history;
             if !s.history {
-                // Only here: the other devices keep theirs.
                 account::set_history(false);
-                history::forget();
             }
         }
         12 => {
+            let sure = t(if account::shares_history() {
+                lang::SURE_CLEAR_ALL
+            } else {
+                lang::SURE_CLEAR_HERE
+            });
+            if menu(hwnd, below(hwnd, row), &[sure], Marks::Any(0, usize::MAX)).is_some() {
+                account::clear_history();
+                history::forget();
+            }
+            return;
+        }
+        13 => {
             s.suggest = !s.suggest;
             if !s.suggest {
                 s.artists = false;
@@ -914,7 +925,7 @@ fn activate(hwnd: HWND) {
                 suggest::forget();
             }
         }
-        13 => {
+        14 => {
             s.artists = !s.artists;
             if s.artists {
                 s.suggest = true;
@@ -922,11 +933,11 @@ fn activate(hwnd: HWND) {
                 suggest::forget_artists();
             }
         }
-        14 => s.details = !s.details,
-        15 => {
+        15 => s.details = !s.details,
+        16 => {
             s.flip_smart_next();
         }
-        16 => match choose(hwnd, row, &PRIORITIES.map(t), s.priority) {
+        17 => match choose(hwnd, row, &PRIORITIES.map(t), s.priority) {
             Some(picked) => {
                 s.priority = picked;
                 if picked == taste::PREFERENCES && s.styles == 0 {
@@ -935,13 +946,13 @@ fn activate(hwnd: HWND) {
             }
             None => return,
         },
-        17 => {
+        18 => {
             s.love(choose_styles(hwnd, below(hwnd, row), s.styles));
         }
-        18 => s.boost_favorites = !s.boost_favorites,
-        19 => s.reduce_repeats = !s.reduce_repeats,
-        20 if app(|a| !a.unwanted.is_empty()) => choose_unwanted(hwnd, below(hwnd, row)),
-        20 | 21 => return account::open(hwnd, below(hwnd, row)),
+        19 => s.boost_favorites = !s.boost_favorites,
+        20 => s.reduce_repeats = !s.reduce_repeats,
+        21 if app(|a| !a.unwanted.is_empty()) => choose_unwanted(hwnd, below(hwnd, row)),
+        21 | 22 => return account::open(hwnd, below(hwnd, row)),
         _ => return,
     }
     s.apply();

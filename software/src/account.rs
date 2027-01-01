@@ -859,6 +859,11 @@ pub fn clear_history() {
     changed();
 }
 
+/// Whether clearing the history reaches the other devices.
+pub fn shares_history() -> bool {
+    with(|s| s.signed_in && s.history)
+}
+
 /// Whether the history goes along; without it this device neither writes nor carries any.
 pub fn set_history(on: bool) {
     with(|s| {

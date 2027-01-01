@@ -19,9 +19,9 @@ fun now(): String = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Dat
 /** Songs heard and favorite songs, one tab separated line each, as the Windows app keeps them. */
 object History {
     private const val KEPT = 200
-    private const val SONGS = "history.txt"
-    private const val FAVORITES = "favorites.txt"
-    private const val LISTS = "lists.txt"
+    const val SONGS = "history.txt"
+    const val FAVORITES = "favorites.txt"
+    const val LISTS = "lists.txt"
 
     /** Told after a list was written, from whichever thread wrote it. */
     @Volatile
@@ -63,7 +63,7 @@ object History {
 
     /** With the song added, or taken out; a song is a favorite once. */
     fun toggled(all: List<Heard>, new: Heard): List<Heard> {
-        val others = all.filter { it.song != new.song }
+        val others = all.filter { normalize(it.song) != normalize(new.song) }
         return if (others.size == all.size) all + new else others
     }
 
@@ -81,18 +81,37 @@ object History {
     private fun write(context: Context, name: String, all: List<Heard>) = writeText(context, name, text(all))
 
     private fun writeText(context: Context, name: String, text: String) {
-        val file = file(context, name)
         try {
-            val out = file.startWrite()
-            try {
-                out.write(text.toByteArray())
-                file.finishWrite(out)
-            } catch (_: IOException) {
-                file.failWrite(out)
-            }
+            put(context, name, text)
         } catch (_: IOException) {
         }
+        written(context)
+    }
+
+    private fun written(context: Context) {
         changed?.invoke()
+        Account.listChanged(context)
+    }
+
+    /** One of the files as it is; empty when there is none, and an error when it cannot be read. */
+    fun load(context: Context, name: String) = try {
+        file(context, name).readFully().decodeToString()
+    } catch (_: FileNotFoundException) {
+        ""
+    }
+
+    fun put(context: Context, name: String, text: String) = put(file(context, name), text)
+
+    /** The old text stays when it cannot be written. */
+    fun put(file: AtomicFile, text: String) {
+        val out = file.startWrite()
+        try {
+            out.write(text.toByteArray())
+            file.finishWrite(out)
+        } catch (e: IOException) {
+            file.failWrite(out)
+            throw e
+        }
     }
 
     fun songs(context: Context) = read(context, SONGS)
@@ -103,25 +122,12 @@ object History {
 
     /** A list may be the only place of a song: a file that cannot be read stays as it is, and a failure is told. */
     fun changeLists(context: Context, change: (List<SongList>) -> List<SongList>) {
-        val file = file(context, LISTS)
         try {
-            val old = try {
-                file.readFully().decodeToString()
-            } catch (_: FileNotFoundException) {
-                ""
-            }
-            val out = file.startWrite()
-            try {
-                out.write(SongLists.text(change(SongLists.read(old))).toByteArray())
-                file.finishWrite(out)
-            } catch (e: IOException) {
-                file.failWrite(out)
-                throw e
-            }
+            put(context, LISTS, SongLists.text(change(SongLists.read(load(context, LISTS)))))
         } catch (e: IOException) {
             Toast.makeText(context, context.getString(R.string.write_failed, e.message), Toast.LENGTH_LONG).show()
         }
-        changed?.invoke()
+        written(context)
     }
 
     /** The genre and year of [heard], or else those known from the history. */
@@ -139,7 +145,7 @@ object History {
     fun describe(context: Context, song: String, facts: String) =
         write(context, SONGS, described(songs(context), clean(song), facts))
 
-    fun isFavorite(context: Context, song: String) = favorites(context).any { it.song == clean(song) }
+    fun isFavorite(context: Context, song: String) = favorites(context).any { normalize(it.song) == normalize(clean(song)) }
 
     /** With the genre and year known from the history, which outlive it there. */
     fun toggle(context: Context, heard: Heard) {

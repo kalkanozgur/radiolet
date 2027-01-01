@@ -9,7 +9,6 @@ import android.view.View
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
-import java.io.ByteArrayOutputStream
 import java.io.IOException
 import kotlin.concurrent.thread
 
@@ -57,8 +56,10 @@ class SettingsActivity : Page() {
         }
         switch(R.string.covers, Settings.COVERS)
         note(R.string.covers_note)
-        // Switching a history off also deletes it.
-        switch(R.string.keep_songs, Settings.SONG_HISTORY) { on -> if (!on) History.clear(this) }
+        switch(R.string.keep_songs, Settings.SONG_HISTORY) { on ->
+            if (!on) Account.setHistory(this, false)
+        }
+        row(getString(R.string.clear_history), "") { clearHistory() }
         // The artists only serve the suggestions, so neither switch is on without the other.
         lateinit var artists: Switch
         lateinit var smart: Switch
@@ -96,6 +97,132 @@ class SettingsActivity : Page() {
         if (Settings.unwanted(this).isNotEmpty()) {
             row(getString(R.string.unwanted), "${Settings.unwanted(this).size}", ::pickUnwanted)
         }
+
+        if (Account.offered) {
+            heading(R.string.account)
+            account = row(getString(R.string.sync_songs), "") { openAccount() }
+            note(R.string.account_note)
+        }
+    }
+
+    private fun clearHistory() {
+        val shared = Account.state(this).run { signedIn && history }
+        val dialog = AlertDialog.Builder(this)
+            .setMessage(if (shared) R.string.clear_everywhere else R.string.clear_here)
+            .setPositiveButton(R.string.delete) { _, _ ->
+                Account.clearHistory(this)
+                History.clear(this)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+        // So that OK pressed once more on a remote deletes nothing.
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus()
+    }
+
+    private var account: TextView? = null
+    private var code: Pair<Account.Code, AlertDialog>? = null
+
+    override fun onResume() {
+        super.onResume()
+        Account.changed = ::showAccount
+        showAccount()
+    }
+
+    override fun onPause() {
+        Account.changed = null
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        closeCode()
+        super.onDestroy()
+    }
+
+    private fun closeCode() {
+        code?.run {
+            first.cancelled = true
+            second.dismiss()
+        }
+        code = null
+    }
+
+    private fun showAccount() {
+        val state = Account.state(this)
+        account?.setText(
+            when {
+                !state.signedIn -> R.string.off
+                state.key.isEmpty() -> R.string.connect_again
+                else -> Account.status
+            },
+        )
+        if (state.signedIn && state.key.isNotEmpty() || Account.waiting != null) closeCode()
+        val new = Account.waiting ?: return
+        AlertDialog.Builder(this)
+            .setMessage(getString(R.string.add_to_account, new.email))
+            .setPositiveButton(R.string.add) { _, _ -> Account.join(this, true) }
+            .setNegativeButton(R.string.cancel) { _, _ -> Account.join(this, false) }
+            .setCancelable(false)
+            .show()
+    }
+
+    private fun openAccount() {
+        val state = Account.state(this)
+        val keeps = Settings.on(this, Settings.SONG_HISTORY)
+        val ready = state.signedIn && state.key.isNotEmpty()
+        val items = mutableListOf<Pair<Int, () -> Unit>>()
+        if (ready) {
+            items += R.string.sync_now to { Account.sync(this) }
+            if (keeps) items += (if (state.history) R.string.keep_history_here else R.string.sync_history) to { Account.setHistory(this, !state.history) }
+        } else {
+            items += R.string.sign_in to { signIn(false) }
+            if (keeps) items += R.string.sign_in_history to { signIn(true) }
+        }
+        if (state.signedIn) items += R.string.sign_out to { Account.leave(this, false) }
+        if (ready) items += R.string.sign_out_trash to { Account.leave(this, true) }
+        AlertDialog.Builder(this)
+            .setTitle(if (state.signedIn) state.email else getString(R.string.sync_songs))
+            .setItems(items.map { getString(it.first) }.toTypedArray()) { _, i -> items[i].second() }
+            .show()
+    }
+
+    private fun signIn(history: Boolean) {
+        account?.setText(R.string.searching)
+        Account.signIn(this, history, ::showCode) {
+            closeCode()
+            if (!isDestroyed) {
+                tell(getString(R.string.not_signed_in))
+                showAccount()
+            }
+        }
+    }
+
+    /** Google's page is opened here on a phone; a television shows it to the phone. */
+    private fun showCode(new: Account.Code) {
+        closeCode()
+        if (isDestroyed) {
+            new.cancelled = true
+            return
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(new.code)
+            .setNegativeButton(R.string.cancel, null)
+            .setOnDismissListener {
+                new.cancelled = true
+                showAccount()
+            }
+        if (resources.getBoolean(R.bool.remote)) {
+            val view = qrView(new.page).apply { contentDescription = new.page }
+            dialog.setMessage(getString(R.string.code_on_tv, new.page.removePrefix("https://www."))).setView(view)
+        } else {
+            dialog.setMessage(R.string.code_on_phone).setPositiveButton(R.string.copy_and_open, null)
+        }
+        val shown = dialog.show()
+        // Set here, so that a press leaves the code on the screen.
+        shown.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
+            Settings.copy(this, new.code, R.string.copied)
+            Settings.openWeb(this, new.page)
+        }
+        code = new to shown
     }
 
     /** Those whose mark is taken away may be suggested again. */
@@ -144,15 +271,7 @@ class SettingsActivity : Page() {
 
     /** The whole file; one that is too large for a station list is refused. */
     private fun read(file: Uri): ByteArray = (contentResolver.openInputStream(file) ?: throw IOException()).use { from ->
-        val all = ByteArrayOutputStream()
-        val part = ByteArray(8192)
-        var size = from.read(part)
-        while (size >= 0) {
-            all.write(part, 0, size)
-            if (all.size() > 1_000_000) throw IOException("too large")
-            size = from.read(part)
-        }
-        all.toByteArray()
+        readUpTo(from, 1_000_000)
     }
 
     private fun askImport(imported: String, found: List<Station>) {

@@ -22,6 +22,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         if (TEST_BUILD.isNotEmpty()) TestLog.start(this)
+        Account.start(this)
     }
 }
 

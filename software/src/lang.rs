@@ -407,7 +407,15 @@ pub const NO_STATION_LIST: Text = [
 ];
 pub const NO_FAVORITES: Text = ["Henüz favori yok.", "No favorites yet."];
 pub const TO_SPOTIFY: Text = ["Spotify’a aktar", "Copy to Spotify"];
-pub const CLEAR: Text = ["Geçmişi sil", "Clear the history"];
+pub const CLEAR: Text = ["Şarkı geçmişini sil", "Delete the song history"];
+pub const SURE_CLEAR_HERE: Text = [
+    "Evet, bu bilgisayardan sil",
+    "Yes, delete it from this computer",
+];
+pub const SURE_CLEAR_ALL: Text = [
+    "Evet, eşitlenen bütün cihazlardan sil",
+    "Yes, delete it from all synced devices",
+];
 pub const CLICK_TO_SEARCH: Text = ["Tıkla: ara · ♥: favori", "Click: search · ♥: favorite"];
 pub const NO_SONGS: Text = ["Henüz şarkı yok.", "No songs yet."];
 pub const HISTORY_OFF: Text = ["Şarkı geçmişi kapalı.", "The song history is off."];

@@ -8,6 +8,7 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -33,20 +34,23 @@ fun download(address: String, most: Int = MOST_BYTES, agent: String = USER_AGENT
     connection.setRequestProperty("User-Agent", agent)
     try {
         if (connection.responseCode == HttpURLConnection.HTTP_UNAVAILABLE) throw BusyException()
-        val all = ByteArrayOutputStream()
-        connection.inputStream.use {
-            val part = ByteArray(16_384)
-            while (true) {
-                val read = it.read(part)
-                if (read < 0) break
-                if (all.size() + read > most) throw IOException("too large")
-                all.write(part, 0, read)
-            }
-        }
-        if (all.size() == 0) throw IOException("empty")
-        return all.toByteArray()
+        val all = connection.inputStream.use { readUpTo(it, most) }
+        if (all.isEmpty()) throw IOException("empty")
+        return all
     } finally {
         connection.disconnect()
+    }
+}
+
+/** All of it; one that is larger is refused. */
+fun readUpTo(from: InputStream, most: Int): ByteArray {
+    val all = ByteArrayOutputStream()
+    val part = ByteArray(16_384)
+    while (true) {
+        val read = from.read(part)
+        if (read < 0) return all.toByteArray()
+        if (all.size() + read > most) throw IOException("too large")
+        all.write(part, 0, read)
     }
 }
 
