@@ -3,7 +3,7 @@
 use crate::{
     App, CMD_DISCOVER, CMD_EDIT, CMD_HISTORY, CMD_KEEP, CMD_LIKE, CMD_NEVER, CMD_QUIT, CMD_SEARCH,
     CMD_SETTINGS, CMD_SMART, CMD_SONG, CMD_STATION, CMD_TOGGLE, app, command, control, edit,
-    history, lang, lock, logos, marquee, search, settings,
+    history, lang, lock, logos, loudness, marquee, search, settings,
     share::{self, Kind},
     stations, titles,
 };
@@ -1379,8 +1379,13 @@ fn open_menu(panel: HWND, from: HWND, lp: LPARAM) {
         let Some((row, at)) = menu_row(list, lp) else {
             return;
         };
-        if let Some(name) = app(|a| a.stations.get(row).map(|s| s.name.clone())) {
-            share::offer(panel, at, Kind::Station, &name, &name);
+        if let Some(station) = app(|a| a.stations.get(row).cloned()) {
+            let even = app(|a| a.settings.even).then(|| lang::t(lang::LOUDNESS));
+            let more = even.as_slice();
+            if share::offer(panel, at, Kind::Station, &station.name, &station.name, more).is_some()
+            {
+                pick_trim(panel, at, &station.url);
+            }
         }
         return;
     }
@@ -1396,7 +1401,26 @@ fn open_menu(panel: HWND, from: HWND, lp: LPARAM) {
     if on_song || from == control(panel, CMD_SONG) {
         let song = lock(&crate::SONG).clone();
         let station = app(|a| a.current.as_ref().map(|s| s.name.clone()));
-        share::offer(panel, at, Kind::Song, &song, &station.unwrap_or_default());
+        share::offer(
+            panel,
+            at,
+            Kind::Song,
+            &song,
+            &station.unwrap_or_default(),
+            &[],
+        );
+    }
+}
+
+/// The fine adjustment of one station, for when the measured loudness does not feel right.
+fn pick_trim(panel: HWND, at: POINT, url: &str) {
+    let names = lang::TRIMS.map(lang::t);
+    let now = app(|a| a.levels.of(url).trim);
+    let now = loudness::TRIMS.iter().position(|trim| *trim == now);
+    let marks = settings::Marks::One(now.unwrap_or(2));
+    if let Some(picked) = settings::menu(panel, at, &names, marks) {
+        app(|a| a.levels.trim(url, loudness::TRIMS[picked]));
+        crate::even_out(app(|a| a.hwnd));
     }
 }
 

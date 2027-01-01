@@ -1,7 +1,7 @@
 // Keeps the app's own files for opening without a network, and answers notification buttons.
 // Streams and other sites are never touched.
 const CACHE = 'radiolet';
-const SHELL = ['./', 'style.css', 'app.js', 'spotify.js', 'spotify-ui.js', 'spotify-callback.js', 'i18n.js', 'ui.js', 'player.js', 'logic.js', 'net.js', 'suggest.js', 'card.js', 'core.js', 'core.wasm', 'icon.svg', 'manifest.webmanifest', 'tv.html', 'feedback.html', 'feedback.js'];
+const SHELL = ['./', 'style.css', 'app.js', 'spotify.js', 'spotify-ui.js', 'spotify-callback.js', 'i18n.js', 'ui.js', 'player.js', 'logic.js', 'loudness.js', 'net.js', 'suggest.js', 'card.js', 'core.js', 'core.wasm', 'icon.svg', 'manifest.webmanifest', 'tv.html', 'feedback.html', 'feedback.js'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));

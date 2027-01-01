@@ -1,7 +1,11 @@
 //! Plays a station over one connection of our own: takes the song titles out, keeps some audio
 //! ready and reconnects while that audio plays. Left alone, Windows' player starts with too
 //! little in reserve and stops several times in the first half minute.
-use crate::{PLAY_ID, SONG, WM_SONG, WM_SOURCE, lock, net, post};
+use crate::{
+    PLAY_ID, SONG, WM_SONG, WM_SOURCE, lock,
+    loudness::{self, Tap},
+    net, post,
+};
 use std::{
     collections::VecDeque,
     mem::take,
@@ -291,6 +295,8 @@ struct Reader {
     format: Option<(bool, u32)>,
     samples: u64,
     heard: Instant,
+    /// Listens along while the station's loudness is not known for good.
+    tap: Option<Tap>,
 }
 
 impl Reader {
@@ -364,6 +370,8 @@ impl Reader {
                 chunk.length = time(self.samples) - chunk.start;
                 if chunk.length >= CHUNK {
                     self.heard = Instant::now();
+                    let seconds = chunk.length as f64 / SECOND as f64;
+                    self.tap.take_if(|tap| !tap.add(&chunk.data, seconds));
                     lock(&self.player.queue).chunks.push_back(take(&mut chunk));
                     self.player.supply()?;
                 }
@@ -381,7 +389,7 @@ impl Reader {
 }
 
 /// Runs on its own thread until the station is stopped or changed.
-pub fn run(id: u32, url: String, hwnd: isize) {
+pub fn run(id: u32, url: String, hwnd: isize, tap: Option<Tap>) {
     let player = Arc::new(Player {
         id,
         hwnd,
@@ -393,6 +401,7 @@ pub fn run(id: u32, url: String, hwnd: isize) {
         format: None,
         samples: 0,
         heard: Instant::now(),
+        tap,
     };
     while !stale(id) {
         let _ = reader.read();
@@ -400,6 +409,10 @@ pub fn run(id: u32, url: String, hwnd: isize) {
             // HLS, playlists and other formats: Windows knows more of them than we do.
             if !stale(id) {
                 offer(hwnd, id, None);
+                if let Some(tap) = reader.tap.take() {
+                    // Without it the station just stays as loud as it is.
+                    let _ = loudness::listen_to_pieces(id, tap);
+                }
             }
             break;
         }

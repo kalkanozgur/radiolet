@@ -97,16 +97,26 @@ fn caption(kind: Kind, text: &str, station: &str, link: &str) -> String {
     }
 }
 
-/// The menu of a right click on a song, heard on `station`, or on a station.
-pub fn offer(hwnd: HWND, at: POINT, kind: Kind, text: &str, station: &str) {
-    let Some(link) = link(kind, text) else { return };
+/// The menu of a right click on a song, heard on `station`, or on a station; which of `more`
+/// was picked.
+pub fn offer(
+    hwnd: HWND,
+    at: POINT,
+    kind: Kind,
+    text: &str,
+    station: &str,
+    more: &[&str],
+) -> Option<usize> {
+    let link = link(kind, text)?;
     let names = [lang::COPY_LINK, lang::COPY_CARD].map(lang::t);
+    let names = [&names, more].concat();
     // Another program can hold the clipboard; the menu is there to try again.
-    let _ = match settings::menu(hwnd, at, &names, settings::Marks::None) {
-        Some(0) => copy(&link),
-        Some(_) => copy_card(hwnd, kind, text, station, &link),
-        None => Ok(()),
+    let _ = match settings::menu(hwnd, at, &names, settings::Marks::None)? {
+        0 => copy(&link),
+        1 => copy_card(hwnd, kind, text, station, &link),
+        picked => return Some(picked - 2),
     };
+    None
 }
 
 fn copy_card(hwnd: HWND, kind: Kind, text: &str, station: &str, link: &str) -> Result<()> {

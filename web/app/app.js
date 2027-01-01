@@ -3,7 +3,8 @@ import { exportFavorites } from './spotify-ui.js';
 import { load as loadCore } from './core.js';
 import { setLanguage, t } from './i18n.js';
 import { drawCard } from './card.js';
-import { appLink, caption, heard as addHeard, playedSongs, searchWords, shareLink, sharedFavorites, sharedItem, songSource, toggled } from './logic.js';
+import { changed as changedLevels, ENOUGH, factor, gain, listen as listenIn } from './loudness.js';
+import { appLink, caption, heard as addHeard, playable, playedSongs, searchWords, shareLink, sharedFavorites, sharedItem, songSource, toggled } from './logic.js';
 import { COVERS, directory, discoverStations, findFacts } from './net.js';
 import { createPlayer } from './player.js';
 import { artistProfile, best, blend, chosenStyles, DEFAULT_INFO, KEPT_DAYS, ENOUGH_MINUTES, favoriteVotes, info, liked, MOST_STYLES, nextPick, PAGE, plan, priorityProfile, profile, record, shownBefore, STYLES, today } from './suggest.js';
@@ -63,7 +64,7 @@ if (tv) {
 const core = await loadCore(fetch('core.wasm').then((r) => r.arrayBuffer()));
 let text = read('list', null) ?? core.defaults();
 // Suggestions are asked for on the search page; where an older version kept them unasked, they stay on.
-const settings = { theme: '', service: 0, cover: true, keep: true, listening: false, smartNext: false, priority: 'smart', styles: [], boostFavorites: true, reduceRepeats: true, artists: false, notify: false, lang: '', ...read('settings', {}) };
+const settings = { theme: '', service: 0, cover: true, keep: true, listening: false, smartNext: false, even: true, priority: 'smart', styles: [], boostFavorites: true, reduceRepeats: true, artists: false, notify: false, lang: '', ...read('settings', {}) };
 document.documentElement.lang = setLanguage(settings.lang, navigator.language);
 translatePage();
 const saved = { last: '', volume: 100, volumes: {}, ...read('state', {}) };
@@ -125,7 +126,10 @@ async function learnCountries() {
 // --- player ---
 
 const player = createPlayer(audio, {
-  changed: showPlayer,
+  changed(state) {
+    measure(state);
+    showPlayer();
+  },
   heard: newSong,
   minute: (url) => settings.listening && write('listened', record(read('listened', []), url)),
   isName: core.isName,
@@ -139,7 +143,8 @@ function play(station) {
     saved.last = station.url;
     write('state', saved);
   }
-  setVolume(saved.volumes[station.url] ?? saved.volume, false);
+  turned = wantedGain(station.url);
+  setVolume(ownVolume(station.url), false);
   player.play(station);
   logo(station);
 }
@@ -201,15 +206,57 @@ function walk(by) {
   play(all[at < 0 ? 0 : (at + by + all.length) % all.length]);
 }
 
-/** Every station keeps its own volume. */
+/** Every station keeps its own volume, unless their loudness is evened out. */
+const ownVolume = (url) => (settings.even ? saved.volume : saved.volumes[url] ?? saved.volume);
+
 function setVolume(volume, keep = true) {
-  audio.volume = volume / 100;
   $('volume').value = volume;
+  audio.volume = (volume / 100) * factor(turned);
   if (!keep) return;
   saved.volume = volume;
   const url = player.state.station?.url;
-  if (url) saved.volumes[url] = volume;
+  if (url && !settings.even) saved.volumes[url] = volume;
   write('state', saved);
+}
+
+/** How far the sound is turned down now, in dB. */
+let turned = 0;
+let easing = 0;
+/** The address being measured, and what ends that. */
+let measuring = '';
+let stopMeasuring = new AbortController();
+const levels = () => read('loudness', {});
+const wantedGain = (url) => (settings.even && url ? gain(levels()[url]) : 0);
+
+/** Goes to the wanted loudness a little every tenth of a second. */
+function evenOut() {
+  clearInterval(easing);
+  easing = setInterval(() => {
+    const left = wantedGain(player.state.station?.url) - turned;
+    turned += Math.max(-0.5, Math.min(0.5, left));
+    setVolume(Number($('volume').value), false);
+    if (Math.abs(left) <= 0.5) clearInterval(easing);
+  }, 100);
+}
+
+function setLevel(url, change) {
+  write('loudness', changedLevels(levels(), url, change));
+  evenOut();
+}
+
+/** Follows the player: a station not yet known is measured while it plays. */
+function measure({ station, status }) {
+  if (status === 'connecting' && station.url === measuring) return;
+  const url = status === 'playing' ? station.url : '';
+  if (url === measuring) return;
+  stopMeasuring.abort();
+  measuring = url;
+  // Where the page cannot set the volume, knowing the loudness would be of no use.
+  if (!url || !settings.even || $('volume-row').hidden || levels()[url]?.seconds >= ENOUGH) return;
+  stopMeasuring = new AbortController();
+  listenIn(playable(url), stopMeasuring.signal, (lufs, seconds) => setLevel(url, { lufs, seconds })).catch(() => {
+    // Most often a station pages may not read; it stays as loud as it is.
+  });
 }
 
 const fetching = new Set();
@@ -431,10 +478,18 @@ function stationMenu(anchor, station) {
   menu(anchor, [
     { text: t('Düzenle'), run: () => edit(station) },
     { text: t('Paylaş'), run: () => share('', station.name) },
+    ...(settings.even && !$('volume-row').hidden ? [{ text: t('Ses ayarı…'), run: () => pickTrim(station) }] : []),
     ...(at > 0 ? [{ text: t('Yukarı taşı'), run: () => move(core.up(text, station)) }] : []),
     ...(at < all.length - 1 ? [{ text: t('Aşağı taşı'), run: () => move(core.down(text, station)) }] : []),
     { text: t('Sil'), run: () => remove(station) },
   ]);
+}
+
+/** The fine adjustment of one station, in dB, for when the measured loudness does not feel right. */
+async function pickTrim(station) {
+  const options = [[6, t('Daha yüksek')], [3, t('Biraz yüksek')], [0, t('Normal')], [-3, t('Biraz kısık')], [-6, t('Daha kısık')]];
+  const trim = await choose(t('Ses ayarı…'), options, levels()[station.url]?.trim ?? 0);
+  if (trim !== null) setLevel(station.url, { trim });
 }
 
 async function remove(station) {
@@ -1077,6 +1132,15 @@ function renderSettings() {
         // Every text is put in place at the start.
         location.reload();
       }),
+      ...($('volume-row').hidden ? [] : [
+        switchRow(t('Ses düzeyini dengele'), settings.even, (on) => {
+          settings.even = on;
+          evenOut();
+          measuring = '';
+          measure(player.state);
+        }),
+        note(t('İzin veren istasyonlar çalarken bir kez ölçülür; yüksek olanlar ötekilerin düzeyine kısılır.')),
+      ]),
       switchRow(t('Şarkı bildirimi'), settings.notify, async (on) => {
         settings.notify = on && (await globalThis.Notification?.requestPermission()) === 'granted';
         if (on && !settings.notify) toast(t('Tarayıcı bildirime izin vermiyor.'));
@@ -1304,7 +1368,7 @@ applySettings();
 // Where the page cannot set the volume, as on iPhone, the slider would do nothing.
 audio.volume = 0.5;
 $('volume-row').hidden = audio.volume !== 0.5;
-setVolume(saved.volumes[saved.last] ?? saved.volume, false);
+setVolume(ownVolume(saved.last), false);
 renderList();
 const cameTo = location.hash; // `route` takes a shared link out of the address
 route();

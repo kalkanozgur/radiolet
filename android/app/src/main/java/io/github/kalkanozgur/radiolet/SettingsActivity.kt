@@ -33,6 +33,8 @@ class SettingsActivity : Page() {
         val seconds = Settings.BUFFERS.map { getString(R.string.seconds, if (it < 1000) "%.1f".format(it / 1000f) else "${it / 1000}") }
         choice(R.string.buffer, seconds, { Settings.buffer(this) }) { Settings.setNumber(this, Settings.BUFFER, it) }
         note(R.string.buffer_note)
+        switch(R.string.even_loudness, Settings.EVEN) { Levels.refresh(this) }
+        note(R.string.even_loudness_note)
         switch(R.string.new_versions, Settings.UPDATES)
 
         // A television has nothing to pick files with.

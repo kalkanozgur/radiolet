@@ -373,6 +373,24 @@ impl Drop for Opened {
     }
 }
 
+/// A playlist and the address it came from in the end: what it names is relative to that.
+pub fn playlist(url: &str) -> Result<(Uri, Vec<u8>)> {
+    let request = HttpRequestMessage::Create(&HttpMethod::Get()?, &Uri::CreateUri(&url.into())?)?;
+    // Not the whole answer at once: it may turn out to be a stream without an end.
+    let response = client()?
+        .SendRequestWithOptionAsync(&request, HttpCompletionOption::ResponseHeadersRead)?
+        .join()?;
+    response.EnsureSuccessStatusCode()?;
+    let address = response.RequestMessage()?.RequestUri()?;
+    Ok((address, body(&response, 1 << 18)?))
+}
+
+/// An address as a playlist gives it, whole.
+pub fn joined(base: &Uri, address: &str) -> Result<String> {
+    let whole = base.CombineUri(&address.into())?.AbsoluteCanonicalUri()?;
+    Ok(whole.to_string_lossy())
+}
+
 /// A whole small file; more than `most` bytes is an error, so is nothing.
 ///
 /// Not with `client`: it keeps some 0.3 MB for every server it ever met, and covers come from

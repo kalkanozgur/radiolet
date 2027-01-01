@@ -34,7 +34,8 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 | Geçmişte bir şarkı bir kez (eski kopya kalkar) | ✓ | ✓ | ✓ |
 | Radyonun son çaldığı şarkılar ([kaynaklar](../research/notes/2027-01-01_station-song-lists.md)) | ✓ | ✓ Radyo Eksen'de liste yerine bağlantı | — |
 | Geçmişte şarkı kapağı ([kaynak](decisions/ADR-0011-cover-source.md)) | ✓ | ✓ (yalnız adresi tutulur) | ✓ |
-| İstasyon başına ses | — cihazın ses tuşları | ✓ | — |
+| Ses dengesi ve istasyon başına ince ayar ([ADR-0017](decisions/ADR-0017-loudness.md)) | ✓ | ✓ yalnız izin veren yayınlarda; iPhone'da yok | — |
+| İstasyon başına ses | — cihazın ses tuşları | ✓ denge kapalıyken | — |
 | Tek hareketle sessiz | ✓ yalnız TV (OK'e uzun bas) | — | — |
 | Tampon seçimi | ✓ 0,5–8 sn, varsayılan 3 | — tarayıcı ayarlıyor | — |
 | Ayarlar ve Hakkında sayfası | ✓ (Hakkında "i" ile) | ✓ (Hakkında "i" ile); ayrıca bildirim, tam ekran | ✓ |

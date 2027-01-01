@@ -20,6 +20,8 @@ Android telefon (Android 6 ve üstü): [radiolet.apk](https://kalkanozgur.github
 
 Telefonda çalan şarkı, çalma düğmelerinin üstünde durur: adına dokununca ayarlarda seçili serviste (başta Spotify) açılır, basılı tutunca adı veya bağlantısı kopyalanır; kalp favorilere ekler, basılı tutunca şarkıyı kapağıyla paylaşır. Ayarlarda koyu (AMOLED için siyah), açık veya sisteme uyan tema ve Türkçe, İngilizce veya cihazın dili seçilir.
 
+Yüksek sesli istasyonlar çalarken ölçülür ve ötekilerin düzeyine kısılır (Ayarlar > Ses düzeyini dengele; istasyonun menüsünde ince ayar).
+
 Pusula düğmesi zevkine uyan bir istasyon çalar; "Akıllı Next" açıksa (şimşek düğmesi, TV'de ↑ menüsü) Sonraki düğmesi, kulaklık ve kumanda da böyle önerilerde ilerler ([nasıl](docs/discovery.md)). Aramada Enter, tür veya sanatçıya göre de istasyon bulur.
 
 Dev build: [`dev` ön sürümü](https://github.com/kalkanozgur/radiolet/releases/tag/dev) Windows'u veya Android'i değiştiren her merge'den sonra `main`den yeniden derlenir; uygulamalar onu güncelleme olarak önermez. Her PR'ın kendi derlemesi vardır: `ci` çalışmasının Artifacts bölümünde `radiolet-pr<no>-<geliştirici>` (APK'sı debug imzalıdır, önce yayındaki uygulamayı kaldır).
@@ -35,7 +37,7 @@ Kaldırmak için "Windows ile başlat" ayarını kapat, çık, exe'yi ve `%APPDA
 - Arama [radio-browser.info](https://www.radio-browser.info) kullanır. Sonuçlar yazarken gelir; kutu boşken iki sekme vardır: sana göre öneriler ve ülkendeki en çok dinlenenler. Tıklayınca istasyon dinlenir, sağdaki artı listeye ekler (klavye: Enter dinler, `+` veya Insert ekler). Her satırda ülke kodu, tür ve bit hızı görünür; bunlar `%APPDATA%\radiolet\info.txt` dosyasında tutulur. Dinlediğin istasyonun satırında şarkı adı gönderip göndermediği de yazar (sağında ♪); aynı klasördeki `songs.txt` dosyasında tutulur.
 - Öneriler, arama sayfasında "Önerileri aç"a basana kadar kapalıdır. Açınca istasyon başına günlük dinleme dakikası 90 gün boyunca yalnız bu bilgisayarda, `%APPDATA%\radiolet\listen.txt` dosyasında tutulur; "Sana göre" sekmesi en çok dinlediğin türlerdeki yerli ve yabancı istasyonları, Türkçe ve İngilizce olanlar önde, gösterir (yurt dışından yalnız bunlar). Haber ve konuşma kanalları (dinlemiyorsan), ondan çok etiketli ya da 48 kbps altındaki kanallar ve aynı yayının kopyaları elenir. Yedi önerinin dördü sana en uygun olanlar, biri yakın bir türden, biri başka ülkeden, biri sürprizdir; her gün başkaları gelir (gösterilenler `shown.txt`'te tutulur). 30 dakika dinleyene kadar listendeki istasyonlara bakar. Ayarlarda "Öneri için geçmiş tut" kapatılınca geçmiş silinir. İkinci bir anahtar, "Şarkıcıyı MusicBrainz'e sor" (varsayılan kapalı), dinlediğin şarkıların sanatçılarını da sayar ve en çok dinlediklerinin ne tür müzik yaptığını [MusicBrainz](https://musicbrainz.org)'e sorar.
 - İstasyonlar `%APPDATA%\radiolet\stations.txt` dosyasında, her satırda bir `İsim | adres`. Kalem düğmesiyle düzenlenir, sıralanır, silinir. Arama sayfasındaki "Adresle ekle" elle istasyon ekler.
-- Her istasyon kendi ses düzeyini hatırlar. Kaydırıcının yanındaki hoparlör sesi kapatır.
+- İstasyonların ses düzeyi dengelenir: her biri çalarken bir kez ölçülür, yüksek olanlar kısılır (`%APPDATA%\radiolet\loudness.txt`). İstasyona sağ tık > "Ses ayarı…" ince ayardır. Ayarlardan kapatılınca her istasyon kendi ses düzeyini hatırlar. Kaydırıcının yanındaki hoparlör sesi kapatır.
 - İstersen "Sana göre" sekmesinde (veya ayarlarda) 24 tarzdan en çok altısını seç: öneriler onlardan gelir, dinleme kaydı gerekmez. Listende olmayan bir istasyon çalarken "Beğendim, ekle" onu listeye alır, "Beğenmedim, geç" başka öneriye geçer ve onu bir daha önermez (`%APPDATA%\radiolet\unwanted.txt`; ayarlardan geri alınır).
 - Pusula düğmesi zevkine uyan bir istasyon çalar. "Akıllı Next" açıksa (şimşek düğmesi) Sonraki düğmesi, kulaklık ve buna ayarlanmış tepsi tıklaması da böyle önerilerde ilerler ([nasıl](docs/discovery.md)). Aramada Enter, tür veya sanatçıya göre de istasyon bulur.
 - Çalan şarkı, kapağıyla birlikte çalma düğmelerinin üstünde durur: tıklayınca ayarlardaki serviste ("Şarkı arama servisi"; kapatılabilir) aranır, kalp favorilere ekler. Spotify, Apple Music veya Qobuz seçiliyse önce Deezer'ın açık kataloğuna şarkıyı sorar, yoksa YouTube'u açar.
@@ -55,6 +57,7 @@ Diğer uygulamalar gibi zevkine uyan istasyonu keşfeder ([nasıl](docs/discover
 - Aramada tıklama dinler, artı ekler (Windows gibi). Öneriler orada açılana kadar kapalıdır; dinleme süresi tarayıcıda kalır.
 - Aynı `stations.txt` içe ve dışa aktarılır; ikisi kendiliğinden eşitlenmez.
 - Şarkı adı yalnız sunucusu sayfanın okumasına izin veren yayınlarda görünür (StreamTheWorld istasyonları ve bazı diğerleri).
+- Ses dengesi yalnız sayfanın okumasına izin veren yayınlarda çalışır; iPhone'da yok.
 - Tepsi, Windows ile başlatma ve tampon ayarı yok. Arayüz tarayıcıya veya ayar menüsüne göre Türkçe ya da İngilizce. İstasyona, radio-browser.info'ya, Triton'a (StreamTheWorld şarkı adları), SomaFM'e (son şarkıları, istenince) ve açıksa MusicBrainz ile Cover Art Archive'a (kapak, tarz ve yıl) bağlanır.
 
 ## iPhone uygulaması

@@ -97,6 +97,9 @@
     <string name="buffer">Tampon</string>
     <string name="seconds">%s sn</string>
     <string name="buffer_note">Ses bu kadar birikince çalmaya başlar. Yayın takılıyorsa artır.</string>
+    <string name="even_loudness">Ses düzeyini dengele</string>
+    <string name="even_loudness_note">Her istasyon çalarken ölçülür; yüksek olanlar ötekilerin düzeyine kısılır.</string>
+    <string name="loudness">Ses ayarı…</string>
     <string name="found_hint">%1$d istasyon · OK: dinle, uzun bas: ekle</string>
     <string name="found">%1$d istasyon · dokun: dinle, +: ekle</string>
     <string name="most_played">En çok dinlenenler</string>
@@ -220,4 +223,11 @@
     <string name="share_version">Bu sürümü paylaş</string>
     <string name="test_log">Test kaydı (%1$s)</string>
     <string name="test_log_note">Bu deneme sürümü ne yaptığını bu cihazda kaydeder: ekranlar, istasyon ve şarkı adları, bağlantı hataları. Aradığın sözler yazılmaz. Sen paylaşmadan bir yere gitmez.</string>
+    <string-array name="trims">
+        <item>Daha yüksek</item>
+        <item>Biraz yüksek</item>
+        <item>Normal</item>
+        <item>Biraz kısık</item>
+        <item>Daha kısık</item>
+    </string-array>
 </resources>

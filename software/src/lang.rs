@@ -49,6 +49,15 @@ pub const SHARED_UNKNOWN: Text = [
     "Paylaşılan istasyon: {}\n\nListende yok, arayayım mı?",
     "Shared station: {}\n\nIt is not in your list. Search for it?",
 ];
+pub const LOUDNESS: Text = ["Ses ayarı…", "Loudness…"];
+/// For `loudness::TRIMS`.
+pub const TRIMS: [Text; 5] = [
+    ["Daha yüksek", "Louder"],
+    ["Biraz yüksek", "A little louder"],
+    ["Normal", "Normal"],
+    ["Biraz kısık", "A little quieter"],
+    ["Daha kısık", "Quieter"],
+];
 pub const COPY_CARD: Text = ["Kapaklı resmiyle kopyala", "Copy with the cover picture"];
 pub const SEARCH_BUTTON: Text = ["Şarkıyı ara", "Search the song"];
 pub const STATIONS: Text = ["İstasyonlar", "Stations"];
@@ -180,6 +189,7 @@ pub const SECONDS: [Text; 5] = [
     ["5 sn", "5 s"],
     ["8 sn", "8 s"],
 ];
+pub const EVEN: Text = ["Ses düzeyini dengele", "Even out the loudness"];
 pub const SEARCH_SERVICE: Text = ["Şarkı arama servisi", "Search songs on"];
 pub const KEEP_SONGS: Text = ["Şarkı geçmişi tut", "Keep a song history"];
 pub const KEEP_LISTENING: Text = ["Öneri için geçmiş tut", "Suggest from listening"];

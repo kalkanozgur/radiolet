@@ -8,6 +8,8 @@ Etiket `tv-vX.Y.Z` (ADR-0008). 0.3.0 ve öncesi: kökteki `CHANGELOG.md`.
 - Geçmiş > **Radyoda**: çalan istasyonun son çaldığı şarkılar, saatiyle; Radyo Eksen (10), SomaFM (15–20), Metro FM, Joy, Süper FM ve StreamTheWorld'deki diğer istasyonlar (30). Listesi olmayan istasyonda burada duyduğun şarkılar görünür. Liste yalnız sekme açılınca istenir.
 - Akıllı Next `↑` menüsünden açılıp kapanır. Açınca dinleme kaydı da açılır.
 - Ayarlar > Genel > Tampon: 0,5, 1, 3, 5 veya 8 sn. Ses bu kadar birikince başlar; eskiden hep 1 saniyeydi, artık Windows'taki gibi 3 saniye. Yayın takılıyorsa artır.
+- İstasyonların ses düzeyi dengelendi: her istasyon çalarken bir kez ölçülür (10. saniyede ilk, 45. saniyede kesin değer) ve yüksek olanlar −18 LUFS'a kısılır; sessizler yükseltilmez, müzik sıkıştırılmaz. Ayarlar > Genel > Ses düzeyini dengele; başta açık.
+- `↑` > Düzenle > "Ses ayarı…": o istasyon için beş kademe ince ayar.
 
 ## [0.3.1] - {{yayın tarihi}}
 - Yeni ana ekran: çalan radyo ekranı doldurur ve kumanda onu doğrudan yönetir. `←` önceki, `→` sonraki istasyon, OK durdurur veya çalar.

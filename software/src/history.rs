@@ -524,7 +524,7 @@ extern "system" fn history_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
                 && let Some((song, station)) = SHOWN
                     .with_borrow(|all| all.get(row).map(|h| (h.song.clone(), h.station.clone())))
             {
-                share::offer(hwnd, at, share::Kind::Song, &song, &station);
+                share::offer(hwnd, at, share::Kind::Song, &song, &station, &[]);
             }
         }
         // SAFETY: WM_DRAWITEM always carries a valid DRAWITEMSTRUCT.

@@ -61,6 +61,9 @@ object Settings {
     /** How much sound is ready before a station begins or goes on after a break, a place in [BUFFERS]. */
     const val BUFFER = "buffer"
 
+    /** Turn loud stations down to the level of the others. */
+    const val EVEN = "even_loudness"
+
     /** In ms, as on Windows. */
     val BUFFERS = listOf(500, 1000, 3000, 5000, 8000)
 

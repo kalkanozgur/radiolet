@@ -26,6 +26,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.ForwardingRenderer
 import androidx.media3.exoplayer.LoadControl
 import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.metadata.MetadataOutput
 import androidx.media3.exoplayer.metadata.MetadataRenderer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -141,7 +143,13 @@ class RadioService : MediaSessionService() {
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
-        player = ExoPlayer.Builder(this, Renderers(this))
+        val leveler = Leveler { url, lufs, seconds ->
+            handler.post {
+                TestLog.add("loudness %.1f after $seconds s".format(Locale.ROOT, lufs))
+                Levels.change(this, url) { it.copy(lufs = lufs, seconds = maxOf(seconds, it.seconds)) }
+            }
+        }
+        player = ExoPlayer.Builder(this, Renderers(this, leveler))
             .setMediaSourceFactory(sources)
             .setLoadControl(Waiting(this))
             .setAudioAttributes(audio, true)
@@ -404,6 +412,7 @@ class RadioService : MediaSessionService() {
                 if (item.mediaId != tuned) {
                     cancelDiscovery()
                     player.volume = 1f
+                    Levels.play(this@RadioService, item.mediaId)
                 }
                 tuned = item.mediaId
                 song = ""
@@ -543,9 +552,15 @@ class RadioService : MediaSessionService() {
     }
 }
 
-/** Media3 looks for song names every 10 ms, which keeps the whole player awake; twice a second is plenty. */
+/**
+ * The sound goes through the [leveler]. Media3 looks for song names every 10 ms, which keeps the whole
+ * player awake; twice a second is plenty.
+ */
 @OptIn(UnstableApi::class)
-private class Renderers(context: Context) : DefaultRenderersFactory(context) {
+private class Renderers(context: Context, private val leveler: Leveler) : DefaultRenderersFactory(context) {
+    override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink =
+        DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(leveler)).build()
+
     override fun buildMetadataRenderers(
         context: Context,
         output: MetadataOutput,

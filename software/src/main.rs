@@ -9,6 +9,7 @@ mod icon;
 mod lang;
 mod link;
 mod logos;
+mod loudness;
 mod marquee;
 mod net;
 mod panel;
@@ -75,11 +76,13 @@ const WM_LOGOS: u32 = WM_APP + 8;
 const WM_NO_SONG: u32 = WM_APP + 9;
 const WM_DISCOVERED: u32 = WM_APP + 10;
 const WM_LINK: u32 = WM_APP + 11;
+const WM_LEVEL: u32 = WM_APP + 12;
 
 const TIMER_WATCHDOG: usize = 1;
 const TIMER_BLINK: usize = 2;
 const TIMER_UPDATE: usize = 3;
 const TIMER_DISCOVER: usize = 4;
+const TIMER_LEVEL: usize = 5;
 
 const CMD_TOGGLE: usize = 10;
 const CMD_SEARCH: usize = 11;
@@ -126,8 +129,11 @@ struct App {
     current: Option<Station>,
     playing: bool,
     volume: u32,
-    /// By station address, so every station keeps its own.
+    /// By station address, so every station keeps its own; not used while the loudness is evened out.
     volumes: HashMap<String, u32>,
+    levels: loudness::Levels,
+    /// How far the station is turned down now, in dB.
+    gain: f64,
     muted: bool,
     waited: u32,
     /// Watchdog rounds with sound, towards the next minute of history.
@@ -227,10 +233,13 @@ fn start_player(volume: u32, hwnd: isize) -> Result<Sender<Job>> {
 impl App {
     fn play(&mut self, station: Station) {
         discover::cancel(self);
-        let last = self.volume;
-        let volume = *self.volumes.entry(station.url.clone()).or_insert(last);
-        self.set_volume(volume, false);
+        let mut volume = self.volume;
+        if !self.settings.even {
+            volume = *self.volumes.entry(station.url.clone()).or_insert(volume);
+        }
         self.current = Some(station);
+        self.gain = self.wanted_gain();
+        self.set_volume(volume, false);
         self.playing = true;
         self.lost = false;
         popup::NEW_STATION.store(true, SeqCst);
@@ -277,7 +286,9 @@ impl App {
         lock(&SONG).clear();
         self.silence();
         let (url, hwnd) = (station.url.clone(), self.hwnd.0 as isize);
-        thread::spawn(move || stream::run(id, url, hwnd));
+        let unknown = self.settings.even && !self.levels.of(&url).is_final();
+        let tap = unknown.then(|| loudness::Tap::new(&url, hwnd));
+        thread::spawn(move || stream::run(id, url, hwnd, tap));
     }
 
     /// The stream is open: play it, or without a source let Windows open the address itself.
@@ -344,14 +355,33 @@ impl App {
 
     fn set_volume(&mut self, volume: u32, save: bool) {
         self.volume = volume;
-        self.player(move |p| p.SetVolume(volume as f64 / 100.0));
+        self.send_volume();
         self.mute(false);
         if save {
-            if let Some(s) = &self.current {
+            if let Some(s) = self.current.as_ref().filter(|_| !self.settings.even) {
                 self.volumes.insert(s.url.clone(), volume);
             }
             self.save();
         }
+    }
+
+    fn send_volume(&self) {
+        let volume = self.volume as f64 / 100.0 * loudness::factor(self.gain);
+        self.player(move |p| p.SetVolume(volume));
+    }
+
+    fn wanted_gain(&self) -> f64 {
+        let station = self.current.as_ref().filter(|_| self.settings.even);
+        station.map_or(0.0, |s| self.levels.of(&s.url).gain())
+    }
+
+    /// Goes towards the wanted loudness, at once while there is no sound; false when it is there.
+    fn step_gain(&mut self) -> bool {
+        let left = self.wanted_gain() - self.gain;
+        let most = if self.connected { 0.5 } else { f64::INFINITY };
+        self.gain += left.clamp(-most, most);
+        self.send_volume();
+        left.abs() > most
     }
 
     fn mute(&mut self, muted: bool) {
@@ -683,6 +713,19 @@ fn command(cmd: usize) {
     }
 }
 
+/// Brings the sound to the loudness that fits what is now known and set, a little every tenth of a second.
+pub fn even_out(hwnd: HWND) {
+    let more = app(App::step_gain);
+    // SAFETY: a timer of our own window, started on its thread.
+    unsafe {
+        if more {
+            SetTimer(Some(hwnd), TIMER_LEVEL, 100, None);
+        } else {
+            let _ = KillTimer(Some(hwnd), TIMER_LEVEL);
+        }
+    }
+}
+
 /// Remembers what the playing station does about song names, for the search results.
 fn note_titles(sends: bool) {
     let url = app(|a| a.current.as_ref().map(|s| s.url.clone()));
@@ -717,6 +760,11 @@ extern "system" fn main_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
             }
         }
         WM_TIMER if wp.0 == TIMER_DISCOVER => discover::timed_out(),
+        WM_TIMER if wp.0 == TIMER_LEVEL => even_out(hwnd),
+        WM_LEVEL => {
+            app(|a| a.levels.take_measured());
+            even_out(hwnd);
+        }
         WM_TIMER if wp.0 == TIMER_BLINK => {
             app(|a| a.frame = (a.frame + 1) % STEPS);
             refresh();
@@ -942,6 +990,8 @@ fn run() -> Result<()> {
             playing: false,
             volume,
             volumes,
+            levels: loudness::Levels::load(),
+            gain: 0.0,
             muted: false,
             waited: 0,
             heard: 0,

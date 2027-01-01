@@ -117,7 +117,7 @@ DeepSeek'in liste ve TV, Nemotron'un TV cevabı kullanıcının kararlarından s
 | Platform | Ölçüm |
 |---|---|
 | Android telefon ve TV | Çalarken, kendi ses yolunda |
-| Windows | Sıkıştırılmış sesin kopyası Windows'un kendi çözücüsüyle (Media Foundation) çözülür. Denendi: ffmpeg ile fark en çok 0,1 LU, yeni bağımlılık yok. HLS yayınlarda uygulamanın elinde ses yok; yolu ayrıca bulunacak |
+| Windows | Sıkıştırılmış sesin kopyası Windows'un kendi çözücüsüyle (Media Foundation) çözülür. Denendi: ffmpeg ile fark en çok 0,1 LU, yeni bağımlılık yok. HLS'te parçalar bir kez ayrıca indirilir |
 | Web | Yalnız izin veren yayınlarda; diğerlerinde kullanıcının başka cihazının ölçümü (girişle). iPhone'da yok |
 
 - Ayar: "Ses düzeyini dengele", açık gelir. Yanında istasyon başına ince ayar. Windows ve web'deki eski istasyon sesi silinmez, denge açıkken uygulanmaz; yoksa düzeltme iki kez biner.
@@ -132,7 +132,7 @@ DeepSeek'in liste ve TV, Nemotron'un TV cevabı kullanıcının kararlarından s
 | 0 | **Denemeler** (ürün kodu yok): ✓ Windows'ta ses ölçümü; ✓ istasyon düzeyleri; ✓ TV'nin iki bölmeli ekranı 1 GB'lık emülatörde ([ölçüm](../research/measurements/2027-01-01_tv-two-panes.md)); kalan: Drive klasörü iki istemciyle | hepsi | S | Google projesi, `ffmpeg` |
 | 1 | ✓ **Temel:** Android yorum düzeltmesi, liste ve eşitleme veri biçimi, ortak test dosyaları, ADR'ler | hepsi | M | 0 |
 | 2 | ✓ **Öneri çeşitliliği** ([ölçüm](../research/measurements/2027-01-01_suggestion-variety.md), [kurallar](discovery.md#çeşitlilik)) | hepsi | M | 1 |
-| 3 | **Ses dengesi** | hepsi | L | 0 |
+| 3 | ✓ **Ses dengesi** ([ölçüm](../research/measurements/2027-01-01_loudness-evened.md); uygulama içi işlemci ve bellek ölçümü kaldı) | hepsi | L | 0 |
 | 4 | **Gruplar ve şarkı listeleri** | hepsi | L | 1 |
 | 6 | **Google girişi ve eşitleme** | hepsi | L | 0, 1, 4 |
 | 7 | **Cihazları yönetme** | hepsi, web sınırlı | L | 6 |
@@ -182,6 +182,5 @@ Her aşama: kısa konsey → alt ajan kodu → başka modelden inceleme → test
 
 ## Doğrulanmayanlar
 - Drive klasörünün istemciler arasında ortak olması.
-- Windows'ta HLS yayınların ses ölçümü; `SetVolume` değerinin dB karşılığı.
 - Axen TV'nin Android sürümü ve hızı.
 - Benzerlik ağırlıkları, kotalar ve −18 LUFS hedefi başlangıç değeridir, ölçümle ayarlanır.

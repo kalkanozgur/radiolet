@@ -722,11 +722,24 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
                 item(R.string.share) { ShareCard.send(this@MainActivity, shared, station.name) { stationLogo(applicationContext, station) } }
                 item(R.string.copy_link) { Share.copyLink(this@MainActivity, shared) }
             }
+            if (Settings.on(this@MainActivity, Settings.EVEN)) item(R.string.loudness) { pickTrim(station) }
             if (position > 0) item(R.string.move_up) { swap(position - 1) }
             if (position < stations.lastIndex) item(R.string.move_down) { swap(position + 1) }
             item(R.string.delete) { delete(station) }
             show()
         }
+    }
+
+    /** The fine adjustment of one station, for when the measured loudness does not feel right. */
+    private fun pickTrim(station: Station) {
+        val now = Level.TRIMS.indexOf(Levels.of(this, station.url).trim)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.loudness)
+            .setSingleChoiceItems(R.array.trims, now) { dialog, i ->
+                dialog.dismiss()
+                Levels.change(this, station.url) { it.copy(trim = Level.TRIMS[i]) }
+            }
+            .show()
     }
 
     private fun isLoaded(station: Station) = controller?.currentMediaItem?.mediaId == station.url

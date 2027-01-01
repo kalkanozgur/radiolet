@@ -110,6 +110,8 @@ pub struct Settings {
     left: usize,
     right: usize,
     buffer: usize,
+    /// Turn loud stations down to the level of the others.
+    pub even: bool,
     service: usize,
     /// Whether songs can be looked up at all.
     pub song_button: bool,
@@ -158,6 +160,7 @@ impl Default for Settings {
             left: 0,
             right: 1,
             buffer: 2,
+            even: true,
             service: 0,
             song_button: true,
             autoplay: false,
@@ -191,6 +194,7 @@ impl Settings {
                 "left_click" if value < CLICKS.len() => s.left = value,
                 "right_click" if value < CLICKS.len() => s.right = value,
                 "buffer" if value < BUFFERS.len() => s.buffer = value,
+                "even_loudness" => s.even = value == 1,
                 "song_search" if value < SERVICES.len() => s.service = value,
                 // Older files said "off" as one more service.
                 "song_search" if value == SERVICES.len() => s.song_button = false,
@@ -219,10 +223,11 @@ impl Settings {
 
     fn text(&self) -> String {
         format!(
-            "left_click={}\nright_click={}\nbuffer={}\nsong_search={}\nplay_on_open={}\nsong_popup={}\nupdate_check={}\nsuggestions={}\nsong_button={}\nartist_genres={}\nsong_history={}\ntheme={}\nlanguage={}\nsong_details={}\nsmart_next={}\nnext_priority={}\nstyles={}\nboost_favorites={}\nreduce_repeats={}\nguide={}\n",
+            "left_click={}\nright_click={}\nbuffer={}\neven_loudness={}\nsong_search={}\nplay_on_open={}\nsong_popup={}\nupdate_check={}\nsuggestions={}\nsong_button={}\nartist_genres={}\nsong_history={}\ntheme={}\nlanguage={}\nsong_details={}\nsmart_next={}\nnext_priority={}\nstyles={}\nboost_favorites={}\nreduce_repeats={}\nguide={}\n",
             self.left,
             self.right,
             self.buffer,
+            self.even as u8,
             self.service,
             self.autoplay as u8,
             self.popup as u8,
@@ -558,6 +563,7 @@ fn rows() -> Vec<Setting> {
             true,
             false,
         ),
+        row(lang::EVEN, Switch(s.even), 0, "", false, false),
         row(
             lang::SEARCH_SERVICE,
             pick(services()[s.service_row()]),
@@ -872,20 +878,21 @@ fn activate(hwnd: HWND) {
             Some(picked) => s.buffer = picked,
             None => return,
         },
-        9 => match choose(hwnd, row, &services(), s.service_row()) {
+        9 => s.even = !s.even,
+        10 => match choose(hwnd, row, &services(), s.service_row()) {
             Some(picked) => {
                 s.song_button = picked < MENU.len();
                 s.service = MENU.get(picked).copied().unwrap_or(s.service);
             }
             None => return,
         },
-        10 => {
+        11 => {
             s.history = !s.history;
             if !s.history {
                 history::forget();
             }
         }
-        11 => {
+        12 => {
             s.suggest = !s.suggest;
             if !s.suggest {
                 s.artists = false;
@@ -893,7 +900,7 @@ fn activate(hwnd: HWND) {
                 suggest::forget();
             }
         }
-        12 => {
+        13 => {
             s.artists = !s.artists;
             if s.artists {
                 s.suggest = true;
@@ -901,11 +908,11 @@ fn activate(hwnd: HWND) {
                 suggest::forget_artists();
             }
         }
-        13 => s.details = !s.details,
-        14 => {
+        14 => s.details = !s.details,
+        15 => {
             s.flip_smart_next();
         }
-        15 => match choose(hwnd, row, &PRIORITIES.map(t), s.priority) {
+        16 => match choose(hwnd, row, &PRIORITIES.map(t), s.priority) {
             Some(picked) => {
                 s.priority = picked;
                 if picked == taste::PREFERENCES && s.styles == 0 {
@@ -914,16 +921,19 @@ fn activate(hwnd: HWND) {
             }
             None => return,
         },
-        16 => {
+        17 => {
             s.love(choose_styles(hwnd, below(hwnd, row), s.styles));
         }
-        17 => s.boost_favorites = !s.boost_favorites,
-        18 => s.reduce_repeats = !s.reduce_repeats,
-        19 => choose_unwanted(hwnd, below(hwnd, row)),
+        18 => s.boost_favorites = !s.boost_favorites,
+        19 => s.reduce_repeats = !s.reduce_repeats,
+        20 => choose_unwanted(hwnd, below(hwnd, row)),
         _ => return,
     }
     s.apply();
     store(s);
+    if row == 9 {
+        crate::even_out(app(|a| a.hwnd));
+    }
     if row == 4 {
         panel::apply_theme(hwnd, Some(control(hwnd, ID_LIST)));
         panel::repaint_all(hwnd);
@@ -1108,6 +1118,7 @@ mod tests {
             left: 3,
             right: 0,
             buffer: 4,
+            even: false,
             service: 6,
             song_button: false,
             autoplay: true,

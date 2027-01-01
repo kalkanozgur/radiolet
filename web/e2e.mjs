@@ -62,7 +62,8 @@ const radio = createServer((request, response) => {
     return response.end(Buffer.concat([tone.subarray(0, 1000), Buffer.from([size]), title, Buffer.alloc(size * 16 - title.length)]));
   }
   if (path === '/cover') return response.writeHead(200, { 'Content-Type': 'image/svg+xml' }).end('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="#c00000"/></svg>');
-  opened[path] = (opened[path] ?? 0) + 1;
+  // The app listens in once more to measure the loudness.
+  if (request.headers['sec-fetch-dest'] !== 'empty') opened[path] = (opened[path] ?? 0) + 1;
   response.writeHead(200, { 'Content-Type': 'audio/wav' });
   response.write(Buffer.concat([wav, tone, tone, tone, tone]));
   const more = setInterval(() => response.write(tone), 1000);
@@ -271,7 +272,13 @@ try {
     const other = await run(`document.querySelector('#volume').value`);
     await click('#list .row', 'Bir');
     check('a click and the arrows set the volume', Math.abs(quiet - 30) < 5 && louder === quiet + 1, `${quiet}, ${louder}`);
-    check('every station keeps its volume', Number(await run(`document.querySelector('#volume').value`)) === louder && Number(other) !== quiet, `${other}, ${louder}`);
+    check('one volume serves every station while their loudness is evened out', Number(await run(`document.querySelector('#volume').value`)) === louder && Number(other) === louder, `${other}, ${louder}`);
+    // The tone is at -16.8 LUFS, so it goes down to 87 % of what the slider says.
+    for (const end = Date.now() + 20_000; !(await run(`localStorage.getItem('radiolet.loudness')`)) && Date.now() < end; ) await wait(300);
+    await wait(600);
+    const level = await run(`localStorage.getItem('radiolet.loudness')`);
+    const down = await run(`document.querySelector('#audio').volume * 100 / document.querySelector('#volume').value`);
+    check('a loud station is measured and turned down', /"lufs":-16\.[7-9]/.test(level) && Math.abs(down - 0.87) < 0.02, `${level} ${down}`);
     await run('document.activeElement.blur()');
     await key('m');
     const muted = await run(`document.querySelector('#audio').muted`);
