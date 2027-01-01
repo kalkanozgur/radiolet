@@ -1,11 +1,13 @@
-// Do two OAuth clients of one Google project share the hidden app folder? (ADR-0015)
-// Usage: node try.mjs <desktop client file> <TV client file>   the JSON files the Google console downloads
+// Do two OAuth clients of one Google project share their Drive files? (ADR-0015)
+// Usage: node try.mjs <desktop client file> <TV client file> [hidden]   the JSON files the Google console downloads
+// `hidden` tries the hidden app folder (Google refuses it on the TV); otherwise an ordinary file of the app.
 // The tokens stay in memory, and the test file is deleted at the end.
 import { createHash, randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 
-const SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+const SPACE = process.argv[4] === 'hidden' ? 'appDataFolder' : 'drive';
+const SCOPE = `https://www.googleapis.com/auth/${SPACE === 'drive' ? 'drive.file' : 'drive.appdata'}`;
 const FILES = 'https://www.googleapis.com/drive/v3/files';
 const [desktop, tv] = await Promise.all(process.argv.slice(2, 4).map(async (path) => {
   const { client_id: id, client_secret: secret } = Object.values(JSON.parse(await readFile(path, 'utf8')))[0];
@@ -71,15 +73,15 @@ function tokenOf(answer, name) {
 }
 
 const first = tokenOf(await signInDesktop(), 'Masaüstü');
-const name = `test-${randomBytes(4).toString('hex')}.txt`;
-const made = await (await drive(first, FILES, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, parents: ['appDataFolder'] }) })).json();
+const name = `radiolet-test-${randomBytes(4).toString('hex')}.txt`;
+const made = await (await drive(first, FILES, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, parents: [SPACE === 'drive' ? 'root' : SPACE] }) })).json();
 try {
   await drive(first, `https://www.googleapis.com/upload/drive/v3/files/${made.id}?uploadType=media`, { method: 'PATCH', body: 'merhaba' });
   const second = tokenOf(await signInTv(), 'TV');
-  const seen = await (await drive(second, `${FILES}?spaces=appDataFolder&fields=files(id,name)`)).json();
+  const seen = await (await drive(second, `${FILES}?spaces=${SPACE}&fields=files(id,name)`)).json();
   const found = seen.files.find((f) => f.id === made.id);
   const text = found && (await (await drive(second, `${FILES}/${found.id}?alt=media`)).text());
-  console.log(text === 'merhaba' ? '\nSONUÇ: TV, masaüstünün dosyasını GÖRÜYOR. Klasör ortak.' : `\nSONUÇ: TV dosyayı GÖRMÜYOR (${seen.files.length} dosya).`);
+  console.log(text === 'merhaba' ? '\nSONUÇ: TV, masaüstünün dosyasını GÖRÜYOR. Dosyalar ortak.' : `\nSONUÇ: TV dosyayı GÖRMÜYOR (${seen.files.length} dosya).`);
 } finally {
   await drive(first, `${FILES}/${made.id}`, { method: 'DELETE' });
   console.log('Deneme dosyası silindi.');

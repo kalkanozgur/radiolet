@@ -30,7 +30,7 @@ DeepSeek'in liste ve TV, Nemotron'un TV cevabı kullanıcının kararlarından s
 ### 1. Giriş ve eşitleme: kullanıcının kendi Google Drive'ındaki gizli uygulama klasörü
 - **Oy:** Drive 4 (Sonnet, Helium, DeepSeek, Nemotron), Cloudflare sunucusu 2 (Codex, Hydrogen).
 - **Neden Drive:** Sunucu işletilmez, dinleme verisi bizde durmaz, uygulama yalnız kendi klasörünü görür.
-- **Hydrogen'in itirazı yanlış çıktı:** "TV'de kodla giriş bu klasöre izin vermez" dedi; Google'ın listesinde `drive.appdata` [açıkça var](https://developers.google.com/identity/protocols/oauth2/limited-input-device) ve [hassas olmayan](https://developers.google.com/workspace/drive/api/guides/api-specific-auth) kapsam sayılıyor.
+- **Hydrogen'in itirazı doğru çıktı** ([deneme](../research/experiments/2027-01-01_drive-two-clients/README.md)): "TV'de kodla giriş bu klasöre izin vermez" demişti. Google'ın sunucusu TV'de bu izni reddediyor, `drive.file`'ı kabul ediyor; sıradaki deneme o. Oysa Google'ın listesinde `drive.appdata` [açıkça var](https://developers.google.com/identity/protocols/oauth2/limited-input-device) ve [hassas olmayan](https://developers.google.com/workspace/drive/api/guides/api-specific-auth) kapsam sayılıyor.
 - **Açık risk:** Google "klasöre yalnız [oluşturan uygulama](https://developers.google.com/workspace/drive/api/guides/appdata) erişir" diyor; aynı projedeki Windows, TV ve web istemcilerinin tek uygulama sayılıp sayılmadığı yazmıyor. **Aşama 0'da denenir. Olmazsa karar sunucuya döner.**
 
 | Platform | Giriş |
