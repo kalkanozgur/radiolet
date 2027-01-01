@@ -775,14 +775,16 @@ fn answer(listener: &TcpListener, state: &str, turn: u32) -> Option<String> {
         if of("state").as_deref() != Some(state) {
             continue;
         }
-        let words = t(lang::BACK_TO_APP);
+        // Without a title the tab would show the address, with the code in it.
+        let words = format!("<title>Radiolet</title>{}", t(lang::BACK_TO_APP));
         let _ = write!(
             stream,
             "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{words}",
             words.len()
         );
         // It stays as the address had it, which is how it goes back to Google.
-        let plain = |c: u8| c.is_ascii_alphanumeric() || b"%-._~".contains(&c);
+        // Google sends its slash as it is: 4/0A…
+        let plain = |c: u8| c.is_ascii_alphanumeric() || b"%-._~/".contains(&c);
         return of("code").filter(|code| code.bytes().all(plain));
     }
     None
@@ -1193,9 +1195,9 @@ mod tests {
                 text
             };
             let others = ask("/favicon.ico") + &ask("/?code=bad&state=other");
-            (others, ask("/?state=mine&code=4%2Fgood&scope=x"))
+            (others, ask("/?state=mine&code=4/0A_g-d&scope=x"))
         });
-        assert_eq!(answer(&listener, "mine", turn).as_deref(), Some("4%2Fgood"));
+        assert_eq!(answer(&listener, "mine", turn).as_deref(), Some("4/0A_g-d"));
         let (others, ours) = browser.join().unwrap();
         assert!(others.is_empty() && ours.starts_with("HTTP/1.1 200"));
     }
