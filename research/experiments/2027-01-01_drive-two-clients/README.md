@@ -9,11 +9,10 @@ Hipotez: aynı Google Cloud projesindeki masaüstü ve TV istemcileri tek uygula
 4. Audience > Test users: kendi hesabın.
 5. Data Access > Add scopes: `https://www.googleapis.com/auth/drive.appdata`
 6. Clients > Create client: bir **Desktop app**, bir **TVs and Limited Input devices**.
-7. Kimlik ve sırlar bu klasörde `clients.local.json`'a yazılır (git dışı):
-   `{ "desktop": { "id": "", "secret": "" }, "tv": { "id": "", "secret": "" } }`
+7. Her istemci açılınca çıkan pencerede **Download JSON**: sır yalnız o anda görünür. Dosyalar bu klasöre `desktop.local.json` ve `tv.local.json` adıyla konur (git dışı).
 
 ## Koşma
-`node try.mjs`: önce tarayıcıda masaüstü girişi, sonra ekrandaki kodla TV girişi, ikisi de aynı hesapla. Anahtarlar yalnız bellekte durur, deneme dosyası sonda silinir.
+`node try.mjs desktop.local.json tv.local.json`: önce tarayıcıda masaüstü girişi, sonra ekrandaki kodla TV girişi, ikisi de aynı hesapla. Anahtarlar yalnız bellekte durur, deneme dosyası sonda silinir.
 
 ## Sonuç
 {{koşulmadı}}

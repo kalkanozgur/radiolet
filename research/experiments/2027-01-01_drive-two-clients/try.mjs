@@ -1,6 +1,5 @@
 // Do two OAuth clients of one Google project share the hidden app folder? (ADR-0015)
-// Usage: node try.mjs   needs clients.local.json beside it:
-//   { "desktop": { "id": "…", "secret": "…" }, "tv": { "id": "…", "secret": "…" } }
+// Usage: node try.mjs <desktop client file> <TV client file>   the JSON files the Google console downloads
 // The tokens stay in memory, and the test file is deleted at the end.
 import { createHash, randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -8,7 +7,11 @@ import { createServer } from 'node:http';
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 const FILES = 'https://www.googleapis.com/drive/v3/files';
-const { desktop, tv } = JSON.parse(await readFile(new URL('clients.local.json', import.meta.url), 'utf8'));
+const [desktop, tv] = await Promise.all(process.argv.slice(2, 4).map(async (path) => {
+  const { client_id: id, client_secret: secret } = Object.values(JSON.parse(await readFile(path, 'utf8')))[0];
+  return { id, secret };
+}));
+if (!tv) throw new Error('usage: node try.mjs <desktop client file> <TV client file>');
 
 async function post(url, fields) {
   const answer = await fetch(url, { method: 'POST', body: new URLSearchParams(fields) });
