@@ -154,14 +154,11 @@ object Sync {
 
         if (local.history != null) heard(book, local.history, seen.history.orEmpty(), by)
 
-        // With as many as stay, one more would push out another, which its device would then bring again.
-        var room = KEPT.getValue("loud") - book.known.values.count { it.kind == "loud" && it.plus }
         for ((url, level) in local.loudness) {
-            if (level.seconds <= 0) continue
-            // Only a longer measurement: two devices would take turns with their own forever.
+            // Only a longer measurement: two devices would take turns with their own forever. One that is in
+            // no line any more was pushed out by newer ones.
             val known = book.get("loud", url)?.takeIf { it.plus }?.fields?.get(1)?.toInt()
-            if (known == null && --room < 0) continue
-            if (known == null || level.seconds > known) {
+            if (level.seconds > (known ?: seen.loudness[url]?.seconds ?: 0)) {
                 book.put("+", "loud", url, listOf("%.1f".format(Locale.ROOT, level.lufs), "${level.seconds}"))
             }
         }

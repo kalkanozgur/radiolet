@@ -45,6 +45,7 @@ pub const WM_SYNC: u32 = WM_APP + 13;
 const STEP_TAKE: usize = 1;
 const STEP_SIGNED_IN: usize = 2;
 const STEP_STATUS: usize = 3;
+const STEP_NOTE: usize = 4;
 /// For the main window: when it runs out, the lists are synced.
 pub const TIMER_SYNC: usize = 6;
 const AT_START: u32 = 3_000;
@@ -343,6 +344,14 @@ impl State {
         format!("radiolet-{}.txt", self.device)
     }
 
+    /// Nothing of this account has been written down yet, so what was taken out elsewhere is not
+    /// known.
+    fn is_new(&self) -> bool {
+        let seen = &self.seen;
+        let heard = seen.history.as_ref().is_some_and(|h| !h.is_empty());
+        !self.pending && seen.favorites.is_empty() && seen.lists.is_empty() && !heard
+    }
+
     /// Writes the lists as the lines have them.
     fn put(&mut self) -> io::Result<()> {
         let local = local(self.history)?;
@@ -636,7 +645,8 @@ fn take() -> io::Result<()> {
             return Err(io::ErrorKind::Other.into());
         }
         // At first what was taken out elsewhere, so that the songs here come after it and stay.
-        if s.lines.is_empty() {
+        if s.is_new() {
+            taken.read.push(sync::file_of(&s.device, &s.lines));
             s.lines = sync::merge(&taken.read, s.now());
         }
         s.note()?;
@@ -890,14 +900,25 @@ pub fn start(hwnd: HWND) {
 pub fn changed() {
     if OWNER.load(SeqCst) != 0 && with(|s| s.signed_in) {
         set_timer(SOON);
+        // Not at once: the caller may be holding the state of the app.
+        crate::post(OWNER.load(SeqCst), WM_SYNC, STEP_NOTE as u32);
     }
+}
+
+fn note() {
+    with(|s| {
+        // One that fails is found again by the next exchange.
+        if s.signed_in && !s.is_new() && s.note().is_ok() {
+            let _ = s.save();
+        }
+    });
 }
 
 /// The user cleared the history, which goes for the other devices too. Called before it is gone.
 pub fn clear_history() {
     with(|s| {
         // Signed out, it is for this computer alone.
-        if s.signed_in && s.history && s.note().is_ok() {
+        if s.signed_in && s.history && (s.is_new() || s.note().is_ok()) {
             s.lines = sync::cleared(&s.lines, &s.device, s.now());
             s.seen.history = Some(Vec::new());
             let _ = s.save();
@@ -914,7 +935,7 @@ pub fn shares_history() -> bool {
 /// Whether the history goes along; without it this device neither writes nor carries any.
 pub fn set_history(on: bool) {
     with(|s| {
-        if s.account.is_empty() || s.history == on || s.note().is_err() {
+        if s.account.is_empty() || s.history == on || !s.is_new() && s.note().is_err() {
             return;
         }
         s.history = on;
@@ -932,6 +953,7 @@ pub fn on_message(step: usize) -> bool {
     match step {
         STEP_TAKE => return take().is_ok(),
         STEP_SIGNED_IN => signed_in(),
+        STEP_NOTE => note(),
         STEP_STATUS => settings::account_changed(),
         _ => {}
     }

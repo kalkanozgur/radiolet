@@ -34,6 +34,9 @@ jobs:
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: cargo test --locked
       - run: cargo build --locked --release
+        env:
+          RADIOLET_GOOGLE_ID: ${{ secrets.RADIOLET_GOOGLE_ID }}
+          RADIOLET_GOOGLE_SECRET: ${{ secrets.RADIOLET_GOOGLE_SECRET }}
       - name: En yeni telefon APK'sı
         shell: bash
         env:

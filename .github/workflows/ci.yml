@@ -72,6 +72,9 @@ jobs:
       - run: cargo build --locked --release
         env:
           RELEASE_TAG: dev
+          # Yalnız main'de; yoksa giriş seçeneği gizli kalır.
+          RADIOLET_GOOGLE_ID: ${{ github.ref == 'refs/heads/main' && secrets.RADIOLET_GOOGLE_ID || '' }}
+          RADIOLET_GOOGLE_SECRET: ${{ github.ref == 'refs/heads/main' && secrets.RADIOLET_GOOGLE_SECRET || '' }}
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ env.BUILD }}-windows
@@ -95,6 +98,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       # Builds from here go to testers; release.yml makes the one without a log.
       - run: ./gradlew -PtestBuild=${GITHUB_SHA::7} :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+        env:
+          RADIOLET_TV_GOOGLE_ID: ${{ github.ref == 'refs/heads/main' && secrets.RADIOLET_TV_GOOGLE_ID || '' }}
+          RADIOLET_TV_GOOGLE_SECRET: ${{ github.ref == 'refs/heads/main' && secrets.RADIOLET_TV_GOOGLE_SECRET || '' }}
       # A crash at launch passes the tests and lint above. The pictures show the TV layout.
       - run: sudo chmod 666 /dev/kvm && ./smoke.sh
       - run: ./phone.sh

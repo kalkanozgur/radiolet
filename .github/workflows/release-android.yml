@@ -45,6 +45,8 @@ jobs:
         env:
           RADIOLET_KEYSTORE: ${{ runner.temp }}/radiolet.jks
           RADIOLET_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          RADIOLET_TV_GOOGLE_ID: ${{ secrets.RADIOLET_TV_GOOGLE_ID }}
+          RADIOLET_TV_GOOGLE_SECRET: ${{ secrets.RADIOLET_TV_GOOGLE_SECRET }}
         run: ./gradlew $FLAG :app:testDebugUnitTest :app:assembleRelease && cp app/build/outputs/apk/release/app-release.apk "$FILE"
       - name: Yayımla
         env:

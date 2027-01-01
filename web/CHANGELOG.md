@@ -13,6 +13,8 @@ Adres: https://kalkanozgur.github.io/radiolet/. `main`e giren kendiliğinden yay
 - İstasyon menüsü > "Ses ayarı…": o istasyon için beş kademe ince ayar.
 - İstasyon menüsü > "Gruba taşı…": istasyonlar gruplara ayrılır ("Gece", "Haber"). Önceki ve sonraki, çalan istasyonun grubunda döner. Grubun başlığından adı değişir veya grup silinir; silinince istasyonlar ana listeye döner.
 - Şarkının menüsünde "Listeye ekle…": Favoriler'in yanında en çok 12 şarkı listesi. Bir şarkı birden çok listede olabilir; kalp bugünkü gibi Favoriler içindir. Geçmiş'te Favoriler sekmesine bir daha basınca listeler açılır: seç, yeni aç, adını değiştir, sil.
+- Google ile eşitleme, isteğe bağlı: favoriler ve şarkı listeleri bütün cihazlarında aynı olur, istersen dinleme geçmişi de. Kayıtlar kendi Drive'ındaki görünür RadioLet klasöründe durur; uygulama öteki dosyalarını göremez. İlk girişte cihazdaki şarkılar silinmez, birleştirilir. Çıkarken dosyalar Drive'ın çöp kutusuna atılabilir. Ayarlar > Hesap ve eşitleme. Giriş bir saat sürer, sonra eşitlemek için yeniden istenir.
+- Geçmiş'teki silme düğmesi kalktı: yanlışlıkla basınca bütün geçmiş gidiyordu. Silmek artık Ayarlar > "Şarkı geçmişini sil"de, onay sorarak. "Şarkı geçmişi tut"u kapatmak geçmişi silmez, yalnız yeni kayıt almaz.
 
 ## [0.3.1] - 2026-12-28
 - "Sevdiğin tarzlar": aramada Önerilen sekmesinde veya Ayarlar > Keşif'te 24 tarzdan en çok altısı seçilir; öneriler onlardan gelir, dinleme kaydı gerekmez.

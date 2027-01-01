@@ -33,6 +33,8 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 | Sanatçı türü (MusicBrainz), başta kapalı | ✓ | ✓ geçmişteki şarkıların türünden, ayrıca sorulmaz | ✓ |
 | Dükkânda yoksa YouTube'da arama | ✓ | — Deezer tarayıcıya izin vermiyor | ✓ |
 | Geçmişte bir şarkı bir kez (eski kopya kalkar) | ✓ | ✓ | ✓ |
+| Geçmiş yalnız ayarlardan, onayla silinir | ✓ | ✓ | — |
+| Google ile eşitleme: favoriler, listeler, ayrı izinle geçmiş ([ADR-0015](decisions/ADR-0015-sync-through-the-users-drive.md)) | ✓ ekrandaki kodla | ✓ bir saatte bir yeniden giriş | — |
 | Radyonun son çaldığı şarkılar ([kaynaklar](../research/notes/2027-01-01_station-song-lists.md)) | ✓ | ✓ Radyo Eksen'de liste yerine bağlantı | — |
 | Geçmişte şarkı kapağı ([kaynak](decisions/ADR-0011-cover-source.md)) | ✓ | ✓ (yalnız adresi tutulur) | ✓ |
 | Ses dengesi ve istasyon başına ince ayar ([ADR-0017](decisions/ADR-0017-loudness.md)) | ✓ | ✓ yalnız izin veren yayınlarda; iPhone'da yok | — |

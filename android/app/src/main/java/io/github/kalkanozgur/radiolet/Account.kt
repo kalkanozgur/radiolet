@@ -54,6 +54,9 @@ data class SyncState(
     /** The lists as the lines know them. */
     val seen: Local = Local(),
 ) {
+    /** Nothing of this account has been written down yet, so what was taken out elsewhere is not known. */
+    val isNew get() = !pending && seen.favorites.isEmpty() && seen.lists.isEmpty() && seen.history.isNullOrEmpty()
+
     fun text(): String {
         val rows = mutableListOf(
             "device\t$device", "account\t$account", "email\t$email", "key\t$key", "signed_in\t$signedIn",
@@ -333,7 +336,7 @@ object Account {
             val offset = if (answer.date > 0) answer.date - System.currentTimeMillis() else now.offset
             val timed = now.copy(offset = offset)
             // At first what was taken out elsewhere, so that the songs here come after it and stay.
-            val noted = note(context, if (timed.lines.isEmpty()) timed.copy(lines = Sync.merge(read, clock(timed))) else timed)
+            val noted = note(context, if (timed.isNew) timed.copy(lines = Sync.merge(read + Sync.fileOf(timed.device, timed.lines), clock(timed))) else timed)
             val all = Sync.merge(read + Sync.fileOf(noted.device, noted.lines), clock(noted))
             val lines = if (noted.history) all else Sync.withoutHistory(all)
             // Allowed meanwhile: the files that were passed over have to be read for their history.
@@ -425,7 +428,9 @@ object Account {
 
     /** A list changed here; the other devices get it a little later. */
     fun listChanged(context: Context) {
-        if (offered && state(context).signedIn) sync(context, SOON)
+        if (!offered || !state(context).signedIn) return
+        if (!state(context).isNew) trySave(context) { note(context, it) }
+        sync(context, SOON)
     }
 
     /** The user cleared the history, which goes for the other devices too. Called before it is gone. */
@@ -433,17 +438,17 @@ object Account {
         // Signed out, it is for this device alone.
         if (state(context).run { !signedIn || !history }) return
         trySave(context) {
-            val noted = note(context, it)
+            val noted = if (it.isNew) it else note(context, it)
             noted.copy(lines = Sync.cleared(noted.lines, noted.device, clock(noted)), seen = noted.seen.copy(history = emptyList()))
         }
-        listChanged(context)
+        sync(context, SOON)
     }
 
     /** Whether the history goes along; without it this device neither writes nor carries any. */
     fun setHistory(context: Context, on: Boolean) {
         if (state(context).run { account.isEmpty() || history == on }) return
         trySave(context) {
-            val noted = note(context, it)
+            val noted = if (it.isNew) it else note(context, it)
             val lines = if (on) noted.lines else Sync.withoutHistory(noted.lines)
             noted.copy(history = on, files = emptyMap(), lines = lines, seen = noted.seen.copy(history = null))
         }

@@ -58,7 +58,7 @@ radiolet-sync	1	<cihaz kimliği>	<cihaz adı>
 
 **Güvenilmez girdi:** başlığı veya sürümü tanınmayan dosya okunmaz. Biçimi, alan sayısı, adresi (`http`/`https`), sayısı veya anahtarı tutmayan ya da kontrol karakteri taşıyan satır atlanır.
 
-**İlk giriş:** önce Drive'daki dosyalar okunur. Cihazda olup Drive'da olmayan **veya silinmiş** kayıt şimdiki zamanla eklenir: ilk girişte kimsenin kaydı kaybolmaz. Çıkışta son birleşmiş hâl cihazda kalır; aynı hesapla yeniden giriş ilk giriş sayılmaz, yoksa silinenler geri gelirdi.
+**İlk giriş:** önce Drive'daki dosyalar okunup satırlara alınır, yerel fark (§4) ancak ondan sonra çıkarılır. Cihazda olup Drive'da olmayan **veya silinmiş** kayıt şimdiki zamanla eklenir: ilk girişte kimsenin kaydı kaybolmaz. Çıkışta son birleşmiş hâl cihazda kalır; aynı hesapla yeniden giriş ilk giriş sayılmaz, yoksa silinenler geri gelirdi.
 
 **Sınırlar:** dosya 1 MB'ı aşarsa kesilmez, yazma durur ve kullanıcıya söylenir. Cihaz kimliği kurulumda rastgele üretilir ve yedeğe girmez; kopyalanan iki cihaz aynı dosyaya yazardı.
 
@@ -74,13 +74,13 @@ Cihaz iki şeyi **tek yazmada** saklar: **satırlar** (son birleşmiş hâl) ve 
 5. **Yaz:** satırlar son yüklenenden farklıysa veya kendi dosyamız silinmiş ya da değiştirilmişse yüklenir.
 
 - 4'ten hemen önce 1 yeniden yapılır, ikisi aynı kilit altındadır: arada eklenen kaybolmaz.
-- **Çökme:** önce satırlar ve görülen "uygulanmadı" işaretiyle yazılır, sonra yerel listeler, sonra işaret kalkar. Açılışta işaret duruyorsa fark alınmadan 4 yinelenir; yoksa inen şarkılar silinmiş sayılırdı.
-- **Geçmiş:** eksilen şarkı silme sayılmaz (200 sınırı). "Sil" düğmesi `forget` yazar; zamanı şimdiden ve bilinen bütün `heard` zamanlarından büyüktür, sonraki dinleme ondan da büyük yazılır. Geçmişi kapatmak yalnız bu cihazı siler.
+- **Çökme:** önce satırlar ve görülen "uygulanmadı" işaretiyle yazılır, sonra yerel listeler, sonra işaret kalkar. Açılışta işaret duruyorsa fark alınmadan 4 yinelenir; yoksa inen şarkılar silinmiş sayılırdı. Web'de listeler yazılamazsa (depo dolu) önceki satırlara dönülür.
+- **Geçmiş:** eksilen şarkı silme sayılmaz (200 sınırı). Ayarlardaki "Şarkı geçmişini sil", yalnız giriş açık ve geçmiş izni varken `forget` yazar; çıkış yapılmışsa bu cihazla sınırlıdır. zamanı şimdiden ve bilinen bütün `heard` zamanlarından büyüktür, sonraki dinleme ondan da büyük yazılır. Geçmişi kapatmak hiçbir şey silmez: yeni kayıt ve geçmiş eşitlemesi durur.
 - **Geçmiş izni** ayrıdır. İzin yoksa veya geçmiş kapalıysa cihaz `heard` ne yazar, ne taşır, ne gösterir.
-- **Hesap** `about.user.permissionId` ile tanınır. Başka hesapla girişte satırlar, görülen ve geçmiş izni sıfırlanır; cihazdaki şarkılar yeni hesaba ancak sorularak eklenir.
+- **Hesap** `about.user.permissionId` ile tanınır. Başka hesapla girişte satırlar, görülen ve geçmiş izni sıfırlanır; cihazdaki şarkılar yeni hesaba ancak sorularak eklenir. Bir eşitleme baştan sona tek hesabın anahtarıyla yapılır; bu sırada hesap değişirse yarıda bırakılır.
 - **Saat:** Windows ve Android yanıtın `Date` başlığını kullanır. Web onu okuyamaz: o anda yaptığı yazmanın `modifiedTime` değerinden farkı bulur, eski bir dosyanın tarihini saat saymaz; ilk eşitlemede önce kendi dosyasını yazar.
 - **Ne zaman:** açılışta, liste değişince 30 saniye sonra, açıkken 15 dakikada bir, "Şimdi eşitle" ile.
-- **`loud`:** satır yoksa veya cihazın ölçümü ondan uzun sürdüyse yazılır; eşit sürede yazılsaydı iki cihaz birbirininkini sonsuza dek değiştirirdi. Gelen değer, cihaz o istasyonu kendisi daha uzun ölçmediyse kullanılır.
+- **`loud`:** satır yoksa veya cihazın ölçümü ondan uzun sürdüyse yazılır; eşit sürede yazılsaydı iki cihaz birbirininkini sonsuza dek değiştirirdi. 500 sınırıyla düşen ölçüm, uzamadıkça yeniden yazılmaz. Gelen değer, cihaz o istasyonu kendisi daha uzun ölçmediyse kullanılır.
 - **Hata:** listeler ve satırlar olduğu gibi kalır, sonraki zamanda yeniden denenir. 401/`invalid_grant` girişi düşürür, veriyi silmez.
 
 **Bilinen sınırlar**

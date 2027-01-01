@@ -12,10 +12,11 @@ Windows tepsisinden, Android telefondan ve televizyondan radyo dinlemek; çok az
 | F4 | Yayın kopunca yeniden bağlanma | Var |
 | F5 | radio-browser.info üzerinden yazarken arama, eklemeden dinleme, ekleme | Var |
 | F15 | İsteğe bağlı istasyon önerisi; dinleme geçmişi yalnız bilgisayarda, kapatınca silinir | Var |
-| F16 | Dinleme geçmişi (istasyon, şarkı): son 200 kayıt, yalnız bilgisayarda, kapatınca silinir | Var |
+| F16 | Dinleme geçmişi (istasyon, şarkı): son 200 kayıt, cihazda; ayarlardan onayla silinir, kapatmak silmez. İzin verilirse eşitlenir (F24) | Var |
 | F21 | Ses dengesi: yüksek istasyonlar ölçülüp −18 LUFS'a kısılır, istasyon başına ince ayar | Var |
 | F22 | İstasyon grupları (`stations.txt`); önceki/sonraki çalan grupta kalır | Var |
 | F23 | Favoriler'in yanında en çok 12 şarkı listesi (`lists.txt`) | Var |
+| F24 | İsteğe bağlı Google girişi: favoriler, listeler ve ayrı izinle geçmiş, kullanıcının kendi Drive'ı üzerinden eşitlenir (ADR-0015) | Var, gerçek hesapla denenmedi |
 | F20 | İstasyonun son çaldığı şarkılar (Triton, SomaFM, Radyo Eksen), yalnız sekme açılınca sorulur | Var |
 | F18 | Şarkı kapağı, tarzı ve yılı (Android'de MusicBrainz ve Cover Art Archive, Windows'ta Deezer, web'de iTunes; kapatılabilir); kartta kapak, yoksa istasyon logosu | Var |
 | F19 | Favori şarkılar: karttan, bildirimden ve geçmişten ekleme, liste, önerilerde kullanım | Var |

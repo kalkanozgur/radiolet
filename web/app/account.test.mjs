@@ -299,3 +299,48 @@ test('more measured stations than stay do not take turns forever', async () => {
   await both();
   assert.equal(JSON.stringify(drive.files), before);
 });
+
+test('another tab going on to another account during a sync leaves that account out of it', async () => {
+  const { a } = await pair();
+  a.like('A - 1');
+  await a.account.enter(yes);
+  const api = a.drive.api.bind(a.drive);
+  const before = JSON.stringify(a.drive.files);
+  a.drive.api = () => ({
+    ...api(),
+    files: async () => {
+      a.state = { ...a.state, account: { id: 'u2', email: '' }, files: {}, sent: '' };
+      a.like('B - 1');
+      return api().files();
+    },
+  });
+  await a.account.sync();
+  assert.equal(JSON.stringify(a.drive.files), before);
+});
+
+test('a song added after the lists could not be written stays', async () => {
+  const { a, b, both } = await pair();
+  a.like('A - 1');
+  await a.account.enter(yes);
+  await b.account.enter(yes);
+  b.like('B - 1');
+  await b.account.sync();
+  a.full = true;
+  await a.account.sync();
+  a.full = false;
+  a.like('A - 2');
+  a.account.changed();
+  await both();
+  await both();
+  assert.ok(a.liked().includes('A - 2') && a.liked().includes('B - 1') && a.liked() === b.liked());
+});
+
+test('beyond the measurements that stay a new one still goes along', async () => {
+  const { a, b, both } = await pair();
+  for (let i = 0; i < 500; i++) a.lists.loudness[`https://a.b/${i}`] = { lufs: -10, seconds: 45 };
+  await a.account.enter(yes);
+  await b.account.enter(yes);
+  a.lists.loudness['https://a.b/new'] = { lufs: -12, seconds: 45 };
+  await both();
+  assert.equal(b.lists.loudness['https://a.b/new']?.lufs, -12);
+});

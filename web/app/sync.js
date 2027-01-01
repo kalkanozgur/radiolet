@@ -124,14 +124,13 @@ export function changes(lines, local, seen, { now, device, ms }) {
     }
   }
 
-  // With as many as stay, one more would push out another, which its device would then bring again.
-  let room = KEPT.loud - [...known.values()].filter((e) => e.kind === 'loud' && e.sign === '+').length;
   for (const [url, { lufs, seconds }] of Object.entries(local.loudness)) {
     if (!Number.isFinite(lufs) || !(seconds > 0)) continue;
     const line = known.get(`loud\t${url}`);
-    // Only a longer measurement: two devices would take turns with their own forever.
-    if (line?.sign !== '+' && --room < 0) continue;
-    if (line?.sign !== '+' || Math.round(seconds) > Number(line.line.split('\t')[6])) put('+', 'loud', url, [lufs.toFixed(1), Math.round(seconds)]);
+    // Only a longer measurement: two devices would take turns with their own forever. One that is
+    // in no line any more was pushed out by newer ones.
+    const before = line?.sign === '+' ? Number(line.line.split('\t')[6]) : Math.round(seen.loudness?.[url]?.seconds ?? 0);
+    if (Math.round(seconds) > before) put('+', 'loud', url, [lufs.toFixed(1), Math.round(seconds)]);
   }
   return merge([fileOf(device, [...known.values()].map((e) => e.line))], now);
 }

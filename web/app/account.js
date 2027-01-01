@@ -21,6 +21,8 @@ export function createAccount({ store, ms, text, tell, signIn = realSignIn, driv
 
   const fresh = () => ({ device: store.load()?.device ?? newId(), account: null, signedIn: false, history: false, lines: [], seen: NOTHING, files: {} });
   const state = () => store.load() ?? fresh();
+  /** Nothing of this account has been written down yet, so what was taken out elsewhere is not known. */
+  const isNew = ({ seen }) => !seen.favorites.length && !seen.lists.length && !seen.history?.length;
   const at = ({ device, offset = 0 }) => ({ now: clock() + offset, device, ms });
   const show = (next) => {
     status = next;
@@ -35,9 +37,7 @@ export function createAccount({ store, ms, text, tell, signIn = realSignIn, driv
   /** Writes down what changed here; needs no network. */
   function note() {
     const s = state();
-    // Before the first exchange it is not known yet what was taken out elsewhere.
-    if (!s.account || !s.lines.length) return s;
-    return noted(s);
+    return !s.account || (!s.pending && isNew(s)) ? s : noted(s);
   }
 
   function noted(s) {
@@ -50,21 +50,30 @@ export function createAccount({ store, ms, text, tell, signIn = realSignIn, driv
 
   /** Writes the lists as the lines have them. */
   function put(s) {
+    const was = state();
     store.save({ ...s, pending: true });
-    store.setLocal(apply(s.lines, store.local(s.history), text));
+    try {
+      store.setLocal(apply(s.lines, store.local(s.history), text));
+    } catch (error) {
+      // What did get written counts as changed here; songs added from now on are not written over.
+      store.save(was);
+      throw error;
+    }
     const next = { ...s, pending: false, seen: store.local(s.history) };
     store.save(next);
     return next;
   }
 
   async function exchange() {
+    const before = state();
     const token = key();
     if (!token) return 'again';
     const cloud = drive(token);
-    const files = await cloud.files();
-    let s = note();
-    const before = s;
+    // Another tab may go on to another account at any time; the key here is for this one.
     const same = (now) => now.signedIn && now.account.id === before.account.id;
+    const files = await cloud.files();
+    if (!same(state())) return '';
+    let s = note();
     const name = `radiolet-${s.device}.txt`;
     let own = files.find((f) => f.name === name);
     let { offset } = s;
@@ -89,7 +98,7 @@ export function createAccount({ store, ms, text, tell, signIn = realSignIn, driv
     s = { ...state(), offset };
     if (!same(s)) return '';
     // At first what was taken out elsewhere, so that the songs here come after it and stay.
-    if (!s.lines.length) s.lines = merge(read, at(s).now);
+    if (isNew(s)) s.lines = merge([fileOf(s.device, s.lines), ...read], at(s).now);
     s = noted(s);
     let lines = merge([fileOf(s.device, s.lines), ...read], at(s).now);
     if (!s.history) lines = withoutHistory(lines);
@@ -147,6 +156,7 @@ export function createAccount({ store, ms, text, tell, signIn = realSignIn, driv
       const same = s.account?.id === account.id;
       if (!same && s.account && !(await mayAdd(account.email))) return;
       await running;
+      if (state().account?.id !== s.account?.id) throw new Error('other account'); // By another tab.
       store.setKey({ ...fetched, account: account.id });
       store.save(same ? { ...state(), account, signedIn: true } : { ...fresh(), offset: s.offset, account, signedIn: true });
       await sync();
@@ -199,6 +209,14 @@ export function createAccount({ store, ms, text, tell, signIn = realSignIn, driv
     },
     sync,
     start() {
+      // Before anything changes in the lists, which would be taken for what was cut off.
+      if (state().pending) {
+        try {
+          note();
+        } catch (error) {
+          console.warn(error);
+        }
+      }
       setInterval(sync, OFTEN);
       return sync();
     },
