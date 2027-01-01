@@ -38,16 +38,15 @@ const read = (key, fallback) => {
   }
 };
 // Blocked or full storage loses what was to be kept, not the radio.
+const mustWrite = (key, value) => localStorage.setItem(`radiolet.${key}`, JSON.stringify(value));
 const write = (key, value) => {
   try {
-    localStorage.setItem(`radiolet.${key}`, JSON.stringify(value));
+    mustWrite(key, value);
   } catch (error) {
     console.warn(error);
   }
-  if (!taking && ['favorites', 'lists', 'history'].includes(key)) account.changed();
+  if (['favorites', 'lists', 'history'].includes(key)) account.changed();
 };
-/** Set while the lists are written as the other devices have them. */
-let taking = false;
 const forget = (key) => {
   try {
     localStorage.removeItem(`radiolet.${key}`);
@@ -430,7 +429,7 @@ const bare = ({ when, station, song, facts = '' }) => ({ when, station, song, fa
 const account = createAccount({
   store: {
     load: () => read('sync', null),
-    save: (state) => write('sync', state),
+    save: (state) => mustWrite('sync', state),
     // Gone with the tab: a page cannot keep a key out of reach of others.
     key: () => JSON.parse(sessionStorage.getItem('radiolet.key')),
     setKey: (key) => sessionStorage.setItem('radiolet.key', JSON.stringify(key)),
@@ -443,12 +442,10 @@ const account = createAccount({
     setLocal(next) {
       const covers = new Map([...read('favorites', []), ...read('history', [])].map((s) => [normalize(s.song), s.cover]).filter(([, cover]) => cover));
       const covered = (songs) => songs.map((s) => ({ ...s, cover: covers.get(normalize(s.song)) }));
-      taking = true;
-      write('favorites', covered(next.favorites));
-      write('lists', format(next.lists));
-      if (next.history) write('history', covered(next.history));
-      write('loudness', next.loudness);
-      taking = false;
+      mustWrite('favorites', covered(next.favorites));
+      mustWrite('lists', format(next.lists));
+      if (next.history) mustWrite('history', covered(next.history));
+      mustWrite('loudness', next.loudness);
       renderSongs();
       showPlayer();
     },

@@ -11,8 +11,8 @@ const NOTHING = { favorites: [], lists: [], history: null, loudness: {} };
 const digest = async (text) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), (b) => b.toString(16).padStart(2, '0')).join('');
 
 /**
- * `store` reads and writes what is kept: load() and save(state), key() and setKey(key), local(history)
- * and setLocal(lists). `tell` is called when there is something new to show.
+ * `store` reads and writes what is kept, and throws when it cannot: load() and save(state), key() and
+ * setKey(key), local(history) and setLocal(lists). `tell` is called when there is something new to show.
  */
 export function createAccount({ store, ms, text, tell, signIn = realSignIn, drive = realDrive, clock = Date.now }) {
   let soon;
@@ -28,15 +28,31 @@ export function createAccount({ store, ms, text, tell, signIn = realSignIn, driv
   };
   const key = () => {
     const kept = store.key();
-    return kept?.until > clock() ? kept.token : null;
+    // Another tab may have gone on to another account; the key of this one is not for its songs.
+    return kept?.until > clock() && kept.account === state().account?.id ? kept.token : null;
   };
 
   /** Writes down what changed here; needs no network. */
   function note() {
     const s = state();
-    if (!s.account) return s;
+    // Before the first exchange it is not known yet what was taken out elsewhere.
+    if (!s.account || !s.lines.length) return s;
+    return noted(s);
+  }
+
+  function noted(s) {
+    if (s.pending) return put(s);
     const local = store.local(s.history);
     const next = { ...s, lines: changes(s.lines, local, s.seen, at(s)), seen: local };
+    store.save(next);
+    return next;
+  }
+
+  /** Writes the lists as the lines have them. */
+  function put(s) {
+    store.save({ ...s, pending: true });
+    store.setLocal(apply(s.lines, store.local(s.history), text));
+    const next = { ...s, pending: false, seen: store.local(s.history) };
     store.save(next);
     return next;
   }
@@ -47,6 +63,8 @@ export function createAccount({ store, ms, text, tell, signIn = realSignIn, driv
     const cloud = drive(token);
     const files = await cloud.files();
     let s = note();
+    const before = s;
+    const same = (now) => now.signedIn && now.account.id === before.account.id;
     const name = `radiolet-${s.device}.txt`;
     let own = files.find((f) => f.name === name);
     let { offset } = s;
@@ -68,21 +86,23 @@ export function createAccount({ store, ms, text, tell, signIn = realSignIn, driv
     const read = await Promise.all(changed.map((f) => cloud.text(f.id)));
 
     // From here to the end of saving nothing waits, so nothing can change in between.
-    s = { ...note(), offset };
-    if (!s.signedIn) return '';
-    const local = store.local(s.history);
+    s = { ...state(), offset };
+    if (!same(s)) return '';
+    // At first what was taken out elsewhere, so that the songs here come after it and stay.
+    if (!s.lines.length) s.lines = merge(read, at(s).now);
+    s = noted(s);
     let lines = merge([fileOf(s.device, s.lines), ...read], at(s).now);
     if (!s.history) lines = withoutHistory(lines);
-    store.setLocal(apply(lines, local, text));
-    s = { ...s, lines, seen: store.local(s.history), files: Object.fromEntries(others.map((f) => [f.id, f.md5Checksum])) };
-    store.save(s);
+    // Allowed meanwhile: the files that were passed over have to be read for their history.
+    const sums = s.history === before.history ? Object.fromEntries(others.map((f) => [f.id, f.md5Checksum])) : {};
+    s = put({ ...s, lines, files: sums });
 
     const sum = await digest(lines.join('\n'));
     if (sum !== s.sent || own.md5Checksum !== s.own) {
       if (!(await send(lines))) return 'full';
       const now = state();
       // Signed out meanwhile: that is not taken back.
-      if (now.account?.id === s.account.id) store.save({ ...now, offset, sent: sum, own: own.md5Checksum });
+      if (same(now)) store.save({ ...now, offset, sent: sum, own: own.md5Checksum });
     }
     return 'done';
   }
@@ -122,29 +142,37 @@ export function createAccount({ store, ms, text, tell, signIn = realSignIn, driv
     /** `mayAdd(email)` is asked before the songs here go to an account they were not in. */
     async enter(mayAdd) {
       const s = state();
-      store.setKey(await signIn(s.signedIn ? s.account.email : ''));
-      const account = await drive(key()).account();
+      const fetched = await signIn(s.signedIn ? s.account.email : '');
+      const account = await drive(fetched.token).account();
       const same = s.account?.id === account.id;
-      if (!same && s.account && !(await mayAdd(account.email))) return store.setKey(null);
+      if (!same && s.account && !(await mayAdd(account.email))) return;
+      await running;
+      store.setKey({ ...fetched, account: account.id });
       store.save(same ? { ...state(), account, signedIn: true } : { ...fresh(), offset: s.offset, account, signedIn: true });
       await sync();
     },
     /** The lists and what is known of them stay, so the same account goes on where it was. */
     async leave(trash) {
-      if (trash && !key()) store.setKey(await signIn(state().account.email));
-      await running;
       if (trash) {
-        const cloud = drive(key());
+        const token = key() ?? (await signIn(state().account.email)).token;
+        const cloud = drive(token);
+        if ((await cloud.account()).id !== state().account.id) throw new Error('other account');
+        await running;
         // The folder takes its files along; one of them may lie elsewhere by now.
-        for (const file of await cloud.files()) if (isFolder(file) || OURS.test(file.name)) await cloud.trash(file.id);
+        const clear = async () => {
+          for (const file of await cloud.files()) if (isFolder(file) || OURS.test(file.name)) await cloud.trash(file.id);
+        };
+        // No exchange begins meanwhile, which would write them anew.
+        running = clear();
+        await running.finally(() => (running = null));
       }
+      await running;
       store.save({ ...state(), signedIn: false, files: {}, sent: '', own: '' });
       store.setKey(null);
       show('');
     },
     setHistory(on) {
-      note();
-      const s = state();
+      const s = note();
       // Files already read are read again, now with their history.
       store.save({ ...s, history: on, files: {}, seen: { ...s.seen, history: null }, lines: on ? s.lines : withoutHistory(s.lines) });
       return sync();
@@ -152,14 +180,19 @@ export function createAccount({ store, ms, text, tell, signIn = realSignIn, driv
     /** A list changed here. */
     changed() {
       if (!state().signedIn) return;
-      note();
+      try {
+        note();
+      } catch (error) {
+        console.warn(error); // Found again by the next exchange.
+      }
       clearTimeout(soon);
       soon = setTimeout(sync, SOON);
     },
     /** The user cleared the history, which goes for the other devices too. */
     cleared() {
+      // Signed out, it is for this device alone.
+      if (!state().signedIn || !state().history) return;
       const s = note();
-      if (!s.account || !s.history) return;
       store.save({ ...s, lines: cleared(s.lines, at(s)) });
       clearTimeout(soon);
       soon = setTimeout(sync, SOON);

@@ -118,6 +118,7 @@ object Account {
     /** Signed in to an account that the songs here were not in: kept only after a yes. */
     var waiting: SyncState? = null
         private set
+    private var waitingAccess: Access? = null
 
     private class Refused : IOException("refused")
     private class TooLarge : IOException("too large")
@@ -127,9 +128,14 @@ object Account {
     private var kept: SyncState? = null
     private var busy = false
 
-    /** Google's short key and until when it is good, by [System.nanoTime]. */
+    /** Google's short key and until when it is good, by [System.nanoTime]; [locked] is the key it came from. */
+    private class Access(val key: String, val until: Long, val locked: String)
+
     @Volatile
-    private var access: Pair<String, Long>? = null
+    private var access: Access? = null
+
+    /** Signing out waits here for the exchange going on. */
+    private var next: (() -> Unit)? = null
 
     // --- what is kept ---
 
@@ -255,14 +261,11 @@ object Account {
         return ask("POST", OAUTH + path, "application/x-www-form-urlencoded", body, null).json
     }
 
-    private fun keepAccess(keys: JSONObject): String {
-        val key = keys.getString("access_token")
-        access = key to System.nanoTime() + (keys.optLong("expires_in") - 60) * 1_000_000_000
-        return key
-    }
+    private fun accessIn(keys: JSONObject, locked: String) =
+        Access(keys.getString("access_token"), System.nanoTime() + (keys.optLong("expires_in") - 60) * 1_000_000_000, locked)
 
     private fun accessKey(locked: String): String {
-        access?.let { (key, until) -> if (System.nanoTime() - until < 0) return key }
+        access?.run { if (this.locked == locked && System.nanoTime() - until < 0) return key }
         val refresh = try {
             unlock(locked)
         } catch (_: GeneralSecurityException) {
@@ -271,17 +274,18 @@ object Account {
             throw Refused() // Empty, or a key store that lost its key.
         }
         return try {
-            keepAccess(form("token", "client_secret" to BuildConfig.GOOGLE_SECRET, "grant_type" to "refresh_token", "refresh_token" to refresh))
+            val keys = form("token", "client_secret" to BuildConfig.GOOGLE_SECRET, "grant_type" to "refresh_token", "refresh_token" to refresh)
+            accessIn(keys, locked).also { access = it }.key
         } catch (e: Status) {
             // The key was taken back, or has run out.
             throw if (e.code == 400 || e.code == 401) Refused() else e
         }
     }
 
-    /** Drive as the account sees it: only what this app wrote. */
-    private class Drive(private val locked: String) {
+    /** Drive as the account sees it: only what this app wrote. One [key] to the end, whoever signs in meanwhile. */
+    private class Drive(private val key: String) {
         fun ask(method: String, url: String, kind: String = "", body: String? = null) = try {
-            ask(method, url, kind, body, accessKey(locked))
+            ask(method, url, kind, body, key)
         } catch (e: Status) {
             // The next try gets a new one.
             if (e.code == 401) access = null
@@ -315,7 +319,7 @@ object Account {
 
     private fun exchange(context: Context) {
         val before = onMain { state(context) }
-        val drive = Drive(before.key)
+        val drive = Drive(accessKey(before.key))
         val answer = drive.files()
         val files = filesIn(answer)
         val name = "radiolet-${before.device}.txt"
@@ -327,10 +331,14 @@ object Account {
             val now = state(context)
             if (!now.signedIn || now.account != before.account) throw IOException("signed out")
             val offset = if (answer.date > 0) answer.date - System.currentTimeMillis() else now.offset
-            val noted = note(context, now.copy(offset = offset))
+            val timed = now.copy(offset = offset)
+            // At first what was taken out elsewhere, so that the songs here come after it and stay.
+            val noted = note(context, if (timed.lines.isEmpty()) timed.copy(lines = Sync.merge(read, clock(timed))) else timed)
             val all = Sync.merge(read + Sync.fileOf(noted.device, noted.lines), clock(noted))
             val lines = if (noted.history) all else Sync.withoutHistory(all)
-            put(context, noted.copy(lines = lines, files = others)).also { History.changed?.invoke() }
+            // Allowed meanwhile: the files that were passed over have to be read for their history.
+            val seen = if (noted.history == before.history) others else emptyMap()
+            put(context, noted.copy(lines = lines, files = seen)).also { History.changed?.invoke() }
         }
         val sent = state.lines.hashCode()
         val own = files.find { it.optString("name") == name }
@@ -379,6 +387,7 @@ object Account {
                 busy = false
                 if (text == R.string.connect_again) trySave(context) { it.copy(key = "") }
                 show(text)
+                next?.also { next = null }?.invoke()
             }
         }
     }
@@ -401,7 +410,10 @@ object Account {
     }
 
     fun start(context: Context) {
-        if (offered && file(context).baseFile.exists()) sync(context, AT_START)
+        if (!file(context).baseFile.exists()) return
+        // Before anything changes in the lists, which would be taken for what was cut off.
+        if (state(context).pending) trySave(context) { put(context, it) }
+        if (offered) sync(context, AT_START)
     }
 
     fun sync(context: Context) {
@@ -418,7 +430,8 @@ object Account {
 
     /** The user cleared the history, which goes for the other devices too. Called before it is gone. */
     fun clearHistory(context: Context) {
-        if (state(context).run { account.isEmpty() || !history }) return
+        // Signed out, it is for this device alone.
+        if (state(context).run { !signedIn || !history }) return
         trySave(context) {
             val noted = note(context, it)
             noted.copy(lines = Sync.cleared(noted.lines, noted.device, clock(noted)), seen = noted.seen.copy(history = emptyList()))
@@ -460,9 +473,9 @@ object Account {
                 // The user may leave the one permission unticked.
                 if (SCOPE !in keys.getString("scope").split(' ')) throw IOException("not allowed")
                 val locked = lock(keys.getString("refresh_token"))
-                keepAccess(keys)
-                val user = Drive(locked).ask("GET", "${DRIVE}about?fields=user(permissionId,emailAddress)").json.getJSONObject("user")
-                handler.post { entered(app, user.getString("permissionId"), user.optString("emailAddress"), locked, history) }
+                val fetched = accessIn(keys, locked)
+                val user = Drive(fetched.key).ask("GET", "${DRIVE}about?fields=user(permissionId,emailAddress)").json.getJSONObject("user")
+                handler.post { entered(app, user.getString("permissionId"), user.optString("emailAddress"), locked, history, fetched) }
             } catch (e: IOException) {
                 TestLog.add("sign-in failed: $e")
                 handler.post(failed)
@@ -501,15 +514,17 @@ object Account {
         throw IOException("too late")
     }
 
-    private fun entered(context: Context, account: String, email: String, key: String, history: Boolean) {
+    private fun entered(context: Context, account: String, email: String, key: String, history: Boolean, fetched: Access) {
         val old = state(context)
         if (old.account == account) {
+            access = fetched
             // Files already read are read again, as they may be wanted with their history now.
             trySave(context) { it.copy(email = email, key = key, signedIn = true, history = history, files = emptyMap()) }
             sync(context)
             return show(status)
         }
         waiting = SyncState(old.device, account, email, key, signedIn = true, history = history, offset = old.offset)
+        waitingAccess = fetched
         if (old.account.isEmpty()) join(context, true) else changed?.invoke()
     }
 
@@ -517,10 +532,8 @@ object Account {
     fun join(context: Context, yes: Boolean) {
         val new = waiting ?: return
         waiting = null
-        if (!yes) {
-            access = null
-            return
-        }
+        if (!yes) return
+        access = waitingAccess
         trySave(context) { new }
         sync(context)
         changed?.invoke()
@@ -529,10 +542,14 @@ object Account {
     /** The lists and what is known of them stay, so the same account goes on where it was. */
     fun leave(context: Context, trash: Boolean) {
         val app = context.applicationContext
+        if (busy) {
+            next = { leave(app, trash) }
+            return
+        }
         val key = state(app).key
         work(app) {
             if (trash) {
-                val drive = Drive(key)
+                val drive = Drive(accessKey(key))
                 for (file in filesIn(drive.files()).filter { isFolder(it) || OURS.matches(it.optString("name")) }) {
                     // To the trash, where the user can still get it back. Those in the folder went along.
                     drive.ask("PATCH", "${DRIVE}files/${file.getString("id")}?fields=$FIELDS", JSON, "{\"trashed\":true}")

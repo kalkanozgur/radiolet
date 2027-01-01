@@ -285,10 +285,19 @@ pub fn changes(lines: &[String], local: &Local, seen: &Local, by: &Writer) -> Ve
         }
     }
 
+    // With as many as stay, one more would push out another, which its device would then bring again.
+    let measured = book.known.values().filter(|e| e.kind == "loud" && e.plus);
+    let mut room = KEPT[1].1.saturating_sub(measured.count());
     for (url, level) in local.loudness.iter().filter(|(_, l)| l.seconds > 0) {
         // Only a longer measurement: two devices would take turns with their own forever.
         let line = book.get("loud", url).filter(|e| e.plus);
         let known = line.and_then(|e| e.fields()[1].parse::<u32>().ok());
+        if known.is_none() {
+            if room == 0 {
+                continue;
+            }
+            room -= 1;
+        }
         if known.is_none_or(|known| level.seconds > known) {
             let (lufs, seconds) = (format!("{:.1}", level.lufs), level.seconds.to_string());
             book.put("+", "loud", url, &[&lufs, &seconds], now);

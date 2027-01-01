@@ -97,11 +97,22 @@ static BUSY: AtomicBool = AtomicBool::new(false);
 static OWNER: AtomicIsize = AtomicIsize::new(0);
 /// Bumped by every sign-in, so an older one that still waits gives up.
 static SIGN_IN: AtomicU32 = AtomicU32::new(0);
+/// Of the account in the state, never of one that still waits for a yes.
+static ACCESS: Mutex<Option<Access>> = Mutex::new(None);
+/// On the way to the UI thread: what was read, or who signed in with which key.
+static TAKEN: Mutex<Option<Taken>> = Mutex::new(None);
+static SIGNED_IN: Mutex<Option<(State, Access)>> = Mutex::new(None);
+
 /// Google's short key and until when it is good.
-static ACCESS: Mutex<Option<(String, Instant)>> = Mutex::new(None);
-/// On the way to the UI thread: files read and the list of all, or who signed in.
-static TAKEN: Mutex<Option<(Vec<String>, FileSums)>> = Mutex::new(None);
-static SIGNED_IN: Mutex<Option<State>> = Mutex::new(None);
+type Access = (String, Instant);
+
+struct Taken {
+    /// Whose files they are, and whether their history was wanted.
+    account: String,
+    history: bool,
+    read: Vec<String>,
+    sums: FileSums,
+}
 
 // --- time ---
 
@@ -425,12 +436,11 @@ fn keys(form: &str) -> Answered<JsonObject> {
     }
 }
 
-fn keep_access(keys: &JsonObject) -> Answered<String> {
+fn access_in(keys: &JsonObject) -> Answered<Access> {
     let access = text_in(keys, h!("access_token"))?;
     let seconds = keys.GetNamedNumber(h!("expires_in")).unwrap_or(0.0);
     let until = Instant::now() + Duration::from_secs(seconds.clamp(60.0, 86_400.0) as u64 - 60);
-    *lock(&ACCESS) = Some((access.clone(), until));
-    Ok(access)
+    Ok((access, until))
 }
 
 fn access() -> Answered<String> {
@@ -445,7 +455,14 @@ fn access() -> Answered<String> {
         return Err(Status::Again);
     }
     let form = format!("grant_type=refresh_token&refresh_token={refresh}");
-    keep_access(&keys(&form)?)
+    let new = access_in(&keys(&form)?)?;
+    // Another account may have come meanwhile.
+    with(|s| {
+        if s.refresh == refresh {
+            *lock(&ACCESS) = Some(new.clone());
+        }
+    });
+    Ok(new.0)
 }
 
 struct File {
@@ -483,12 +500,9 @@ impl File {
 
 const FIELDS: &str = "id,name,mimeType,size,md5Checksum";
 
-/// One request to Drive, with the key of the account.
-fn drive(method: &str, url: &str, kind: &str, body: &str) -> Answered<net::Answer> {
-    let headers = format!(
-        "Authorization: Bearer {}\r\nContent-Type: {kind}",
-        access()?
-    );
+/// One request to Drive, with the short key of an account.
+fn drive(key: &str, method: &str, url: &str, kind: &str, body: &str) -> Answered<net::Answer> {
+    let headers = format!("Authorization: Bearer {key}\r\nContent-Type: {kind}");
     let answer =
         net::ask(method, url, &headers, body.as_bytes(), LIMIT * 2).map_err(|_| Status::Offline)?;
     match answer.status {
@@ -502,15 +516,15 @@ fn drive(method: &str, url: &str, kind: &str, body: &str) -> Answered<net::Answe
     }
 }
 
-fn change(method: &str, url: &str, kind: &str, body: &str) -> Answered<File> {
-    File::from(&parsed(drive(method, url, kind, body)?)?)
+fn change(key: &str, method: &str, url: &str, kind: &str, body: &str) -> Answered<File> {
+    File::from(&parsed(drive(key, method, url, kind, body)?)?)
 }
 
 /// The app's files and folder; the server's clock comes with them.
 /// shortcut: the first 100, go on with nextPageToken if anyone has more devices.
-fn files() -> Answered<Vec<File>> {
+fn files(key: &str) -> Answered<Vec<File>> {
     let url = format!("{DRIVE}files?q=trashed%3Dfalse&pageSize=100&fields=files({FIELDS})");
-    let answer = drive("GET", &url, "", "")?;
+    let answer = drive(key, "GET", &url, "", "")?;
     if let Some(server) = answer.date.as_ref().and_then(to_ms) {
         with(|s| s.offset = server as i64 - clock());
     }
@@ -521,7 +535,7 @@ fn files() -> Answered<Vec<File>> {
     all.map(|object| File::from(&object)).collect()
 }
 
-fn upload(files: &[File], lines: &[String]) -> Answered<String> {
+fn upload(key: &str, files: &[File], lines: &[String]) -> Answered<String> {
     let (device, name) = with(|s| (s.device.clone(), s.file_name()));
     let body = sync::file_of(&device, lines);
     if body.len() > LIMIT {
@@ -536,16 +550,16 @@ fn upload(files: &[File], lines: &[String]) -> Answered<String> {
                 Some(folder) => folder.id.clone(),
                 None => {
                     let new = format!(r#"{{"name":"RadioLet","mimeType":"{FOLDER}"}}"#);
-                    change("POST", &make, json, &new)?.id
+                    change(key, "POST", &make, json, &new)?.id
                 }
             };
             let new =
                 format!(r#"{{"name":"{name}","mimeType":"text/plain","parents":["{folder}"]}}"#);
-            change("POST", &make, json, &new)?.id
+            change(key, "POST", &make, json, &new)?.id
         }
     };
     let url = format!("{UPLOAD}{id}?uploadType=media&fields={FIELDS}");
-    Ok(change("PATCH", &url, "text/plain", &body)?.md5)
+    Ok(change(key, "PATCH", &url, "text/plain", &body)?.md5)
 }
 
 fn hash(lines: &[String]) -> String {
@@ -565,44 +579,45 @@ fn step(step: usize) -> bool {
 }
 
 fn exchange() -> Answered<()> {
-    let files = files()?;
-    let (name, known) = with(|s| (s.file_name(), s.files.clone()));
+    let (name, account, history, known) = with(|s| {
+        let known = s.files.clone();
+        (s.file_name(), s.account.clone(), s.history, known)
+    });
+    // One key to the end: the songs of this account go nowhere else, whoever signs in meanwhile.
+    let key = &access()?;
+    let files = files(key)?;
     let others = files
         .iter()
         .filter(|f| f.name != name && f.is_ours() && f.size <= LIMIT);
-    let (mut read, mut seen) = (Vec::new(), Vec::new());
+    let (mut read, mut sums) = (Vec::new(), Vec::new());
     for file in others {
         let now = (file.id.clone(), file.md5.clone());
         if !known.contains(&now) {
-            let text = drive(
-                "GET",
-                &format!("{DRIVE}files/{}?alt=media", file.id),
-                "",
-                "",
-            )?;
+            let url = format!("{DRIVE}files/{}?alt=media", file.id);
+            let text = drive(key, "GET", &url, "", "")?;
             read.push(String::from_utf8_lossy(&text.body).into_owned());
         }
-        seen.push(now);
+        sums.push(now);
     }
-    *lock(&TAKEN) = Some((read, seen));
+    *lock(&TAKEN) = Some(Taken {
+        account: account.clone(),
+        history,
+        read,
+        sums,
+    });
     if !step(STEP_TAKE) {
         return Err(Status::Offline);
     }
-    let (account, lines, sent, own) = with(|s| {
-        (
-            s.account.clone(),
-            s.lines.clone(),
-            s.sent.clone(),
-            s.own.clone(),
-        )
-    });
+    let ours = |s: &State| s.signed_in && s.account == account;
+    let now = with(|s| ours(s).then(|| (s.lines.clone(), s.sent.clone(), s.own.clone())));
+    let (lines, sent, own) = now.ok_or(Status::Offline)?;
     let hash = hash(&lines);
     let there = files.iter().find(|f| f.name == name);
     if hash != sent || there.is_none_or(|f| f.md5 != own) {
-        let md5 = upload(&files, &lines)?;
+        let md5 = upload(key, &files, &lines)?;
         with(|s| {
             // Signed out meanwhile: that is not taken back.
-            if s.signed_in && s.account == account {
+            if ours(s) {
                 (s.own, s.sent) = (md5, hash);
                 let _ = s.save();
             }
@@ -613,20 +628,29 @@ fn exchange() -> Answered<()> {
 
 /// On the UI thread: joins what was read with what is here.
 fn take() -> io::Result<()> {
-    let Some((mut read, seen)) = lock(&TAKEN).take() else {
+    let Some(mut taken) = lock(&TAKEN).take() else {
         return Ok(());
     };
     with(|s| {
-        if !s.signed_in {
+        if !s.signed_in || s.account != taken.account {
             return Err(io::ErrorKind::Other.into());
         }
+        // At first what was taken out elsewhere, so that the songs here come after it and stay.
+        if s.lines.is_empty() {
+            s.lines = sync::merge(&taken.read, s.now());
+        }
         s.note()?;
-        read.push(sync::file_of(&s.device, &s.lines));
-        s.lines = sync::merge(&read, s.now());
+        taken.read.push(sync::file_of(&s.device, &s.lines));
+        s.lines = sync::merge(&taken.read, s.now());
         if !s.history {
             sync::without_history(&mut s.lines);
         }
-        s.files = seen;
+        // Allowed meanwhile: the files that were passed over have to be read for their history.
+        s.files = if s.history == taken.history {
+            taken.sums
+        } else {
+            Vec::new()
+        };
         s.put()
     })?;
     history::changed_elsewhere();
@@ -645,15 +669,18 @@ fn work(what: impl FnOnce() -> Answered<Status> + Send + 'static) {
     if BUSY.swap(true, SeqCst) {
         return;
     }
+    thread::spawn(move || do_work(what));
+}
+
+/// On a thread of its own, which has taken `BUSY`.
+fn do_work(what: impl FnOnce() -> Answered<Status>) {
     report(Status::Busy);
-    thread::spawn(move || {
-        let status = what().unwrap_or_else(|e| e);
-        if status == Status::Again {
-            with(|s| s.refresh.clear());
-        }
-        BUSY.store(false, SeqCst);
-        report(status);
-    });
+    let status = what().unwrap_or_else(|e| e);
+    if status == Status::Again {
+        with(|s| s.refresh.clear());
+    }
+    BUSY.store(false, SeqCst);
+    report(status);
 }
 
 fn sync() {
@@ -708,7 +735,7 @@ fn answer(listener: &TcpListener, state: &str, turn: u32) -> Option<String> {
     None
 }
 
-fn enter(history: bool, turn: u32) -> Answered<State> {
+fn enter(history: bool, turn: u32) -> Answered<(State, Access)> {
     let failed = |_| Status::Denied;
     let listener = TcpListener::bind("127.0.0.1:0").map_err(failed)?;
     let back = listener.local_addr().map_err(failed)?;
@@ -733,20 +760,21 @@ fn enter(history: bool, turn: u32) -> Answered<State> {
         return Err(Status::Denied);
     }
     let refresh = text_in(&keys, h!("refresh_token"))?;
-    keep_access(&keys)?;
+    let access = access_in(&keys)?;
     let about = format!("{DRIVE}about?fields=user(permissionId,emailAddress)");
-    let about = parsed(drive("GET", &about, "", "")?)?;
+    let about = parsed(drive(&access.0, "GET", &about, "", "")?)?;
     let user = about
         .GetNamedObject(h!("user"))
         .map_err(|_| Status::Offline)?;
-    Ok(State {
+    let new = State {
         account: text_in(&user, h!("permissionId"))?,
         email: text_in(&user, h!("emailAddress")).unwrap_or_default(),
         refresh,
         signed_in: true,
         history,
         ..Default::default()
-    })
+    };
+    Ok((new, access))
 }
 
 fn sign_in(history: bool) {
@@ -769,7 +797,7 @@ fn sign_in(history: bool) {
 
 /// On the UI thread. The songs here go to an account they were not in only after a yes.
 fn signed_in() {
-    let Some(new) = lock(&SIGNED_IN).take() else {
+    let Some((new, access)) = lock(&SIGNED_IN).take() else {
         return;
     };
     let before = with(|s| s.account.clone());
@@ -785,11 +813,11 @@ fn signed_in() {
             )
         };
         if answer != IDYES {
-            *lock(&ACCESS) = None;
             return report(Status::Idle);
         }
     }
     let saved = with(|s| {
+        *lock(&ACCESS) = Some(access);
         if s.account == new.account {
             // Files already read are read again, as they may be wanted with their history now.
             s.files.clear();
@@ -812,12 +840,14 @@ fn signed_in() {
 
 /// The lists and what is known of them stay, so the same account goes on where it was.
 fn leave(trash: bool) {
-    work(move || {
+    let gone = move || {
         if trash {
-            for file in files()?.iter().filter(|f| f.folder || f.is_ours()) {
+            let key = &access()?;
+            for file in files(key)?.iter().filter(|f| f.folder || f.is_ours()) {
                 let url = format!("{DRIVE}files/{}?fields={FIELDS}", file.id);
+                let trashed = r#"{"trashed":true}"#;
                 // To the trash, where the user can still get it back. Those in the folder went along.
-                change("PATCH", &url, "application/json", r#"{"trashed":true}"#)?;
+                change(key, "PATCH", &url, "application/json", trashed)?;
             }
         }
         with(|s| {
@@ -828,6 +858,13 @@ fn leave(trash: bool) {
         });
         *lock(&ACCESS) = None;
         Ok(Status::Idle)
+    };
+    thread::spawn(move || {
+        // After the exchange that may be going on.
+        while BUSY.swap(true, SeqCst) {
+            thread::sleep(Duration::from_millis(100));
+        }
+        do_work(gone);
     });
 }
 
@@ -835,7 +872,16 @@ fn leave(trash: bool) {
 
 pub fn start(hwnd: HWND) {
     OWNER.store(hwnd.0 as isize, SeqCst);
-    if CLIENT.is_some_and(|c| !c.is_empty()) && path().exists() {
+    if !path().exists() {
+        return;
+    }
+    // Before anything changes in the lists, which would be taken for what was cut off.
+    with(|s| {
+        if s.pending {
+            let _ = s.put();
+        }
+    });
+    if CLIENT.is_some_and(|c| !c.is_empty()) {
         set_timer(AT_START);
     }
 }
@@ -850,7 +896,8 @@ pub fn changed() {
 /// The user cleared the history, which goes for the other devices too. Called before it is gone.
 pub fn clear_history() {
     with(|s| {
-        if !s.account.is_empty() && s.history && s.note().is_ok() {
+        // Signed out, it is for this computer alone.
+        if s.signed_in && s.history && s.note().is_ok() {
             s.lines = sync::cleared(&s.lines, &s.device, s.now());
             s.seen.history = Some(Vec::new());
             let _ = s.save();

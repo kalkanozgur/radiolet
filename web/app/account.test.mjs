@@ -41,7 +41,10 @@ function device(world, drive, ahead = 0) {
       key: () => d.key,
       setKey: (key) => (d.key = key),
       local: (history) => structuredClone({ ...lists, history: history ? lists.history : null }),
-      setLocal: ({ history, ...next }) => Object.assign(lists, next, history && { history }),
+      setLocal({ history, ...next }) {
+        if (d.full) throw new Error('quota');
+        Object.assign(lists, next, history && { history });
+      },
     },
     ms, text: utc, tell() {},
     signIn: async () => ({ token: 't', until: Infinity }),
@@ -217,4 +220,82 @@ test('the files go to the trash only when asked', async () => {
   await a.account.leave(true);
   assert.equal(drive.files.length, 0);
   assert.equal(a.liked(), 'A - 1');
+});
+
+test('on the first sign-in a song stays that another device had taken out, even by a faster clock', async () => {
+  const { a, b, both, world } = await pair(5000);
+  await b.account.enter(yes);
+  b.like('A - 1');
+  b.unlike('A - 1');
+  b.like('A - 1');
+  await b.account.sync();
+  b.unlike('A - 1');
+  await b.account.sync();
+  a.like('A - 1');
+  await a.account.enter(yes);
+  await both();
+  assert.equal(a.liked() + b.liked(), 'A - 1A - 1');
+  assert.ok(world.time > NOW);
+});
+
+test('clearing the history while signed out is for this device alone', async () => {
+  const { a, b, both } = await pair();
+  for (const d of [a, b]) {
+    await d.account.enter(yes);
+    await d.account.setHistory(true);
+  }
+  a.hear('H - 1');
+  await both();
+  await a.account.leave(false);
+  a.lists.history = [];
+  a.account.cleared();
+  await a.account.enter(yes);
+  await both();
+  assert.equal(b.heard(), 'H - 1');
+});
+
+test('a key is not used for the songs of another account, nor its files for a clearing', async () => {
+  const { a, world } = await pair();
+  a.like('A - 1');
+  await a.account.enter(yes);
+  const [first, second] = [a.drive, cloud(world, 'u2')];
+  // Another tab went on to another account; the key here is still the old one.
+  a.state = { ...a.state, account: { id: 'u2', email: '' }, files: {}, sent: '' };
+  const before = JSON.stringify(first.files);
+  await a.account.sync();
+  assert.equal(a.account.status, 'again');
+  assert.equal(JSON.stringify(first.files), before);
+  a.state.account = { id: 'u1', email: '' };
+  a.key = null;
+  second.files.push({ id: 'x', name: `radiolet-${'c'.repeat(16)}.txt`, text: '', size: '0' });
+  a.drive = second;
+  await assert.rejects(a.account.leave(true));
+  assert.equal(second.files.length, 1);
+});
+
+test('lists that could not be written are not taken for cleared ones', async () => {
+  const { a, b, both } = await pair();
+  b.like('B - 1');
+  await b.account.enter(yes);
+  await a.account.enter(yes);
+  b.like('B - 2');
+  await b.account.sync();
+  a.full = true;
+  await a.account.sync();
+  a.full = false;
+  await both();
+  assert.equal(a.liked() + b.liked(), 'B - 1,B - 2B - 1,B - 2');
+});
+
+test('more measured stations than stay do not take turns forever', async () => {
+  const { a, b, both, drive } = await pair();
+  for (const [d, from] of [[a, 0], [b, 300]]) {
+    for (let i = from; i < from + 300; i++) d.lists.loudness[`https://a.b/${i}`] = { lufs: -10, seconds: 45 };
+    await d.account.enter(yes);
+  }
+  await both();
+  await both();
+  const before = JSON.stringify(drive.files);
+  await both();
+  assert.equal(JSON.stringify(drive.files), before);
 });
