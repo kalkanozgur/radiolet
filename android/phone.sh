@@ -264,7 +264,7 @@ tap 'content-desc="Geçmiş"'
 sleep 2
 picture 11-history
 named history
-tap 'text="Favoriler"'
+tap 'text="Favoriler ▾"'
 if wait_for 'Henüz favori yok' 2; then gone 'text="Spotify"'; else see 'text="Spotify"'; fi
 picture 12-favorites
 
