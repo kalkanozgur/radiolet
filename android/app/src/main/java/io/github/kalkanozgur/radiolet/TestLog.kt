@@ -24,6 +24,12 @@ class App : Application() {
         if (TEST_BUILD.isNotEmpty()) TestLog.start(this)
         Account.start(this)
     }
+
+    /** Covers of a page already closed would stay as long as the radio plays: nothing else asks for the memory. */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level == TRIM_MEMORY_UI_HIDDEN) Runtime.getRuntime().gc()
+    }
 }
 
 /**
