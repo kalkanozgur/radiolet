@@ -17,6 +17,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.text.format.DateFormat
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
@@ -874,7 +875,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         fun swap(up: Boolean) {
             if (change { Stations.swapped(it, station, up) }) select(station)
         }
-        PopupMenu(this, row).apply {
+        PopupMenu(this, row, if (remote) Gravity.NO_GRAVITY else Gravity.END).apply {
             fun item(text: Int, action: () -> Unit) = menu.add(text).setOnMenuItemClickListener {
                 action()
                 true
@@ -949,7 +950,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
             close(group, false)
             change { Stations.withoutGroup(it, group) }
         }
-        PopupMenu(this, row).apply {
+        PopupMenu(this, row, if (remote) Gravity.NO_GRAVITY else Gravity.END).apply {
             if (!remote && groups.any { it.name != group && it.stations.isNotEmpty() }) {
                 menu.add(R.string.move_stations).setOnMenuItemClickListener {
                     moveStations(group)

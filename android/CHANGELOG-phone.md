@@ -18,6 +18,7 @@ Etiket `phone-vX.Y.Z` (ADR-0008, ADR-0009). 0.3.0 ve öncesi: kökteki `CHANGELO
 - Geçmiş'teki silme düğmesi kalktı: yanlışlıkla basınca bütün geçmiş gidiyordu. Silmek artık Ayarlar > "Şarkı geçmişini sil"de, onay sorarak. "Şarkı geçmişi tut"u kapatmak geçmişi silmez, yalnız yeni kayıt almaz.
 - Gizlilik politikası: ne nereye gidiyor, ne nerede duruyor, nasıl silinir. Hakkında > "Gizlilik politikası".
 - Geçmiş'te yana kaydır: Tümü, Favoriler, kendi listelerin ve Bu istasyon arasında geçer; her liste kaldığı yerde durur.
+- İstasyonun ve grubun menüsü artık ⋮ düğmesinin yanında açılır.
 - İstasyon grubunun başlığına dokununca grup kapanır veya açılır; kapalı başlık istasyon sayısını ve çalıyorsa bunu yazar. ⋮ > "Grubu yukarı taşı / aşağı taşı".
 - Ayarlar altı bölüme ayrıldı: Görünüm ve dil, Çalma ve veri, İstasyon listesi, Şarkılar ve geçmiş, Öneriler ve Akıllı Next, Hesap ve cihazlar.
 - Mobil veri: Ayarlar > Çalma ve veri bu ay radyonun mobil veride kaç MB harcadığını gösterir; 250, 500 veya 1000 MB geçilince ayda bir kez haber verir (başta 500, kapatılabilir). Yayını kesmez.
