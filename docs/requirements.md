@@ -17,7 +17,7 @@ Windows tepsisinden, Android telefondan ve televizyondan radyo dinlemek; çok az
 | F22 | İstasyon grupları (`stations.txt`); önceki/sonraki çalan grupta kalır | Var |
 | F23 | Favoriler'in yanında en çok 12 şarkı listesi (`lists.txt`) | Var |
 | F24 | İsteğe bağlı Google girişi: favoriler, listeler ve ayrı izinle geçmiş, kullanıcının kendi Drive'ı üzerinden eşitlenir (ADR-0015) | Var, gerçek hesapla denenmedi |
-| F25 | Aynı hesabın aynı ağdaki cihazlarını yönetme: çal, durdur, ses, istasyon; imzalı, sunucusuz, baştan kapalı (ADR-0016, ADR-0018) | Var; gerçek hesapla PC'den TV görüldü, komutlar denenmedi |
+| F25 | Aynı hesabın aynı ağdaki cihazlarını yönetme: çal, durdur, ses, istasyon; imzalı, sunucusuz, baştan kapalı (ADR-0016, ADR-0018) | Var; PC'den gerçek TV yönetildi, telefondan komut denenmedi |
 | F20 | İstasyonun son çaldığı şarkılar (Triton, SomaFM, Radyo Eksen), yalnız sekme açılınca sorulur | Var |
 | F18 | Şarkı kapağı, tarzı ve yılı (Android'de MusicBrainz ve Cover Art Archive, Windows'ta Deezer, web'de iTunes; kapatılabilir); kartta kapak, yoksa istasyon logosu | Var |
 | F19 | Favori şarkılar: karttan, bildirimden ve geçmişten ekleme, liste, önerilerde kullanım | Var |
