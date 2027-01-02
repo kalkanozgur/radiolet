@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Whether the network is mobile data, and whether there is a Wi-Fi with other devices. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- For updating itself from GitHub; Android still asks the user each time. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -130,7 +132,11 @@
 
         <receiver
             android:name=".InstallReceiver"
-            android:exported="false" />
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Lets a headset button start the last station when the app is closed. -->
         <receiver

@@ -86,8 +86,6 @@
     <string name="up_to_date">Sürüm güncel.</string>
     <string name="update_failed">Güncelleme yapılamadı.</string>
     <string name="search_failed">Arama yapılamadı. İnternet bağlantını kontrol edip yeniden dene.</string>
-    <string name="general">Genel</string>
-    <string name="songs">Şarkılar ve öneriler</string>
     <string name="about">Hakkında</string>
     <string name="new_versions">Yeni sürümü haber ver</string>
     <string name="song_service">Şarkı arama servisi</string>
@@ -142,7 +140,6 @@
     <string name="similar">Benzeri: %1$s</string>
     <string name="from_abroad">Başka ülkeden: %1$s</string>
     <string name="surprise">Günün sürprizi: %1$s</string>
-    <string name="discovery">Keşif</string>
     <string name="smart_next">Akıllı Next</string>
     <string name="smart_next_note">Sonraki, listedeki istasyon yerine bir öneriye geçer; bildirimde, kulaklıkta ve kumandada da. Önceki listede kalır.</string>
     <string name="smart_on">Akıllı Next: açık</string>
@@ -191,7 +188,7 @@
     <string name="boost_favorites">Favori sanatçıları öne çıkar</string>
     <string name="reduce_repeats">Tekrarı azalt</string>
     <string name="never_suggest">Beğenmedim, geç</string>
-    <string name="never_again">%1$s bir daha önerilmeyecek. Ayarlar &gt; Keşif bunu geri alır.</string>
+    <string name="never_again">%1$s bir daha önerilmeyecek. Ayarlar &gt; Öneriler bunu geri alır.</string>
     <string name="unwanted">Önerilmeyenler</string>
     <string name="station_list">İstasyon listesi</string>
     <string name="export_list">Listeyi dosyaya kaydet</string>
@@ -207,8 +204,8 @@
     <string name="guide_how">Nasıl kullanılır</string>
     <string name="guide_done">Tamam</string>
     <string-array name="guide_new_lines">
-        <item><b>Listelerin.</b> Saat simgesi, sonra Listeler: kendi listeni kur, dinlediğin şarkıları topluca ekle.</item>
-        <item><b>İstasyon grupları.</b> Listenin sonundaki Yeni grup istasyonlarını ayırır; önceki ve sonraki grubun içinde döner.</item>
+        <item><b>Listelerin.</b> Saat simgesi, sonra Listeler: kendi listeni kur, şarkıları topluca ekle. Yana kaydırınca öteki listeye geçer.</item>
+        <item><b>İstasyon grupları.</b> Listenin sonundaki Yeni grup istasyonlarını ayırır. Başlığa dokun: kapanır, açılır; ⋮ yerini değiştirir.</item>
         <item><b>Google ile eşitle.</b> Ayarlar’dan gir: favoriler ve listeler bütün cihazlarında aynı olur; TV’ni ve bilgisayarını aynı ağda buradan yönetirsin.</item>
         <item><b>Radyoda.</b> Saat simgesi, sonra Radyoda: istasyonun son çaldığı şarkılar.</item>
     </string-array>
@@ -245,7 +242,6 @@
     <string name="delete_list">Listeyi sil</string>
     <string name="most_lists">En çok 12 liste olabilir.</string>
     <string name="no_list_songs">Bu listede henüz şarkı yok.</string>
-    <string name="account">Hesap ve eşitleme</string>
     <string name="sync_songs">Google ile eşitle</string>
     <string name="account_note">Favorilerin ve şarkı listelerin bütün cihazlarında aynı olur. Kendi Drive’ında, RadioLet klasöründe dururlar; uygulama başka dosyanı göremez.</string>
     <string name="off">Kapalı</string>
@@ -298,4 +294,34 @@
     <string name="move_stations_to">“%1$s” grubuna taşı</string>
     <string name="move_chosen">Taşı</string>
     <string name="delete_group_question">“%1$s” grubu silinsin mi? İstasyonlar ana listeye geçer.</string>
+    <string name="section_look">Görünüm ve dil</string>
+    <string name="section_play">Çalma ve veri</string>
+    <string name="section_songs">Şarkılar ve geçmiş</string>
+    <string name="section_picks">Öneriler ve Akıllı Next</string>
+    <string name="section_account">Hesap ve cihazlar</string>
+    <string name="mobile_used">Bu ay mobil veri</string>
+    <string name="mobile_used_note">Yalnız radyo yayını sayılır; operatörünün ölçtüğünden biraz farklı olabilir.</string>
+    <string name="megabytes">%1$d MB</string>
+    <string name="mobile_warning">Mobil veri uyarısı</string>
+    <string name="mobile_warning_note">Radyo bu sınırı geçince uygulama ayda bir kez söyler, yayını kesmez.</string>
+    <string name="mobile_warned">Radyo bu ay %1$d MB mobil veri kullandı. 128 kbps yayın saatte yaklaşık 58 MB harcar.</string>
+    <string name="show_devices">Ana ekranda Cihazlar düğmesi</string>
+    <string name="show_devices_note">Yalnız Wi-Fi’da veya kabloluyken ve başka cihazın varken görünür.</string>
+    <string name="group_closed">%1$s · %2$d</string>
+    <string name="group_closed_playing">%1$s · %2$d · çalıyor</string>
+    <string name="group_open_it">Grubu aç</string>
+    <string name="group_close_it">Grubu kapat</string>
+    <string name="group_up">Grubu yukarı taşı</string>
+    <string name="group_down">Grubu aşağı taşı</string>
+    <string name="update_closes">Kurulum sırasında RadioLet kapanır; bitince yeniden aç.</string>
+    <string name="update_allow">Android önce RadioLet’in uygulama yüklemesine izin vermeni ister; izni açıp geri dön.</string>
+    <string name="update_checking">Dosya doğrulanıyor…</string>
+    <string name="update_confirm">Android’in sorduğu kurulumu onayla.</string>
+    <string name="update_stopped">Güncelleme yapılmadı.</string>
+    <string name="update_no_network">İndirilemedi. Bağlantını denetle.</string>
+    <string name="update_bad_file">Dosya doğrulanamadı, kurulmadı.</string>
+    <string name="update_no_room">Yer yok. Biraz yer açıp yeniden dene.</string>
+    <string name="update_conflict">Kurulu uygulama başka bir kaynaktan; bu dosya onun üstüne kurulamıyor.</string>
+    <string name="update_done">RadioLet %1$s sürümüne güncellendi.</string>
+    <string name="retry">Yeniden dene</string>
 </resources>

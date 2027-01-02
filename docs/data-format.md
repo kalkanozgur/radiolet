@@ -9,6 +9,7 @@ Radyo Eksen | https://…
 SomaFM Left Coast 70s | https://…
 ```
 - Grup satırı: boşluk olabilir, `#`, boşluk olabilir, `@group:`, ad. Ad temizlenir (kontrol karakteri boşluk olur, kırpılır, en çok 40 karakter); boşsa satır sıradan yorumdur.
+- Grup sırası ilk görünüşe göredir. Bir grup yukarı taşınınca bütün parçaları, kendi sıralarıyla, önceki grubun ilk parçasının önüne geçer; aşağı taşımak sonrakini yukarı taşımaktır. Parça, grup satırından sonraki grup satırına kadardır (yorumlar ve boş satırlar içinde). Ana liste taşınmaz.
 - Bir istasyon, üstündeki en yakın grup satırına aittir. İlk grup satırından öncekiler **ana listedir**; ana liste hep en üsttedir.
 - Aynı adlı iki grup (büyük/küçük harf ve boşluk farkı sayılmaz) tek grup gösterilir, sırası ilkininkidir.
 - Bir adres dosyada bir kez bulunur, yani istasyon tek gruptadır.

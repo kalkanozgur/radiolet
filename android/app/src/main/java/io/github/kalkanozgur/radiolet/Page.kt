@@ -61,13 +61,13 @@ abstract class Page : Screen() {
         return ImageView(this).apply { setImageBitmap(Bitmap.createScaledBitmap(picture, size, size, false)) }
     }
 
-    /** The view of the value, for changing it from elsewhere. */
-    protected fun row(name: String, value: String, click: (TextView) -> Unit): TextView {
+    /** The view of the value, for changing it from elsewhere; omit [click] for a read-only row. */
+    protected fun row(name: String, value: String, click: ((TextView) -> Unit)? = null): TextView {
         val row = line<View>(R.layout.setting_row)
         row.findViewById<TextView>(R.id.name).text = name
         val shown = row.findViewById<TextView>(R.id.value)
         shown.text = value
-        row.setOnClickListener { click(shown) }
+        if (click != null) row.setOnClickListener { click(shown) } else row.isFocusable = false
         return shown
     }
 }

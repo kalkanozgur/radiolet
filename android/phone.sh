@@ -175,8 +175,7 @@ if wait_for 'Radio Bergamo' 25; then
     sleep 6
     see 'Not for me, next' # of the station that came instead
     tap 'content-desc="Settings"'
-    sleep 1
-    adb shell input swipe 540 1900 540 300 300
+    tap 'text="Suggestions and Smart Next"'
     tap 'text="Smart Next"'
     tap 'text="Suggestions by"'
     see 'My preferences'
@@ -188,6 +187,8 @@ if wait_for 'Radio Bergamo' 25; then
     tap 'text="Save"'
     see 'text="0"'
     see 'Boost favorite artists' # a key sent while the dialog closes is lost
+    adb shell input keyevent BACK
+    see 'text="Look and language"'
     adb shell input keyevent BACK
     tap 'content-desc="Next recommendation"'
     sleep 6
@@ -209,9 +210,21 @@ fi
 adb shell am force-stop "$app"
 launch
 tap 'content-desc="Settings"'
-see 'Search songs on'
+see 'text="Look and language"'
+see 'text="Account and devices"'
 picture 7-settings
 named settings
+# Each row opens its own page.
+for section in 'Playback and data' 'Songs and history' 'Suggestions and Smart Next' 'Account and devices'; do
+    tap "text=\"$section\""
+    sleep 1
+    picture "7-$(echo "$section" | cut -d' ' -f1 | tr 'A-Z' 'a-z')"
+    if [ "$section" = 'Playback and data' ]; then see 'text="Mobile data this month"'; see 'text="500 MB"'; fi
+    if [ "$section" = 'Songs and history' ]; then see 'Search songs on'; fi
+    adb shell input keyevent BACK
+    see 'text="Look and language"'
+done
+tap 'text="Station list"'
 # The list goes to a file and comes back from it.
 tap 'text="Save the list to a file"'
 wait_for 'text="stations.txt"' 20 || true
@@ -227,17 +240,21 @@ tap 'text="stations.txt"'
 see 'Stations in the file: '
 picture 7-import-asked
 tap 'text="Add to the end"'
-see 'Search songs on'
+see 'text="Open a list file"'
+adb shell input keyevent BACK
 tap 'content-desc="About"'
 see 'radio-browser.info'
 see 'text="Share this version"'
 picture 8-about
 adb shell input keyevent BACK
+tap 'text="Look and language"'
 tap 'text="Theme"'
 tap 'text="Dark"'
 sleep 2
 tap 'text="Language / Dil"'
 tap 'text="Türkçe"'
+see 'text="Görünüm ve dil"'
+adb shell input keyevent BACK
 see 'text="Ayarlar"'
 picture 9-dark-turkish
 adb shell input keyevent BACK
@@ -289,6 +306,47 @@ see 'content-desc="Yolculuk: seçenekler"'
 see 'text="Şarkı ekle"'
 named lists
 picture 12-list
+# A swipe over the songs goes along: all, favorites, the own list, on air; and it stops at the end.
+swipe() { adb shell input swipe $1 $y $2 $y 150; sleep 1; }
+read -r w h <<< "$(adb shell wm size | tr -dc '0-9x\n' | tail -1 | tr x ' ')"
+y=$((h * 6 / 10))
+left() { swipe $((w * 8 / 10)) $((w * 2 / 10)); }
+right() { swipe $((w * 2 / 10)) $((w * 8 / 10)); }
+right
+see 'content-desc="Favoriler: seçenekler"'
+left
+see 'content-desc="Yolculuk: seçenekler"'
+left
+see 'SomaFM Left Coast 70s: '
+left
+see 'SomaFM Left Coast 70s: '
+right
+see 'content-desc="Yolculuk: seçenekler"'
+picture 12-swiped
+
+# A group of stations folds up and opens again with a press on its title.
+adb shell am force-stop "$app"
+launch
+adb shell input swipe $((w / 2)) $((h / 2)) $((w / 2)) $((h / 10)) 300
+tap 'text="Yeni grup"'
+see 'Grup adı'
+adb shell input text Gece
+tap 'text="Kaydet"'
+tap 'checkable="true"'
+tap 'text="Taşı"'
+see 'text="▾ Gece"'
+named groups
+tap 'text="▾ Gece"'
+see 'text="▸ Gece · 1'
+picture 12-group-closed
+tap 'text="▸ Gece · 1'
+see 'text="▾ Gece"'
+tap 'content-desc="Gece: seçenekler"'
+see 'text="Grubun adını değiştir"'
+picture 12-group-menu
+tap 'text="Grubu sil"'
+tap 'text="Grubu sil"'
+gone 'Gece'
 
 # What happens to a radio in a pocket: headset buttons, a call, a headset that goes away.
 adb shell am force-stop "$app"
@@ -337,7 +395,7 @@ adb shell input keyevent BACK
 adb shell input keyevent BACK
 launch
 tap 'content-desc="Ayarlar"'
-see 'text="Tema"'
+see 'text="Görünüm ve dil"'
 picture 15-large-settings
 adb shell settings put system font_scale 1.0
 

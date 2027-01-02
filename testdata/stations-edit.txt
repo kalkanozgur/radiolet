@@ -193,3 +193,51 @@
 > : A
 > Gece: B, C, D
 > Haber: 
+= fragmented group up blue sky
+< # main
+< # @group: A
+< # @group: Blue Sky
+< # note
+<
+< # @group: C
+< # @group: BLUE SKY
+< # end
+! move-group up blue sky
+> # main
+> # @group: Blue Sky
+> # note
+>
+> # @group: BLUE SKY
+> # end
+> # @group: A
+> # @group: C
+= fragmented group down A
+< # main
+< # @group: A
+< # @group: Blue Sky
+< # note
+<
+< # @group: C
+< # @group: BLUE SKY
+< # end
+! move-group down A
+> # main
+> # @group: Blue Sky
+> # note
+>
+> # @group: BLUE SKY
+> # end
+> # @group: A
+> # @group: C
+= boundary up A
+< # @group: A
+< # @group: B
+! move-group up A
+> # @group: A
+> # @group: B
+= boundary down B
+< # @group: A
+< # @group: B
+! move-group down B
+> # @group: A
+> # @group: B

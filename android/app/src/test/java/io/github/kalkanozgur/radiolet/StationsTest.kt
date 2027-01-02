@@ -9,6 +9,13 @@ import java.io.IOException
 
 class StationsTest {
     @Test
+    fun groupMovePreservesFileBoundaries() {
+        val text = "\uFEFF# @group: A\r\n# @group: B"
+        assertEquals("\uFEFF# @group: B\r\n# @group: A\r\n", Stations.movedGroup(text, "B", true))
+        assertEquals(text, Stations.movedGroup(text, "", false))
+    }
+
+    @Test
     fun movesTogetherInOrder() {
         val text = "A | http://a\nB | http://b\n# @group: Jazz\nC | http://c\nD | http://d\n"
         val stations = Stations.parse(text)
@@ -58,8 +65,8 @@ class StationsTest {
     fun editsKeepLineEndsAndBom() {
         val text = "\uFEFF# x\r\nA | http://a\r\nB | http://b"
         val c = Station("C", "http://c")
-        assertEquals("\uFEFF# x\r\nA | http://a\r\nB | http://b\nC | http://c\r\n", Stations.added(text, c))
-        assertEquals("\uFEFF# x\r\nC | http://c\r\nB | http://b\n", Stations.replaced(text, Station("A", "http://a"), c))
+        assertEquals("\uFEFF# x\r\nA | http://a\r\nB | http://b\r\nC | http://c\r\n", Stations.added(text, c))
+        assertEquals("\uFEFF# x\r\nC | http://c\r\nB | http://b\r\n", Stations.replaced(text, Station("A", "http://a"), c))
         assertEquals("C | http://c\n", Stations.added("", c))
     }
 
@@ -85,6 +92,7 @@ class StationsTest {
                 "up" -> Stations.swapped(text, station(), true)
                 "down" -> Stations.swapped(text, station(), false)
                 "move" -> Stations.moved(text, station(), order.getOrElse(2) { "" })
+                "move-group" -> Stations.movedGroup(text, order[2], order[1] == "up")
                 "rename-group" -> Stations.renamedGroup(text, order[1], order[2])
                 "delete-group" -> Stations.withoutGroup(text, order[1])
                 "groups" -> Stations.grouped(text).joinToString("") { group -> "${group.name}: ${group.stations.joinToString { it.name }}\n" }
@@ -92,7 +100,7 @@ class StationsTest {
             }
             assertEquals(case, after, result)
         }
-        assertEquals(20, cases.size)
+        assertEquals(24, cases.size)
     }
 
     @Test

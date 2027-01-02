@@ -58,6 +58,9 @@ object Settings {
     /** Let the user's other devices on the network control this one; starts off. */
     const val REMOTE = "remote"
 
+    /** The button of the other devices on the main screen; starts off, as most people have one device. */
+    const val SHOW_DEVICES = "show_devices"
+
     /** Next goes on to a suggestion instead of the next station of the list. */
     const val SMART_NEXT = "smart_next"
 
@@ -84,7 +87,7 @@ object Settings {
     const val PLAY_ON_OPEN = "play_on_open"
 
     /** Off until the user turns them on. */
-    internal val STARTS_OFF = setOf(PLAY_ON_OPEN, ARTISTS, SMART_NEXT, REMOTE)
+    internal val STARTS_OFF = setOf(PLAY_ON_OPEN, ARTISTS, SMART_NEXT, REMOTE, SHOW_DEVICES)
 
     fun on(context: Context, key: String) = state(context).getBoolean(
         key,
@@ -116,6 +119,18 @@ object Settings {
     fun number(context: Context, key: String) = state(context).getInt(key, 0)
 
     fun setNumber(context: Context, key: String, value: Int) = state(context).edit().putInt(key, value).apply()
+
+    /** Who had other devices before the button had a switch keeps it; asked once. */
+    fun keepDevicesButton(context: Context) {
+        if (!state(context).contains(SHOW_DEVICES)) set(context, SHOW_DEVICES, Control.others(context).isNotEmpty())
+    }
+
+    private const val CLOSED = "closed_groups"
+
+    /** The groups of the station list that are folded up, by their compared names. */
+    fun closedGroups(context: Context): Set<String> = state(context).getStringSet(CLOSED, null).orEmpty()
+
+    fun setClosedGroups(context: Context, groups: Set<String>) = state(context).edit().putStringSet(CLOSED, groups).apply()
 
     /** The stations never to suggest again. */
     fun unwanted(context: Context) = Stations.parse(state(context).getString("unwanted", "").orEmpty())

@@ -3,8 +3,8 @@
 Kurallar üç platformda aynı (`web/app/suggest.js`, `net.js` ↔ `Taste.kt`, `Suggest.kt`, `Explore.kt` ↔ `taste.rs`, `suggest.rs`, `explore.rs`, `discover.rs`; çeşitlilik: `suggest.js` ↔ `Variety.kt` ↔ `variety.rs`, üçünü de `testdata/suggest.txt` sınar). Android ve Windows'ta farklı olanlar ile üçünde ortak yeni kurallar:
 
 - "Sevdiğin tarzlar": listede 24 tarz vardır, en çok altısı seçilir (`Taste.STYLES`, `taste.rs` ve `suggest.js`; Android ve Windows sıra numarası sakladığı için yenisi sona eklenir, sıra `suggest.test.mjs` ile karşılaştırılır). Seçilen her tarz en iyi istasyonuyla listeye girer, kalan yerler puanla dolar; bölümler ve ülke sınırı burada uygulanmaz (`best`, `chosen`). Seçim "Tercihlerim" önceliğini açar ve dinleme kaydı kapalıyken de öneri verir; hepsi kaldırılınca Akıllı'ya döner.
-- "Beğenmedim, geç": listede olmayan istasyon çalarken çıkar. İstasyon adresi ve adıyla saklanır (Windows'ta `unwanted.txt`), öneri havuzundan listedeki istasyonlar gibi elenir. Ayarlar > Keşif > Önerilmeyenler geri alır.
-- Akıllı Next uygulama penceresine bağlı değildir: Android'de bildirim, kulaklık ve kumanda, Windows'ta kulaklık ve tepsi tıklaması da önerilerde ilerler. Ana ekrandaki şimşek düğmesi (TV'de `↑` menüsü) ve Ayarlar > Keşif açıp kapatır.
+- "Beğenmedim, geç": listede olmayan istasyon çalarken çıkar. İstasyon adresi ve adıyla saklanır (Windows'ta `unwanted.txt`), öneri havuzundan listedeki istasyonlar gibi elenir. Ayarlar > Öneriler (Windows'ta Keşif) > Önerilmeyenler geri alır.
+- Akıllı Next uygulama penceresine bağlı değildir: Android'de bildirim, kulaklık ve kumanda, Windows'ta kulaklık ve tepsi tıklaması da önerilerde ilerler. Ana ekrandaki şimşek düğmesi (TV'de `↑` menüsü) ve Ayarlar > Öneriler (Windows'ta Keşif) açıp kapatır.
 - "Sanatçı türleri (MusicBrainz)" (Windows'ta "Şarkıcıyı MusicBrainz'e sor") açıksa istasyon profiline önce o türler karışır (%60), sonra aşağıdaki kurallar uygulanır.
 - Şarkı türü üç platformda da MusicBrainz'den gelir (sanatçıya en çok verilen tür, ADR-0011); "Rap/Hip Hop" gibi adlar dizinin yazımına çevrilir.
 
@@ -36,7 +36,7 @@ Yedi satırın dördü "Sana göre", birer satır diğer bölümlerden. Satırda
 
 ## Beklemeden karşılaştırma
 
-Öneriler açıkken Ayarlar → Öneri önceliği → Tercihlerim yolundan indie rock seçip Kaydet’e bas. “Radyo istasyonu ara” alanını aç ve boş bırak. Her satırda eşleşen etiketi kontrol et. Akıllı seçeneğine dönüp aynı listeyi yeniden aç. İstasyonlar ülkeye ve dizinin o anki içeriğine göre değişebilir.
+Öneriler açıkken Ayarlar → Öneriler ve Akıllı Next → Öneri önceliği → Tercihlerim yolundan indie rock seçip Kaydet’e bas. “Radyo istasyonu ara” alanını aç ve boş bırak. Her satırda eşleşen etiketi kontrol et. Akıllı seçeneğine dönüp aynı listeyi yeniden aç. İstasyonlar ülkeye ve dizinin o anki içeriğine göre değişebilir.
 
 | Öncelik | Seçim ölçütü |
 |---|---|

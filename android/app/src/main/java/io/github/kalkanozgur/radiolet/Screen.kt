@@ -77,4 +77,14 @@ abstract class Screen : Activity() {
         super.onStart()
         if (look != Look.chosen(this)) recreate()
     }
+
+    override fun onResume() {
+        super.onResume()
+        Update.resumed(this)
+    }
+
+    override fun onPause() {
+        Update.paused(this)
+        super.onPause()
+    }
 }

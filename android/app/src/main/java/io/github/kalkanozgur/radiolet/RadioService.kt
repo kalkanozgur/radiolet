@@ -116,6 +116,7 @@ class RadioService : MediaSessionService() {
     /** Counts the minutes heard, for the suggestions. */
     private val minute = object : Runnable {
         override fun run() {
+            MobileData.save(this@RadioService)
             val url = player.currentMediaItem?.mediaId
             if (url != null && player.isPlaying && player.volume > 0 && Settings.on(this@RadioService, Settings.LISTENING)) {
                 Suggest.record(this@RadioService, url)
@@ -134,6 +135,7 @@ class RadioService : MediaSessionService() {
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent(USER_AGENT)
             .setAllowCrossProtocolRedirects(true)
+            .setTransferListener(MobileData.Counter(this))
         // A dropped connection is retried without end while the buffer keeps playing.
         val sources = DefaultMediaSourceFactory(this)
             .setDataSourceFactory(http)
@@ -203,6 +205,7 @@ class RadioService : MediaSessionService() {
         handler.removeCallbacksAndMessages(null)
         session.release()
         player.release()
+        MobileData.save(this)
         super.onDestroy()
     }
 

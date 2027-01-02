@@ -249,6 +249,43 @@ pub fn appended(text: &str, s: &Station) -> Option<String> {
     })
 }
 
+/// All parts of a group go before the first part of the one above it; one down is the next one
+/// up. The main list stays first.
+#[allow(dead_code)] // For the web page; the Windows app has no such item.
+pub fn moved_group(text: &str, group: &str, up: bool) -> Option<String> {
+    let (mark, lines) = split(text);
+    let owners = keys(&lines);
+    let mut order = vec![String::new()];
+    for owner in &owners {
+        if !order.contains(owner) {
+            order.push(owner.clone());
+        }
+    }
+    let index = order.iter().position(|name| *name == key(group))?;
+    let later = if up { index } else { index + 1 };
+    if index == 0 || later < 2 {
+        return None;
+    }
+    let moving = order.get(later)?;
+    let anchor = &order[later - 1];
+    let mut result = mark.to_owned();
+    let mut inserted = false;
+    for (line, owner) in lines.iter().zip(&owners) {
+        if !inserted && owner == anchor {
+            for (part, name) in lines.iter().zip(&owners) {
+                if name == moving {
+                    result.push_str(part);
+                }
+            }
+            inserted = true;
+        }
+        if owner != moving {
+            result.push_str(line);
+        }
+    }
+    Some(result)
+}
+
 /// Puts a station at the end of a group, a new one if need be; the main list has no name.
 pub fn add(s: &Station, group: &str) -> io::Result<()> {
     load()?;
@@ -533,6 +570,7 @@ mod tests {
                     added(&text, &station, &new.name).unwrap_or(text.clone())
                 }
                 "move" => edit(Change::Move(&new.name)),
+                "move-group" => moved_group(&text, &new.name, url == "up").unwrap_or(text.clone()),
                 "rename-group" => renamed_group(&text, url, &new.name).unwrap(),
                 "delete-group" => without_group(&text, url),
                 "groups" => {
@@ -550,7 +588,7 @@ mod tests {
             };
             assert_eq!(got, wanted, "{case}");
         }
-        assert_eq!(cases.len(), 20);
+        assert_eq!(cases.len(), 24);
     }
 
     #[test]

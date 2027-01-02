@@ -336,6 +336,11 @@ function showPlayer() {
   $('never').hidden = tv || !tried || !suggests() || read('unwanted', []).some((s) => s.url === tried.url);
   setIcon($('toggle'), playing() ? 'stop' : 'play', playing() ? t('Durdur') : t('Çal'));
   document.title = song ? `${song} · RadioLet` : 'RadioLet';
+  for (const head of $('list').querySelectorAll('[aria-expanded=false]')) {
+    const active = playing() && head.folded.some((s) => s.url === station?.url);
+    const label = '▸ ' + head.dataset.group + ' · ' + head.folded.length + (active ? ' · ' + t('çalıyor') : '');
+    if (head.textContent !== label) head.textContent = label;
+  }
   for (const row of $('list').querySelectorAll('.row')) {
     const active = playing() && row.dataset.url === player.state.station?.url;
     row.setAttribute('aria-current', active);
@@ -521,8 +526,23 @@ function noteIcon() {
   return note;
 }
 
-function setList(changed) {
+const closedGroups = () => new Set(read('closedGroups', []));
+
+function setList(changed, renamed) {
   if (changed === null) return false;
+  const closed = closedGroups();
+  if (closed.size) {
+    const before = core.groups(text);
+    const next = new Set();
+    for (const { name, stations } of core.groups(changed)) {
+      const key = normalize(name);
+      const old = renamed && key === normalize(renamed.to) ? normalize(renamed.from) : key;
+      if (!closed.has(old)) continue;
+      const urls = new Set(before.find((g) => normalize(g.name) === old)?.stations.map((s) => s.url));
+      if (stations.every((s) => urls.has(s.url))) next.add(key);
+    }
+    write('closedGroups', [...next]);
+  }
   text = changed;
   write('list', text);
   renderList();
@@ -556,7 +576,13 @@ function renderList() {
       };
       return element('li', {}, row, more);
     });
-  $('list').replaceChildren(...groups.flatMap(({ name, stations: list }) => (name ? [groupHead(name), ...rows(list)] : rows(list))));
+  const closed = closedGroups();
+  $('list').replaceChildren(...groups.flatMap(({ name, stations: list }) => {
+    if (!name) return rows(list);
+    const folded = !tv && closed.has(normalize(name));
+    const head = groupHead(name, folded ? list : null);
+    return folded ? [head] : [head, ...rows(list)];
+  }));
   const any = groups.some((g) => g.stations.length);
   $('empty').hidden = any;
   if (any && !tv) {
@@ -572,16 +598,30 @@ function renderList() {
     const same = [...$('list').querySelectorAll('button')].find((b) =>
       b.classList.contains('more') === active.classList.contains('more') &&
       (focused ? b.dataset.url === focused : b.dataset.group === focusedGroup));
-    (same ?? $('list').querySelector('.row') ?? $('open-search')).focus();
+    const folded = [...$('list').querySelectorAll('[aria-expanded=false]')].find((b) => b.folded.some((s) => s.url === focused));
+    (same ?? folded ?? $('list').querySelector('.row') ?? $('open-search')).focus();
   }
   showPlayer();
 }
 
-function groupHead(name) {
-  const head = element('button', { type: 'button', textContent: name });
+function groupHead(name, folded) {
+  const head = element('button', { type: 'button', textContent: tv ? name : '▾ ' + name });
   head.dataset.group = name;
-  head.setAttribute('aria-haspopup', 'menu');
-  head.onclick = () => groupMenu(head, name);
+  if (tv) {
+    head.setAttribute('aria-haspopup', 'menu');
+    head.onclick = () => groupMenu(head, name);
+  } else {
+    head.setAttribute('aria-expanded', !folded);
+    head.folded = folded;
+    head.onclick = () => {
+      const closed = closedGroups();
+      if (folded) closed.delete(normalize(name));
+      else closed.add(normalize(name));
+      write('closedGroups', [...closed]);
+      renderList();
+      focusGroup(name);
+    };
+  }
   head.oncontextmenu = (event) => {
     event.preventDefault();
     groupMenu(head, name);
@@ -613,14 +653,23 @@ async function moveStations(group) {
 }
 
 function groupMenu(anchor, name) {
-  const canMove = !tv && core.groups(text).some((g) => g.name !== name && g.stations.length);
+  const all = core.groups(text);
+  const groups = all.filter((g) => g.name);
+  const at = groups.findIndex((g) => g.name === name);
+  const move = (up) => {
+    if (setList(core.moveGroup(text, name, up))) focusGroup(name);
+  };
+  const canMove = !tv && all.some((g) => g.name !== name && g.stations.length);
   menu(anchor, [
+    ...(at > 0 ? [{ text: t('Grubu yukarı taşı'), run: () => move(true) }] : []),
+    ...(at < groups.length - 1 ? [{ text: t('Grubu aşağı taşı'), run: () => move(false) }] : []),
     ...(canMove ? [{ text: t('İstasyon taşı…'), run: () => moveStations(name) }] : []),
     {
       text: t('Grubun adını değiştir'),
       run: async () => {
         const typed = await askText(t('Grup adı'), name);
-        if (typed !== null && setList(core.renameGroup(text, name, typed))) focusGroup(typed.trim());
+        if (typed === null) return;
+        if (setList(core.renameGroup(text, name, typed), { from: name, to: typed })) focusGroup(typed.trim());
       },
     },
     {
@@ -983,7 +1032,75 @@ async function askStation() {
   if (played === mine) renderSongs();
 }
 
-async function openTab(name) {
+const songPositions = new Map();
+let songPage = '';
+
+function swipeSongs(direction) {
+  const pages = [['all', ''], ['favorites', ''], ...lists().map(({ id }) => ['favorites', id]), ['on-air', '']];
+  const at = pages.findIndex(([name, id]) => name === tab && (tab !== 'favorites' || id === listId));
+  const next = pages[at + direction];
+  if (at < 0 || !next) return;
+  listId = next[1];
+  openTab(next[0]);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const content = $('no-songs').hidden ? $('songs') : $('no-songs');
+    content.animate([{ transform: 'translateX(' + direction * 24 + 'px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 150);
+  }
+}
+
+function watchSwipes() {
+  let start;
+  let locked = false;
+  let blockClick = false;
+  let sample;
+  const cancel = () => { start = null; };
+  document.addEventListener('pointerdown', (event) => {
+    if (!event.isPrimary) return cancel();
+    blockClick = false;
+    cancel();
+    if (event.pointerType !== 'touch' || !event.target.closest('#songs, #no-songs')) return;
+    if (event.clientX < 24 || event.clientX > innerWidth - 24) return;
+    start = sample = event;
+    locked = false;
+  });
+  document.addEventListener('pointermove', (event) => {
+    if (event.pointerId !== start?.pointerId) return;
+    if (!locked) {
+      const dx = Math.abs(event.clientX - start.clientX);
+      const dy = Math.abs(event.clientY - start.clientY);
+      if (Math.hypot(dx, dy) < 8) return;
+      if (dx <= 1.5 * dy) return cancel();
+      locked = blockClick = true;
+      $('history').setPointerCapture(event.pointerId);
+    }
+    if (event.timeStamp - sample.timeStamp > 100) sample = event;
+  });
+  document.addEventListener('pointerup', (event) => {
+    if (event.pointerId !== start?.pointerId) return;
+    const dx = event.clientX - start.clientX;
+    const elapsed = event.timeStamp - sample.timeStamp;
+    const fling = elapsed > 0 && (event.clientX - sample.clientX) * Math.sign(dx) >= 0.6 * elapsed;
+    cancel();
+    if (locked && (Math.abs(dx) >= Math.max(48, $('songs').clientWidth * 0.2) || fling)) swipeSongs(-Math.sign(dx));
+  });
+  document.addEventListener('pointercancel', cancel);
+  $('history').addEventListener('contextmenu', (event) => {
+    if (start && locked) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    cancel();
+  }, true);
+  $('history').addEventListener('click', (event) => {
+    if (!blockClick || !event.detail) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+}
+
+if (!tv) watchSwipes();
+
+function openTab(name) {
   tab = name;
   if (name === 'on-air') askStation();
   renderSongs();
@@ -994,6 +1111,10 @@ function renderSongs() {
   const kept = read('favorites', []);
   const all = lists();
   const list = all.find((l) => l.id === listId);
+  // Wait for station results before restoring a position in the on-air list.
+  const loading = tab === 'on-air' && played.songs?.length === 0;
+  const page = loading ? '' : tab === 'favorites' ? 'favorites/' + (list?.id ?? '') : tab;
+  if (page !== songPage && songPage) songPositions.set(songPage, $('songs').scrollTop);
   const likedSongs = new Set(kept.map((f) => normalize(f.song)));
   const favorites = tab === 'favorites';
   const onAir = tab === 'on-air';
@@ -1065,7 +1186,11 @@ function renderSongs() {
       return li;
     }),
   );
-  if (at >= 0) {
+  if (page !== songPage) {
+    songPage = page;
+    $('songs').scrollTop = songPositions.get(page) ?? 0;
+    if (at >= 0) $(tab).focus();
+  } else if (at >= 0) {
     const same = shown[at]?.song === focusedSong ? at : shown.findIndex((h) => h.song === focusedSong);
     const row = $('songs').children[same < 0 ? Math.min(at, shown.length - 1) : same];
     (row?.children[column] ?? $(tab)).focus();
@@ -1413,12 +1538,13 @@ function open(screen) {
 function close() {
   // Opened by a link from outside there is nothing to go back to.
   if (history.state?.inside) history.back();
-  else location.hash = '';
+  else location.hash = location.hash.startsWith('#settings/') ? 'settings' : '';
 }
 
 function route(event) {
   const inside = event !== undefined;
-  const screen = SCREENS.find((s) => location.hash === `#${s}`) ?? 'main';
+  const screen = location.hash.startsWith('#settings/') ? 'settings' :
+    SCREENS.find((s) => location.hash === `#${s}`) ?? 'main';
   if (screen !== 'main' && inside) history.replaceState({ inside: true }, '');
   for (const id of ['main', ...SCREENS]) $(id).hidden = id !== screen;
   const opener = openers[shown];
@@ -1437,7 +1563,11 @@ function route(event) {
     ($('songs').querySelector('.row') ?? $(tab)).focus();
   } else if (screen === 'settings') {
     renderSettings();
-    (opener?.isConnected && opener.checkVisibility() ? opener : $('options').querySelector('button')).focus();
+    $('options').scrollTop = 0;
+    const previous = event?.oldURL?.split('#settings/')[1];
+    const row = [...$('options').querySelectorAll('button')].find((b) => b.dataset.section === previous);
+    const back = opener?.isConnected && opener.checkVisibility() ? opener : row;
+    (back ?? $('options').querySelector('button')).focus();
   } else if (screen === 'about') {
     (opener?.isConnected && opener.checkVisibility() ? opener : $('about').querySelector('a')).focus();
   } else if (screen === 'guide') {
@@ -1567,7 +1697,7 @@ function renderSettings() {
   };
   const unwanted = read('unwanted', []).length;
   const groups = [
-    [t('Genel'), [
+    ['look', t('Görünüm ve dil'), [
       choiceRow(t('Tema'), [['', t('Sistem')], ['dark', t('Koyu')], ['light', t('Açık')]], settings.theme === 'amoled' ? 'dark' : settings.theme, (value) => (settings.theme = value)),
       // In both languages, so that a wrong choice can be undone.
       choiceRow(t('Dil / Language'), [['', t('Otomatik')], ['tr', 'Türkçe'], ['en', 'English']], settings.lang, (value) => {
@@ -1576,6 +1706,12 @@ function renderSettings() {
         // Every text is put in place at the start.
         location.reload();
       }),
+      switchRow('AMOLED', settings.theme === 'amoled', (on) => (settings.theme = on ? 'amoled' : 'dark')),
+      ...(document.documentElement.requestFullscreen
+        ? [switchRow(t('Tam ekran'), Boolean(document.fullscreenElement), (on) => (on ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => {}))]
+        : []),
+    ]],
+    ['play', t('Çalma'), [
       ...($('volume-row').hidden ? [] : [
         switchRow(t('Ses düzeyini dengele'), settings.even, (on) => {
           settings.even = on;
@@ -1585,34 +1721,27 @@ function renderSettings() {
         }),
         note(t('İzin veren istasyonlar çalarken bir kez ölçülür; yüksek olanlar ötekilerin düzeyine kısılır.')),
       ]),
-      switchRow(t('Şarkı bildirimi'), settings.notify, async (on) => {
-        settings.notify = on && (await globalThis.Notification?.requestPermission()) === 'granted';
-        if (on && !settings.notify) toast(t('Tarayıcı bildirime izin vermiyor.'));
-      }),
-      ...(document.documentElement.requestFullscreen
-        ? [switchRow(t('Tam ekran'), Boolean(document.fullscreenElement), (on) => (on ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => {}))]
-        : []),
-      switchRow('AMOLED', settings.theme === 'amoled', (on) => (settings.theme = on ? 'amoled' : 'dark')),
     ]],
-    [t('İstasyon listesi'), [
+    ['stations', t('İstasyon listesi'), [
       optionRow(t('Listeyi dosyaya kaydet'), element('b', {}, 'stations.txt'), exportList),
       optionRow(t('Liste dosyası aç'), element('b', {}, 'stations.txt'), () => $('file').click()),
     ]],
-    [t('Şarkılar ve öneriler'), [
+    ['songs', t('Şarkılar ve geçmiş'), [
       // A television has nothing to search with.
       ...(tv ? [] : [choiceRow(t('Şarkı arama servisi'), SERVICES.map(([name], i) => [i, name]), settings.service, (value) => (settings.service = value))]),
       flip('cover', t('Kapak, şarkı ve sanatçı bilgisi')),
       note(t('Tarz, yıl ve kapak (Cover Art Archive) için şarkı adını MusicBrainz’e; sanatçının türü için Enter ile aradığını iTunes ve MusicBrainz’e gönderir.')),
+      switchRow(t('Şarkı bildirimi'), settings.notify, async (on) => {
+        settings.notify = on && (await globalThis.Notification?.requestPermission()) === 'granted';
+        if (on && !settings.notify) toast(t('Tarayıcı bildirime izin vermiyor.'));
+      }),
       switchRow(t('Şarkı geçmişi tut'), settings.keep, (on) => {
         settings.keep = on;
         if (!on && account.history) account.setHistory(false);
       }),
       optionRow(t('Şarkı geçmişini sil'), '', clearHistory),
-      switchRow(t('Öneri için geçmiş tut'), settings.listening, setListening),
-      flip('artists', t('Dinlediğin sanatçıların türü')),
-      note(t('Öneriler geçmişindeki sanatçıların türüne de bakar; bunun için bir yere bir şey gönderilmez.')),
     ]],
-    [t('Keşif'), [
+    ['picks', t('Öneriler ve Akıllı Next'), [
       switchRow(t('Akıllı Next'), settings.smartNext, setSmartNext),
       note(t('Sonraki, listedeki istasyon yerine bir öneriye geçer; bildirimde, kulaklıkta ve kumandada da. Önceki listede kalır.')),
       choiceRow(t('Öneri önceliği'), [['smart', t('Akıllı')], ['artist', t('Sanatçı')], ['style', t('Tarz')], ['preferences', t('Tercihlerim')]], settings.priority, (value) => {
@@ -1624,15 +1753,28 @@ function renderSettings() {
       flip('boostFavorites', t('Favori sanatçıları öne çıkar')),
       flip('reduceRepeats', t('Tekrarı azalt')),
       ...(unwanted ? [listRow(t('Önerilmeyenler'), String(unwanted), pickUnwanted)] : []),
+      switchRow(t('Öneri için geçmiş tut'), settings.listening, setListening),
+      flip('artists', t('Dinlediğin sanatçıların türü')),
+      note(t('Öneriler geçmişindeki sanatçıların türüne de bakar; bunun için bir yere bir şey gönderilmez.')),
     ]],
     // A television has no way to type a password in a second window.
-    ...(tv ? [] : [[t('Hesap ve eşitleme'), [
+    ...(tv ? [] : [['account', t('Hesap ve eşitleme'), [
       optionRow(t('Google ile eşitle'), element('b', {}, !account.email ? t('Kapalı') : account.asleep ? t('Yeniden bağlan') : t(SYNC_STATUS[account.status] ?? 'Şimdi eşitle')), accountMenu),
       note(t('Favorilerin ve şarkı listelerin bütün cihazlarında aynı olur. Kendi Drive’ında, RadioLet klasöründe dururlar; uygulama başka dosyanı göremez.')),
     ]]]),
-  ];
+  ].filter(([, , rows]) => rows.length);
   const at = [...$('options').querySelectorAll('button')].indexOf(document.activeElement);
-  $('options').replaceChildren(...groups.flatMap(([title, rows]) => [element('h2', {}, title), element('div', { className: 'group' }, ...rows)]));
+  const section = !tv && groups.find(([id]) => location.hash === '#settings/' + id);
+  document.querySelector('#settings h1').textContent = section ? section[1] : t('Ayarlar');
+  $('open-about').hidden = Boolean(section);
+  const group = (rows) => element('div', { className: 'group' }, ...rows);
+  if (tv) $('options').replaceChildren(...groups.flatMap(([, title, rows]) => [element('h2', {}, title), group(rows)]));
+  else if (section) $('options').replaceChildren(group(section[2]));
+  else $('options').replaceChildren(group(groups.map(([id, title]) => {
+    const row = optionRow(title, element('b', { ariaHidden: 'true' }, '›'), () => open('settings/' + id));
+    row.dataset.section = id;
+    return row;
+  })));
   $('options').querySelectorAll('button')[at]?.focus();
 }
 
@@ -1728,7 +1870,7 @@ $('keep').onclick = () => {
 $('never').onclick = () => {
   const { name, url } = unlisted();
   write('unwanted', [...read('unwanted', []), { name, url }]);
-  toast(t('{} bir daha önerilmeyecek. Ayarlar > Keşif bunu geri alır.', name));
+  toast(t('{} bir daha önerilmeyecek. Ayarlar > Öneriler ve Akıllı Next bunu geri alır.', name));
   showPlayer();
   discover();
 };
@@ -1835,6 +1977,7 @@ document.addEventListener('keyup', (event) => {
 addEventListener('storage', (event) => {
   if (event.key === 'radiolet.favorites') showPlayer();
   if (['radiolet.lists', 'radiolet.favorites', 'radiolet.history'].includes(event.key)) return renderSongs();
+  if (event.key === 'radiolet.closedGroups') return renderList();
   if (event.key !== 'radiolet.list') return;
   text = read('list', text);
   renderList();

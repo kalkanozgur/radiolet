@@ -250,6 +250,17 @@ const playingNow = () => run(`document.querySelector('#list [aria-current=true]'
 const plays = async (ms = 6000) => (await until(`document.querySelector('#status').textContent.includes('Çalıyor') && !document.querySelector('#audio').paused`, ms)) && run(`(async () => { const a = document.querySelector('#audio'), was = a.currentTime; await new Promise((d) => setTimeout(d, 700)); return a.currentTime > was; })()`);
 const fits = () => run(`document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.option, .title h1, .title button')].filter((e) => e.checkVisibility()).every((e) => { const r = e.getBoundingClientRect(); const s = e.querySelector('span')?.getBoundingClientRect(); return r.right <= innerWidth + 0.5 && r.height < 110 && (!s || s.height < 60); })`);
 const setting = (name) => run(`[...document.querySelectorAll('.option')].find((o) => o.textContent.includes(${JSON.stringify(name)}))?.getAttribute('aria-checked')`);
+const settingCounts = new Map();
+async function section(id) {
+  if (await run("location.hash.startsWith('#settings/')")) await key('Escape');
+  check('back at settings before ' + id, (await run('location.hash')) === '#settings');
+  const selector = '#options [data-section="' + id + '"]';
+  const title = await text(selector + ' span');
+  await click(selector);
+  settingCounts.set(id, await run("document.querySelectorAll('#options .option').length"));
+  const address = (await run('location.hash')) === '#settings/' + id;
+  check('settings section ' + id, address && (await text('#settings h1')) === title && await fits());
+}
 const background = () => run('getComputedStyle(document.body).backgroundColor');
 
 try {
@@ -360,6 +371,7 @@ try {
     await click('#all');
     await key('Escape');
     await click('#menu');
+    await section('songs');
     await click('.option', 'Şarkı geçmişi tut');
     await click('.option', 'Şarkı geçmişini sil');
     await shot('clear');
@@ -369,6 +381,7 @@ try {
     await click('#answers button', 'Sil');
     check('the history is deleted after a yes', !(await kept('history'))?.length);
     await click('.option', 'Şarkı geçmişi tut');
+    await key('Escape');
     await key('Escape');
     check('Escape goes back to the list', await run(`document.querySelector('#main').checkVisibility()`));
 
@@ -487,9 +500,14 @@ try {
     await click('#search .back');
     await until(`document.querySelector('#main').checkVisibility()`);
     await click('#menu');
-    check('the gear opens the settings page', (await run('location.hash')) === '#settings' && (await run(`document.querySelectorAll('.option').length`)) >= 14);
+    const sixRows = () => run("document.querySelectorAll('#options .option').length === 6");
+    check('the gear opens the settings page', (await run('location.hash')) === '#settings' && await sixRows());
     check('settings fit the page', await fits());
+    await section('play');
+    check('playback keeps the volume setting', (await setting('Ses düzeyini dengele')) === 'true');
+    await key('Escape');
     await shot('settings');
+    await section('picks');
     await click('.option', 'Akıllı Next');
     check('Smart Next turns the suggestions on', (await setting('Akıllı Next')) === 'true' && (await setting('Öneri için geçmiş tut')) === 'true');
     await click('.option', 'Öneri için geçmiş tut');
@@ -510,9 +528,11 @@ try {
     await click('#choose .pick', 'Folk');
     await click('#choose button', 'Vazgeç');
     check('cancel changes nothing', (await kept('settings')).styles.length === 6);
+    await section('songs');
     await click('.option', 'Şarkı arama servisi');
     await click('#choose .pick', 'YouTube Music');
     check('the song service changes', (await kept('settings')).service === 2);
+    await section('look');
     const looks = {};
     for (const [name, value] of [['Koyu', 'dark'], ['AMOLED', 'amoled'], ['Açık', 'light']]) {
       if (name === 'AMOLED') await click('.option', name);
@@ -524,6 +544,7 @@ try {
       await shot(`theme-${value}`);
     }
     check('the themes differ: grey, black, white', Object.values(looks).join(' ') === 'rgb(32, 32, 32) rgb(0, 0, 0) rgb(255, 255, 255)', Object.values(looks).join(' '));
+    await section('stations');
     await click('.option', 'Listeyi dosyaya kaydet');
     for (let i = 0; i < 30 && !existsSync(join(out, 'stations.txt')); i++) await wait(100);
     check('the list is exported', existsSync(join(out, 'stations.txt')) && readFileSync(join(out, 'stations.txt'), 'utf8') === (await kept('list')));
@@ -534,6 +555,7 @@ try {
     await until(`document.querySelector('#ask').open`);
     await click('#answers button', 'Sona ekle');
     check('a list is imported', (await names()).endsWith('İçeri'), await names());
+    await key('Escape');
     await click('#open-about');
     check('i opens About', (await run('location.hash')) === '#about' && (await text('#about')).includes('MIT') && (await fits()), await text('#version'));
     await shot('about');
@@ -548,15 +570,18 @@ try {
     check('back from the guide to About', await until(`location.hash === '#about' && document.activeElement.id === 'open-guide'`), await focused());
     await click('#about .back');
     check('back from About to the settings', await until(`location.hash === '#settings' && document.activeElement.id === 'open-about'`), await focused());
+    await section('look');
     await click('.option', 'Dil');
     await click('#choose .pick', 'English');
-    check('the language changes in place', await until(`document.querySelector('#settings h1').textContent === 'Settings' && document.querySelector('#options').textContent.includes('Songs and suggestions')`));
+    const english = "document.querySelector('#settings h1').textContent === 'Look and language'";
+    check('the language changes in place', await until(english + " && document.querySelector('#options').textContent.includes('Theme')"));
     check('English fits too', await fits());
     await shot('settings-english');
     await click('.option', 'Dil');
     await click('#choose .pick', 'Türkçe');
     // The page itself is in Turkish, so wait for what the script adds.
-    await until(`document.querySelector('#options').textContent.includes('Şarkılar ve öneriler')`);
+    await until(`document.querySelector('#options').textContent.includes('Tema')`);
+    await key('Escape');
     await key('Escape');
     check('Escape leaves the settings', await run(`document.querySelector('#main').checkVisibility()`));
 
@@ -581,10 +606,12 @@ try {
     check('the suggestion can be added', (await names()).endsWith(found));
     check('then there is nothing left to refuse', !(await run(`document.querySelector('#never').checkVisibility()`)));
     await click('#menu');
+    await section('picks');
     await click('.option', 'Önerilmeyenler');
     await click('#choose .pick', second);
     await click('#choose button', 'Kaydet');
     check('the settings take a refusal back', (await kept('unwanted')).length === 0 && !(await text('#options')).includes('Önerilmeyenler'));
+    await key('Escape');
     await key('Escape');
     await until(`document.querySelector('#main').checkVisibility()`);
     await click('#previous');
@@ -600,7 +627,7 @@ try {
     down = false;
     await size(1280, 800);
     await go(`${site}#settings`);
-    check('settings open by their address on a wide screen', (await run(`document.querySelectorAll('.option').length`)) >= 14 && (await fits()));
+    check('settings open by their address on a wide screen', await sixRows() && await fits());
     await shot('wide-settings');
     await size(1920, 1080);
     await go(`${site}?tv=1`);
@@ -642,7 +669,7 @@ try {
     await run(`localStorage.setItem('radiolet.list', JSON.stringify(${JSON.stringify(`# yorum\n${list}`)}))`);
     await run(`localStorage.setItem('radiolet.settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('radiolet.settings')), smartNext: false }))`);
     await go(site);
-    const heads = () => run(`[...document.querySelectorAll('#list .head h2 button')].map((b) => b.textContent).join()`);
+    const heads = () => run(`[...document.querySelectorAll('#list .head h2 button')].map((b) => b.dataset.group).join()`);
     const toGroup = async (station, group) => {
       await click('#list .more', station);
       await click('#popup button', 'Gruba taşı…');
@@ -667,15 +694,22 @@ try {
     await key('Escape');
     await run(`document.querySelector('#list .row').focus()`);
     await key('ArrowDown');
-    check('the arrows reach a group name', (await focused()) === 'Gece', await focused());
+    check('the arrows reach a group name', (await focused()) === '▾ Gece', await focused());
     await shot('groups');
     await key('Enter');
+    const heading = '#list .head h2 button';
+    check('a group folds', (await text(heading)).startsWith('▸ Gece · 2') && (await names()) === 'Bir');
+    await go(site);
+    check('a folded group survives reload', await run(`document.querySelector('.head h2 button').ariaExpanded === 'false'`));
+    await click(heading, 'Gece', { button: 'right' });
     await click('#popup button', 'Grubun adını değiştir');
     await run(`document.querySelector('#choose input').select()`);
     await type('Sabah');
     await key('Enter');
-    check('a group is renamed', (await heads()) === 'Sabah' && (await focused()) === 'Sabah', await heads());
-    await click('#list .head button', 'Sabah');
+    check('renaming keeps the fold and focus', (await heads()) === 'Sabah' && (await focused()).startsWith('▸ Sabah · 2'), await heads());
+    await click(heading);
+    check('a group opens', (await text(heading)) === '▾ Sabah' && (await names()) === 'Bir,İki,Titled');
+    await click('#list .head .more');
     await click('#popup button', 'Grubu sil');
     await click('#answers button', 'Grubu sil');
     check('a group goes, its stations stay', (await heads()) === '' && (await names()) === 'Bir,İki,Titled' && (await kept('list')).startsWith('# yorum\n'), await names());
@@ -688,6 +722,18 @@ try {
     await shot('move-stations');
     await click('#choose button', 'Taşı');
     check('two stations move together', (await heads()) === 'Toplu' && /@group: Toplu\nİki.*\nTitled/.test(await kept('list')), await kept('list'));
+    await toGroup('Bir', 'Yeni grup…');
+    await type('Test');
+    await key('Enter');
+    await click('#list .head .more', 'Test');
+    await click('#popup button', 'Grubu yukarı taşı');
+    check('a group moves up', (await heads()) === 'Test,Toplu' && (await focused()) === '▾ Test');
+    await click('#list .head .more', 'Test');
+    await click('#popup button', 'Grubu aşağı taşı');
+    check('a group moves down', (await heads()) === 'Toplu,Test');
+    await click('#list .head .more', 'Test');
+    await click('#popup button', 'Grubu sil');
+    await click('#answers button', 'Grubu sil');
     await click('#list .head .more');
     await click('#popup button', 'İstasyon taşı…');
     await click('#choose .pick', 'Bir');
@@ -708,6 +754,30 @@ try {
     check('a new list is opened', (await tabName()) === 'Yolculuk' && (await text('#no-songs')) === 'Bu listede henüz şarkı yok.', await tabName());
     check('creation opens the picker', (await text('#choose-title')) === 'Yolculuk: şarkı ekle');
     await click('#choose button', 'Vazgeç');
+    const swipe = async (dx, dy = 0) => {
+      const touch = (type, points) => send('Input.dispatchTouchEvent', { type, touchPoints: points });
+      await touch('touchStart', [{ x: 200, y: 410 }]);
+      for (let i = 1; i <= 4; i++) await touch('touchMove', [{ x: 200 + dx * i / 4, y: 410 + dy * i / 4 }]);
+      await touch('touchEnd', []);
+      await wait(220);
+    };
+    const selected = () => run("document.querySelector('#history .tabs [aria-pressed=true]').id");
+    await swipe(-120);
+    check('left from an empty list reaches radio', (await selected()) === 'on-air');
+    await swipe(-120);
+    check('radio is the last page', (await selected()) === 'on-air');
+    await swipe(120);
+    check('right returns to the list', (await selected()) === 'favorites' && (await tabName()) === 'Yolculuk');
+    await swipe(120);
+    check('favorites precede lists', (await tabName()) === 'Favoriler');
+    await swipe(120);
+    check('all precedes favorites', (await selected()) === 'all');
+    await swipe(120);
+    check('all is the first page', (await selected()) === 'all');
+    await swipe(-95, 135);
+    check('vertical motion stays on all', (await selected()) === 'all');
+    await swipe(-120);
+    await swipe(-120);
     await click('#add-songs');
     await click('#choose .pick', 'A - B');
     await click('#choose .pick', 'C - D');
@@ -801,6 +871,8 @@ try {
 
     // The same songs on another device.
     await click('#menu');
+    await section('account');
+    check('all sections retain the settings', settingCounts.size === 6 && [...settingCounts.values()].reduce((a, b) => a + b) >= 14);
     await click('.option', 'Google ile eşitle');
     const offered = (await text('#popup')).includes('Giriş yap: dinleme geçmişi de');
     await click('#popup button', 'Giriş yap: favoriler ve listeler');

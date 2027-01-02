@@ -4,10 +4,12 @@ import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.graphics.Bitmap
 import android.graphics.Rect
+import android.os.Build
 import android.os.Bundle
 import android.util.LruCache
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import android.widget.BaseAdapter
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -42,6 +44,13 @@ class HistoryActivity : Screen() {
     /** A few screens of covers by song; each is about 125 pixels square. */
     private val covers = LruCache<String, Bitmap>(40)
 
+    /** Vertical place per page (tab and list id), kept in memory while the screen lives. */
+    private val places = mutableMapOf<Pair<Int, String?>, Pair<Int, Int>>()
+    private var shownPage: Pair<Int, String?>? = null
+    private var lastTitle: String? = null
+    private lateinit var listView: ListView
+    private lateinit var swipe: SwipeFrame
+
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         setContentView(R.layout.history)
@@ -61,16 +70,19 @@ class HistoryActivity : Screen() {
             }
             findViewById<View>(R.id.list_more).setOnClickListener(::openLists)
         }
-        val view = findViewById<ListView>(R.id.list)
-        view.emptyView = findViewById(R.id.empty)
-        view.adapter = rows
+        swipe = findViewById(R.id.swipe)
+        if (!remote) swipe.swiped = ::turn
+        listView = findViewById(R.id.list)
+        listView.emptyView = findViewById(R.id.empty)
+        listView.adapter = rows
         // The ids of a new build may differ, so the place is kept.
         open(TABS[state?.getInt(TAB) ?: 0])
         // A remote has nothing to search with, and cannot reach the button inside a row.
-        view.setOnItemClickListener { _, _, position, _ ->
+        listView.setOnItemClickListener { _, _, position, _ ->
             if (remote) toggle(shown[position]) else Settings.searchSong(this, shown[position].song)
         }
-        view.setOnItemLongClickListener { _, row, position, _ ->
+        listView.setOnItemLongClickListener { _, row, position, _ ->
+            swipe.cancel()
             val heard = shown[position]
             // A television has nothing to copy or share with, so there only the lists are left.
             if (remote) addToList(heard) else songMenu(row, heard)
@@ -97,14 +109,76 @@ class HistoryActivity : Screen() {
     }
 
     private fun open(id: Int) {
+        if (id != tab) saveScroll()
         tab = id
         if (id == R.id.on_air) askStation()
         fill()
     }
 
     private fun show(id: String?) {
+        if (id != list) saveScroll()
         list = id
         fill()
+    }
+
+    private fun pageKey() = tab to list.takeIf { favorites }
+
+    private fun pages(): List<Pair<Int, String?>> =
+        listOf(R.id.all to null, R.id.favorites to null) +
+            History.lists(this).map { R.id.favorites to it.id } +
+            (R.id.on_air to null)
+
+    private fun turn(by: Int) {
+        val all = pages()
+        val at = all.indexOf(pageKey()).takeIf { it >= 0 } ?: 1
+        val to = at + by
+        if (to !in all.indices) return
+        val (nextTab, nextList) = all[to]
+        saveScroll()
+        tab = nextTab
+        if (nextTab == R.id.favorites) list = nextList
+        if (nextTab == R.id.on_air) askStation()
+        fill()
+        slide(by)
+    }
+
+    private fun saveScroll() {
+        val key = shownPage ?: return
+        places[key] = listView.firstVisiblePosition to (listView.getChildAt(0)?.top ?: 0)
+    }
+
+    private fun restoreScroll(page: Pair<Int, String?>) {
+        val (position, top) = places[page] ?: (0 to 0)
+        if (position in shown.indices) listView.setSelectionFromTop(position, top) else listView.setSelectionFromTop(0, 0)
+    }
+
+    private fun slide(by: Int) {
+        swipe.animate().cancel()
+        swipe.translationX = by * 24f * resources.displayMetrics.density
+        swipe.alpha = 0f
+        swipe.animate()
+            .translationX(0f)
+            .alpha(1f)
+            .setDuration(150L)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
+    }
+
+    private fun announcePage(own: SongList?) {
+        val title = when (tab) {
+            R.id.all -> getString(R.string.all_songs)
+            R.id.on_air -> getString(R.string.on_air)
+            else -> own?.name ?: getString(R.string.favorites)
+        }
+        if (title == lastTitle) return
+        val changed = lastTitle != null
+        lastTitle = title
+        if (Build.VERSION.SDK_INT >= 28) {
+            swipe.accessibilityPaneTitle = title
+        } else if (changed) {
+            @Suppress("DEPRECATION")
+            swipe.announceForAccessibility(title)
+        }
     }
 
     /** The menu of the second tab: which list it shows, and what can be done with them. */
@@ -143,6 +217,7 @@ class HistoryActivity : Screen() {
 
     private fun deleteList(own: SongList) {
         fun delete() {
+            places.remove(R.id.favorites to own.id)
             list = null
             History.changeLists(this) { SongLists.deleted(it, own.id) }
             show(null)
@@ -326,7 +401,12 @@ class HistoryActivity : Screen() {
                 else -> R.string.no_songs
             },
         )
+        val page = pageKey()
+        val switched = shownPage != null && shownPage != page
+        shownPage = page
+        if (!remote) announcePage(own)
         rows.notifyDataSetChanged()
+        if (switched) restoreScroll(page)
     }
 
     private val rows = object : BaseAdapter() {
@@ -353,6 +433,7 @@ class HistoryActivity : Screen() {
                 if (!remote) {
                     isSelected = on
                     setOnLongClickListener {
+                        swipe.cancel()
                         setImageResource(R.drawable.ic_share)
                         ShareCard.send(this@HistoryActivity, Share.Item(true, heard.song), heard.station) { cover(heard) }
                         true

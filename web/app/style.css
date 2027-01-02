@@ -144,6 +144,8 @@ h1 { margin-left: 0.625rem; }
 #styles, #by-address { margin: 0 0.75rem; color: var(--text); }
 #new-group { width: 100%; color: var(--accent); }
 #styles span, .head h2 button, #songs small, #sheet-song { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root:not([data-tv]) :is(#songs, #no-songs) { touch-action: pan-y pinch-zoom; }
+#history { overflow: hidden; }
 #songs button, #like { user-select: none; -webkit-touch-callout: none; }
 #songs .mark img { object-fit: contain; }
 #songs-note { font-size: 0.875rem; }

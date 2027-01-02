@@ -9,6 +9,10 @@ import android.content.res.ColorStateList
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Animatable
 import android.graphics.Typeface
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -190,6 +194,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
                 }
             }
         }
+        if (state == null) Update.tellDone(this, opened = true)
         if (Settings.on(this, Settings.UPDATES)) Update.check(this, asked = false)
         // With nothing loaded the service starts the last station.
         toggle.setOnClickListener { controller?.run { if (isMuted()) volume = 1f else if (playWhenReady) pause() else play() } }
@@ -199,7 +204,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
             adapter = rows
             setOnItemClickListener { _, row, position, _ ->
                 val station = when (val cell = cells[position]) {
-                    is Cell.Title -> return@setOnItemClickListener openGroupMenu(row, cell.group)
+                    is Cell.Title -> return@setOnItemClickListener if (remote) openGroupMenu(row, cell.group) else fold(cell.group)
                     Cell.NewGroup -> {
                         askName(R.string.group_name, "") { moveStations(it) }
                         return@setOnItemClickListener
@@ -426,8 +431,12 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
     override fun onStart() {
         super.onStart()
         if (!remote) {
+            Settings.keepDevicesButton(this)
             Account.devicesChanged = ::showDevices
+            watchNetworks()
             showDevices()
+            MobileData.changed = ::warnOfMobileData
+            warnOfMobileData()
         }
         // The search may have changed the list and its countries meanwhile.
         reload()
@@ -450,13 +459,55 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         show()
     }
 
+    /** The Wi-Fi and cable networks there are; the other devices can only be on one of them. */
+    private val nearby = HashSet<Network>()
+    private var watch: ConnectivityManager.NetworkCallback? = null
+
     private fun showDevices() {
-        findViewById<View>(R.id.devices)?.visibility =
-            if (Control.others(this).isEmpty()) View.GONE else View.VISIBLE
+        val show = nearby.isNotEmpty() && Settings.on(this, Settings.SHOW_DEVICES) && Control.others(this).isNotEmpty()
+        findViewById<View>(R.id.devices)?.visibility = if (show) View.VISIBLE else View.GONE
+    }
+
+    private fun watchNetworks() {
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = tell { nearby.add(network) }
+            override fun onLost(network: Network) = tell { nearby.remove(network) }
+
+            private fun tell(change: () -> Unit) = runOnUiThread {
+                if (watch === this) {
+                    change()
+                    showDevices()
+                }
+            }
+        }
+        nearby.clear()
+        watch = callback
+        val request = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
+            .build()
+        getSystemService(ConnectivityManager::class.java).registerNetworkCallback(request, callback)
+    }
+
+    private var warning: AlertDialog? = null
+
+    private fun warnOfMobileData() {
+        if (warning?.isShowing == true || !MobileData.mustWarn(this)) return
+        warning = AlertDialog.Builder(this)
+            .setMessage(getString(R.string.mobile_warned, MobileData.megabytes(this)))
+            .setPositiveButton(R.string.close, null)
+            // Only then: the screen may be made anew under it.
+            .setOnDismissListener { MobileData.warned(this) }
+            .show()
     }
 
     override fun onStop() {
-        if (!remote) Account.devicesChanged = null
+        if (!remote) {
+            Account.devicesChanged = null
+            MobileData.changed = null
+            watch?.let(getSystemService(ConnectivityManager::class.java)::unregisterNetworkCallback)
+            watch = null
+        }
         connection?.let(MediaController::releaseFuture)
         connection = null
         controller = null
@@ -748,6 +799,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
     private fun reload() {
         groups = Stations.grouped(Stations.text(this))
         stations = groups.flatMap { it.stations }
+        val closed = closedGroups()
         cells = buildList {
             for (group in groups) {
                 if (group.name.isNotEmpty()) {
@@ -756,7 +808,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
                     add(Cell.Title(group.name))
                     repeat(columns - 1) { add(Cell.Blank(true)) }
                 }
-                group.stations.forEach { add(Cell.Of(it)) }
+                if (History.normalize(group.name) !in closed) group.stations.forEach { add(Cell.Of(it)) }
             }
             if (!remote && stations.isNotEmpty()) add(Cell.NewGroup)
         }
@@ -775,7 +827,28 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         return true
     }
 
-    private fun cellOf(station: Station?) = cells.indexOfFirst { it is Cell.Of && it.station == station }
+    /** A television's list has every group open. */
+    private fun closedGroups() = if (remote) emptySet() else Settings.closedGroups(this)
+
+    private fun close(group: String, on: Boolean) {
+        val key = History.normalize(group)
+        val closed = Settings.closedGroups(this)
+        if (key in closed != on) Settings.setClosedGroups(this, if (on) closed + key else closed - key)
+    }
+
+    private fun fold(group: String) {
+        close(group, History.normalize(group) !in closedGroups())
+        reload()
+        rows.notifyDataSetChanged()
+    }
+
+    /** Of a station in a group that is closed: the title. */
+    private fun cellOf(station: Station?): Int {
+        val at = cells.indexOfFirst { it is Cell.Of && it.station == station }
+        if (at >= 0) return at
+        val group = groups.find { station in it.stations } ?: return at
+        return cells.indexOf(Cell.Title(group.name))
+    }
 
     /** The remote stays on a station that has moved, so it can be moved on. */
     private fun select(station: Station) {
@@ -829,6 +902,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         val choices = if (remote) labels + newGroup else listOf(newGroup) + labels
         val offset = if (remote) 0 else 1
         fun move(to: String) {
+            close(to, false)
             if (change { Stations.moved(it, station, to) }) select(station)
         }
         AlertDialog.Builder(this)
@@ -858,6 +932,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.move_chosen) { _, _ ->
                 val chosen = candidates.filterIndexed { index, _ -> selected[index] }.map { it.first }
+                close(group, false)
                 change { Stations.movedAll(it, chosen, group) }
             }
             .show()
@@ -865,7 +940,15 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
     }
 
     private fun openGroupMenu(row: View, group: String) {
-        val members = groups.first { it.name == group }.stations
+        val at = groups.indexOfFirst { it.name == group }
+        val members = groups[at].stations
+        fun move(up: Boolean) {
+            if (change { Stations.movedGroup(it, group, up) } && !list.isInTouchMode) list.setSelection(cells.indexOf(Cell.Title(group)))
+        }
+        fun delete() {
+            close(group, false)
+            change { Stations.withoutGroup(it, group) }
+        }
         PopupMenu(this, row).apply {
             if (!remote && groups.any { it.name != group && it.stations.isNotEmpty() }) {
                 menu.add(R.string.move_stations).setOnMenuItemClickListener {
@@ -873,23 +956,44 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
                     true
                 }
             }
+            // The main list, the first, stays where it is.
+            if (at > 1) menu.add(R.string.group_up).setOnMenuItemClickListener {
+                move(true)
+                true
+            }
+            if (at < groups.lastIndex) menu.add(R.string.group_down).setOnMenuItemClickListener {
+                move(false)
+                true
+            }
             menu.add(R.string.rename_group).setOnMenuItemClickListener {
-                askName(R.string.group_name, group) { name -> change { Stations.renamedGroup(it, group, name) } }
+                askName(R.string.group_name, group) { name -> rename(group, name) }
                 true
             }
             menu.add(R.string.delete_group).setOnMenuItemClickListener {
                 if (remote || members.isEmpty()) {
-                    change { Stations.withoutGroup(it, group) }
+                    delete()
                 } else {
                     AlertDialog.Builder(this@MainActivity)
                         .setMessage(getString(R.string.delete_group_question, group))
                         .setNegativeButton(android.R.string.cancel, null)
-                        .setPositiveButton(R.string.delete_group) { _, _ -> change { Stations.withoutGroup(it, group) } }
+                        .setPositiveButton(R.string.delete_group) { _, _ -> delete() }
                         .show()
                 }
                 true
             }
             show()
+        }
+    }
+
+    private fun rename(old: String, new: String) {
+        val name = Stations.cleanName(new) ?: return
+        val isNew = groups.none { History.normalize(it.name) == History.normalize(name) }
+        val closed = History.normalize(old) in closedGroups()
+        if (!change { Stations.renamedGroup(it, old, name) }) return
+        // One that is there already takes the stations in, and stays as it is.
+        if (closed && isNew) {
+            close(old, false)
+            fold(name)
         }
     }
 
@@ -927,6 +1031,19 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         saved
     }
 
+    @SuppressLint("SetTextI18n") // A mark and a name.
+    private fun showFold(title: TextView, group: Group) {
+        val closed = History.normalize(group.name) in closedGroups()
+        val name = when {
+            !closed -> group.name
+            group.stations.any(::isPlaying) -> getString(R.string.group_closed_playing, group.name, group.stations.size)
+            else -> getString(R.string.group_closed, group.name, group.stations.size)
+        }
+        title.text = (if (closed) "▸ " else "▾ ") + name
+        title.maxLines = 2
+        title.contentDescription = "$name, " + getString(if (closed) R.string.group_open_it else R.string.group_close_it)
+    }
+
     private val rows = object : BaseAdapter() {
         override fun getCount() = cells.size
         override fun getItem(position: Int) = cells[position]
@@ -949,7 +1066,10 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
             val cell = cells[position]
             row.visibility = if (cell is Cell.Blank) View.INVISIBLE else View.VISIBLE
             if (cell is Cell.Title) {
-                row.findViewById<TextView>(R.id.group_title).text = cell.group
+                row.findViewById<TextView>(R.id.group_title).run {
+                    text = cell.group
+                    if (!remote) showFold(this, groups.first { it.name == cell.group })
+                }
                 if (!remote) row.findViewById<View>(R.id.group_more).run {
                     visibility = View.VISIBLE
                     contentDescription = getString(R.string.more, cell.group)

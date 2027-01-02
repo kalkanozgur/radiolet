@@ -16,8 +16,11 @@ test('the Windows list code answers through WebAssembly', async () => {
 
 test('station groups follow the shared examples', async () => {
   const core = await load(readFile(new URL('core.wasm', import.meta.url)));
+  const source = '\uFEFF# @group: A\r\n# @group: B';
+  assert.equal(core.moveGroup(source, 'B', true), '\uFEFF# @group: B\r\n# @group: A\r\n');
+  assert.equal(core.moveGroup(source, '', false), null);
   const cases = (await readFile(new URL('../../testdata/stations-edit.txt', import.meta.url), 'utf8')).replaceAll('\r', '').split(/^= /m).slice(1);
-  assert.equal(cases.length, 20);
+  assert.equal(cases.length, 24);
   for (const one of cases) {
     const [name, ...lines] = one.split('\n');
     const marked = (mark) => lines.filter((l) => l.startsWith(mark)).map((l) => l.slice(2));
@@ -39,6 +42,7 @@ test('station groups follow the shared examples', async () => {
       add: () => core.add(before, rest[1], rest[0]),
       put: () => core.add(before, 'Yeni', rest[0], rest[1]),
       move: () => core.move(before, station, rest.slice(1).join(' ')),
+      'move-group': () => core.moveGroup(before, rest.slice(1).join(' '), rest[0] === 'up'),
       'rename-group': () => core.renameGroup(before, rest[0], rest.slice(1).join(' ')),
       'delete-group': () => core.withoutGroup(before, rest.join(' ')),
     }[op]();

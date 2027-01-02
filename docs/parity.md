@@ -7,7 +7,7 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 
 | Windows davranışı | Android | Web | iOS |
 |---|---|---|---|
-| Next önceliği ve tür tercihleri | ✓ Ayarlar > Keşif | ✓ Akıllı, Sanatçı, Tarz ve Tercihlerim | ✓ Ayarlar > Keşif |
+| Next önceliği ve tür tercihleri | ✓ Ayarlar > Öneriler ve Akıllı Next | ✓ Akıllı, Sanatçı, Tarz ve Tercihlerim | ✓ Ayarlar > Keşif |
 | "Sevdiğin tarzlar": 24 tarz, en çok altısı, öneri sekmesinden seçim, dinleme kaydı gerekmez | ✓ (TV: yalnız ayarlardan) | ✓ | ✓ |
 | Sağ tık (veya menü tuşu) istasyonun ve şarkının [paylaşım bağlantısını](decisions/ADR-0007-share-links-on-devices.md) kopyalar; gelen bağlantıyı tarayıcı [uygulamaya verir](decisions/ADR-0012-links-open-the-app.md), sorup açar | ◐ Paylaş menüsü; gelen bağlantı uygulamada açılır (TV: yalnız açar) | ✓ Kopyalar, paylaşır, uygulamaya verir, yoksa kendi açar | ◐ Paylaş menüsü; `radiolet:` bağlantısını açar. `https://` bağlantısı tarayıcıda kalır: uygulamaya vermek ücretli Apple üyeliği ister |
 | Favorilerden özel Spotify listesi | ◐ Favorileri web uygulamasına aktarır (TV: yok) | ✓ [Kurulum ve test](spotify.md) (TV: yok) | ◐ Favorileri web uygulamasına aktarır |
@@ -42,7 +42,10 @@ Karar (2026-12-26): konsey (Claude Sonnet 5.6, Gemini Helium, ChatGPT `gpt-6-lun
 | İstasyon başına ses | — cihazın ses tuşları | ✓ denge kapalıyken | — |
 | Tek hareketle sessiz | ✓ yalnız TV (OK'e uzun bas) | — | — |
 | Tampon seçimi | ✓ 0,5–8 sn, varsayılan 3 | — tarayıcı ayarlıyor | — |
-| Ayarlar ve Hakkında sayfası | ✓ (Hakkında "i" ile) | ✓ (Hakkında "i" ile); ayrıca bildirim, tam ekran | ✓ |
+| Grubu kapatıp açma, yerini değiştirme (Windows'ta yok) | ✓ (TV: yalnız yeri) | ✓ | — |
+| Geçmiş'te listeler arasında yana kaydırma (Windows'ta yok) | ✓ (TV: yok) | ✓ dokunmatikte | — |
+| Mobil veri sayacı ve uyarısı (Windows'ta yok) | ✓ (TV: yok) | — tarayıcı ölçtürmez | — |
+| Ayarlar ve Hakkında sayfası | ✓ altı bölüm (TV: tek sayfa; Hakkında "i" ile) | ✓ (Hakkında "i" ile); ayrıca bildirim, tam ekran | ✓ |
 | TV'nin ana ekranında önceki, çal/durdur, sonraki ve istasyonlar | ✓ yalnız Android TV (8.0+) | — | — |
 | Hakkında'da bu sürümün indirme bağlantısını paylaşma | ✓ (Windows: panoya; TV: yok) | ◐ uygulamanın adresi, sürüm sayfası yok (TV: yok) | ◐ uygulamanın adresi, sürüm sayfası yok |
 | Hakkında'da "Hata bildir veya öner" (Google formu; platform, sürüm ve cihaz modeli yazılı gelir) | ✓ (TV: QR kod) | ✓ | ✓ (forma "Web / iPhone" diye yazılır) |

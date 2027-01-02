@@ -14,41 +14,84 @@ import kotlin.concurrent.thread
 
 /** The settings; what the app is stands behind the "i" at the top. */
 class SettingsActivity : Page() {
+    private class Section(val key: String, val title: Int, val build: () -> Unit)
+
+    private val tv by lazy { resources.getBoolean(R.bool.remote) }
+
+    private val sections by lazy {
+        listOfNotNull(
+            Section("look", R.string.section_look, ::look),
+            Section("play", R.string.section_play, ::play),
+            if (!tv) Section("station_list", R.string.station_list, ::stationList) else null,
+            Section("songs", R.string.section_songs, ::songs),
+            Section("picks", R.string.section_picks, ::picks),
+            if (Account.offered) Section("account", R.string.section_account, ::accountRows) else null,
+        )
+    }
+
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        head(R.string.menu)
-        findViewById<View>(R.id.about).run {
-            visibility = View.VISIBLE
-            setOnClickListener { startActivity(Intent(this@SettingsActivity, AboutActivity::class.java)) }
+        val chosen = intent.getStringExtra(SECTION)?.let { key -> sections.find { it.key == key } }
+        if (tv || chosen == null) {
+            head(R.string.menu)
+            findViewById<View>(R.id.about).run {
+                visibility = View.VISIBLE
+                setOnClickListener { startActivity(Intent(this@SettingsActivity, AboutActivity::class.java)) }
+            }
         }
+        if (tv) {
+            for (section in sections) {
+                heading(section.title)
+                section.build()
+            }
+        } else if (chosen != null) {
+            head(chosen.title)
+            chosen.build()
+        } else {
+            for (section in sections) {
+                row(getString(section.title), "›") {
+                    startActivity(Intent(this, SettingsActivity::class.java).putExtra(SECTION, section.key))
+                }.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+        }
+    }
 
-        heading(R.string.general)
+    private fun look() {
         val themes = listOf(R.string.theme_system, R.string.theme_dark, R.string.theme_light).map(::getString)
         choice(R.string.theme, themes, { Look.theme(this) }) { Look.setTheme(this, it) }
         // Each language in its own words, so that a wrong choice can be undone.
         val languages = listOf(getString(R.string.language_auto), "Türkçe", "English")
         choice(R.string.language, languages, { Look.language(this) }) { Look.setLanguage(this, it) }
+        switch(R.string.new_versions, Settings.UPDATES)
+    }
+
+    private fun play() {
         switch(R.string.play_on_open, Settings.PLAY_ON_OPEN)
         val seconds = Settings.BUFFERS.map { getString(R.string.seconds, if (it < 1000) "%.1f".format(it / 1000f) else "${it / 1000}") }
         choice(R.string.buffer, seconds, { Settings.buffer(this) }) { Settings.setNumber(this, Settings.BUFFER, it) }
         note(R.string.buffer_note)
         switch(R.string.even_loudness, Settings.EVEN) { Levels.refresh(this) }
         note(R.string.even_loudness_note)
-        switch(R.string.new_versions, Settings.UPDATES)
-
-        // A television has nothing to pick files with.
-        if (!resources.getBoolean(R.bool.remote)) {
-            heading(R.string.station_list)
-            row(getString(R.string.export_list), LIST_FILE) {
-                val file = Intent(Intent.ACTION_CREATE_DOCUMENT).setType("text/plain").putExtra(Intent.EXTRA_TITLE, LIST_FILE)
-                pickFile(file, EXPORT)
-            }
-            row(getString(R.string.import_list), LIST_FILE) { pickFile(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("text/*"), IMPORT) }
+        if (!tv) {
+            row(getString(R.string.mobile_used), getString(R.string.megabytes, MobileData.megabytes(this)))
+            note(R.string.mobile_used_note)
+            val limits = listOf(getString(R.string.off)) + MobileData.LIMITS.filter { it != 0 }.map { getString(R.string.megabytes, it) }
+            choice(R.string.mobile_warning, limits, { MobileData.limit(this) }) { Settings.setNumber(this, MobileData.LIMIT, it) }
+            note(R.string.mobile_warning_note)
         }
+    }
 
-        heading(R.string.songs)
+    private fun stationList() {
+        row(getString(R.string.export_list), LIST_FILE) {
+            val file = Intent(Intent.ACTION_CREATE_DOCUMENT).setType("text/plain").putExtra(Intent.EXTRA_TITLE, LIST_FILE)
+            pickFile(file, EXPORT)
+        }
+        row(getString(R.string.import_list), LIST_FILE) { pickFile(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("text/*"), IMPORT) }
+    }
+
+    private fun songs() {
         // A television has nothing to search with.
-        if (!resources.getBoolean(R.bool.remote)) {
+        if (!tv) {
             val services = Settings.MENU.map { Settings.SERVICES[it].first }
             choice(R.string.song_service, services, { Settings.MENU.indexOf(Settings.service(this)) }) {
                 Settings.setService(this, Settings.MENU[it])
@@ -60,23 +103,13 @@ class SettingsActivity : Page() {
             if (!on) Account.setHistory(this, false)
         }
         row(getString(R.string.clear_history), "") { clearHistory() }
-        // The artists only serve the suggestions, so neither switch is on without the other.
-        lateinit var artists: Switch
-        lateinit var smart: Switch
-        val listening = switch(R.string.keep_listening, Settings.LISTENING) { on ->
-            if (!on) {
-                Suggest.forget(this)
-                artists.isChecked = false
-                smart.isChecked = false
-            }
-        }
-        artists = switch(R.string.artists, Settings.ARTISTS) { on ->
-            if (on) listening.isChecked = true else Artists.forget(this)
-        }
-        note(R.string.artists_note)
+    }
 
-        heading(R.string.discovery)
-        smart = switch(R.string.smart_next, Settings.SMART_NEXT) { on -> if (on) listening.isChecked = true }
+    private fun picks() {
+        // The artists and Smart Next only serve the suggestions, so neither stays on without listening.
+        lateinit var listening: Switch
+        lateinit var artists: Switch
+        val smart = switch(R.string.smart_next, Settings.SMART_NEXT) { on -> if (on) listening.isChecked = true }
         note(R.string.smart_next_note)
         val priorities = listOf(R.string.by_smart, R.string.by_artist, R.string.by_style, R.string.by_preferences).map(::getString)
         lateinit var askStyles: () -> Unit
@@ -97,19 +130,31 @@ class SettingsActivity : Page() {
         if (Settings.unwanted(this).isNotEmpty()) {
             row(getString(R.string.unwanted), "${Settings.unwanted(this).size}", ::pickUnwanted)
         }
+        listening = switch(R.string.keep_listening, Settings.LISTENING) { on ->
+            if (!on) {
+                Suggest.forget(this)
+                artists.isChecked = false
+                smart.isChecked = false
+            }
+        }
+        artists = switch(R.string.artists, Settings.ARTISTS) { on ->
+            if (on) listening.isChecked = true else Artists.forget(this)
+        }
+        note(R.string.artists_note)
+    }
 
-        if (Account.offered) {
-            heading(R.string.account)
-            account = row(getString(R.string.sync_songs), "") { openAccount() }
-            note(R.string.account_note)
-            remote = switch(R.string.remote, Settings.REMOTE) { on ->
-                if (on) withNetwork { Control.refresh(this) } else Control.refresh(this)
-            }
-            note(R.string.remote_note)
-            // A television is the one that is told.
-            if (!resources.getBoolean(R.bool.remote)) {
-                row(getString(R.string.devices), "") { startActivity(Intent(this, DevicesActivity::class.java)) }
-            }
+    private fun accountRows() {
+        account = row(getString(R.string.sync_songs), "") { openAccount() }
+        note(R.string.account_note)
+        remote = switch(R.string.remote, Settings.REMOTE) { on ->
+            if (on) withNetwork { Control.refresh(this) } else Control.refresh(this)
+        }
+        note(R.string.remote_note)
+        // A television is the one that is told.
+        if (!tv) {
+            switch(R.string.show_devices, Settings.SHOW_DEVICES)
+            note(R.string.show_devices_note)
+            row(getString(R.string.devices), "") { startActivity(Intent(this, DevicesActivity::class.java)) }
         }
     }
 
@@ -151,8 +196,10 @@ class SettingsActivity : Page() {
 
     override fun onResume() {
         super.onResume()
-        Account.changed = ::showAccount
-        showAccount()
+        if (account != null) {
+            Account.changed = ::showAccount
+            showAccount()
+        }
     }
 
     override fun onPause() {
@@ -174,8 +221,9 @@ class SettingsActivity : Page() {
     }
 
     private fun showAccount() {
+        val row = account ?: return
         val state = Account.state(this)
-        account?.setText(
+        row.setText(
             when {
                 !state.signedIn -> R.string.off
                 state.key.isEmpty() -> R.string.connect_again
@@ -237,7 +285,7 @@ class SettingsActivity : Page() {
                 new.cancelled = true
                 showAccount()
             }
-        if (resources.getBoolean(R.bool.remote)) {
+        if (tv) {
             val view = qrView(new.page).apply { contentDescription = new.page }
             dialog.setMessage(getString(R.string.code_on_tv, new.page.removePrefix("https://www."))).setView(view)
         } else {
@@ -319,7 +367,10 @@ class SettingsActivity : Page() {
 
     /** The list with the new stations of a file at the ends of their groups. */
     private fun appended(imported: String) = Stations.grouped(Stations.cleaned(imported)).fold(Stations.text(this)) { text, group ->
-        group.stations.fold(text) { now, station -> Stations.added(now, station, group.name) ?: now }
+        val all = group.stations.fold(text) { now, station -> Stations.added(now, station, group.name) ?: now }
+        // What is new is not to be hidden.
+        if (all != text) Settings.setClosedGroups(this, Settings.closedGroups(this) - History.normalize(group.name))
+        all
     }
 
     private fun tell(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
@@ -338,6 +389,7 @@ class SettingsActivity : Page() {
         }
 
     private companion object {
+        const val SECTION = "section"
         const val LIST_FILE = "stations.txt"
         const val EXPORT = 1
         const val IMPORT = 2

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The title of a group of stations; a press opens its menu. -->
+<!-- The title of a group of stations; a press folds it up on a phone and opens its menu on a television. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"

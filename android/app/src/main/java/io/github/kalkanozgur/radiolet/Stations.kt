@@ -95,7 +95,7 @@ CGTN Türk Radyo | https://criturk.radyotvonline.net/
         val body = text.removePrefix("\uFEFF")
         // Split where lines() does, so that these are the lines that are read.
         val lines = body.split(AFTER_LINE_END).filter { it.isNotEmpty() }.toMutableList()
-        if (lines.isNotEmpty() && lineEnd(lines.last()).isEmpty()) lines[lines.lastIndex] += "\n"
+        if (lines.isNotEmpty() && lineEnd(lines.last()).isEmpty()) lines[lines.lastIndex] += if ("\r\n" in body) "\r\n" else "\n"
         change(lines)
         return text.substring(0, text.length - body.length) + lines.joinToString("")
     }
@@ -160,6 +160,25 @@ CGTN Türk Radyo | https://criturk.radyotvonline.net/
         val range = if (up) at - 1 downTo 0 else at + 1..lines.lastIndex
         val other = range.firstOrNull { keys[it] == keys[at] && parseLine(lines[it]) != null } ?: return@edited
         lines[at] = lines[other].also { lines[other] = lines[at] }
+    }
+
+    /** All parts of a group go before the first part of the one above it; one down is the next one up. The main list stays first. */
+    fun movedGroup(text: String, group: String, up: Boolean): String {
+        val order = grouped(text).map { History.normalize(it.name) }
+        val index = order.indexOf(History.normalize(group))
+        val later = if (up) index else index + 1
+        if (index <= 0 || later < 2 || later >= order.size) return text
+        val moving = order[later]
+        val anchor = order[later - 1]
+        return edited(text) { lines ->
+            val owners = keys(lines)
+            val at = owners.indexOf(anchor)
+            val parts = lines.filterIndexed { i, _ -> owners[i] == moving }
+            val kept = lines.filterIndexed { i, _ -> owners[i] != moving }
+            lines.clear()
+            lines.addAll(kept)
+            lines.addAll(at, parts)
+        }
     }
 
     fun movedAll(text: String, stations: List<Station>, group: String): String {

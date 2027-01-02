@@ -1,5 +1,5 @@
 // The station list code of the Windows app (web/core), compiled to WebAssembly.
-const [DEFAULTS, PARSE, ADD, REPLACE, REMOVE, UP, DOWN, IS_NAME, GROUPS, MOVE, RENAME_GROUP, WITHOUT_GROUP] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+const [DEFAULTS, PARSE, ADD, REPLACE, REMOVE, UP, DOWN, IS_NAME, GROUPS, MOVE, RENAME_GROUP, WITHOUT_GROUP, MOVE_GROUP] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
 export async function load(source) {
   const { instance } = await WebAssembly.instantiate(await source, {});
@@ -14,7 +14,7 @@ export async function load(source) {
     if (answer === 0n) return null;
     const from = Number(answer >> 32n);
     const length = Number(answer & 0xffffffffn);
-    const text = new TextDecoder().decode(new Uint8Array(memory.buffer, from, length));
+    const text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(new Uint8Array(memory.buffer, from, length));
     release(from, length);
     return text;
   }
@@ -42,6 +42,7 @@ export async function load(source) {
     down: (text, s) => run(DOWN, text, s.name, s.url),
     /** To the end of a group, a new one if need be; the main list has no name. */
     move: (text, s, group) => run(MOVE, text, s.name, s.url, group),
+    moveGroup: (text, group, up) => run(MOVE_GROUP, text, group, up ? 'up' : 'down'),
     renameGroup: (text, old, name) => run(RENAME_GROUP, text, old, name),
     withoutGroup: (text, group) => run(WITHOUT_GROUP, text, group),
     isName: (title, station) => run(IS_NAME, title, station) === '1',

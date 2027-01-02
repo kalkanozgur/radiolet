@@ -19,6 +19,7 @@ const GROUPS: u32 = 8;
 const MOVE: u32 = 9;
 const RENAME_GROUP: u32 = 10;
 const WITHOUT_GROUP: u32 = 11;
+const MOVE_GROUP: u32 = 12;
 
 /// None when the change cannot be made: bad input, an address twice, a line no longer there.
 fn run(op: u32, input: &str) -> Option<String> {
@@ -46,6 +47,14 @@ fn run(op: u32, input: &str) -> Option<String> {
         }
         RENAME_GROUP => stations::renamed_group(next(), next(), next()),
         WITHOUT_GROUP => Some(stations::without_group(next(), next())),
+        MOVE_GROUP => {
+            let (text, group) = (next(), next());
+            match next() {
+                "up" => stations::moved_group(text, group, true),
+                "down" => stations::moved_group(text, group, false),
+                _ => None,
+            }
+        }
         REPLACE | REMOVE | UP | DOWN | MOVE => {
             let text = next();
             let (name, url) = (next().into(), next().into());
