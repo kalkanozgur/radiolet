@@ -16,7 +16,10 @@ import android.net.NetworkRequest
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.format.DateFormat
+import android.text.style.RelativeSizeSpan
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
@@ -1031,7 +1034,6 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         saved
     }
 
-    @SuppressLint("SetTextI18n") // A mark and a name.
     private fun showFold(title: TextView, group: Group) {
         val closed = History.normalize(group.name) in closedGroups()
         val name = when {
@@ -1039,7 +1041,9 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
             group.stations.any(::isPlaying) -> getString(R.string.group_closed_playing, group.name, group.stations.size)
             else -> getString(R.string.group_closed, group.name, group.stations.size)
         }
-        title.text = (if (closed) "▸ " else "▾ ") + name
+        title.text = SpannableString((if (closed) "▸ " else "▾ ") + name).apply {
+            setSpan(RelativeSizeSpan(1.6f), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
         title.maxLines = 2
         title.contentDescription = "$name, " + getString(if (closed) R.string.group_open_it else R.string.group_close_it)
     }
