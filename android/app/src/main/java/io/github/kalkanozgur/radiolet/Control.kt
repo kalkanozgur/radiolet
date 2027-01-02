@@ -388,26 +388,30 @@ object Control {
         }
     }
 
-    /** The devices that answer, by name. */
-    fun find(context: Context): List<Found> {
+    fun others(context: Context) = Account.state(context).run {
+        if (!signedIn) emptyList() else heads.values.mapNotNull(Peer::of)
+            .filter { it.id != device }.sortedWith(compareBy(Peer::name, Peer::id))
+    }
+
+    fun find(context: Context, ids: Set<String>, active: () -> Boolean, found: (Found) -> Unit) {
         val app = context.applicationContext
         val lock = hold(app)
-        val asked = try {
-            nearby(app.getSystemService(NsdManager::class.java)).map { at ->
-                java.util.concurrent.FutureTask { tell(app, at, null, "status") }.also { thread(block = it::run) }
-            }
+        try {
+            nearby(app, ids.toMutableSet(), active, found)
         } finally {
             lock?.release()
         }
-        return asked.mapNotNull { it.get() }.distinctBy { it.peer.id }.sortedBy { it.peer.name }
     }
 
-    /** The addresses that are shown: a second after the last of them, or none within five. */
-    private fun nearby(nsd: NsdManager): Set<InetSocketAddress> {
-        val services = LinkedBlockingQueue<NsdServiceInfo>()
+    private fun nearby(app: Context, pending: MutableSet<String>, active: () -> Boolean, found: (Found) -> Unit) {
+        val nsd = app.getSystemService(NsdManager::class.java)
+        val events = LinkedBlockingQueue<Any>()
+        val done = Any()
+        val unresolved = ArrayDeque<NsdServiceInfo>()
+        var resolving = false
         val listener = object : NsdManager.DiscoveryListener {
             override fun onServiceFound(service: NsdServiceInfo) {
-                services += service
+                events += service
             }
             override fun onServiceLost(service: NsdServiceInfo) {}
             override fun onDiscoveryStarted(type: String) {}
@@ -417,22 +421,51 @@ object Control {
         }
         nsd.discoverServices(TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
         val start = System.nanoTime()
-        val found = linkedSetOf<InetSocketAddress>()
-        var wait = 5_000L
-        while (found.size < MOST_FOUND) {
-            val left = minOf(wait, 5_000 - (System.nanoTime() - start) / 1_000_000)
-            if (left <= 0) break
-            val service = services.poll(left, TimeUnit.MILLISECONDS) ?: break
-            val at = resolve(nsd, service) ?: continue
-            if (Messages.isNear(at.address)) found += at
-            wait = 1_000
-        }
+        val addresses = linkedSetOf<InetSocketAddress>()
+        var running = 0
         try {
-            nsd.stopServiceDiscovery(listener)
-        } catch (_: IllegalArgumentException) {
-            // It never began.
+            while (pending.isNotEmpty() && active()) {
+                val left = 5_000 - (System.nanoTime() - start) / 1_000_000
+                if ((left <= 0 || addresses.size >= MOST_FOUND) && running == 0 && !resolving) break
+                if (!resolving && left > 0 && addresses.size < MOST_FOUND && unresolved.isNotEmpty()) {
+                    val service = unresolved.removeFirst()
+                    resolving = true
+                    thread {
+                        try {
+                            events.put(resolve(nsd, service) ?: Unit)
+                        } catch (e: RuntimeException) {
+                            TestLog.add("control: $e")
+                            events.put(Unit)
+                        }
+                    }
+                }
+                when (val event = events.poll(100, TimeUnit.MILLISECONDS)) {
+                    is NsdServiceInfo -> unresolved.addLast(event)
+                    Unit -> resolving = false
+                    is InetSocketAddress -> {
+                        resolving = false
+                        val at = event
+                        if (Messages.isNear(at.address) && addresses.add(at) && active()) {
+                            running++
+                            thread {
+                                events.put(if (active()) tell(app, at, null, "status") ?: done else done)
+                            }
+                        }
+                    }
+                    is Found -> {
+                        running--
+                        if (pending.remove(event.peer.id)) found(event)
+                    }
+                    done -> running--
+                }
+            }
+        } finally {
+            try {
+                nsd.stopServiceDiscovery(listener)
+            } catch (_: IllegalArgumentException) {
+                // It never began.
+            }
         }
-        return found
     }
 
     /** One at a time, as older Androids refuse a second one meanwhile. */

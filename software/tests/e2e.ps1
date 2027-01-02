@@ -128,6 +128,8 @@ try {
   function Pages { "search $([U]::IsWindowVisible($search)), panel $([U]::IsWindowVisible($panel))" }
   # Looked at often: both close when another program comes to the front, which the line then names.
   $end = (Get-Date).AddSeconds(3); while (($seen = Pages) -ne 'search False, panel True' -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 50 }
+  $devices = [U]::GetDlgItem($panel, 27)
+  Check 'devices button hidden when signed out' ($devices -ne [IntPtr]::Zero -and [U]::IsWindowVisible($panel) -and -not [U]::IsWindowVisible($devices))
   Check 'back returns from search to the panel' ($was -and $seen -eq 'search False, panel True') "search open before: $was; $seen; in front: $((Get-Process -Id ([U]::Front()) -ErrorAction SilentlyContinue).ProcessName)"
   Start-Sleep -Milliseconds 600
   $got = Copied-Link $panel 30; Check 'a station gives its link' ($got -eq 'https://kalkanozgur.github.io/radiolet/#station=24%20Radyo') $got

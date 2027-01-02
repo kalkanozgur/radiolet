@@ -2,9 +2,7 @@
 //! do the same here when the settings allow it (ADR-0018).
 use crate::{
     account::{self, hex, random, unhex},
-    app, command,
-    lang::{self, t},
-    lock, panel, settings,
+    app, command, devices, lock, panel,
 };
 use std::{
     io::{self, Read, Write},
@@ -29,8 +27,7 @@ use windows::{
 /// To the main window from a thread of this file; `wParam` is a `STEP_*`.
 pub const WM_REMOTE: u32 = WM_APP + 14;
 const STEP_ACT: usize = 1;
-const STEP_FOUND: usize = 2;
-const STEP_ANSWERED: usize = 3;
+const STEP_REPLY: usize = 2;
 
 const SERVICE: PCWSTR = w!("_radiolet._tcp.local");
 const MOST: usize = 64 * 1024;
@@ -50,19 +47,19 @@ pub struct Peer {
 
 /// What a device plays.
 #[derive(Clone, Debug, Default, PartialEq)]
-struct Playing {
-    on: bool,
+pub struct Playing {
+    pub on: bool,
     /// None where it cannot be changed.
-    volume: Option<u32>,
-    station: String,
-    name: String,
-    song: String,
+    pub volume: Option<u32>,
+    pub station: String,
+    pub name: String,
+    pub song: String,
     /// What it can play: the hash of the address and the name.
-    items: Vec<(String, String)>,
+    pub items: Vec<(String, String)>,
 }
 
 /// Where one answered, which one it is and what it plays.
-type Device = (SocketAddr, Peer, Playing);
+pub type Device = (SocketAddr, Peer, Playing);
 
 static OWNER: AtomicIsize = AtomicIsize::new(0);
 /// Bumped to end the thread that listens; its port, 0 when nothing listens.
@@ -78,10 +75,18 @@ static ONCE: Mutex<Vec<(String, String, Instant)>> = Mutex::new(Vec::new());
 static ASKED: Mutex<Option<(String, String)>> = Mutex::new(None);
 static TOLD: Mutex<String> = Mutex::new(String::new());
 static NEARBY: Mutex<Vec<SocketAddr>> = Mutex::new(Vec::new());
-static FOUND: Mutex<Vec<Device>> = Mutex::new(Vec::new());
-/// What the device that was told something said, or the name of one that said nothing.
-static ANSWERED: Mutex<Option<Result<Device, String>>> = Mutex::new(None);
-static SEARCHING: Mutex<Option<bool>> = Mutex::new(None);
+static SEARCH: AtomicU32 = AtomicU32::new(0);
+static REPLIES: Mutex<Vec<Reply>> = Mutex::new(Vec::new());
+
+pub enum Reply {
+    Found(u32, Option<Device>),
+    Answer(u32, u64, Option<Playing>),
+}
+
+fn reply(value: Reply) {
+    lock(&REPLIES).push(value);
+    crate::post(OWNER.load(SeqCst), WM_REMOTE, STEP_REPLY as u32);
+}
 
 // --- signing ---
 
@@ -546,7 +551,15 @@ unsafe extern "system" fn browsed(
 }
 
 /// The addresses that answer: a second after the first, or none within five.
-fn nearby() -> Vec<SocketAddr> {
+fn browse(search: u32, target: Option<Peer>) {
+    // DNS callbacks share one address buffer.
+    static BROWSE: Mutex<()> = Mutex::new(());
+    let guard = lock(&BROWSE);
+    let active = || SEARCH.load(SeqCst) == search;
+    if !active() {
+        return;
+    }
+    let mut jobs = Vec::new();
     lock(&NEARBY).clear();
     let request = DNS_SERVICE_BROWSE_REQUEST {
         Version: DNS_QUERY_REQUEST_VERSION1.0,
@@ -560,110 +573,52 @@ fn nearby() -> Vec<SocketAddr> {
     // SAFETY: both outlive the browsing, which is over when the cancelling returns.
     unsafe {
         DnsServiceBrowse(&request, &mut cancel);
-        for _ in 0..8 {
-            thread::sleep(Duration::from_millis(500));
-            if !lock(&NEARBY).is_empty() {
+        for _ in 0..25 {
+            thread::sleep(Duration::from_millis(200));
+            if !active() {
                 break;
             }
+            let addresses = lock(&NEARBY);
+            for &at in &addresses[jobs.len()..] {
+                let peer = target.clone();
+                jobs.push(thread::spawn(move || {
+                    if SEARCH.load(SeqCst) == search
+                        && let Some(me) = account::me()
+                        && let Some((peer, now)) =
+                            tell(at, &me, &account::peers(), peer.as_ref(), "status", "")
+                    {
+                        reply(Reply::Found(search, Some((at, peer, now))));
+                    }
+                }));
+            }
         }
-        thread::sleep(Duration::from_secs(1));
         DnsServiceBrowseCancel(&cancel);
     }
-    lock(&NEARBY).clone()
-}
-
-/// The value of the row in the settings.
-pub fn status() -> &'static str {
-    t(match *lock(&SEARCHING) {
-        None => lang::FIND,
-        Some(true) => lang::FINDING,
-        Some(false) => lang::NOBODY_FOUND,
-    })
-}
-
-/// Looks for the others; what was found opens as a menu.
-pub fn find() {
-    if lock(&SEARCHING).replace(true) == Some(true) {
-        return;
+    drop(guard);
+    for job in jobs {
+        let _ = job.join();
     }
-    // A device that came since the last exchange brings its key with the next one.
-    account::sync();
-    thread::spawn(|| {
-        let near = nearby();
-        let asked: Vec<_> = near
-            .into_iter()
-            .map(|at| {
-                thread::spawn(move || {
-                    let (me, peers) = (account::me()?, account::peers());
-                    let (peer, now) = tell(at, &me, &peers, None, "status", "")?;
-                    Some((at, peer, now))
-                })
-            })
-            .collect();
-        let found = asked.into_iter().filter_map(|t| t.join().ok()?).collect();
-        *lock(&FOUND) = found;
-        crate::post(OWNER.load(SeqCst), WM_REMOTE, STEP_FOUND as u32);
-    });
+    if active() {
+        reply(Reply::Found(search, None));
+    }
 }
 
-const VOLUMES: [u32; 5] = [0, 25, 50, 75, 100];
-/// A menu with more than this would not fit the screen.
-const MOST_ITEMS: usize = 40;
+pub fn cancel() -> u32 {
+    SEARCH.fetch_add(1, SeqCst).wrapping_add(1)
+}
 
-/// What can be done with the device. Its answer comes back to here, until the menu is closed.
-fn control((to, peer, now): Device) {
-    let Some((hwnd, at)) = settings::devices_row() else {
-        return;
-    };
-    let mut names = vec![t(if now.on { lang::STOP } else { lang::PLAY }).to_owned()];
-    let volumes = now.volume.map_or(&[][..], |_| &VOLUMES);
-    names.extend(volumes.iter().map(|v| format!("{} {v}", t(lang::VOLUME))));
-    let first = names.len();
-    let items = &now.items[..now.items.len().min(MOST_ITEMS)];
-    names.extend(items.iter().map(|i| i.1.clone()));
-    let on = items.iter().position(|i| i.0 == now.station);
-    let mut marks = on.map_or(0, |i| 1 << (first + i));
-    if let Some(i) = volumes.iter().position(|v| Some(*v) == now.volume) {
-        marks |= 2 << i;
-    }
-    let names: Vec<_> = names.iter().map(String::as_str).collect();
-    let picked = settings::menu(hwnd, at, &names, settings::Marks::Any(marks, usize::MAX));
-    let (what, value) = match picked {
-        None => return,
-        Some(0) => (if now.on { "stop" } else { "play" }, String::new()),
-        Some(i) if i < first => ("volume", VOLUMES[i - 1].to_string()),
-        Some(i) => ("station", items[i - first].0.clone()),
-    };
-    // Not here: two computers that tell each other something would both wait.
+pub fn find(target: Option<Peer>) -> u32 {
+    let search = cancel();
+    thread::spawn(move || browse(search, target));
+    search
+}
+
+pub fn request(page: u32, seq: u64, at: SocketAddr, peer: Peer, what: &'static str, value: String) {
     thread::spawn(move || {
-        let (me, peers) = (account::me(), account::peers());
-        let told = me.and_then(|me| tell(to, &me, &peers, Some(&peer), what, &value));
-        *lock(&ANSWERED) = Some(match told {
-            Some((peer, now)) => Ok((to, peer, now)),
-            None => Err(peer.name),
-        });
-        crate::post(OWNER.load(SeqCst), WM_REMOTE, STEP_ANSWERED as u32);
+        let now = account::me()
+            .and_then(|me| tell(at, &me, &account::peers(), Some(&peer), what, &value));
+        reply(Reply::Answer(page, seq, now.map(|(_, now)| now)));
     });
-}
-
-fn found() {
-    let all = std::mem::take(&mut *lock(&FOUND));
-    *lock(&SEARCHING) = all.is_empty().then_some(false);
-    settings::account_changed();
-    let Some((hwnd, at)) = settings::devices_row().filter(|_| !all.is_empty()) else {
-        return;
-    };
-    let names: Vec<_> = all
-        .iter()
-        .map(|(_, peer, now)| match now.on {
-            true => format!("{} · {}", peer.name, now.name),
-            false => peer.name.clone(),
-        })
-        .collect();
-    let names: Vec<_> = names.iter().map(String::as_str).collect();
-    if let Some(i) = settings::menu(hwnd, at, &names, settings::Marks::Any(0, usize::MAX)) {
-        control(all[i].clone());
-    }
 }
 
 pub fn start(hwnd: HWND) {
@@ -683,13 +638,10 @@ pub fn on_message(step: usize) {
                 panel::refresh_lists();
             }
         }
-        STEP_FOUND => found(),
-        STEP_ANSWERED => {
-            let answered = lock(&ANSWERED).take();
-            match answered {
-                Some(Ok(device)) => control(device),
-                Some(Err(name)) => crate::error_box(&lang::with(lang::DEVICE_SILENT, &name)),
-                None => {}
+        STEP_REPLY => {
+            let replies = std::mem::take(&mut *lock(&REPLIES));
+            for value in replies {
+                devices::answered(value);
             }
         }
         _ => {}
@@ -811,7 +763,8 @@ mod tests {
         show(45678);
         // Windows first asks whether the name is taken.
         thread::sleep(Duration::from_secs(2));
-        let found = nearby();
+        browse(cancel(), None);
+        let found = lock(&NEARBY).clone();
         show(0);
         assert!(found.iter().any(|a| a.port() == 45678), "{found:?}");
     }

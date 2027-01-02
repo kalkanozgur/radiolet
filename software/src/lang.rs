@@ -42,9 +42,15 @@ pub const REMOTE: Text = [
     "Let my other devices control this one",
 ];
 pub const DEVICES: Text = ["Ağdaki cihazlarım", "My devices on this network"];
-pub const FIND: Text = ["Ara", "Find"];
 pub const FINDING: Text = ["Aranıyor…", "Looking…"];
-pub const NOBODY_FOUND: Text = ["Bulunamadı", "None found"];
+pub const CONTROLLED: Text = ["Uzaktan yönetiliyor", "Controlled from here"];
+pub const UNREACHABLE: Text = ["Şu an ulaşılamıyor", "Not reachable now"];
+pub const SILENT: Text = ["{} yanıt vermiyor", "{} does not answer"];
+pub const AGAIN: Text = ["Yeniden ara", "Look again"];
+pub const DEVICE_NOTE: Text = [
+    "Cihaz aynı ağda, RadioLet açık ve “ağdan yönetilebilsin” ayarı açık olmalı.",
+    "The device has to be on the same network, with RadioLet open and its setting for being controlled on.",
+];
 pub const DEVICE_SILENT: Text = ["{} yanıt vermedi.", "{} did not answer."];
 pub const SYNC_NOW: Text = ["Şimdi eşitle", "Sync now"];
 pub const SYNC_HISTORY: Text = [

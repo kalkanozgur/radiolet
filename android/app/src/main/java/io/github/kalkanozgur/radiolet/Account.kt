@@ -124,6 +124,7 @@ object Account {
 
     /** Told when something to show has changed; on the main thread. */
     var changed: (() -> Unit)? = null
+    var devicesChanged: (() -> Unit)? = null
 
     /** Signed in to an account that the songs here were not in: kept only after a yes. */
     var waiting: SyncState? = null
@@ -163,6 +164,7 @@ object Account {
     private fun save(context: Context, state: SyncState) {
         History.put(file(context), state.text())
         kept = state
+        devicesChanged?.invoke()
     }
 
     /** One that cannot be read must not look empty: its songs would be taken out everywhere. */

@@ -137,6 +137,9 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         picture = findViewById(R.id.picture)
         antenna = findViewById(R.id.antenna)
         findViewById<View>(R.id.cover).clipToOutline = true
+        findViewById<View>(R.id.devices)?.setOnClickListener {
+            startActivity(Intent(this, DevicesActivity::class.java))
+        }
         findViewById<View>(R.id.menu).setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
@@ -408,6 +411,10 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
 
     override fun onStart() {
         super.onStart()
+        if (!remote) {
+            Account.devicesChanged = ::showDevices
+            showDevices()
+        }
         // The search may have changed the list and its countries meanwhile.
         reload()
         rows.notifyDataSetChanged()
@@ -429,7 +436,13 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         show()
     }
 
+    private fun showDevices() {
+        findViewById<View>(R.id.devices)?.visibility =
+            if (Control.others(this).isEmpty()) View.GONE else View.VISIBLE
+    }
+
     override fun onStop() {
+        if (!remote) Account.devicesChanged = null
         connection?.let(MediaController::releaseFuture)
         connection = null
         controller = null

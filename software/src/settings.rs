@@ -631,7 +631,7 @@ fn rows() -> Vec<Setting> {
         rows.push(row(lang::SYNC_SONGS, value, HEADING, heading, true, alone));
         if !alone {
             rows.push(row(lang::REMOTE, Switch(s.remote), 0, "", false, false));
-            let value = pick(remote::status());
+            let value = pick("");
             rows.push(row(lang::DEVICES, value, 0, "", false, true));
         }
     }
@@ -669,14 +669,6 @@ pub fn account_changed() {
 
 fn account_row() -> usize {
     21 + app(|a| !a.unwanted.is_empty()) as usize
-}
-
-/// Where the menu of the devices opens; none while the row is not on the screen.
-pub fn devices_row() -> Option<(HWND, POINT)> {
-    let hwnd = app(|a| a.options);
-    // SAFETY: plain query.
-    let shown = PAGE.get() == Page::Settings && unsafe { IsWindowVisible(hwnd) }.as_bool();
-    (shown && account::me().is_some()).then(|| (hwnd, below(hwnd, account_row() + 2)))
 }
 
 fn show_page(hwnd: HWND, page: Page, row: usize) {
@@ -983,8 +975,7 @@ fn activate(hwnd: HWND) {
         _ if row == account_row() => return account::open(hwnd, below(hwnd, row)),
         _ if row == account_row() + 1 => s.remote = !s.remote,
         _ => {
-            remote::find();
-            return account_changed();
+            return crate::devices::open(true);
         }
     }
     s.apply();

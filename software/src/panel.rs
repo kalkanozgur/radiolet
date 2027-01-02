@@ -1,9 +1,9 @@
 //! The flyout above the tray icon. Native controls, owner-drawn to match the Windows theme,
 //! so keyboard use, scrolling and screen reader names come from Windows.
 use crate::{
-    App, CMD_DISCOVER, CMD_EDIT, CMD_HISTORY, CMD_KEEP, CMD_LIKE, CMD_NEVER, CMD_QUIT, CMD_SEARCH,
-    CMD_SETTINGS, CMD_SMART, CMD_SONG, CMD_STATION, CMD_TOGGLE, app, ask, command, control, edit,
-    history, lang, lists, lock, logos, loudness, marquee, search, settings,
+    App, CMD_DEVICES, CMD_DISCOVER, CMD_EDIT, CMD_HISTORY, CMD_KEEP, CMD_LIKE, CMD_NEVER, CMD_QUIT,
+    CMD_SEARCH, CMD_SETTINGS, CMD_SMART, CMD_SONG, CMD_STATION, CMD_TOGGLE, app, ask, command,
+    control, devices, edit, history, lang, lists, lock, logos, loudness, marquee, search, settings,
     share::{self, Kind},
     stations, titles,
 };
@@ -24,14 +24,14 @@ use windows::{
 
 const ID_LIST: usize = 30;
 pub const ID_STATUS: usize = 31;
-const ID_VOLUME: usize = 32;
-const ID_PERCENT: usize = 33;
+pub const ID_VOLUME: usize = 32;
+pub const ID_PERCENT: usize = 33;
 const ID_STATE: usize = 34;
 pub const ID_ARTIST: usize = 39;
 // Missing from the `windows` crate modules in use.
-const TBM_GETPOS: u32 = WM_USER;
-const SS_RIGHT: u32 = 0x2;
-const SS_NOPREFIX: u32 = 0x80;
+pub const TBM_GETPOS: u32 = WM_USER;
+pub const SS_RIGHT: u32 = 0x2;
+pub const SS_NOPREFIX: u32 = 0x80;
 const SS_CENTERIMAGE: u32 = 0x200;
 const SS_ENDELLIPSIS: u32 = 0x4000;
 
@@ -851,6 +851,7 @@ pub struct Row {
 }
 
 pub enum Mark {
+    Device,
     /// A station of the search results: not in the list yet, or already there.
     Add,
     Added,
@@ -930,6 +931,7 @@ pub fn draw_row(item: &DRAWITEMSTRUCT, row: Option<Row>, marked: bool) {
         ..r
     };
     let (glyph, color) = match mark {
+        Mark::Device => ("", ink),
         Mark::Added => ("\u{E73E}", theme.accent),
         Mark::Add => ("\u{E710}", ink),
         Mark::Song(true) => ("\u{EB52}", theme.accent),
@@ -1088,7 +1090,7 @@ pub fn draw_button(item: &DRAWITEMSTRUCT, glyph: &str, labelled: bool, look: Loo
     let (theme, fonts, dc, r) = (THEME.get(), FONTS.get(), item.hDC, item.rcItem);
     let has = |flag: ODS_FLAGS| item.itemState.0 & flag.0 != 0;
     let hot = HOVER.get().0 == item.hwndItem || has(ODS_FOCUS);
-    let on_card = matches!(look, Look::Heart(_));
+    let on_card = matches!(look, Look::Heart(_)) || item.CtlID as usize == devices::PLAY;
     let behind = if on_card { theme.card } else { theme.back };
     fill(dc, &r, behind);
     let (back, color) = match look {
@@ -1240,6 +1242,7 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
             draw_button(item, "\u{E945}", false, Look::Mark(on))
         }
         CMD_EDIT => draw_button(item, "\u{E70F}", false, Look::Plain),
+        CMD_DEVICES => draw_button(item, "\u{E8EA}", false, Look::Plain),
         CMD_SETTINGS => draw_button(item, "\u{E713}", false, Look::Plain),
         settings::CMD_MUTE => {
             let muted = app(|a| a.muted || a.volume == 0);
@@ -1277,7 +1280,7 @@ fn draw_item(item: &DRAWITEMSTRUCT) {
     }
 }
 
-fn draw_slider(draw: &NMCUSTOMDRAW) -> u32 {
+pub fn draw_slider(draw: &NMCUSTOMDRAW) -> u32 {
     if draw.dwDrawStage == CDDS_PREPAINT {
         return CDRF_NOTIFYITEMDRAW;
     }
@@ -1650,6 +1653,7 @@ extern "system" fn panel_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> L
                     let _ = ShowWindow(hwnd, SW_HIDE);
                 },
                 CMD_TOGGLE..=CMD_QUIT
+                | CMD_DEVICES
                 | CMD_SETTINGS
                 | CMD_SMART
                 | CMD_SONG
@@ -1719,16 +1723,26 @@ pub fn flyout_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
                     edit::ID_STATUS,
                     search::ID_STATUS,
                     history::ID_STATUS,
+                    devices::NOTE,
+                    devices::HINT,
                 ]
                 .contains(&id);
             let back = if in_card { theme.card } else { theme.back };
             // SAFETY: the DC is valid for this message; the returned brush is a stock object.
-            let color =
-                if [ID_ARTIST, ID_STATE, search::ID_STATUS, history::ID_STATUS].contains(&id) {
-                    theme.dim
-                } else {
-                    theme.text
-                };
+            let color = if [
+                ID_ARTIST,
+                ID_STATE,
+                search::ID_STATUS,
+                history::ID_STATUS,
+                devices::HINT,
+                devices::STATE,
+            ]
+            .contains(&id)
+            {
+                theme.dim
+            } else {
+                theme.text
+            };
             return unsafe {
                 SetTextColor(dc, color);
                 SetBkColor(dc, back);
@@ -1872,6 +1886,7 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
         w!("Radiolet"),
         panel_proc,
         &[
+            (w!("BUTTON"), w!(""), CMD_DEVICES, BUTTON, [168, 8, 200, 40]),
             (w!("BUTTON"), w!(""), CMD_SMART, BUTTON, [204, 8, 236, 40]),
             (w!("BUTTON"), w!(""), CMD_EDIT, BUTTON, [240, 8, 272, 40]),
             (
@@ -1954,14 +1969,18 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
             ),
         ],
     )?;
-    send(
-        control(panel, ID_STATUS),
-        WM_SETFONT,
-        fonts.bold.0 as usize,
-        0,
-    );
+    set_bold(control(panel, ID_STATUS));
     marquee::attach(panel)?;
     let bar = control(panel, ID_VOLUME);
+    setup_slider(bar);
+    Ok(panel)
+}
+
+pub fn set_bold(line: HWND) {
+    send(line, WM_SETFONT, FONTS.get().bold.0 as usize, 0);
+}
+
+pub fn setup_slider(bar: HWND) {
     // SAFETY: the procedure is a plain function that lives as long as the program.
     unsafe {
         let _ = SetWindowSubclass(bar, Some(volume_proc), 1, 0);
@@ -1970,13 +1989,13 @@ pub fn create(instance: HINSTANCE) -> Result<HWND> {
     send(bar, TBM_SETPAGESIZE, 0, 10);
     send(bar, TBM_SETLINESIZE, 0, 2);
     send(bar, TBM_SETTHUMBLENGTH, px(16) as usize, 0);
-    Ok(panel)
 }
 
 pub fn relabel(panel: HWND) {
     for (id, text) in [
         (CMD_SEARCH, lang::FIND_STATION),
         (CMD_EDIT, lang::EDIT_LIST),
+        (CMD_DEVICES, lang::DEVICES),
         (CMD_SETTINGS, lang::SETTINGS),
         (ID_LIST, lang::STATIONS),
         (settings::CMD_MUTE, lang::MUTE),
@@ -1992,7 +2011,7 @@ pub fn relabel(panel: HWND) {
 }
 
 impl App {
-    pub fn flyouts(&self) -> [HWND; 6] {
+    pub fn flyouts(&self) -> [HWND; 7] {
         [
             self.panel,
             self.search,
@@ -2000,6 +2019,7 @@ impl App {
             self.options,
             self.history,
             self.ask,
+            self.devices,
         ]
     }
 

@@ -3,6 +3,7 @@ mod account;
 mod art;
 mod ask;
 mod card;
+mod devices;
 mod discover;
 mod edit;
 mod explore;
@@ -102,6 +103,7 @@ const CMD_LIKE: usize = 22;
 const CMD_DISCOVER: usize = 23;
 const CMD_KEEP: usize = 24;
 const CMD_NEVER: usize = 25;
+const CMD_DEVICES: usize = 27;
 const CMD_SMART: usize = 26;
 const CMD_VOLUME: usize = 100; // + 0..=100
 const CMD_STATION: usize = 1000; // + index
@@ -122,6 +124,7 @@ struct App {
     search: HWND,
     edit: HWND,
     options: HWND,
+    devices: HWND,
     history: HWND,
     settings: Settings,
     panel: HWND,
@@ -627,13 +630,14 @@ fn error_box(text: &str) {
 /// Must not be called from inside `app()`.
 /// Gives every control its text in the chosen language; it is also their name to a screen reader.
 fn relabel() {
-    let [panel, search, edit, options, history, ask] = app(|a| a.flyouts());
+    let [panel, search, edit, options, history, ask, devices] = app(|a| a.flyouts());
     panel::relabel(panel);
     search::relabel(search);
     edit::relabel(edit);
     settings::relabel(options);
     history::relabel(history);
     ask::relabel(ask);
+    devices::relabel(devices);
     refresh();
 }
 
@@ -689,6 +693,7 @@ fn command(cmd: usize) {
         CMD_SEARCH => search::open(),
         CMD_EDIT => edit::open(),
         CMD_SETTINGS => settings::open(),
+        CMD_DEVICES => devices::open(false),
         CMD_HISTORY => history::open(),
         CMD_SONG => settings::search_song(),
         CMD_LIKE => {
@@ -1010,6 +1015,7 @@ fn run() -> Result<()> {
         let edit = edit::create(instance)?;
         let options = settings::create(instance)?;
         let history = history::create(instance)?;
+        let devices = devices::create(instance)?;
         let ask = ask::create(instance)?;
         popup::register();
         link::register();
@@ -1023,6 +1029,7 @@ fn run() -> Result<()> {
             options,
             settings,
             history,
+            devices,
             panel,
             player,
             stations: Vec::new(),
@@ -1055,6 +1062,7 @@ fn run() -> Result<()> {
         app(|a| a.tell_windows());
         account::start(hwnd);
         remote::start(hwnd);
+        devices::account_changed();
         if app(|a| a.settings.autoplay) || std::env::args().any(|a| a == "--play") {
             command(CMD_TOGGLE);
         }
@@ -1067,7 +1075,7 @@ fn run() -> Result<()> {
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
             LAST_MESSAGE.set((msg.message, msg.lParam.0));
-            if ![panel, search, edit, options, history, ask]
+            if ![panel, search, edit, options, history, ask, devices]
                 .iter()
                 .any(|w| IsDialogMessageW(*w, &msg).as_bool())
             {

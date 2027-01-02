@@ -68,6 +68,10 @@
             android:windowSoftInputMode="stateVisible|adjustResize" />
 
         <activity
+            android:name=".DevicesActivity"
+            android:exported="false"
+            android:label="@string/devices" />
+        <activity
             android:name=".HistoryActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"

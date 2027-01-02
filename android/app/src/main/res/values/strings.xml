@@ -273,10 +273,13 @@
     <string name="remote">Let my other devices control this one</string>
     <string name="remote_note">Your devices signed in to the same account on the same network can play, stop, and change the volume and the station here. Works while the radio is open.</string>
     <string name="devices">My devices on this network</string>
-    <string name="find">Find</string>
-    <string name="none_found">None found</string>
-    <string name="device_silent">%1$s did not answer.</string>
-    <string name="sign_in_first">Sign in with Google first.</string>
+    <string name="controlled">Controlled from here</string>
+    <string name="looking">Looking…</string>
+    <string name="unreachable">Not reachable now</string>
+    <string name="device_note">The device has to be on the same network, with RadioLet open and its setting for being controlled on.</string>
+    <string name="look_again">Look again</string>
+    <string name="device_percent">%1$d%%</string>
+    <string name="device_silent">%1$s does not answer</string>
     <string name="network_not_allowed">This needs the permission for the local network.</string>
     <string name="volume">Volume</string>
     <string name="privacy">Privacy policy</string>

@@ -998,6 +998,10 @@ pub fn me() -> Option<(String, Vec<u8>)> {
     })
 }
 
+pub fn device_id() -> Option<String> {
+    with(|s| (s.signed_in && !s.refresh.is_empty() && !s.sign.is_empty()).then(|| s.device.clone()))
+}
+
 /// The other devices of the account that can be told something or tell this one.
 pub fn peers() -> Vec<Peer> {
     with(|s| s.heads.iter().filter_map(|h| peer(&h.1)).collect())
@@ -1044,6 +1048,7 @@ pub fn on_message(step: usize) -> bool {
         STEP_STATUS => {
             remote::refresh();
             settings::account_changed();
+            crate::devices::account_changed();
         }
         _ => {}
     }
