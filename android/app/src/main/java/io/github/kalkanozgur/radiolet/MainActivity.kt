@@ -833,7 +833,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         }
         AlertDialog.Builder(this)
             .setTitle(R.string.move_to_group)
-            .setSingleChoiceItems(choices.toTypedArray(), names.indexOf(now) + offset) { dialog, i ->
+            .setSingleChoiceItems(choices.toTypedArray(), names.indexOf(now).let { if (it < 0) it else it + offset }) { dialog, i ->
                 dialog.dismiss()
                 val to = names.getOrNull(i - offset)
                 if (to == null) askName(R.string.group_name, "", ::move) else if (to != now) move(to)
@@ -844,7 +844,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
     private fun moveStations(group: String) {
         val candidates = groups.filterNot { History.normalize(it.name) == History.normalize(group) }
             .flatMap { source -> source.stations.map { it to source.name } }
-        if (candidates.isEmpty()) return
+        if (candidates.isEmpty()) return tell(R.string.all_in_group)
         val labels = candidates.map { (station, name) ->
             if (name.isEmpty()) station.name else "${station.name} · $name"
         }

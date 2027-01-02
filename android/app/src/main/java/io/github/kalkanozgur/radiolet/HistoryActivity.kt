@@ -205,6 +205,7 @@ class HistoryActivity : Screen() {
         findViewById<View>(R.id.list_more).apply {
             contentDescription = getString(R.string.more, own?.name ?: name)
             isEnabled = own != null || count > 0
+            alpha = if (isEnabled) 1f else 0.38f
         }
         if (own != null) add.setOnClickListener { addSongs(own) }
         val chips = findViewById<LinearLayout>(R.id.chips)

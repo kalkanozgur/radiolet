@@ -288,6 +288,7 @@
     <string name="new_short">New</string>
     <string name="add_songs">Add songs</string>
     <string name="add_songs_to">%1$s: add songs</string>
+    <string name="all_in_group">All stations are in this group already.</string>
     <string name="nothing_to_add">No other songs to add. They show up as you listen.</string>
     <string name="take_from_list">Remove from this list</string>
     <string name="with_count">%1$s · %2$d</string>

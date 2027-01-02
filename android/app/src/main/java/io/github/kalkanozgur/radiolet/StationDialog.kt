@@ -122,9 +122,11 @@ private fun Activity.songSheet(heard: Heard, closed: () -> Unit) {
             box.text = getString(R.string.with_count, list.name, list.songs.size)
             box.contentDescription = box.text
             box.isChecked = SongLists.has(list, heard.song)
+            // What the box now shows is the wish, even when another device changed the list meanwhile.
             box.setOnClickListener {
+                val wanted = box.isChecked
                 if (list === favorites) {
-                    History.toggle(this, heard)
+                    if (SongLists.has(SongList("", "", History.favorites(this)), heard.song) != wanted) History.toggle(this, heard)
                 } else {
                     History.changeLists(this) { all ->
                         val current = all.find { it.id == list.id }
@@ -133,7 +135,7 @@ private fun Activity.songSheet(heard: Heard, closed: () -> Unit) {
                                 Toast.makeText(this, R.string.list_gone, Toast.LENGTH_SHORT).show()
                                 all
                             }
-                            SongLists.has(current, heard.song) -> SongLists.taken(all, list.id, heard.song)
+                            !wanted -> SongLists.taken(all, list.id, heard.song)
                             else -> SongLists.put(all, list.id, History.withFacts(this, heard))
                         }
                     }
