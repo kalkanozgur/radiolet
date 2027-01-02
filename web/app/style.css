@@ -34,7 +34,7 @@ body { font: 1rem/1.4 Roboto, system-ui, sans-serif; background: var(--backgroun
 h1, h2, p { margin: 0; }
 h1, h2 { font-size: 1.25rem; font-weight: 500; }
 button, input { font: inherit; color: inherit; }
-button { background: none; border: 0; padding: 0; cursor: pointer; border-radius: 0.5rem; -webkit-tap-highlight-color: transparent; }
+button { min-height: 3rem; min-width: 3rem; background: none; border: 0; padding: 0; cursor: pointer; border-radius: 0.5rem; -webkit-tap-highlight-color: transparent; }
 button:active { background: var(--focus); }
 :focus-visible { outline: 0.125rem solid var(--accent); outline-offset: -0.125rem; background: var(--focus); }
 svg { width: 1.5rem; height: 1.5rem; fill: currentColor; flex: none; }
@@ -105,9 +105,10 @@ h1 { margin-left: 0.625rem; }
 #songs .mark { width: 2.75rem; height: 2.75rem; font-size: 1rem; }
 #results.waiting { opacity: 0.4; }
 .head h2 { flex: 1; min-width: 0; font-size: 0.875rem; }
-.head button { width: 100%; min-height: 2.5rem; padding: 0.5rem 1rem 0.25rem; text-align: left; font-weight: 500; color: var(--accent); overflow-wrap: anywhere; }
+.head h2 button { width: 100%; padding: 1rem 1rem 0.375rem; text-align: left; font-weight: 500; color: var(--accent); overflow-wrap: anywhere; }
 #verdict { display: flex; }
 #verdict .wide { flex: 1; }
+:root[data-tv] #verdict svg { display: none; }
 .wide { min-height: 3rem; padding: 0 1rem; color: var(--accent); font-weight: 500; }
 .liked { color: var(--accent); }
 .empty { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; padding: 2rem; color: var(--muted); }
@@ -118,28 +119,64 @@ h1 { margin-left: 0.625rem; }
 #volume { flex: 1; accent-color: var(--accent); }
 :root[data-tv] #volume-row, :root[data-tv] .more, :root[data-tv] .back { display: none !important; }
 
-.tabs { display: flex; align-items: center; gap: 0.25rem; padding: 0.25rem 0.75rem; }
-.tabs button:not(.icon) { flex: 1; height: 2.75rem; font-weight: 500; font-size: 0.875rem; border: 1px solid transparent; border-radius: 1.375rem; }
+.tabs { display: flex; align-items: center; padding: 0 0.75rem; }
+.tabs button:not(.icon) { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: 3rem; font-weight: 500; font-size: 0.875rem; border: 1px solid transparent; border-radius: 1.25rem; }
 .tabs button[aria-pressed="true"] { color: var(--accent); background: var(--raised); border-color: var(--outline); }
-#favorites { display: flex; align-items: center; justify-content: center; gap: 0.25rem; min-width: 0; padding: 0 0.5rem; }
+#favorites { display: flex; align-items: center; justify-content: center; gap: 0.25rem; min-width: 0; padding: 0; }
 #favorites span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#search .field { flex: 1; min-width: 0; margin: 0.25rem 0.75rem; }
+#search .field { flex: 1; min-width: 0; margin: 0.5rem 0.75rem 0.25rem; }
 #query { flex: 1; min-width: 0; height: 2.875rem; padding: 0; background: none; border: 0; outline: 0; }
-#by-address { flex: none; gap: 0.75rem; padding: 0 1.75rem; min-height: 3rem; font-size: 0.875rem; }
+#by-address { flex: none; }
 #by-address b { font-weight: 500; }
 .caption { font-size: 0.75rem; color: var(--muted); padding: 0.5rem 1rem; }
 
+@media (pointer: coarse) { #volume-row { display: none; } }
+:root:not([data-tv]) footer { min-height: 5.25rem; }
+:root:not([data-tv]) #discover { margin-right: min(1.25rem, max(0rem, (100vw - 18rem) / 2)); }
+:root:not([data-tv]) #open-history { margin-left: min(1.25rem, max(0rem, (100vw - 18rem) / 2)); }
+:root:not([data-tv]) #card { margin-top: 0.25rem; padding-right: 0.25rem; min-height: 4.875rem; }
+#now { padding-right: 0.25rem; }
+#verdict { padding: 0 0.25rem; }
+:root:not([data-tv]) #verdict .wide, :root:not([data-tv]) #allow { display: flex; align-items: center; gap: 0.25rem; margin: 0 0.25rem; padding: 0 0.5rem 0 1rem; background: var(--bar); border: 1px solid var(--outline); border-radius: 1.5rem; font-size: 0.875rem; color: var(--text); }
+#verdict .wide { min-width: 0; justify-content: center; }
+:root:not([data-tv]) #allow { align-self: center; margin-top: 2rem; padding: 0 2rem; }
+#styles, #by-address, #new-group { display: flex; align-items: center; gap: 0.75rem; text-align: left; font-size: 0.875rem; font-weight: 500; padding: 0 1rem; min-height: 3rem; }
+#styles, #by-address { margin: 0 0.75rem; color: var(--text); }
+#new-group { width: 100%; color: var(--accent); }
+#styles span, .head h2 button, #songs small, #sheet-song { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#songs button, #like { user-select: none; -webkit-touch-callout: none; }
+#songs .mark img { object-fit: contain; }
+#songs-note { font-size: 0.875rem; }
+#list-bar, #chips, #new-list { display: flex; align-items: center; }
+#list-bar button, #done { flex: none; min-height: 3rem; font-size: 0.875rem; font-weight: 500; border-radius: 1.25rem; }
+#list-bar { margin-top: 0.25rem; padding: 0 0.25rem 0 0.75rem; }
+#new-list { gap: 0.25rem; margin-right: 0.25rem; padding: 0 1rem 0 0.75rem; background: var(--bar); border: 1px solid var(--outline); }
+#add-songs { margin: 0.5rem 0.75rem 0.25rem; }
+#sheet-new { margin: 0.75rem 0 0.25rem; }
+#chips { flex: 1; overflow-x: auto; scrollbar-width: none; }
+#chips button { padding: 0 1rem; white-space: nowrap; border: 1px solid transparent; }
+#chips button[aria-pressed=true] { color: var(--accent); background: var(--raised); border-color: var(--outline); }
+button:disabled { opacity: 0.38; }
+#popup, #choose, #memberships { overflow-wrap: anywhere; }
+#popup h2 { padding: 0.5rem 1rem; }
+#song-sheet { width: 100%; max-width: 45rem; background: var(--raised); margin: auto auto 0; padding: 0.75rem 1rem env(safe-area-inset-bottom); border-radius: 1.5rem 1.5rem 0 0; }
+#song-sheet[open] { display: flex; flex-direction: column; }
+#song-sheet > div { overflow-y: auto; }
+#sheet-song, #sheet-alert { font-size: 0.875rem; color: var(--muted); }
+#sheet-new { width: 100%; }
+#memberships label { display: flex; gap: 0.75rem; align-items: center; min-height: 3rem; cursor: pointer; }
+#memberships input { flex: none; width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--accent); }
+@media (min-width: 45rem) { #song-sheet { margin: auto; border-radius: 1.5rem; } }
+
 /* Settings and About: titled groups of rows, a name and its value or switch. */
-.page { flex: 1; min-height: 0; overflow-y: auto; padding: 0 0.75rem 1.5rem; }
-.page h2 { margin: 1.25rem 0.75rem 0.5rem; font-size: 0.875rem; color: var(--accent); }
-.page h2:first-child { margin-top: 0.25rem; }
+.page { flex: 1; min-height: 0; overflow-y: auto; padding: 0 0.5rem 1rem; }
+.page h2 { margin: 1.25rem 0.5rem 0.25rem; font-size: 0.875rem; color: var(--accent); }
 #guide div + div h2 { margin-top: 1.25rem; }
 #guide p { padding: 0.375rem 0.75rem; }
 #guide-done { margin: 1rem 0.75rem 0; }
-.group { background: var(--bar); border-radius: 0.75rem; overflow: hidden; }
-.group .caption { padding: 0 0.75rem 0.75rem; }
-.option { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; min-height: 3.25rem; padding: 0.5rem 0.75rem; border-radius: 0.75rem; text-align: left; text-decoration: none; color: inherit; }
-.option b { min-width: 0; max-width: 60%; font-size: 0.875rem; font-weight: 400; text-align: right; color: var(--accent); }
+.group .caption { padding: 0 0.5rem 0.5rem; }
+.option { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; width: 100%; min-height: 3.25rem; padding: 0 0.5rem; border-radius: 0; text-align: left; text-decoration: none; color: inherit; }
+.option b { min-width: 0; max-width: min(60%, 12.5rem); font-size: 0.875rem; font-weight: 400; text-align: right; color: var(--accent); }
 .option i { flex: none; width: 2.5rem; height: 1.5rem; border-radius: 0.75rem; border: 0.125rem solid var(--outline); position: relative; }
 .option i::after { content: ""; position: absolute; top: 0.1875rem; left: 0.1875rem; width: 0.875rem; height: 0.875rem; border-radius: 50%; background: var(--outline); transition: transform 0.15s; }
 .option[aria-checked="true"] i { background: var(--accent); border-color: var(--accent); }

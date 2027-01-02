@@ -33,6 +33,8 @@
   <symbol id="i-sleep" viewBox="0 0 24 24"><path d="M12,3a9,9 0,1 0,9 11a7,7 0,0 1,-9 -11z"/></symbol>
   <symbol id="i-stop" viewBox="0 0 24 24"><path d="M6,6h12v12H6z"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M20,11H7.8l5.6,-5.6L12,4l-8,8l8,8l1.4,-1.4L7.8,13H20z"/></symbol>
+  <symbol id="i-thumb-up" viewBox="0 0 24 24"><path d="M1,21h4V9H1v12zM23,10c0,-1.1 -0.9,-2 -2,-2h-6.31l0.95,-4.57 0.03,-0.32c0,-0.41 -0.17,-0.79 -0.44,-1.06L14.17,1 7.59,7.59C7.22,7.95 7,8.45 7,9v10c0,1.1 0.9,2 2,2h9c0.83,0 1.54,-0.5 1.84,-1.22l3.02,-7.05c0.09,-0.23 0.14,-0.47 0.14,-0.73v-2z"/></symbol>
+  <symbol id="i-thumb-down" viewBox="0 0 24 24"><path d="M15,3H6c-0.83,0 -1.54,0.5 -1.84,1.22l-3.02,7.05c-0.09,0.23 -0.14,0.47 -0.14,0.73v2c0,1.1 0.9,2 2,2h6.31l-0.95,4.57 -0.03,0.32c0,0.41 0.17,0.79 0.44,1.06L9.83,23l6.59,-6.59c0.36,-0.36 0.58,-0.86 0.58,-1.41V5c0,-1.1 -0.9,-2 -2,-2zM19,3v12h4V3h-4z"/></symbol>
 </svg>
 
 <main id="main" class="screen">
@@ -52,11 +54,11 @@
   </header>
   <button id="open-search" class="field"><svg><use href="#i-search"/></svg><span>Radyo istasyonu ara</span></button>
   <ul id="list" class="rows"></ul>
-  <p id="empty" class="empty" hidden>Liste boş. Yukarıdan istasyon ara.</p>
+  <p id="empty" class="empty" hidden>Liste boş. Yukarıdaki aramadan istasyon bul.</p>
   <!-- In words: the heart on the card is for the song. -->
   <div id="verdict">
-    <button id="keep" class="wide" hidden>Beğendim, ekle</button>
-    <button id="never" class="wide" hidden>Beğenmedim, geç</button>
+    <button id="keep" class="wide" hidden><svg><use href="#i-thumb-up"/></svg>Beğendim, ekle</button>
+    <button id="never" class="wide" hidden><svg><use href="#i-thumb-down"/></svg>Beğenmedim, geç</button>
   </div>
   <!-- A television shows it above the list, where the remote reaches it. -->
   <section id="card">
@@ -70,7 +72,7 @@
     </div>
     <button id="share-current" class="icon" aria-label="Paylaş" hidden><svg><use href="#i-share"/></svg></button>
     <button id="like" class="icon" hidden><svg><use href="#i-heart"/></svg></button>
-    <button id="song-more" class="icon" aria-label="Şarkı seçenekleri" aria-haspopup="menu" hidden><svg><use href="#i-more"/></svg></button>
+    <button id="song-more" class="icon" aria-haspopup="menu" hidden><svg><use href="#i-more"/></svg></button>
   </section>
   <label id="volume-row">Ses <input id="volume" type="range" min="0" max="100"></label>
   <footer class="bar">
@@ -94,9 +96,9 @@
     <button id="first"></button>
     <button id="second"></button>
   </div>
+  <button id="styles" class="wide" aria-haspopup="dialog" hidden></button>
   <button id="by-address" class="row"><svg><use href="#i-add"/></svg><b>Yayın adresiyle ekle</b></button>
   <p id="search-status" class="caption" aria-live="polite"></p>
-  <button id="styles" class="wide" aria-haspopup="dialog" hidden></button>
   <button id="allow" class="wide" hidden>Önerileri aç</button>
   <ul id="results" class="rows"></ul>
 </section>
@@ -105,13 +107,18 @@
   <header class="bar title">
     <button class="icon back" aria-label="Geri"><svg><use href="#i-back"/></svg></button>
     <h1>Geçmiş</h1>
-    <button id="spotify-export" class="wide" hidden>Spotify’a aktar</button>
   </header>
   <div class="tabs">
     <button id="all">Tümü</button>
     <button id="favorites">Favoriler</button>
     <button id="on-air">Radyoda</button>
   </div>
+  <div id="list-bar" hidden>
+    <button id="new-list" aria-label="Yeni liste…"><svg><use href="#i-add"/></svg>Yeni</button>
+    <div id="chips"></div>
+    <button id="list-more" class="icon" aria-haspopup="menu"><svg><use href="#i-more"/></svg></button>
+  </div>
+  <button id="add-songs" class="field" hidden><svg><use href="#i-add"/></svg>Şarkı ekle</button>
   <p id="songs-note" class="caption" aria-live="polite" hidden></p>
   <ul id="songs" class="rows"></ul>
   <p id="no-songs" class="empty" hidden></p>
@@ -134,7 +141,7 @@
   <div class="page">
     <div class="group">
       <a class="option" href="https://github.com/kalkanozgur/radiolet/blob/main/web/CHANGELOG.md" target="_blank" rel="noopener"><span>Sürüm</span><b id="version">0.3.1</b></a>
-      <button class="option" id="open-guide"><span>Yenilikler ve kullanım</span><b>Oku</b></button>
+      <button class="option" id="open-guide"><span>Yenilikler ve kullanım</span><b>0.3.1</b></button>
       <button class="option" id="share-app"><span>RadioLet’i paylaş</span><b>Paylaş</b></button>
       <a class="option" id="feedback" href="feedback" target="_blank" rel="noopener"><span>Hata bildir veya öner</span><b>Yaz</b></a>
       <a class="option" id="privacy" href="privacy" target="_blank" rel="noopener"><span>Gizlilik politikası</span><b>Oku</b></a>
@@ -174,15 +181,25 @@
   </div>
 </section>
 
+<dialog id="song-sheet" aria-labelledby="sheet-title" aria-describedby="sheet-song">
+  <div>
+    <h2 id="sheet-title">Listeye ekle…</h2>
+    <p id="sheet-song"></p>
+    <button id="sheet-new" class="field"><svg><use href="#i-add"/></svg>Yeni liste…</button>
+    <div id="memberships"></div>
+    <p id="sheet-alert" role="status"></p>
+  </div>
+  <button id="done">Bitti</button>
+</dialog>
 <dialog id="choose" aria-labelledby="choose-title"></dialog>
 <dialog id="share" aria-labelledby="share-title"></dialog>
 <dialog id="playlist" aria-labelledby="playlist-title"></dialog>
 <dialog id="popup"></dialog>
-<dialog id="ask">
+<dialog id="ask" aria-labelledby="question">
   <p id="question"></p>
   <div id="answers" class="actions"></div>
 </dialog>
-<dialog id="form">
+<dialog id="form" aria-labelledby="form-title">
   <form method="dialog">
     <h2 id="form-title"></h2>
     <input id="name" placeholder="İstasyon adı" aria-label="İstasyon adı" autocomplete="off">

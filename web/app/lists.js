@@ -54,3 +54,20 @@ export const format = (all) => all.flatMap(({ id, name, songs }) => [
   `@list\t${id}\t${name}`,
   ...songs.map(({ when, station, song, facts }) => [when, station, song, ...(facts ? [facts] : [])].map(plain).join('\t')),
 ]).map((line) => `${line}\n`).join('');
+
+/** Newest first, keeping any cover and facts from older occurrences. */
+export function candidates(list, history, favorites) {
+  const seen = new Set(list.songs.map(({ song }) => normalize(song)));
+  const choices = new Map();
+  for (const entry of [...history, ...favorites].reverse().sort((a, b) => b.when.localeCompare(a.when))) {
+    const key = normalize(entry.song);
+    if (seen.has(key)) continue;
+    const recent = choices.get(key);
+    if (!recent) choices.set(key, { ...entry });
+    else {
+      if (entry.cover) recent.cover ||= entry.cover;
+      if (entry.facts) recent.facts ||= entry.facts;
+    }
+  }
+  return [...choices.values()];
+}

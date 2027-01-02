@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { create, format, newId, parse, put, rename, take } from './lists.js';
+import { candidates, create, format, newId, parse, put, rename, take } from './lists.js';
 
 test('the song lists follow the shared examples', () => {
   const cases = readFileSync(new URL('../../testdata/song-lists.txt', import.meta.url), 'utf8').replaceAll('\r', '').split(/^= /m).slice(1);
@@ -21,4 +21,10 @@ test('the song lists follow the shared examples', () => {
     assert.equal(format(all), marked('> ').map((l) => `${l}\n`).join(''), name);
   }
   assert.match(newId(), /^[0-9a-f]{16}$/);
+});
+
+test('the picker excludes members and merges repeated songs newest first', () => {
+  const history = [{ song: 'A', when: '1', cover: 'image' }, { song: 'B', when: '2' }, { song: 'C', when: '3' }];
+  assert.deepEqual(candidates({ songs: [history[1]] }, history, [{ song: 'a', when: '4' }]),
+    [{ song: 'a', when: '4', cover: 'image' }, history[2]]);
 });

@@ -333,7 +333,8 @@ try {
     await run(`{ const all = JSON.parse(localStorage['radiolet.history']); all.at(-1).cover = '${RADIO}cover'; localStorage['radiolet.history'] = JSON.stringify(all); navigator.canShare = () => true; navigator.share = async (what) => { window.shared = what; }; }`);
     await click('#favorites');
     await click('#all');
-    await click('#songs .icon', 'paylaş');
+    await click('#songs .more');
+    await click('#popup button', 'Paylaş');
     const middle = `document.querySelector('#share canvas').getContext('2d').getImageData(210, 210, 1, 1).data.join()`;
     check('the card of a song has its cover', await until(`${middle} === '192,0,0,255'`), await run(middle));
     await wait(200);
@@ -347,12 +348,13 @@ try {
     await click('#favorites');
     check('favorites has the liked one', (await run(`document.querySelectorAll('#songs .row').length`)) === 1 && (await text('#songs .row')).includes('Şarkı 1'));
     await shot('favorites');
-    await click('#spotify-export');
+    await click('#list-more');
+    await click('#popup button', 'Spotify’a aktar');
     check('Spotify asks before it connects', (await text('#playlist')).includes('Client ID') && (await text('#playlist')).includes('Sanatçı - Şarkı 1') && (await run('went.length')) === 1);
     await shot('spotify');
     await click('#playlist button', 'Kapat');
     await click('#songs .icon', 'favorilerden çıkar');
-    check('without favorites Spotify is not offered', !(await run(`document.querySelector('#spotify-export').checkVisibility()`)));
+    check('without favorites Spotify is not offered', await run(`document.querySelector('#list-more').disabled`));
     await click('#on-air');
     check('a station without a list has what was heard of it', (await run(`document.querySelectorAll('#songs .row').length`)) === 2 && (await text('#songs-note')) === 'Titled: burada duyduğun şarkılar', await text('#songs-note'));
     await click('#all');
@@ -513,13 +515,16 @@ try {
     check('the song service changes', (await kept('settings')).service === 2);
     const looks = {};
     for (const [name, value] of [['Koyu', 'dark'], ['AMOLED', 'amoled'], ['Açık', 'light']]) {
-      await click('.option', 'Tema');
-      await click('#choose .pick', name);
+      if (name === 'AMOLED') await click('.option', name);
+      else {
+        await click('.option', 'Tema');
+        await click('#choose .pick', name);
+      }
       looks[value] = await background();
       await shot(`theme-${value}`);
     }
     check('the themes differ: grey, black, white', Object.values(looks).join(' ') === 'rgb(32, 32, 32) rgb(0, 0, 0) rgb(255, 255, 255)', Object.values(looks).join(' '));
-    await click('.option', 'Listeyi dışa aktar');
+    await click('.option', 'Listeyi dosyaya kaydet');
     for (let i = 0; i < 30 && !existsSync(join(out, 'stations.txt')); i++) await wait(100);
     check('the list is exported', existsSync(join(out, 'stations.txt')) && readFileSync(join(out, 'stations.txt'), 'utf8') === (await kept('list')));
     writeFileSync(join(out, 'import.txt'), `# benim\nİçeri | ${stream('in')}\n`);
@@ -550,7 +555,8 @@ try {
     await shot('settings-english');
     await click('.option', 'Dil');
     await click('#choose .pick', 'Türkçe');
-    await until(`document.querySelector('#settings h1').textContent === 'Ayarlar'`);
+    // The page itself is in Turkish, so wait for what the script adds.
+    await until(`document.querySelector('#options').textContent.includes('Şarkılar ve öneriler')`);
     await key('Escape');
     check('Escape leaves the settings', await run(`document.querySelector('#main').checkVisibility()`));
 
@@ -626,13 +632,17 @@ try {
     await key('Enter', 4);
     check('OK held down on a song opens its menu', (await text('#popup')) === 'Listeye ekle…' && (await run(`document.querySelector('#popup').open`)), await focused());
     await key('Escape');
+    await click('#favorites');
+    await click('#favorites');
+    check('the remote keeps the list menu', (await text('#popup')).includes('Yeni liste…'));
+    await key('Escape');
     await go(`${site}?tv=0`);
 
     // Station groups.
     await run(`localStorage.setItem('radiolet.list', JSON.stringify(${JSON.stringify(`# yorum\n${list}`)}))`);
     await run(`localStorage.setItem('radiolet.settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('radiolet.settings')), smartNext: false }))`);
     await go(site);
-    const heads = () => run(`[...document.querySelectorAll('#list .head button')].map((b) => b.textContent).join()`);
+    const heads = () => run(`[...document.querySelectorAll('#list .head h2 button')].map((b) => b.textContent).join()`);
     const toGroup = async (station, group) => {
       await click('#list .more', station);
       await click('#popup button', 'Gruba taşı…');
@@ -667,25 +677,57 @@ try {
     check('a group is renamed', (await heads()) === 'Sabah' && (await focused()) === 'Sabah', await heads());
     await click('#list .head button', 'Sabah');
     await click('#popup button', 'Grubu sil');
+    await click('#answers button', 'Grubu sil');
     check('a group goes, its stations stay', (await heads()) === '' && (await names()) === 'Bir,İki,Titled' && (await kept('list')).startsWith('# yorum\n'), await names());
 
+    await click('#new-group');
+    await type('Toplu');
+    await key('Enter');
+    await click('#choose .pick', 'İki');
+    await click('#choose .pick', 'Titled');
+    await shot('move-stations');
+    await click('#choose button', 'Taşı');
+    check('two stations move together', (await heads()) === 'Toplu' && /@group: Toplu\nİki.*\nTitled/.test(await kept('list')), await kept('list'));
+    await click('#list .head .more');
+    await click('#popup button', 'İstasyon taşı…');
+    await click('#choose .pick', 'Bir');
+    await click('#choose button', 'Taşı');
+    check('the group menu moves the rest', (await names()) === 'İki,Titled,Bir');
+
     // Song lists.
+    await size(400, 860);
     const rows = () => run(`document.querySelectorAll('#songs .row').length`);
-    const tabName = () => text('#favorites span');
-    await run(`localStorage.setItem('radiolet.history', JSON.stringify([{ when: '2026-12-25 15:04', station: 'Bir', song: 'A - B', cover: '${RADIO}cover' }]))`);
+    const tabName = async () => (await text('#chips [aria-pressed=true]')).split(' · ')[0];
+    await run(`localStorage.setItem('radiolet.history', JSON.stringify([{ when: '2026-12-25 15:04', station: 'Bir', song: 'A - B', cover: '${RADIO}cover' }, { when: '2026-12-25 15:05', station: 'Bir', song: 'C - D' }]))`);
     await click('#open-history');
     await click('#favorites');
     check('the first press only shows the favorites', !(await run(`document.querySelector('#popup').open`)) && (await tabName()) === 'Favoriler');
-    await click('#favorites');
-    await click('#popup button', 'Yeni liste…');
+    await click('#new-list');
     await type('Yolculuk');
     await key('Enter');
     check('a new list is opened', (await tabName()) === 'Yolculuk' && (await text('#no-songs')) === 'Bu listede henüz şarkı yok.', await tabName());
+    check('creation opens the picker', (await text('#choose-title')) === 'Yolculuk: şarkı ekle');
+    await click('#choose button', 'Vazgeç');
+    await click('#add-songs');
+    await click('#choose .pick', 'A - B');
+    await click('#choose .pick', 'C - D');
+    await shot('add-songs');
+    await click('#choose button', 'Ekle');
+    check('the chosen songs appear newest first', (await rows()) === 2 && (await text('#songs .row')).includes('C - D'));
+    for (const name of ['C - D', 'A - B']) {
+      await click('#songs .more', name);
+      await click('#popup button', 'Bu listeden çıkar');
+    }
     await click('#all');
     const toList = async (name) => {
       await click('#songs .more', 'A - B');
       await click('#popup button', 'Listeye ekle…');
-      await click('#popup button', name);
+      if (name === 'Yeni liste…') return click('#sheet-new');
+      await click('#memberships label', name);
+      check('membership is saved without closing', await run(`document.querySelector('#song-sheet').open && !!document.querySelector('#memberships input:checked')`));
+      check('the sheet opens at the bottom', await run(`document.querySelector('#song-sheet').getBoundingClientRect().bottom === innerHeight`));
+      await shot('song-sheet');
+      await click('#done');
     };
     await toList('Yolculuk');
     await click('#favorites');
@@ -695,64 +737,88 @@ try {
     await click('#all');
     await click('#songs .more', 'A - B');
     await click('#popup button', 'Listeye ekle…');
-    check('the list that has it is marked', await run(`document.querySelector('#popup [aria-checked=true]')?.textContent === 'Yolculuk'`));
-    await click('#popup button', 'Yolculuk');
+    check('the list that has it is marked', await run(`document.querySelector('#memberships input:checked')?.parentElement.textContent === 'Yolculuk · 1'`));
+    await click('#memberships label', 'Yolculuk');
+    await key('Escape');
+    check('Escape returns to song options', await run(`document.activeElement.matches('#songs .more')`));
     check('and picking it again takes it out', !(await kept('lists')).includes('A - B'), await kept('lists'));
+    await run(`{
+      const history = JSON.parse(localStorage['radiolet.history']);
+      localStorage['radiolet.history'] = JSON.stringify(history.reverse());
+      dispatchEvent(new StorageEvent('storage', { key: 'radiolet.history' }));
+    }`);
+    check('a reordered history keeps the same song focused', await run(`document.activeElement.ariaLabel === 'A - B: seçenekler'`));
+    await click('#songs .row', 'A - B', { button: 'right' });
+    check('the context menu follows the phone order', (await text('#popup')) === 'Listeye ekle…Şarkı adını kopyalaPaylaşBağlantıyı kopyala');
+    await click('#popup button', 'Listeye ekle…');
+    const before = await kept('lists');
+    await run(`localStorage.removeItem('radiolet.lists')`);
+    await click('#memberships label', 'Yolculuk');
+    check('a deleted list is not recreated', (await text('#sheet-alert')).includes('Bu liste artık yok') && !(await kept('lists')));
+    await click('#done');
+    await run(`localStorage.setItem('radiolet.lists', JSON.stringify(${JSON.stringify(before)}))`);
     await toList('Yeni liste…');
     await type('Gece');
     await key('Enter');
     check('a new list can start with the song', /\tGece\n.*\tA - B\n$/.test(await kept('lists')), await kept('lists'));
+    await click('#done');
     await run(`localStorage.removeItem('radiolet.history')`);
     await click('#favorites');
-    await click('#favorites');
-    await click('#popup button', 'Gece');
+    await click('#chips button', 'Gece');
     check('clearing the history leaves the lists', (await rows()) === 1 && (await tabName()) === 'Gece');
-    await click('#favorites');
+    await click('#list-more');
     await click('#popup button', 'Listenin adını değiştir');
     await run(`document.querySelector('#choose input').select()`);
     await type('Akşam');
     await key('Enter');
     check('a list is renamed', (await tabName()) === 'Akşam', await tabName());
-    await click('#favorites');
+    await click('#list-more');
     await click('#popup button', 'Listeyi sil');
     await click('#answers button', 'Sil');
     check('a list with songs is deleted after a yes', (await tabName()) === 'Favoriler' && !(await kept('lists')).includes('Akşam'), await kept('lists'));
-    await click('#favorites');
-    await click('#popup button', 'Yolculuk');
-    await click('#favorites');
+    await click('#chips button', 'Yolculuk');
+    await click('#list-more');
     await click('#popup button', 'Listeyi sil');
     check('an empty one at once', (await tabName()) === 'Favoriler' && (await kept('lists')) === '');
     await key('Escape');
     await until(`document.querySelector('#main').checkVisibility()`);
+    await size(1280, 800);
     await click('#list .row', 'Titled');
     await until(`document.querySelector('#song-more').checkVisibility()`, 8000);
     await click('#song-more');
     await click('#popup button', 'Listeye ekle…');
-    await click('#popup button', 'Yeni liste…');
+    await click('#sheet-new');
     await type('Çalan');
     await key('Enter');
     check('the song on air goes into a list', (await kept('lists')).includes('\tTitled\tSanatçı - Şarkı'), await kept('lists'));
+    check('the wide sheet is centered', await run(`(() => {
+      const r = document.querySelector('#song-sheet').getBoundingClientRect();
+      return r.width <= 720 && Math.abs(r.top + r.bottom - innerHeight) < 1;
+    })()`));
     await shot('song-more');
+    await click('#done');
     await click('#toggle');
 
     // The same songs on another device.
     await click('#menu');
-    await click('.option', 'Google ile giriş yap');
-    await until(`document.querySelector('#ask').open`);
-    const first = [await text('#question'), DRIVE.some((f) => f.text?.includes('Çalan')), DRIVE.some((f) => f.text?.includes('\theard\t'))];
-    check('signing in writes the lists, and asks before the history', first[0].includes('geçmişin') && first[1] && !first[2], first.join());
-    check('only its own files of Drive are asked for', (await run('went.at(-1)')).includes('scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fdrive.file&'));
-    await click('#answers button', 'Evet');
+    await click('.option', 'Google ile eşitle');
+    const offered = (await text('#popup')).includes('Giriş yap: dinleme geçmişi de');
+    await click('#popup button', 'Giriş yap: favoriler ve listeler');
     await until(`document.querySelector('#options').textContent.includes('Güncel')`);
-    check('the history follows after a yes', DRIVE.some((f) => f.name?.includes('radiolet-') && f.text.includes('\theard\t')) && (await setting('Dinleme geçmişini de eşitle')) === 'true');
+    check('signing in writes the lists, history is optional', offered && DRIVE.some((f) => f.text?.includes('Çalan')) && !DRIVE.some((f) => f.text?.includes('\theard\t')));
+    check('only its own files of Drive are asked for', (await run('went.at(-1)')).includes('scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fdrive.file&'));
+    await click('.option', 'Google ile eşitle');
+    await click('#popup button', 'Dinleme geçmişini de eşitle');
+    await until(`document.querySelector('#options').textContent.includes('Güncel')`);
+    await click('.option', 'Google ile eşitle');
+    check('the history follows after a yes', DRIVE.some((f) => f.name?.includes('radiolet-') && f.text.includes('\theard\t')) && (await text('#popup')).includes('Dinleme geçmişini artık eşitleme'));
     check('the favorite of the other device is here', (await kept('favorites')).some((f) => f.song === 'TV - Song' && f.facts === 'rock'));
     check('the key stays out of what is kept', !(await run('JSON.stringify(localStorage)')).includes('access') && !(await run('JSON.stringify(localStorage)')).includes('"key"'));
-    await run(`[...document.querySelectorAll('.option')].find((o) => o.textContent.includes('someone@')).scrollIntoView({ block: 'center' })`);
+    check('the menu names the account', (await text('#popup')).includes('someone@'));
     check('the account fits the page', await fits());
     await shot('account');
-    await click('.option', 'Çıkış yap');
-    await click('#answers button', 'Çöpe at');
-    check('signing out clears Drive when asked, and keeps the songs', (await until(`document.querySelector('#options').textContent.includes('Google ile giriş yap')`)) && !DRIVE.length && (await kept('favorites')).some((f) => f.song === 'TV - Song'), DRIVE.map((f) => f.name).join());
+    await click('#popup button', 'Çıkış yap, Drive’daki dosyaları çöpe at');
+    check('signing out clears Drive when asked, and keeps the songs', (await until(`document.querySelector('#options').textContent.includes('Google ile eşitleKapalı')`)) && !DRIVE.length && (await kept('favorites')).some((f) => f.song === 'TV - Song'), DRIVE.map((f) => f.name).join());
   }
   check('no error in the page', !errors.length, errors.join('; '));
   check('nothing else was asked for', !strangers.length, strangers.join(' '));

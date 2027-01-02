@@ -18,9 +18,11 @@ export function icon(name) {
 }
 
 /** A popup menu at `anchor`; items are { text, run, checked? }. */
-export function menu(anchor, items) {
+export function menu(anchor, items, title = '') {
   const popup = $('popup');
+  anchor.focus({ preventScroll: true });
   popup.replaceChildren(
+    ...(title ? [element('h2', {}, title)] : []),
     ...items.map(({ text, run, checked }) => {
       const button = element('button', { type: 'button' }, text);
       if (checked !== undefined) {
@@ -70,7 +72,7 @@ export function ask(question, answers) {
  * A titled list to pick from; options are [value, name]. Resolves to the picked value,
  * to the ticked ones when `now` is a list, or to null.
  */
-export function choose(title, options, now, most = Infinity) {
+export function choose(title, options, now, most = Infinity, action) {
   const many = Array.isArray(now);
   const ticked = new Set(many ? now : [now]);
   const dialog = $('choose');
@@ -93,7 +95,11 @@ export function choose(title, options, now, most = Infinity) {
       return row;
     });
     // With enough ticked, the others wait until one is taken back.
-    const limit = () => rows.forEach((row, i) => (row.disabled = ticked.size >= most && !ticked.has(options[i][0])));
+    const submit = element('button', { type: 'button', onclick: () => save() }, action ?? t('Kaydet'));
+    const limit = () => {
+      submit.disabled = Boolean(action && !ticked.size);
+      rows.forEach((row, i) => (row.disabled = ticked.size >= most && !ticked.has(options[i][0])));
+    };
     limit();
     const list = element('div', { className: 'picks' }, ...rows);
     list.setAttribute('role', many ? 'group' : 'radiogroup');
@@ -104,7 +110,7 @@ export function choose(title, options, now, most = Infinity) {
     dialog.replaceChildren(
       element('h2', { id: 'choose-title' }, title),
       list,
-      element('div', { className: 'actions' }, button(t('Vazgeç'), () => dialog.close()), ...(many ? [button(t('Kaydet'), save)] : [])),
+      element('div', { className: 'actions' }, button(t('Vazgeç'), () => dialog.close()), ...(many ? [submit] : [])),
     );
     dialog.onclose = () => dialog.open || done(answer);
     dialog.showModal();
@@ -153,7 +159,7 @@ export function arrows(event) {
   const from = document.activeElement;
   // Left and right belong to the text box, the slider and the closed choice.
   if (['INPUT', 'SELECT'].includes(from?.tagName) && way[0]) return false;
-  const scope = document.querySelector('dialog[open]') ?? document.querySelector('.screen:not([hidden])');
+  const scope = from.closest('dialog[open]') ?? document.querySelector('dialog[open]') ?? document.querySelector('.screen:not([hidden])');
   const all = [...scope.querySelectorAll(focusable)].filter((e) => !e.disabled && e.getClientRects().length);
   if (!all.length) return false;
   event.preventDefault();
