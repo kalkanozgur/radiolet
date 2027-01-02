@@ -1,0 +1,12 @@
+run,build,station_between,before_mb,during_mb,after_mb,handles_after
+r1,0.3.2-dev (kurulu),CGTN English (HLS; görüntülü),12.2,55.4,33.7,1363
+r1,0.3.2-dev (kurulu),Radyo Eksen (HLS; yalnız ses),11.9,16.5,15.2,1020
+r1,0.3.2-dev (kurulu),CGTN Türk (MP3),11.8,12.5,13.8,1018
+r2,ses ölçümü kapalı,CGTN English,10.1,48.5,30.3,1285
+r2,görüntü izi kapatma denemesi,CGTN English,10.6,51.9,32.8,1380
+r2,kare sunucusu denemesi,CGTN English,11.0,53.4,31.3,1381
+r3,kaynağı Close denemesi,CGTN English,11.5,55.0,32.6,1378
+r3,oynatıcıyı yenileme denemesi,CGTN English,11.2,54.6,15.7,1138
+r4,düzeltilmiş; 1. gidiş,CGTN English,11.7,53.6,16.8,1181
+r4,düzeltilmiş; 2. gidiş,CGTN English,16.8,54.8,17.7,1179
+r4,düzeltilmiş; 2. gidiş,Radyo Eksen,13.1,16.7,13.8,1043

@@ -41,7 +41,7 @@ use std::{
     collections::HashMap,
     sync::{
         Mutex, MutexGuard, PoisonError,
-        atomic::{AtomicI32, AtomicU32, Ordering::SeqCst},
+        atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering::SeqCst},
         mpsc::{Sender, channel},
     },
     thread,
@@ -191,6 +191,9 @@ fn app<T>(f: impl FnOnce(&mut App) -> T) -> T {
     APP_STATE.with_borrow_mut(|a| f(a.as_mut().expect("app state")))
 }
 
+/// The player was given an address instead of our own stream.
+static WINDOWS_OPENED: AtomicBool = AtomicBool::new(false);
+
 type Job = Box<dyn FnOnce(&MediaPlayer) -> Result<()> + Send>;
 
 fn start_player(volume: u32, hwnd: isize) -> Result<Sender<Job>> {
@@ -226,7 +229,7 @@ fn start_player(volume: u32, hwnd: isize) -> Result<Sender<Job>> {
             ))?;
             Ok(player)
         };
-        let player = match create() {
+        let mut player = match create() {
             Ok(player) => player,
             Err(e) => {
                 let _ = ready.send(Err(e));
@@ -236,6 +239,16 @@ fn start_player(volume: u32, hwnd: isize) -> Result<Sender<Job>> {
         let _ = ready.send(Ok(()));
         for job in todo {
             let _ = job(&player);
+            // Windows decodes the picture of a television's stream too, and the player keeps
+            // some 20 MB of that for good; a new one starts without.
+            if WINDOWS_OPENED.load(SeqCst) && player.Source().is_err() {
+                WINDOWS_OPENED.store(false, SeqCst);
+                if let Ok(new) = create() {
+                    let _ = player.Volume().and_then(|volume| new.SetVolume(volume));
+                    let _ = player.IsMuted().and_then(|muted| new.SetIsMuted(muted));
+                    let _ = std::mem::replace(&mut player, new).Close();
+                }
+            }
         }
     });
     started.recv().unwrap_or_else(|_| Err(E_FAIL.into()))?;
@@ -256,7 +269,6 @@ impl App {
         self.lost = false;
         popup::NEW_STATION.store(true, SeqCst);
         self.connect();
-        self.tell_windows();
         self.save();
     }
 
@@ -297,6 +309,8 @@ impl App {
         let id = PLAY_ID.fetch_add(1, SeqCst) + 1;
         lock(&SONG).clear();
         self.silence();
+        // The player may be a new one, which Windows knows nothing of yet.
+        self.tell_windows();
         let (url, hwnd) = (station.url.clone(), self.hwnd.0 as isize);
         let unknown = self.settings.even && !self.levels.of(&url).is_final();
         let tap = unknown.then(|| loudness::Tap::new(&url, hwnd));
@@ -320,6 +334,7 @@ impl App {
                 None => {
                     let uri = Uri::CreateUri(&HSTRING::from(&url))?;
                     thread::spawn(move || watch_song(id, &url, hwnd));
+                    WINDOWS_OPENED.store(true, SeqCst);
                     MediaSource::CreateFromUri(&uri)?
                 }
             };

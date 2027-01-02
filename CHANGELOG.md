@@ -15,6 +15,7 @@ Format: Keep a Changelog. Sürümleme: docs/rules/common.md > Git ve sürüm.
 - Aynı ağdaki cihazlarını yönet: girişten sonra dişlinin yanındaki cihazlar simgesi (ya da Ayarlar > "Ağdaki cihazlarım") telefonundaki, TV'ndeki veya başka bilgisayarındaki RadioLet'i bulur; bir cihaz seçilince çalan istasyon ve şarkı, çal/durdur, ses çubuğu ve istasyonları tek sayfada görünür, sayfa açıkken kendini yeniler. "Bu bilgisayar ağdan yönetilebilsin" açılınca öbürleri de burayı yönetir; Windows ilk açılışta güvenlik duvarı izni sorabilir. Komutlar imzalıdır, yalnız aynı hesabın cihazından kabul edilir ve internetten geçmez. Baştan kapalıdır.
 - Geçmiş'teki silme düğmesi kalktı: yanlışlıkla basınca bütün geçmiş gidiyordu. Silmek artık Ayarlar > "Şarkı geçmişini sil"de, onay sorarak. "Şarkı geçmişi tut"u kapatmak geçmişi silmez, yalnız yeni kayıt almaz.
 - Gizlilik politikası: ne nereye gidiyor, ne nerede duruyor, nasıl silinir. Hakkında > "Gizlilik politikası".
+- Düzeltme: görüntülü bir yayından (bazı televizyon kanalları) çıkınca uygulama yaklaşık 20 MB fazla bellek tutuyordu.
 
 ## [0.3.1] - 2026-12-28
 - Her platformun artık kendi notları var; bu dosya Windows'undur. Android: `android/CHANGELOG-phone.md`, `android/CHANGELOG-tv.md`. Web: `web/CHANGELOG.md`.

@@ -334,13 +334,13 @@ adb shell input text Gece
 tap 'text="Kaydet"'
 tap 'checkable="true"'
 tap 'text="Taşı"'
-see 'text="▾ Gece"'
+see 'content-desc="Gece, Grubu kapat"'
 named groups
-tap 'text="▾ Gece"'
-see 'text="▸ Gece · 1'
+tap 'content-desc="Gece, Grubu kapat"'
+see 'text="Gece · 1'
 picture 12-group-closed
-tap 'text="▸ Gece · 1'
-see 'text="▾ Gece"'
+tap 'Grubu aç"'
+see 'content-desc="Gece, Grubu kapat"'
 tap 'content-desc="Gece: seçenekler"'
 see 'text="Grubun adını değiştir"'
 picture 12-group-menu
