@@ -5,7 +5,7 @@ Adres: https://kalkanozgur.github.io/radiolet/. `main`e giren kendiliğinden yay
 - Telefon ve masaüstünde arama, çalan şarkı kartı, ayarlar ve hesap menüsü Android telefon düzenine geçti. Dokunmatik ekranda ses çubuğu gizlenir.
 - Öneriler çeşitlendi: her yedi öneride sana göre dört istasyon, sevdiğine yakın bir türden, başka bir ülkeden ve günün sürprizi olarak birer istasyon. Nedeni satırda yazar. Aynı yayın grubundan iki istasyon gelmez, liste her gün değişir.
 - Keşfet artık 7 yerine 21 istasyonu dolaşır.
-- Geçmiş > **Radyoda**: çalan istasyonun son çaldığı şarkılar, saatiyle; SomaFM (15–20), Metro FM, Joy, Süper FM ve StreamTheWorld'deki diğer istasyonlar (30). Radyo Eksen web uygulamasına izin vermez, sayfasına bağlantı çıkar. Listesi olmayan istasyonda burada duyduğun şarkılar görünür. Liste yalnız sekme açılınca istenir.
+- Geçmiş > **Bu istasyon**: çalan istasyonun son çaldığı şarkılar, saatiyle; SomaFM (15–20), Metro FM, Joy, Süper FM ve StreamTheWorld'deki diğer istasyonlar (30). Radyo Eksen web uygulamasına izin vermez, sayfasına bağlantı çıkar. Listesi olmayan istasyonda burada duyduğun şarkılar görünür. Liste yalnız sekme açılınca istenir.
 - Düzeltme: adresi `…128AAC` ile biten StreamTheWorld istasyonlarında şarkı adı gelmiyordu.
 - Akıllı Next ana ekrandaki şimşek düğmesiyle açılıp kapanır; açıkken düğme renklidir. Açınca dinleme kaydı da açılır.
 - Ayarlar > Öneriler ve Akıllı Next bölümünde "Dinlediğin sanatçıların türü" açılınca öneriler geçmişindeki sanatçılara da bakar.
@@ -17,7 +17,7 @@ Adres: https://kalkanozgur.github.io/radiolet/. `main`e giren kendiliğinden yay
 - Google ile eşitleme, isteğe bağlı: favoriler ve şarkı listeleri bütün cihazlarında aynı olur, istersen dinleme geçmişi de. Kayıtlar kendi Drive'ındaki görünür RadioLet klasöründe durur; uygulama öteki dosyalarını göremez. İlk girişte cihazdaki şarkılar silinmez, birleştirilir. Çıkarken dosyalar Drive'ın çöp kutusuna atılabilir. Ayarlar > Hesap ve eşitleme. Giriş bir saat sürer, sonra eşitlemek için yeniden istenir.
 - Geçmiş'teki silme düğmesi kalktı: yanlışlıkla basınca bütün geçmiş gidiyordu. Silmek artık Ayarlar > "Şarkı geçmişini sil"de, onay sorarak. "Şarkı geçmişi tut"u kapatmak geçmişi silmez, yalnız yeni kayıt almaz.
 - Gizlilik politikası: ne nereye gidiyor, ne nerede duruyor, nasıl silinir. Hakkında > "Gizlilik politikası" ve https://kalkanozgur.github.io/radiolet/privacy.
-- Geçmiş'te yana kaydır: Tümü, Favoriler, kendi listelerin ve Radyoda arasında geçer; her liste kaldığı yerde durur.
+- Geçmiş'te yana kaydır: Tümü, Favoriler, kendi listelerin ve Bu istasyon arasında geçer; her liste kaldığı yerde durur.
 - İstasyon grubunun başlığına dokununca grup kapanır veya açılır; kapalı başlık istasyon sayısını ve çalıyorsa bunu yazar. ⋮ > "Grubu yukarı taşı / aşağı taşı".
 - Ayarlar bölümlere ayrıldı: Görünüm ve dil, Çalma, İstasyon listesi, Şarkılar ve geçmiş, Öneriler ve Akıllı Next, Hesap ve eşitleme.
 

@@ -343,10 +343,10 @@ pub const GUIDE_LINES: [(Text, Text); 10] = [
         ],
     ),
     (
-        ["Radyoda", "On the radio"],
+        ["Bu istasyon", "This station"],
         [
-            "Geçmiş’te, istasyonun son çaldığı şarkılar.",
-            "In the history: the songs the station played last.",
+            "Geçmiş’te, dinlediğin istasyonun son çaldığı şarkılar.",
+            "In the history: the songs the station you listen to played last.",
         ],
     ),
     (
@@ -414,7 +414,7 @@ pub const ADD_FAVORITE: Text = ["Favorilere ekle", "Add to favorites"];
 pub const DROP_FAVORITE: Text = ["Favorilerden çıkar", "Remove from favorites"];
 pub const ALL_SONGS: Text = ["Tümü", "All"];
 pub const FAVORITES: Text = ["Favoriler", "Favorites"];
-pub const ON_AIR: Text = ["Radyoda", "On the radio"];
+pub const ON_AIR: Text = ["Bu istasyon", "This station"];
 pub const PLAYED_BY: Text = ["{}: son çaldıkları", "{}: last played"];
 pub const HEARD_HERE: Text = ["{}: burada duydukların", "{}: heard here"];
 pub const NO_STATION_LIST: Text = [

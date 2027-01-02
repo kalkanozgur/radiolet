@@ -6,7 +6,7 @@ Etiket `phone-vX.Y.Z` (ADR-0008, ADR-0009). 0.3.0 ve öncesi: kökteki `CHANGELO
 - Adı bölünmez boşlukla gelen şarkı geçmişte ikinci kez görünmüyor.
 - Öneriler çeşitlendi: her yedi öneride sana göre dört istasyon, sevdiğine yakın bir türden, başka bir ülkeden ve günün sürprizi olarak birer istasyon. Nedeni satırda yazar. Aynı yayın grubundan iki istasyon gelmez, liste her gün değişir.
 - Keşfet artık 7 yerine 21 istasyonu dolaşır.
-- Geçmiş > **Radyoda**: çalan istasyonun son çaldığı şarkılar, saatiyle; Radyo Eksen (10), SomaFM (15–20), Metro FM, Joy, Süper FM ve StreamTheWorld'deki diğer istasyonlar (30). Listesi olmayan istasyonda burada duyduğun şarkılar görünür. Liste yalnız sekme açılınca istenir.
+- Geçmiş > **Bu istasyon**: çalan istasyonun son çaldığı şarkılar, saatiyle; Radyo Eksen (10), SomaFM (15–20), Metro FM, Joy, Süper FM ve StreamTheWorld'deki diğer istasyonlar (30). Listesi olmayan istasyonda burada duyduğun şarkılar görünür. Liste yalnız sekme açılınca istenir.
 - Akıllı Next ana ekrandaki şimşek düğmesiyle açılıp kapanır; açıkken düğme renklidir. Açınca dinleme kaydı da açılır.
 - Ayarlar > Çalma ve veri > Tampon: 0,5, 1, 3, 5 veya 8 sn. Ses bu kadar birikince başlar; eskiden hep 1 saniyeydi, artık Windows'taki gibi 3 saniye. Yayın takılıyorsa artır.
 - İstasyonların ses düzeyi dengelendi: her istasyon çalarken bir kez ölçülür (10. saniyede ilk, 45. saniyede kesin değer) ve yüksek olanlar −18 LUFS'a kısılır; sessizler yükseltilmez, müzik sıkıştırılmaz. Ayarlar > Çalma ve veri > Ses düzeyini dengele; başta açık.
@@ -17,7 +17,7 @@ Etiket `phone-vX.Y.Z` (ADR-0008, ADR-0009). 0.3.0 ve öncesi: kökteki `CHANGELO
 - Aynı ağdaki cihazlarını yönet: girişten sonra Ayarlar > "Ağdaki cihazlarım" (istersen ana ekrandaki simge) TV'ndeki, bilgisayarındaki veya başka telefonundaki RadioLet'i bulur; bir cihaz seçilince çalan istasyon ve şarkı, çal/durdur, ses çubuğu ve istasyonları tek sayfada görünür, sayfa açıkken kendini yeniler. "Bu cihaz ağdan yönetilebilsin" açılınca öbürleri de burayı yönetir (radyo açıkken). Android 17 yerel ağ izni sorar. Komutlar imzalıdır, yalnız aynı hesabın cihazından kabul edilir ve internetten geçmez. Baştan kapalıdır.
 - Geçmiş'teki silme düğmesi kalktı: yanlışlıkla basınca bütün geçmiş gidiyordu. Silmek artık Ayarlar > "Şarkı geçmişini sil"de, onay sorarak. "Şarkı geçmişi tut"u kapatmak geçmişi silmez, yalnız yeni kayıt almaz.
 - Gizlilik politikası: ne nereye gidiyor, ne nerede duruyor, nasıl silinir. Hakkında > "Gizlilik politikası".
-- Geçmiş'te yana kaydır: Tümü, Favoriler, kendi listelerin ve Radyoda arasında geçer; her liste kaldığı yerde durur.
+- Geçmiş'te yana kaydır: Tümü, Favoriler, kendi listelerin ve Bu istasyon arasında geçer; her liste kaldığı yerde durur.
 - İstasyon grubunun başlığına dokununca grup kapanır veya açılır; kapalı başlık istasyon sayısını ve çalıyorsa bunu yazar. ⋮ > "Grubu yukarı taşı / aşağı taşı".
 - Ayarlar altı bölüme ayrıldı: Görünüm ve dil, Çalma ve veri, İstasyon listesi, Şarkılar ve geçmiş, Öneriler ve Akıllı Next, Hesap ve cihazlar.
 - Mobil veri: Ayarlar > Çalma ve veri bu ay radyonun mobil veride kaç MB harcadığını gösterir; 250, 500 veya 1000 MB geçilince ayda bir kez haber verir (başta 500, kapatılabilir). Yayını kesmez.

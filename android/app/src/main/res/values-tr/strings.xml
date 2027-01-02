@@ -55,7 +55,7 @@
     <string name="history">Geçmiş</string>
     <string name="all_songs">Tümü</string>
     <string name="favorites">Favoriler</string>
-    <string name="on_air">Radyoda</string>
+    <string name="on_air">Bu istasyon</string>
     <string name="played_by">%s: radyonun son çaldıkları</string>
     <string name="heard_here">%s: burada duyduğun şarkılar</string>
     <string name="no_station_list">Radyonun listesi alınamadı; burada duyduğun şarkılar</string>
@@ -207,7 +207,7 @@
         <item><b>Listelerin.</b> Saat simgesi, sonra Listeler: kendi listeni kur, şarkıları topluca ekle. Yana kaydırınca öteki listeye geçer.</item>
         <item><b>İstasyon grupları.</b> Listenin sonundaki Yeni grup istasyonlarını ayırır. Başlığa dokun: kapanır, açılır; ⋮ yerini değiştirir.</item>
         <item><b>Google ile eşitle.</b> Ayarlar’dan gir: favoriler ve listeler bütün cihazlarında aynı olur; TV’ni ve bilgisayarını aynı ağda buradan yönetirsin.</item>
-        <item><b>Radyoda.</b> Saat simgesi, sonra Radyoda: istasyonun son çaldığı şarkılar.</item>
+        <item><b>Bu istasyon.</b> Saat simgesi, sonra Bu istasyon: dinlediğin istasyonun son çaldığı şarkılar.</item>
     </string-array>
     <string-array name="guide_how_lines">
         <item><b>İstasyona dokun:</b> çalar. Çalana dokun: durur. ⋮ düzenler, sıralar, paylaşır, siler.</item>

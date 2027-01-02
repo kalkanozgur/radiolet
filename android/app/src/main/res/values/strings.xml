@@ -56,7 +56,7 @@
     <string name="history">History</string>
     <string name="all_songs">All</string>
     <string name="favorites">Favorites</string>
-    <string name="on_air">On the radio</string>
+    <string name="on_air">This station</string>
     <string name="played_by">%s: last played by the station</string>
     <string name="heard_here">%s: songs you heard here</string>
     <string name="no_station_list">The station did not answer; songs you heard here</string>
@@ -209,7 +209,7 @@
         <item><b>Your lists.</b> The clock, then Lists: make a list of your own and add many songs at once. Swipe sideways for the next list.</item>
         <item><b>Station groups.</b> New group at the end of the list sorts your stations. Tap the title: it folds up or opens; ⋮ moves the group.</item>
         <item><b>Sync with Google.</b> Sign in from Settings: favorites and lists become the same on all your devices, and you run your TV and computer from here on the same network.</item>
-        <item><b>On the radio.</b> The clock, then On the radio: the songs the station played last.</item>
+        <item><b>This station.</b> The clock, then This station: the songs the station you listen to played last.</item>
     </string-array>
     <string-array name="guide_how_lines">
         <item><b>Tap a station:</b> it plays. Tap the one that plays: it stops. ⋮ edits, moves, shares and deletes.</item>

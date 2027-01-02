@@ -16,10 +16,7 @@ import android.net.NetworkRequest
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
-import android.text.SpannableString
-import android.text.Spanned
 import android.text.format.DateFormat
-import android.text.style.RelativeSizeSpan
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
@@ -1041,9 +1038,9 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
             group.stations.any(::isPlaying) -> getString(R.string.group_closed_playing, group.name, group.stations.size)
             else -> getString(R.string.group_closed, group.name, group.stations.size)
         }
-        title.text = SpannableString((if (closed) "▸ " else "▾ ") + name).apply {
-            setSpan(RelativeSizeSpan(1.6f), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
+        title.text = name
+        title.setCompoundDrawablesRelativeWithIntrinsicBounds(if (closed) R.drawable.ic_group_closed else R.drawable.ic_group_open, 0, 0, 0)
+        title.compoundDrawablePadding = (8 * resources.displayMetrics.density).toInt()
         title.maxLines = 2
         title.contentDescription = "$name, " + getString(if (closed) R.string.group_open_it else R.string.group_close_it)
     }
