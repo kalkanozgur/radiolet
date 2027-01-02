@@ -203,14 +203,14 @@
     <string name="replace_list">Listeyi değiştir</string>
     <string name="list_changed">Liste güncellendi.</string>
     <string name="guide">Yenilikler ve kullanım</string>
-    <string name="guide_new">0.3.1 ile gelenler</string>
+    <string name="guide_new">Yeni neler var</string>
     <string name="guide_how">Nasıl kullanılır</string>
     <string name="guide_done">Tamam</string>
     <string-array name="guide_new_lines">
-        <item><b>Sevdiğin tarzlar.</b> Aramada, Önerilen sekmesinde 24 tarzdan en çok altısını seç; öneriler ve Keşfet ona göre gelir.</item>
-        <item><b>Beğendim / Beğenmedim.</b> Listende olmayan bir istasyon çalarken çıkar: biri listene ekler, öteki geçer ve onu bir daha önermez.</item>
-        <item><b>Kalbe basılı tut.</b> Çalan şarkıyı kapağı, adı ve istasyonuyla paylaşır.</item>
-        <item><b>Liste dosyası.</b> Ayarlar’dan listeni dosyaya kaydet, başka cihazda aç.</item>
+        <item><b>Listelerin.</b> Saat simgesi, sonra Listeler: kendi listeni kur, dinlediğin şarkıları topluca ekle.</item>
+        <item><b>İstasyon grupları.</b> Listenin sonundaki Yeni grup istasyonlarını ayırır; önceki ve sonraki grubun içinde döner.</item>
+        <item><b>Google ile eşitle.</b> Ayarlar’dan gir: favoriler ve listeler bütün cihazlarında aynı olur; TV’ni ve bilgisayarını aynı ağda buradan yönetirsin.</item>
+        <item><b>Radyoda.</b> Saat simgesi, sonra Radyoda: istasyonun son çaldığı şarkılar.</item>
     </string-array>
     <string-array name="guide_how_lines">
         <item><b>İstasyona dokun:</b> çalar. Çalana dokun: durur. ⋮ düzenler, sıralar, paylaşır, siler.</item>

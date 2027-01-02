@@ -26,7 +26,7 @@ class GuideActivity : Page() {
 
     companion object {
         /** One more whenever the texts tell about a new version: then the page opens by itself, once. */
-        private const val EDITION = 1
+        private const val EDITION = 2
         private const val SEEN = "guide_seen"
 
         fun openOnce(activity: Activity) {

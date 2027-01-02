@@ -36,7 +36,7 @@ $null = New-Item -ItemType Directory -Force "$Out\appdata\radiolet"
 $Exe = (Copy-Item $Exe "$Out\radiolet-e2e.exe" -PassThru).FullName # Windows lists media sessions by file name
 $env:APPDATA = "$Out\appdata"; $list = "$Out\appdata\radiolet\stations.txt"; $log = "$Out\server.log"
 Remove-Item $list, $log -ErrorAction SilentlyContinue
-Set-Content "$Out\appdata\radiolet\settings.txt" "update_check=0`nlanguage=2`nguide=2" # Turkish, as the checks read it # no release note
+Set-Content "$Out\appdata\radiolet\settings.txt" "update_check=0`nlanguage=2`nguide=3" # Turkish, as the checks read it # no release note
 $script:failed = 0
 [void][U]::SetProcessDPIAware() # else the screenshot is cropped on scaled displays
 function Check($name, $ok, $info) { if (-not $ok) { $script:failed++ }; "$(if ($ok) {'PASS'} else {'FAIL'})  $name  $info" }
@@ -210,7 +210,7 @@ try {
   Command $main 13; Check 'quits cleanly' ($app.WaitForExit(4000) -and $app.ExitCode -eq 0)
 
   Set-Content $list ("Drop | http://127.0.0.1:18099/drop`nLive | http://127.0.0.1:18099/live`nDead | http://127.0.0.1:1/x`n" + (1..12 | ForEach-Object { "Uzun listede çok uzun adlı istasyon $_ | http://127.0.0.1:1/$_`n" }) + "Titled | http://127.0.0.1:18099/titled`n")
-  $file = "$Out\appdata\radiolet\settings.txt"; Set-Content $file ((Get-Content $file) -replace 'guide=2', 'guide=0')
+  $file = "$Out\appdata\radiolet\settings.txt"; Set-Content $file ((Get-Content $file) -replace 'guide=3', 'guide=0')
   $app = Start-Process $Exe -PassThru; Start-Sleep 1; $main = [U]::Find($app.Id, 'Radiolet')
   Command $main 1000; Start-Sleep 20
   Command $main 1001; $peak = Peak 5; Command $main 10; Start-Sleep 3

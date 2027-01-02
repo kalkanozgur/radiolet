@@ -77,7 +77,7 @@ fn services() -> [&'static str; MENU.len() + 1] {
     std::array::from_fn(|i| MENU.get(i).map_or_else(|| t(lang::OFF), |s| SERVICES[*s].0))
 }
 /// One more whenever the guide's texts tell about something new: then it opens by itself, once.
-const GUIDE: usize = 2;
+const GUIDE: usize = 3;
 /// Below the version, its link and the guide, which are rows of their own.
 const ABOUT: [(Text, &str, &str); 5] = [
     // Opens the form for faults and ideas and fills the version in.

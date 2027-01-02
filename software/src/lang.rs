@@ -322,38 +322,38 @@ pub const GUIDE_NEW: Text = ["Yeni neler var", "What is new"];
 pub const GUIDE_HOW: Text = ["Nasıl kullanılır", "How to use it"];
 pub const GUIDE_LINES: [(Text, Text); 10] = [
     (
-        ["Sevdiğin tarzlar", "Styles you love"],
+        ["Google ile eşitle", "Sync with Google"],
         [
-            "Aramada, Sana göre sekmesinde 24 tarzdan en çok altısını seç; öneriler ona göre gelir.",
-            "In the search, under For you, pick up to six of 24 styles; the suggestions follow them.",
+            "Ayarlar’dan gir: favoriler ve listeler bütün cihazlarında aynı olur, kendi Drive’ında durur.",
+            "Sign in from the settings: favorites and lists become the same on all your devices, kept in your own Drive.",
         ],
     ),
     (
-        ["Beğendim / Beğenmedim", "I like it / Not for me"],
+        ["Öteki cihazların", "Your other devices"],
         [
-            "Listende olmayan bir istasyon çalarken çıkar: biri ekler, öteki geçer ve bir daha önermez. Ayarlar geri alır.",
-            "They show while a station plays that is not in your list: one adds it, the other goes on for good. The settings take it back.",
+            "Girdikten sonra TV’ndeki ve telefonundaki RadioLet’i aynı ağda buradan yönet.",
+            "Once signed in, run the RadioLet on your TV and phone from here, on the same network.",
         ],
     ),
     (
-        ["Hoparlöre tıkla", "Click the speaker"],
+        ["Gruplar ve listeler", "Groups and lists"],
         [
-            "Panelde sesi kapatır; bir daha tıklayınca açar.",
-            "It mutes the radio in the panel; another click brings the sound back.",
+            "İstasyona sağ tık onu bir gruba, şarkıya sağ tık kendi listene koyar.",
+            "A right click puts a station into a group, or a song into a list of your own.",
         ],
     ),
     (
-        ["Pusula", "Compass"],
+        ["Radyoda", "On the radio"],
         [
-            "Zevkine uyan bir istasyon çalar. Akıllı Next açıksa Sonraki de önerilerde ilerler.",
-            "Plays a station that fits your taste. With Smart Next on, Next goes through suggestions too.",
+            "Geçmiş’te, istasyonun son çaldığı şarkılar.",
+            "In the history: the songs the station played last.",
         ],
     ),
     (
-        ["Sağ tıkla, paylaş", "Right click to share"],
+        ["Ses dengesi", "Even loudness"],
         [
-            "İstasyonun veya şarkının bağlantısını kopyalar, istersen kapaklı bir resimle. Sohbete yapıştır.",
-            "It copies a link to the station or the song, with its cover as a picture if you like. Paste it in a chat.",
+            "Yüksek istasyonlar ötekilerin düzeyine kısılır. Ayarlar’dan kapanır.",
+            "Loud stations are turned down to the level of the others. The settings turn it off.",
         ],
     ),
     (

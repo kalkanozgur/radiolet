@@ -1855,7 +1855,7 @@ route();
 // Nothing is new to who has just come.
 if (read('state', null) === null) $('guide-new').before($('guide-how'));
 // One more whenever its texts tell about something new: then the page opens by itself, once. A shared link has its own question.
-const GUIDE = 2;
+const GUIDE = 3;
 if (!cameTo && read('guide', 0) < GUIDE) {
   write('guide', GUIDE);
   open('guide');

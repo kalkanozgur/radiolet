@@ -4,7 +4,7 @@
         <item><b>Kumanda çalanı yönetir.</b> ← önceki, → sonraki istasyon, OK durdurur veya çalar.</item>
         <item><b>OK’e uzun bas:</b> sessiz. Tekrar OK: ses açılır.</item>
         <item><b>RadioLet satırı.</b> TV’nin ana ekranında, en altta: uygulamayı açmadan çal, durdur, istasyon seç.</item>
-        <item><b>Sevdiğin tarzlar.</b> Ayarlar’da 24 tarzdan en çok altısını seç; Keşfet ona göre çalar.</item>
+        <item><b>Google ile eşitle.</b> Ayarlar’dan gir: favoriler ve listeler telefonunla aynı olur. İzin verirsen telefonun bu TV’yi yönetir.</item>
     </string-array>
     <string-array name="guide_how_lines">
         <item><b>↓ istasyonlar:</b> OK dinletir, Geri çalana döner.</item>
