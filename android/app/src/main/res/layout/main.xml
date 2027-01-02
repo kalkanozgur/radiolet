@@ -226,6 +226,14 @@
                 style="@style/IconButton"
                 android:contentDescription="@string/like_song"
                 android:src="@drawable/ic_heart" />
+
+            <ImageButton
+                android:id="@+id/song_menu"
+                style="@style/IconButton"
+                android:contentDescription="@string/menu"
+                android:src="@drawable/ic_more"
+                android:visibility="gone"
+                tools:ignore="InconsistentLayout" />
         </LinearLayout>
     </LinearLayout>
 

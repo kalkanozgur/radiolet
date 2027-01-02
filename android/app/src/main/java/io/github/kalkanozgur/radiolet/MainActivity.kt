@@ -2,6 +2,7 @@ package io.github.kalkanozgur.radiolet
 
 import android.annotation.SuppressLint
 import android.app.AlertDialog
+import android.content.DialogInterface
 import android.content.ComponentName
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -56,6 +57,7 @@ private enum class Part { PLAYER, MENU, GUIDE }
 private sealed interface Cell {
     data class Of(val station: Station) : Cell
     data class Title(val group: String) : Cell
+    object NewGroup : Cell
     data class Blank(val ofTitle: Boolean) : Cell
 }
 
@@ -114,7 +116,14 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         toggle = findViewById(R.id.toggle)
         now = findViewById(R.id.now)
         now.setOnClickListener { song()?.let { Settings.searchSong(this, it) } }
-        now.setOnLongClickListener { song()?.let { Share.openSongMenu(this, now, Heard(now(), History.clean(onAir()?.name.orEmpty()), it), artwork()) } != null }
+        fun openSongMenu(anchor: View): Boolean {
+            val title = song() ?: return false
+            val heard = Heard(now(), History.clean(onAir()?.name.orEmpty()), title)
+            Share.openSongMenu(this, anchor, heard, closed = { showLike(song()) }, picture = artwork())
+            return true
+        }
+        now.setOnLongClickListener { openSongMenu(it) }
+        findViewById<View>(R.id.song_menu)?.setOnClickListener { openSongMenu(it) }
         // TalkBack says what the two presses do.
         now.accessibilityDelegate = object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
@@ -191,6 +200,10 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
             setOnItemClickListener { _, row, position, _ ->
                 val station = when (val cell = cells[position]) {
                     is Cell.Title -> return@setOnItemClickListener openGroupMenu(row, cell.group)
+                    Cell.NewGroup -> {
+                        askName(R.string.group_name, "") { moveStations(it) }
+                        return@setOnItemClickListener
+                    }
                     is Cell.Blank -> return@setOnItemClickListener
                     is Cell.Of -> cell.station
                 }
@@ -205,6 +218,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
                 }
             }
             setOnItemLongClickListener { _, row, position, _ ->
+                if (cells[position] == Cell.NewGroup) return@setOnItemLongClickListener true
                 openCellMenu(row, position)
                 true
             }
@@ -692,6 +706,10 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         if (like is Button) like.setCompoundDrawablesRelativeWithIntrinsicBounds(0, heart, 0, 0)
         like.contentDescription = getString(if (on) R.string.unlike_song else R.string.like_song)
         offer(like, song != null)
+        findViewById<View>(R.id.song_menu)?.let {
+            it.visibility = if (song == null) View.GONE else View.VISIBLE
+            it.contentDescription = song?.let { name -> getString(R.string.more, name) }
+        }
     }
 
     /** On a television a button that has nothing to do turns pale but stays, so that the same presses always reach the same button. */
@@ -740,6 +758,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
                 }
                 group.stations.forEach { add(Cell.Of(it)) }
             }
+            if (!remote && stations.isNotEmpty()) add(Cell.NewGroup)
         }
     }
 
@@ -773,7 +792,7 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
     private fun openCellMenu(row: View, position: Int) = when (val cell = cells[position]) {
         is Cell.Of -> openMenu(row, cell.station)
         is Cell.Title -> openGroupMenu(row, cell.group)
-        is Cell.Blank -> Unit
+        is Cell.Blank, Cell.NewGroup -> Unit
     }
 
     private fun openMenu(row: View, station: Station) {
@@ -805,28 +824,69 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
     private fun pickGroup(station: Station, now: String) {
         // Without any group the station is in the main list and has nowhere to go but a new one.
         val names = if (groups.size > 1) groups.map { it.name } else emptyList()
-        val labels = names.map { it.ifEmpty { getString(R.string.main_list) } } + getString(R.string.new_group)
+        val labels = names.map { it.ifEmpty { getString(R.string.main_list) } }
+        val newGroup = getString(R.string.new_group)
+        val choices = if (remote) labels + newGroup else listOf(newGroup) + labels
+        val offset = if (remote) 0 else 1
         fun move(to: String) {
             if (change { Stations.moved(it, station, to) }) select(station)
         }
         AlertDialog.Builder(this)
             .setTitle(R.string.move_to_group)
-            .setSingleChoiceItems(labels.toTypedArray(), names.indexOf(now)) { dialog, i ->
+            .setSingleChoiceItems(choices.toTypedArray(), names.indexOf(now) + offset) { dialog, i ->
                 dialog.dismiss()
-                val to = names.getOrNull(i)
+                val to = names.getOrNull(i - offset)
                 if (to == null) askName(R.string.group_name, "", ::move) else if (to != now) move(to)
             }
             .show()
     }
 
+    private fun moveStations(group: String) {
+        val candidates = groups.filterNot { History.normalize(it.name) == History.normalize(group) }
+            .flatMap { source -> source.stations.map { it to source.name } }
+        if (candidates.isEmpty()) return
+        val labels = candidates.map { (station, name) ->
+            if (name.isEmpty()) station.name else "${station.name} · $name"
+        }
+        val selected = BooleanArray(candidates.size)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(getString(R.string.move_stations_to, group))
+            .setMultiChoiceItems(labels.toTypedArray(), selected) { box, index, checked ->
+                selected[index] = checked
+                (box as AlertDialog).getButton(DialogInterface.BUTTON_POSITIVE).isEnabled = selected.any { it }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.move_chosen) { _, _ ->
+                val chosen = candidates.filterIndexed { index, _ -> selected[index] }.map { it.first }
+                change { Stations.movedAll(it, chosen, group) }
+            }
+            .show()
+        dialog.getButton(DialogInterface.BUTTON_POSITIVE).isEnabled = false
+    }
+
     private fun openGroupMenu(row: View, group: String) {
+        val members = groups.first { it.name == group }.stations
         PopupMenu(this, row).apply {
+            if (!remote && groups.any { it.name != group && it.stations.isNotEmpty() }) {
+                menu.add(R.string.move_stations).setOnMenuItemClickListener {
+                    moveStations(group)
+                    true
+                }
+            }
             menu.add(R.string.rename_group).setOnMenuItemClickListener {
                 askName(R.string.group_name, group) { name -> change { Stations.renamedGroup(it, group, name) } }
                 true
             }
             menu.add(R.string.delete_group).setOnMenuItemClickListener {
-                change { Stations.withoutGroup(it, group) }
+                if (remote || members.isEmpty()) {
+                    change { Stations.withoutGroup(it, group) }
+                } else {
+                    AlertDialog.Builder(this@MainActivity)
+                        .setMessage(getString(R.string.delete_group_question, group))
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton(R.string.delete_group) { _, _ -> change { Stations.withoutGroup(it, group) } }
+                        .show()
+                }
                 true
             }
             show()
@@ -871,19 +931,35 @@ class MainActivity : Screen(), Player.Listener, MediaController.Listener {
         override fun getCount() = cells.size
         override fun getItem(position: Int) = cells[position]
         override fun getItemId(position: Int) = position.toLong()
-        override fun getViewTypeCount() = 2
+        override fun getViewTypeCount() = 3
         override fun getItemViewType(position: Int) = when (val cell = cells[position]) {
             is Cell.Title -> 1
             is Cell.Blank -> if (cell.ofTitle) 1 else 0
             is Cell.Of -> 0
+            Cell.NewGroup -> 2
         }
 
         override fun getView(position: Int, old: View?, parent: ViewGroup): View {
-            val title = getItemViewType(position) == 1
-            val row = old ?: layoutInflater.inflate(if (title) R.layout.row_group else R.layout.row, parent, false)
+            val layout = when (getItemViewType(position)) {
+                1 -> R.layout.row_group
+                2 -> R.layout.row_new_group
+                else -> R.layout.row
+            }
+            val row = old ?: layoutInflater.inflate(layout, parent, false)
             val cell = cells[position]
             row.visibility = if (cell is Cell.Blank) View.INVISIBLE else View.VISIBLE
-            if (cell is Cell.Title) (row as TextView).text = cell.group
+            if (cell is Cell.Title) {
+                row.findViewById<TextView>(R.id.group_title).text = cell.group
+                if (!remote) row.findViewById<View>(R.id.group_more).run {
+                    visibility = View.VISIBLE
+                    contentDescription = getString(R.string.more, cell.group)
+                    setOnClickListener { openGroupMenu(row, cell.group) }
+                    setOnLongClickListener {
+                        openGroupMenu(row, cell.group)
+                        true
+                    }
+                }
+            }
             val station = (cell as? Cell.Of)?.station ?: return row
             row.findViewById<TextView>(R.id.badge).text = badgeOf(station)
             if (remote) {

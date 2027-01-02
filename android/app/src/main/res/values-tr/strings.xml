@@ -281,4 +281,20 @@
     <string name="volume">Ses</string>
     <string name="privacy">Gizlilik politikası</string>
     <string name="read">Oku</string>
+    <string name="song_lists">Listeler</string>
+    <string name="new_short">Yeni</string>
+    <string name="add_songs">Şarkı ekle</string>
+    <string name="add_songs_to">%1$s: şarkı ekle</string>
+    <string name="nothing_to_add">Eklenecek başka şarkı yok. Dinledikçe burada çıkar.</string>
+    <string name="take_from_list">Bu listeden çıkar</string>
+    <string name="with_count">%1$s · %2$d</string>
+    <string name="list_gone">Bu liste artık yok; başka bir cihazda silinmiş.</string>
+    <string name="add_chosen">Ekle</string>
+    <string name="done">Bitti</string>
+    <string name="delete_list_question">“%1$s” silinsin mi? Şarkılar favorilerde, geçmişte ve öteki listelerde kalır.</string>
+    <string name="new_group_row">Yeni grup</string>
+    <string name="move_stations">İstasyon taşı…</string>
+    <string name="move_stations_to">“%1$s” grubuna taşı</string>
+    <string name="move_chosen">Taşı</string>
+    <string name="delete_group_question">“%1$s” grubu silinsin mi? İstasyonlar ana listeye geçer.</string>
 </resources>

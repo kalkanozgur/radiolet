@@ -264,9 +264,20 @@ tap 'content-desc="Geçmiş"'
 sleep 2
 picture 11-history
 named history
-tap 'text="Favoriler ▾"'
-if wait_for 'Henüz favori yok' 2; then gone 'text="Spotify"'; else see 'text="Spotify"'; fi
+tap 'text="Listeler"'
+see 'content-desc="Favoriler: seçenekler"'
 picture 12-favorites
+# A list of one's own; the songs heard before are offered for it at once.
+tap 'text="Yeni"'
+see 'Liste adı'
+adb shell input text Yolculuk
+tap 'text="Kaydet"'
+picture 12-list-new
+if wait_for 'Yolculuk: şarkı ekle' 5; then adb shell input keyevent BACK; fi
+see 'content-desc="Yolculuk: seçenekler"'
+see 'text="Şarkı ekle"'
+named lists
+picture 12-list
 
 # What happens to a radio in a pocket: headset buttons, a call, a headset that goes away.
 adb shell am force-stop "$app"

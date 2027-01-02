@@ -284,4 +284,20 @@
     <string name="volume">Volume</string>
     <string name="privacy">Privacy policy</string>
     <string name="read">Read</string>
+    <string name="song_lists">Lists</string>
+    <string name="new_short">New</string>
+    <string name="add_songs">Add songs</string>
+    <string name="add_songs_to">%1$s: add songs</string>
+    <string name="nothing_to_add">No other songs to add. They show up as you listen.</string>
+    <string name="take_from_list">Remove from this list</string>
+    <string name="with_count">%1$s · %2$d</string>
+    <string name="list_gone">This list is gone; it was deleted on another device.</string>
+    <string name="add_chosen">Add</string>
+    <string name="done">Done</string>
+    <string name="delete_list_question">Delete “%1$s”? The songs stay in favorites, history and other lists.</string>
+    <string name="new_group_row">New group</string>
+    <string name="move_stations">Move stations here…</string>
+    <string name="move_stations_to">Move to “%1$s”</string>
+    <string name="move_chosen">Move</string>
+    <string name="delete_group_question">Delete the group “%1$s”? Its stations go to the main list.</string>
 </resources>

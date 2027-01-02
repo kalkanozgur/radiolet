@@ -42,6 +42,19 @@ object SongLists {
 
     fun deleted(all: List<SongList>, id: String) = all.filter { it.id != id }
 
+    fun candidates(list: SongList, history: List<Heard>, favorites: List<Heard>): List<Heard> {
+        val seen = list.songs.mapTo(mutableSetOf()) { History.normalize(it.song) }
+        val recent = (history.asReversed() + favorites.asReversed()).sortedByDescending { it.time }
+        val facts = mutableMapOf<String, String>()
+        for (song in recent) {
+            if (song.facts.isNotEmpty()) facts.getOrPut(History.normalize(song.song)) { song.facts }
+        }
+        return recent.mapNotNull {
+            val key = History.normalize(it.song)
+            if (seen.add(key)) it.copy(facts = facts[key].orEmpty()) else null
+        }
+    }
+
     fun has(list: SongList, song: String) = History.normalize(song).let { key -> list.songs.any { History.normalize(it.song) == key } }
 
     /** The song at the end of the list; one that is there already stays as it was. */

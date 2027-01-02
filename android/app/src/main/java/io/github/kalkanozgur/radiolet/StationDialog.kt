@@ -2,9 +2,19 @@ package io.github.kalkanozgur.radiolet
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.Dialog
+import android.graphics.Color
+import android.graphics.Rect
+import android.graphics.drawable.ColorDrawable
+import android.view.Gravity
+import android.view.ViewGroup
+import android.view.Window
 import android.view.inputmethod.EditorInfo
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 
 /** Asks for name and address of a station, a new one or [old]; closes once [save] took it. */
@@ -67,12 +77,15 @@ fun Activity.newList(song: Heard?, made: (String) -> Unit = {}) {
             val more = SongLists.added(all, id, name)
             if (song == null) more else SongLists.put(more, id, History.withFacts(this, song))
         }
-        made(id)
+        val saved = History.lists(this)
+        if (saved.any { it.id == id }) made(id)
+        else if (saved.size >= SongLists.MOST) Toast.makeText(this, R.string.most_lists, Toast.LENGTH_LONG).show()
     }
 }
 
 /** The lists, those with the song marked; picking one puts the song in or takes it out. */
-fun Activity.addToList(heard: Heard) {
+fun Activity.addToList(heard: Heard, closed: () -> Unit = {}) {
+    if (!resources.getBoolean(R.bool.remote)) return songSheet(heard, closed)
     val all = History.lists(this)
     if (all.isEmpty()) return newList(heard)
     val has = BooleanArray(all.size) { SongLists.has(all[it], heard.song) }
@@ -87,4 +100,64 @@ fun Activity.addToList(heard: Heard) {
         .setNeutralButton(R.string.new_list) { _, _ -> newList(heard) }
         .setNegativeButton(R.string.close, null)
         .show()
+}
+
+private fun Activity.songSheet(heard: Heard, closed: () -> Unit) {
+    val dialog = Dialog(this, R.style.Dialog)
+    dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+    val sheet = layoutInflater.inflate(R.layout.song_sheet, findViewById(android.R.id.content), false)
+    sheet.findViewById<TextView>(R.id.name).text = heard.song
+    val rows = sheet.findViewById<LinearLayout>(R.id.memberships)
+    val height = (48 * resources.displayMetrics.density).toInt()
+
+    fun refresh() {
+        val favorites = SongList("", getString(R.string.favorites), History.favorites(this))
+        val lists = listOf(favorites) + History.lists(this)
+        while (rows.childCount > lists.size) rows.removeViewAt(rows.childCount - 1)
+        for ((index, list) in lists.withIndex()) {
+            val box = rows.getChildAt(index) as? CheckBox ?: CheckBox(this).also {
+                it.minHeight = height
+                rows.addView(it, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            }
+            box.text = getString(R.string.with_count, list.name, list.songs.size)
+            box.contentDescription = box.text
+            box.isChecked = SongLists.has(list, heard.song)
+            box.setOnClickListener {
+                if (list === favorites) {
+                    History.toggle(this, heard)
+                } else {
+                    History.changeLists(this) { all ->
+                        val current = all.find { it.id == list.id }
+                        when {
+                            current == null -> {
+                                Toast.makeText(this, R.string.list_gone, Toast.LENGTH_SHORT).show()
+                                all
+                            }
+                            SongLists.has(current, heard.song) -> SongLists.taken(all, list.id, heard.song)
+                            else -> SongLists.put(all, list.id, History.withFacts(this, heard))
+                        }
+                    }
+                }
+                refresh()
+            }
+        }
+    }
+
+    sheet.findViewById<TextView>(R.id.new_list).setOnClickListener {
+        newList(heard) {
+            refresh()
+            val last = rows.getChildAt(rows.childCount - 1)
+            last.post { last.requestRectangleOnScreen(Rect(0, 0, last.width, height)) }
+        }
+    }
+    sheet.findViewById<TextView>(R.id.done).setOnClickListener { dialog.dismiss() }
+    refresh()
+    dialog.setContentView(sheet)
+    dialog.setOnDismissListener { closed() }
+    dialog.window?.apply {
+        setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        setGravity(Gravity.BOTTOM)
+    }
+    dialog.show()
+    dialog.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 }

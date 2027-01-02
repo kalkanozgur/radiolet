@@ -162,6 +162,12 @@ CGTN Türk Radyo | https://criturk.radyotvonline.net/
         lines[at] = lines[other].also { lines[other] = lines[at] }
     }
 
+    fun movedAll(text: String, stations: List<Station>, group: String): String {
+        val target = grouped(text).firstOrNull { History.normalize(it.name) == History.normalize(group) }
+        return stations.distinct().filterNot { it in target?.stations.orEmpty() }
+            .fold(text) { current, station -> moved(current, station, group) }
+    }
+
     /** To the end of another group, a new one if need be. */
     fun moved(text: String, station: Station, group: String) = edited(text) {
         val at = find(it, station)

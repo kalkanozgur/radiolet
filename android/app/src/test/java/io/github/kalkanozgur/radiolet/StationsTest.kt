@@ -9,6 +9,16 @@ import java.io.IOException
 
 class StationsTest {
     @Test
+    fun movesTogetherInOrder() {
+        val text = "A | http://a\nB | http://b\n# @group: Jazz\nC | http://c\nD | http://d\n"
+        val stations = Stations.parse(text)
+        val moved = Stations.movedAll(text, stations.take(3), "jazz")
+        assertEquals(stations.drop(2) + stations.take(2), Stations.grouped(moved).last().stations)
+        val created = Stations.movedAll(text, stations.take(2), "Rock")
+        assertEquals(Group("Rock", stations.take(2)), Stations.grouped(created).last())
+    }
+
+    @Test
     fun parsesOnlyValidLines() {
         val text = "\uFEFF# not | http://x\r\nA | http://a/;\r\nboş\nB | file:///c:/x\n | http://c\n"
         assertEquals(listOf(Station("A", "http://a/;")), Stations.parse(text))

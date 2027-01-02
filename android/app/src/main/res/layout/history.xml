@@ -32,14 +32,50 @@
             android:id="@+id/on_air"
             style="@style/Tab"
             android:text="@string/on_air" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/list_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:visibility="gone">
 
         <Button
-            android:id="@+id/spotify"
+            android:id="@+id/new_list"
             style="@style/Tab"
-            android:contentDescription="@string/to_spotify"
-            android:text="@string/spotify"
-            android:visibility="gone" />
+            android:layout_width="wrap_content"
+            android:layout_weight="0"
+            android:contentDescription="@string/new_list"
+            android:drawableStart="@drawable/ic_add"
+            android:text="@string/new_short" />
+
+        <HorizontalScrollView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/chips"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
+
+        <ImageButton
+            android:id="@+id/list_more"
+            style="@style/IconButton"
+            android:contentDescription="@string/song_lists"
+            android:src="@drawable/ic_more" />
     </LinearLayout>
+
+    <Button
+        android:id="@+id/add_songs"
+        style="@style/Field"
+        android:drawableStart="@drawable/ic_add"
+        android:text="@string/add_songs"
+        android:visibility="gone" />
 
     <TextView
         android:id="@+id/note"
