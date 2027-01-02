@@ -29,7 +29,7 @@ screen() { adb exec-out uiautomator dump /dev/tty 2> /dev/null | tr '>' '\n' || 
 # Waits up to $2 seconds for words on the screen.
 wait_for() {
     for _ in $(seq "${2:-10}"); do
-        if screen | grep -iF "$1" > "$out/found.txt"; then return 0; fi
+        if screen | grep -i -- "$1" > "$out/found.txt"; then return 0; fi
         sleep 1
     done
     return 1
@@ -273,7 +273,18 @@ see 'Liste adı'
 adb shell input text Yolculuk
 tap 'text="Kaydet"'
 picture 12-list-new
-if wait_for 'Yolculuk: şarkı ekle' 5; then adb shell input keyevent BACK; fi
+if wait_for 'Yolculuk: şarkı ekle' 5; then
+    tap 'checkable="true"'
+    picture 12-add-songs
+    tap 'text="Ekle"'
+    see 'Yolculuk · 1'
+    tap ' - .*: seçenekler"'
+    tap 'Listeye ekle'
+    see 'text="Bitti"'
+    named list-sheet
+    picture 12-sheet
+    tap 'text="Bitti"'
+fi
 see 'content-desc="Yolculuk: seçenekler"'
 see 'text="Şarkı ekle"'
 named lists
